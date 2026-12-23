@@ -1,4 +1,4 @@
-name: DU Call Server 5.6 companion
+name: DU Call Server 6.0 companion
 on:
   push:
     branches: ['codex/du29903-server56']
@@ -30,7 +30,7 @@ jobs:
           sha256sum "$apk" > callserver.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: DU-Call-Server-5.6-APK
+          name: DU-Call-Server-6.0-APK
           path: |
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256

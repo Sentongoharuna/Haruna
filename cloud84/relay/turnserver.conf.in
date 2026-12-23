@@ -1,6 +1,7 @@
-# Deploy only on a dedicated, public IPv4 host with a matching TLS certificate.
-listening-ip=@PUBLIC_IPV4@
-relay-ip=@PUBLIC_IPV4@
+# Bind locally and advertise the mapped address for one-to-one NAT.
+listening-ip=@BIND@
+relay-ip=@BIND@
+@MAPPING@
 listening-port=3478
 tls-listening-port=5349
 min-port=49160

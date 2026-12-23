@@ -161,6 +161,7 @@ async function cloud(d,h,b,env,ctx){
    const c=await d.first('SELECT a FROM calls WHERE id=? AND b=? AND accepted=0 AND expiry>?',m.id,h,now())
    need(c,'No pending invitation',403)
    await limit(d,'progress/'+h,100)
+   console.info("DU incoming call event",m.step)
    await queue(d,c.a,{type:'progress90',id:m.id,from:h,step:m.step},44000).run()
    return {events:[]}
   }
@@ -199,7 +200,7 @@ button{font:inherit;font-weight:650;cursor:pointer;color:#041728;background:#77e
 button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:4px}
 summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px solid #284354}small{color:#a7c1d4}svg{flex:none}
 </style><main>
-<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 90 &nbsp; / &nbsp; Internet calls</header>
+<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 91 &nbsp; / &nbsp; Internet calls</header>
 <h1>DU Call Server 6.0</h1>
 <p>Check the service, then place a test call from the Dynamic Island. Both phones need a DU number and an internet connection.</p>
 <section aria-label="Network checks"><h3>Current service status</h3>
@@ -211,7 +212,10 @@ summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px 
 <button type="button" id="refresh">Check again</button> <button type="button" id="watch" aria-pressed="false">Monitor this page</button><ol id="history" aria-label="Recent checks"></ol>
 <p><small>Configuration alone cannot confirm a working media route, an audible ring or a successful call.</small></p></section>
 <h2>Set up both phones</h2>
-<details open><summary>1 &nbsp; Keep your records</summary><p>Keep Camera 88 installed. In Phone tools, choose Move account and save your encrypted archive. Store the archive key and DU recovery key separately. Save media files too. Camera 86 can transfer its number only.</p><p>Install Camera 88 and test with its new number first. Restoring the old number signs the original installation out. After recovery, merge the archive and compare the totals.</p></details>
+<details open><summary>1 &nbsp; Show calls on a locked Samsung</summary>
+<p>Keep Camera 90 installed and update it in place. Save your recovery key and encrypted chat archive before upgrading. If Android rejects the update, check the signing certificate before proceeding.</p>
+<p>Open the Dynamic Island and tap Call check. On Android 14 or later choose Lock screen and allow full-screen alerts. Under Alerts, enable Incoming DU calls. Leave caller information hidden if you prefer.</p>
+<p>In DU calls, tap Connection lab and Start test. Lock the phone for ten minutes and call it. Compare the time of the push, alert and screen focus with what you saw. Repeat in the other direction.</p></details>
 <details><summary>2 &nbsp; Make a call</summary><p>Open Main Cam, tap the Dynamic Island and choose DU calls. Enter the other DU number. Choose DU Voice or DU Video. Allow incoming alerts on the receiving phone. If push is unavailable, keep the listener active.</p><p>Lock the second phone, make a call and check for sound in both directions. Use the question mark and select Call check for microphone and notification help.</p></details>
 <details><summary>3 &nbsp; Run a meeting</summary><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
 <details><summary>4 &nbsp; Check a contact in person</summary><p>Open your direct chat on both phones and tap Compare keys. Scan the other screen and review every device before approving it. If the list changes, verify again.</p></details>
@@ -272,9 +276,34 @@ export default {async fetch(request,env,ctx){
  try{
   const path=new URL(request.url).pathname
   if(path==='/')return status()
+  // Public X.509 certificate only. The matching signer stays in Sites secrets.
+  if(path==='/DU-Firebase-public.pem' && ['GET','HEAD'].includes(request.method)){
+    return new Response(request.method==='HEAD'?null:`-----BEGIN CERTIFICATE-----
+MIICzDCCAbSgAwIBAgIULmYr6zk1EuX0Md2OKEqBYsEiLmAwDQYJKoZIhvcNAQEL
+BQAwIDEeMBwGA1UEAwwVRFUgQ2FsbCBOb3RpZmljYXRpb25zMB4XDTI2MTIyMzE3
+MTkzNVoXDTI3MTIyMzE4MTkzNVowIDEeMBwGA1UEAwwVRFUgQ2FsbCBOb3RpZmlj
+YXRpb25zMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5rJD870JRTcu
+w5rIJpie3kgxz5Uajiyajc19tT+0I4TnBTqypP/kyyC4xcfw5fitbrn9GdIaT7FS
+lBXSgkpQrMBmmO3huXRno7nbE2Ex1crVmeTpODyExeR8AMVviUcehlmuN1nSErOo
+Tuhb8NZKUJk52rWNEEvAEEFp5BMJYT0aFtIBgrNp7SimS8WyIOxWGqwlkhdBrVUw
+lvDn9VxXtkM6PQddaLFWGjUmBQkANmnGv7Cp9auYKSSlQugyD9kdvYu2ybajkDyi
+UcoKK2oDw7xobtQTWYa22+O6OUjPYOGPGxyTJd9I/uW0qT3R5ngQa3O3PPZbK00B
+6QWfd0lmUwIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQBN/ErfRQy1sot/24hOFTxh
+uTDTgGbVCmN3dVwRk10LV9aUtuVkIzKaU/WWCvM6S4LRFzwlPbsiEaWYBaVZo7Sn
+KGBqtNlRgQ5NQn6ujp4AilMp0zecg6QuxxL9qrSgVvt2mUozNvxdVKFtNrlc7IIG
+zRRMDpGXuxNqhp24+Ea/OfMpMT+FZUhp5GlEbGVwuHROG+ZaCD0U7qqPTQ8NEeEU
+gzHd2SEK8C0oXx4YIbjYSsNqCia0c9OroJWjDKuSYrXjCgITEOFLecIjz6lllpuB
+hLjhnN7Tk97sZNjVZeNBm+rSpP+5wMm1XyqVKJOgOXYdxBy/jr76MOZlqdNKKc84
+-----END CERTIFICATE-----
+`,{headers:{
+      'content-type':'application/octet-stream',
+      'content-disposition':'attachment; filename="DU-Firebase-public.pem"',
+      'cache-control':'no-store','x-content-type-options':'nosniff'
+    }})
+  }
   const d=store(env.DB)
   if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.0,chat86:true,ready:true,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
-  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 90"},404)
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 91"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
   return json(await cloud(d,h,b,env,ctx))
@@ -621,7 +650,7 @@ async function access85(env){
  const body=[{alg:"RS256",typ:"JWT"},{iss:env.FB_EMAIL,scope:"https://www.googleapis.com/auth/firebase.messaging",aud:uri,iat:time,exp:time+3600}].map(x=>b64url85(enc.encode(JSON.stringify(x)))).join('.')
  const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(env.FB_PRIVATE_KEY.replace(/-----[^-]+-----|\s/g,'')),c=>c.charCodeAt(0)),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"])
  const sig=b64url85(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,enc.encode(body)))
- const response=await fetch(uri,{method:"POST",body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:body+'.'+sig})})
+ const response=await fetch(uri,{method:"POST",signal:AbortSignal.timeout(6000),body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:body+'.'+sig})})
  need(response.ok)
  const data=await response.json()
  bearer85={until:now()+3300000,token:data.access_token}
@@ -632,11 +661,17 @@ async function push85(d,env,h,op="checkDU85",call=""){
  const endpoints=await d.rows("SELECT DISTINCT token FROM token85 WHERE expiry>? AND pub IN (SELECT pub FROM accounts WHERE h=? AND pub NOT IN(SELECT pub FROM links85) UNION SELECT l.pub FROM links85 l JOIN accounts a ON l.owner=a.h AND l.parent=a.pub WHERE l.owner=?)",now(),h,h)
  if(!endpoints.length){if(op==="ring87")console.warn("DU ring push has no registered device");return}
  const token=await access85(env)
- const attempts=await Promise.allSettled(endpoints.map(async target=>{const res=await fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:target.token,data:call?{op,call}:{op},android:{priority:"high",ttl:"30s",collapse_key:op}}})})
+ const attempts=await Promise.allSettled(endpoints.map(async target=>{const send91=auth=>fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},signal:AbortSignal.timeout(6500),body:JSON.stringify({message:{token:target.token,data:call?{op,call}:{op},android:{priority:"high",ttl:"30s",collapse_key:op}}})})
+  let res=await send91(token)
+  if(res.status===401){
+   if(bearer85?.token===token)bearer85=undefined
+   res=await send91(await access85(env))
+  }
   if(res.status===404) {
    const problem=await res.json().catch(()=>({}))
    if(problem.error?.details?.some(x=>x.errorCode==="UNREGISTERED"))await d.run('DELETE FROM token85 WHERE token=?',target.token)
   }
+  if(!res.ok)console.warn("DU push rejected",res.status)
   return res.ok
  }))
  if(op==="ring87"){

@@ -251,7 +251,7 @@ internal object Cloud84 {
         if(me.isBlank()){schedule(5000);return}
         val seq=prefs.getLong("ack",0L);val epoch=gen
         val beat=live&&SystemClock.elapsedRealtime()-heartbeat>25000
-        val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat).put("wait85",listener&&event==null)
+        val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat).put("wait85",listener&&event==null&&SystemClock.elapsedRealtime()>=pulse)
         pollPending=true
         inbox.execute{
             val r=runCatching{request(b)}.getOrNull()

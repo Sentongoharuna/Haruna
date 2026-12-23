@@ -91,7 +91,7 @@ internal class VideoCamera78(
             val cap=if(filter!=0&&!fullEffects)minOf(width,640) else if(hot&&adaptive)minOf(width,1280) else width
             val formats=runCatching{cameras.getSupportedFormats(name)}.getOrNull().orEmpty()
             val best=formats.filter{it.width<=cap && it.height<=1080 && it.width*9==it.height*16}
-                .maxByOrNull{it.width}
+                .maxWithOrNull(compareBy<CameraEnumerationAndroid.CaptureFormat>{if(direct && filter==0 && it.framerate.max>=30000)1 else 0}.thenBy{it.width})
             val w=best?.width?:minOf(cap,1280)
             camera.startCapture(w,w*9/16,if(filter!=0)15 else if(direct)30 else 24)
             main.postDelayed({if(open && !firstFrame)fail("No camera frames · sharing stopped")},12500L)

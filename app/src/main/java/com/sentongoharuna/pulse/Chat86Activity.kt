@@ -73,7 +73,7 @@ class Chat86Activity:Activity(){
     private val drafts91=linkedMapOf<String,Pair<String,String>>()
     private var listFilter91="All"
     private var search91=""
-    private val chatPrefs91 by lazy { getSharedPreferences("du91Rooms",MODE_PRIVATE) }
+    private val chatPrefs91 by lazy { duSharedPreferences("du91Rooms",MODE_PRIVATE) }
     private fun mark91(v:JSONObject,kind:String)=kind+"."+owner+"."+v.str("room")
     private fun flagged91(v:JSONObject,kind:String)=chatPrefs91.getBoolean(mark91(v,kind),false)
     private fun remember91(){
@@ -261,6 +261,7 @@ class Chat86Activity:Activity(){
             nav.add76(tile,0,71,1f,3)
         }
         body.add76(nav,m=1)
+        pair(body,btn76("Call check"){Check88.open(this)},btn76("Phone tools"){open87("tools")})
         pair(body,primary("New message"){address()}.apply{tag="new86"},btn76("New group"){group()})
         link87(body,"files","Transfer centre","Progress, pause and resume"){open87("files")}
         link87(body,"network","Connection lab",Pulse87.route(this)+"   /   "+Pulse87.readiness(this)){open87("network")}
@@ -367,6 +368,7 @@ class Chat86Activity:Activity(){
         row.add76(primary("Send"){
             val s=input.text.toString().trim()
             if(s.isNotBlank()){
+                drafts91.remove(room)
                 Mail86.send(compose86(peers,title86,room).put("text",s).put("reply",reply))
                 input.setText("");if(reply.isNotBlank()){reply="";draw()}
             }
@@ -416,10 +418,10 @@ class Chat86Activity:Activity(){
         }
     }
     private fun options(){
-        pick76("Conversation",listOf("Photos, voice notes and files","Pinned messages","Compare device keys","Save a DU contact","Participants","Search messages","Retry pending transfers")){i->
+        pick76("Conversation",listOf("Photos, voice notes and files","Pinned messages","Compare device keys","Save a DU contact","Participants","Search messages","Retry pending transfers","Shared links","Voice notes","Messages by member","Start another group")){i->
             when(i){
                 0->gallery()
-                1->showList("Pinned messages",messages.filter{it.optBoolean("pinned")})
+                1->history91("Pinned messages"){it.optBoolean("pinned")}
                 2->keys()
                 3->edit76("Save "+Cloud84.label(peer()),"","Name",52){if(it.isNotBlank()){Cloud84.save(peer(),it);draw()}}
                 4->info76("Participants",peers.joinToString("\n"){Cloud84.label(it)})
@@ -427,6 +429,14 @@ class Chat86Activity:Activity(){
                     val id=room;Mail86.async{val hits=Mail86.list(id,10000).filter{!it.optBoolean("deleted") && (it.str("text").contains(term,true)||it.str("from").duName86().contains(term,true)||it.str("mime").contains(term,true)||it.str("reply").contains(term,true))}
                         Mail86.ui{if(room==id&&!isDestroyed)showList("Search",hits)}}}
                 6->Mail86.kick()
+                7->history91("Shared links"){it.str("text").contains("https://",true)}
+                8->history91("Voice notes"){it.str("mime").startsWith("audio/")}
+                9->pick76("Messages by member",peers.map{it.duName86()+"   "+Cloud84.label(it)}){index->
+                    val target=peers[index]
+                    history91("From "+target.duName86()){it.str("from")==target}
+                }
+                10->group()
+
             }
         }
     }
@@ -537,8 +547,17 @@ class Chat86Activity:Activity(){
         scroll?.post{if(restore!=null)scroll?.scrollTo(0,restore)else if(bottom)scroll?.fullScroll(View.FOCUS_DOWN)else scroll?.scrollTo(0,old)}
         if(active&&hasWindowFocus())Mail86.seen(rows)
     }
+    private fun history91(name:String,include:(JSONObject)->Boolean){
+        val savedRoom=room
+        val account=owner
+        Mail86.async{
+            val hits=Mail86.list(savedRoom,10000).filter{!it.optBoolean("deleted") && include(it)}.asReversed()
+            Mail86.ui{if(!isDestroyed && room==savedRoom && owner==account)showList(name,hits)}
+        }
+    }
     private fun showList(title:String,rows:List<JSONObject>){
-        pick76(title,rows.map{it.str("text").take(70)}){i->val j=rows[i];if(j.str("kind")=="file"&&!j.optBoolean("deleted"))share.preview(j)else actions(j)}
+        if(rows.isEmpty()){note("No matching messages");return}
+        pick76(title,rows.map{it.str("from").duName86()+" · "+longTime86(it.optLong("time"))+"\n"+it.str("text").take(70)}){i->val j=rows[i];if(j.str("kind")=="file"&&!j.optBoolean("deleted"))share.preview(j)else actions(j)}
     }
     private fun actions(j:JSONObject){
         if(j.optBoolean("deleted"))return
@@ -601,7 +620,7 @@ class Chat86Activity:Activity(){
             Mail86.ui{
                 if(isDestroyed)return@ui
                 pick76("On this phone   ·   "+android.text.format.Formatter.formatFileSize(this,bytes),
-                    listOf("Received and sent files","Downloaded on this phone","Remove downloaded copies","Retry pending transfers")){i->
+                    listOf("Received and sent files","Downloaded on this phone","Remove downloaded copies","Retry pending transfers","Shared links","Voice notes","Messages by member","Start another group")){i->
                     when(i){
                         0->showList("Media and files",rows)
                         1->showList("Saved locally",local)
@@ -843,12 +862,22 @@ class Chat86Activity:Activity(){
             r.add76(lines,0,-2,1f,6)
             r.add76(Icon76(this,"more",sky76),31,40)
             r.tap76{
-                pick76(Cloud84.label(who),listOf("DU voice call","DU video call","Message","Save DU contact","Remove this log entry")){i->
+                pick76(Cloud84.label(who),listOf("DU voice call","DU video call","Message","Save DU contact","Remove this log entry","Schedule a callback","Send document")){i->
                     when(i){
                         0,1->startActivity(address86(this,who,i==1))
                         2->thread(listOf(owner,who))
                         3->edit76("Save DU number","","Contact name",52){Cloud84.save(who,it);draw()}
                         4->confirm("Remove this call from your local history?"){Cloud84.remove86(j.str("id"));draw()}
+                        5->{
+                            val start=System.currentTimeMillis()+3600000L
+                            val calendar=android.provider.CalendarContract.Events.CONTENT_URI
+                            val callback=Intent(Intent.ACTION_INSERT,calendar)
+                                .putExtra(android.provider.CalendarContract.Events.TITLE,"DU callback · "+who.duName86())
+                                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,start)
+                                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,start+900000L)
+                            runCatching{startActivity(callback)}.onFailure{note("Open a calendar app to schedule a callback")}
+                        }
+                        6->{thread(listOf(owner,who));share.pick("*/*")}
                     }
                 }
             }

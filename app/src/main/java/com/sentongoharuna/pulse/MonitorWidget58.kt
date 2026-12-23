@@ -78,7 +78,7 @@ internal object Panel58{
                     (if(Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
                 m.requestPinAppWidget(ComponentName(a,MonitorWidget58::class.java),null,callback)
             }.getOrDefault(false)
-        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 90 → Field Monitor",Toast.LENGTH_LONG).show()
+        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 91 → Field Monitor",Toast.LENGTH_LONG).show()
     }
     private val refreshQueued=java.util.concurrent.atomic.AtomicBoolean()
     fun refresh(c:Context){

@@ -102,6 +102,8 @@ internal class DuRtcLeg(
         private set
     var loss90:Double?=null
         private set
+    var jitter91:Double?=null
+        private set
     var voice90="Measuring"
         private set
     private fun cap90(bps:Int){
@@ -166,12 +168,8 @@ internal class DuRtcLeg(
                 available81=bps
                 mic90=mic?.toDouble()
                 loss90=measured?.toDouble()
-                voice90=when{
-                    measured==null||rtt<0 -> "Measuring"
-                    loss>=.08||rtt>.45 -> "Poor"
-                    loss>=.02||rtt>.22 -> "Fair"
-                    else -> "Good"
-                }
+                jitter91=(audio?.get("jitter") as? Number)?.toDouble()?.takeIf{it>=0.0}
+                voice90=CallPolicy91.grade(rtt,loss90,jitter91)
                 cap90(minOf(voiceCap90,when{
                     bps in 0.0..90000.0||loss>=.08 -> 20000
                     bps in 0.0..200000.0||loss>=.03 -> 32000

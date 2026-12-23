@@ -198,7 +198,7 @@ class DeskWidget86:AppWidgetProvider(){
         internal fun pin(a:Activity){
             val m=AppWidgetManager.getInstance(a)
             if(Build.VERSION.SDK_INT>=26&&m.isRequestPinAppWidgetSupported&&m.requestPinAppWidget(ComponentName(a,DeskWidget86::class.java),null,null))return
-            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 90 and drag DU Phone to your Home screen.")
+            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 91 and drag DU Phone to your Home screen.")
         }
     }
 }

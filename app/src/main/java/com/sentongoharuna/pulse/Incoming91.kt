@@ -23,16 +23,18 @@ class Incoming91 : Activity() {
     private var key=""
     private var peer=""
     private var closing=false
+    private var quiet=false
     private var visibleReported=false
     private var redacted=false
+    private fun hideIdentity()=CallPolicy91.hide(locked(),Pulse87.prefs(this).getBoolean(Cloud84.me+".showCaller91",false))
     private fun locked()=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
-    private fun current():Boolean = !closing && key.isNotBlank() && peer.isNotBlank() &&
-        Pulse87.prefs(this).getString("ring","")==key &&
-        intent.getLongExtra("until",0)>System.currentTimeMillis() && Cloud84.alerts(this)
+    private fun current():Boolean = !closing && CallPolicy91.current(
+        key,Pulse87.prefs(this).getString("ring",""),peer,
+        intent.getLongExtra("until",0),System.currentTimeMillis(),Cloud84.alerts(this))
     private val monitor=object:Runnable {
         override fun run(){
             if(!current()){finish();return}
-            if(redacted!=locked())render()
+            if(redacted!=hideIdentity())render()
             handler.postDelayed(this,350)
         }
     }
@@ -48,7 +50,7 @@ class Incoming91 : Activity() {
     private fun bind91(){
         key=intent.getStringExtra("key").orEmpty()
         peer=intent.getStringExtra("peer").orEmpty()
-        visibleReported=false
+        visibleReported=false;quiet=false
         if(current())render() else finish()
     }
     override fun onStart(){super.onStart();handler.post(monitor)}
@@ -67,12 +69,19 @@ class Incoming91 : Activity() {
         sendBroadcast(Intent(this,CloudAction84::class.java).setAction(op).putExtra("key",key).putExtra("peer",peer))
         if(op=="decline"){closing=true;finish()}
     }
+    override fun onKeyDown(code:Int,event:KeyEvent):Boolean {
+        if(code==KeyEvent.KEYCODE_VOLUME_DOWN || code==KeyEvent.KEYCODE_VOLUME_UP){
+            if(!quiet && current()){action("quiet89");quiet=true;render()}
+            return true
+        }
+        return super.onKeyDown(code,event)
+    }
     private fun render(){
-        redacted=locked()
+        redacted=hideIdentity()
         val video=intent.getBooleanExtra("video",false)
         val content=row76(true).apply{gravity=Gravity.CENTER;pad76(24,32)}
         fun label(text:String,size:Int,color:Int=ice76){
-            content.add76(type76(text,size,color,true).apply{gravity=Gravity.CENTER},m=8)
+            content.add76(type76(text,size,color,true).apply{gravity=Gravity.CENTER;maxLines=2},m=8)
         }
         label("DU   /   INCOMING "+if(video)"VIDEO" else "VOICE",15,mint76)
         if(!redacted){
@@ -102,8 +111,23 @@ class Incoming91 : Activity() {
                 closing=true;finish()
             }
         }
-        choice("Silence",ice76){action("quiet89")}
+        if(!quiet)choice("Silence",ice76){action("quiet89");quiet=true;render()} else label("Silenced",15,hint76)
         choice("Decline",0xffff9999.toInt()){action("decline")}
+        choice("Decline and write a reply",sky76){
+            val expected=key
+            fun reply(){
+                if(!isFinishing && !isDestroyed && !locked() && current() && key==expected){
+                    action("decline")
+                    startActivity(Chat86Activity.direct(this,peer).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            if(!locked())reply()
+            else if(Build.VERSION.SDK_INT>=26){
+                getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this,object:KeyguardManager.KeyguardDismissCallback(){
+                    override fun onDismissSucceeded(){reply()}
+                })
+            }else Toast.makeText(this,"Unlock to reply",Toast.LENGTH_SHORT).show()
+        }
         setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(0xff061522.toInt());addView(content)})
     }
 }

@@ -1,5 +1,6 @@
-# DU relay for server 5.2
+# DU relay for server 6.0
 
+For one-to-one NAT and separate secrets on each relay see [Oracle setup](Oracle.md).
 This optional deployment profile targets recent coturn versions on a dedicated machine with a public IPv4 address assigned to the host. The cloud application is the credential issuer. The Android app automatically uses the returned ICE configuration.
 
 1. Assign a DNS name to each host. Install a maintained coturn package and a trusted certificate with automatic renewal. Permit client connections on UDP and TCP 3478 and TLS on TCP 5349. Allow UDP 49160–50159 for allocated relay ports and public media traffic. Apply outbound restrictions to keep private services and instance metadata unreachable.

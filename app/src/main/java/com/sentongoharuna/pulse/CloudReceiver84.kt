@@ -45,13 +45,13 @@ class CloudReceiver84:Service(){
                 if(Pulse87.prefs(c).getString("ring","")==key)dismiss(c)
                 return
             }
-            if(!m.areNotificationsEnabled())return
+            if(!m.areNotificationsEnabled()){if(e.optString("kind")=="offer")Pulse87.event(c,"Call notifications blocked");return}
             channels(c)
             val name=Cloud84.label(h)
             if(e.optString("kind")=="offer"){
                 val left=e.optLong("until")-System.currentTimeMillis()
                 if(left<=0L)return
-                if(Build.VERSION.SDK_INT>=26 && m.getNotificationChannel(calls)?.importance==NotificationManager.IMPORTANCE_NONE)return
+                if(Build.VERSION.SDK_INT>=26 && m.getNotificationChannel(calls)?.importance==NotificationManager.IMPORTANCE_NONE){Pulse87.event(c,"Incoming DU calls channel blocked");return}
                 val alias=Cloud84.saved().optString(h)
                 val icon=runCatching{
                     val bytes=android.util.Base64.decode(e.optString("photo").take(8000),android.util.Base64.DEFAULT)

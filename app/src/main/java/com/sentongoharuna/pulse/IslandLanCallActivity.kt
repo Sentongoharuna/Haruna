@@ -172,7 +172,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun request(withCamera:Boolean){
             if(!idle || !ready()){show("Return to your connected call to request video");return}
-            if(remote() !in videoPeers78){show("Video needs Camera 90 online on both phones");return}
+            if(remote() !in videoPeers78){show("Video needs Camera 91 online on both phones");return}
             val id=newDuId()
             if(!gate.request(id,true,SystemClock.elapsedRealtime()))return
             share=withCamera
@@ -724,13 +724,13 @@ class IslandLanCallActivity : Activity() {
                     if(bytes>=0)bytes85[leg.id]=bytes
                     signal89.sample(leg.id,rtt,loss,wifiOnly,internet84)
                     reportQuality90(leg.voice90)
-                    Mail86.prioritiseVoice90(loss>=.03||rtt>=.30||leg.available81 in 0.0..350000.0)
+                    Mail86.prioritiseVoice90(loss>=.03||rtt>=.30||(leg.jitter91?:0.0)>.055||leg.available81 in 0.0..350000.0)
                     val ms=if(rtt<0)"—" else (rtt*1000).toInt().toString()
                     val strength=((leg.mic90?:level)*18).toInt().coerceIn(0,8)
                     val source90=if(leg.mic90==null)"RX " else "Mic "
                     val loss90=leg.loss90?.let{java.lang.String.format(java.util.Locale.ROOT,"%.1f%%",it*100)}?:"—"
                     val meter="▂▃▅▇▆▅▄▂".take(strength).padEnd(8,'·')
-                    pulse85.text=(if(held)"ON HOLD" else if(parked85!=null)"2 CALLS" else source90+meter)+"     "+(secs/60)+":"+(secs%60).toString().padStart(2,'0')+"    /    "+leg.path77.ifBlank{"WebRTC"}+"\n"+ms+" ms     "+loss90+" loss    "+leg.voice90+"  •  Controls"
+                    pulse85.text=(if(held)"ON HOLD" else if(parked85!=null)"2 CALLS" else source90+meter)+"     "+(secs/60)+":"+(secs%60).toString().padStart(2,'0')+"    /    "+leg.path77.ifBlank{"WebRTC"}+"\n"+ms+" ms   "+loss90+" loss   "+(leg.jitter91?.let{(it*1000).toInt().toString()}?:"—")+" ms jitter · "+leg.voice90
                 }
             }
             if(Cloud84.me.isNotBlank())Relay85.refresh(this@IslandLanCallActivity)
@@ -813,7 +813,7 @@ class IslandLanCallActivity : Activity() {
             }
             "rtc"->{
                 val h=e.optString("from");cloudPeer84(h)
-                if(e.optString("kind")=="offer"&&!visible78&&!active())CloudReceiver84.incoming(this,e)
+                if(e.optString("kind")=="offer"&&(!visible78||getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked==true)&&!active())CloudReceiver84.incoming(this,e)
                 if(e.optString("kind")=="bye")CloudReceiver84.dismiss(this)
             }
         }
@@ -1212,7 +1212,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.6")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 6.0")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -1242,7 +1242,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 5.6."
+                else->"Use a one-time invitation from DU Call Server 6.0."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -1282,7 +1282,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 5.6 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 6.0 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -1434,7 +1434,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun button(title:String,fn:()->Unit)=action(title,fn).also{body.addView(it,LinearLayout.LayoutParams(-1,-2))}
         body.addView(TextView(this).apply{
-            text="More call options   ·   DU 86"
+            text="More call options   ·   DU 91"
             setTextColor(skin.ink);textSize=15f
         })
         wifiOnly=profile.getBoolean("wifi77",!internet84)
@@ -1589,6 +1589,8 @@ class IslandLanCallActivity : Activity() {
             }
             if(mode=="answer84"||mode=="ring84"){
                 val rid=i.getStringExtra("ring84").orEmpty()
+                i.removeExtra("page")
+                if(rid.isBlank() || Pulse87.prefs(this).getString("ring","")!=rid)return
                 if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true)}
                 if(mode=="answer84"){
                     requestedAnswer84=rid
@@ -1835,7 +1837,7 @@ class IslandLanCallActivity : Activity() {
         if(internet84){account84();return}
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.6");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 6.0");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -2211,7 +2213,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 90 open on both phones and Server 5.6");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 91 open on both phones and Server 6.0");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)

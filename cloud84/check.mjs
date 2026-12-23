@@ -230,6 +230,7 @@ if(!process.env.DU_SERVER){
  globalThis.fetch=async(url,options)=>{
   if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fake'})
   assert.equal(url,'https://fcm.googleapis.com/v1/projects/test/messages:send')
+  if(!messages.length){messages.push("expired");return new Response(null,{status:401})}
   messages.push(JSON.parse(options.body).message)
   return Response.json({error:{details:[{errorCode:'UNREGISTERED'}]}},{status:404})
  }
@@ -245,7 +246,7 @@ if(!process.env.DU_SERVER){
   const call91=crypto.randomUUID()
   await sender.send({type:'rtc',mode:'call',kind:'offer',id:call91,to,sdp:'test'})
   await Promise.all(background90)
-  assert.deepEqual(messages,[{token:'fake-device',data:{op:'ring87',call:call91},android:{priority:'high',ttl:'30s',collapse_key:'ring87'}}])
+  assert.deepEqual(messages,['expired',{token:'fake-device',data:{op:'ring87',call:call91},android:{priority:'high',ttl:'30s',collapse_key:'ring87'}}])
   assert.equal(db.prepare('SELECT count(*) n FROM token85 WHERE token=?').get('fake-device').n,0)
   console.log('Offline FCM envelope, unregistered device cleanup and three TURN credentials OK')
  }finally{globalThis.fetch=savedFetch}

@@ -32,6 +32,15 @@ internal object Mail86 {
     private val io=Executors.newSingleThreadExecutor()
     private val net=Executors.newSingleThreadExecutor()
     private val busy=AtomicBoolean()
+    private val urgent91=AtomicInteger()
+    private val resume91=Runnable{kick()}
+    private fun yield91(start:Int){
+        if(start!=urgent91.get()){
+            main.removeCallbacks(resume91)
+            main.postDelayed(resume91,350)
+            throw Stopped87()
+        }
+    }
     private val main=Handler(Looper.getMainLooper())
     private val owner get()=Cloud84.me
     private val prefs get()=app.duSharedPreferences("mail86",0)
@@ -145,7 +154,7 @@ internal object Mail86 {
                 file.copyTo(local(j,user))
                 if(file.parentFile==app.cacheDir&&file.name.startsWith("send86-"))file.delete()
             }
-            save(user,j);work();kick()
+            save(user,j);if(file==null)urgent91.incrementAndGet();work();kick()
         }
     }
     fun change(row:JSONObject,op:String,text:String=""){
@@ -356,7 +365,9 @@ internal object Mail86 {
         val res=api(user,"begin",JSONObject().put("members",j.getJSONArray("members")).put("id",id).put("parts",count))
         val key=Box86.aes(j.str("secret"))
         RandomAccessFile(file,"r").use{source->
+            val ticket=urgent91.get()
             for(i in res.getInt("cursor") until count){
+                yield91(ticket)
                 allow87(j);if(i==res.getInt("cursor"))progress87(id,i.toLong()*PART)
                 val offset=i.toLong()*PART;source.seek(offset)
                 val data=ByteArray(minOf(PART.toLong(),size-offset).toInt());source.readFully(data)
@@ -373,7 +384,7 @@ internal object Mail86 {
         val key=Box86.key();val wrapped=JSONObject()
         for(h in people){
             val keys=reply.getJSONArray(h)
-            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 90"}
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 91"}
             for(k in 0 until keys.length()){
                 val info=keys.getJSONObject(k)
                 val device=info.str("device");val box=info.str("box")
@@ -456,7 +467,6 @@ internal object Mail86 {
                 runCatching{receive(user,row)}.onFailure{err="An unverified message was skipped"}
                 prefs.edit().putLong(cursor,row.getLong("seq")).apply()
             }
-            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
             val wait=waiting88()
             val ready=read(user,"pending=1 ORDER BY stamp ASC").filterNot{paused87(it)}
             if(wait&&ready.any{it.str("kind")=="file"})workWifi88()
@@ -464,6 +474,7 @@ internal object Mail86 {
             for(j in pending){
                 try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){err=error(t);if(t is IOException)break}
             }
+            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
             state=err.ifBlank{"Connected"}
             val more=rows.length()==24||pending.size>=48
             if(more&&err.isBlank())main.postDelayed({kick()},500)
@@ -494,13 +505,17 @@ internal object Mail86 {
         val f=local(j,user);val id=j.str("file")
         val tmp=File(f.path+".part")
         val size=j.getLong("size")
+        require(size in 1L..268435456L){"Invalid file size"}
         if(!f.exists()){
             RandomAccessFile(tmp,"rw").use{out->
+                if(out.length()>size)out.setLength(0)
                 val start=(out.length()/PART).toInt()
                 out.seek(start.toLong()*PART)
                 val count=((size+PART-1)/PART).toInt()
                 val key=Box86.aes(j.str("secret"))
+                val ticket=urgent91.get()
                 for(i in start until count){
+                    if(Thread.holdsLock(syncLock86))yield91(ticket)
                     allow87(j);progress87(id,i.toLong()*PART)
                     state="Downloading   "+(100*i/count)+"%"
                     val block=api(user,"read",JSONObject().put("id",id).put("part",i))

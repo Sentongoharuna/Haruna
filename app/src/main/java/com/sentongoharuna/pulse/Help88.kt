@@ -86,7 +86,13 @@ internal object Check88{
         val alerts=a.getSystemService(NotificationManager::class.java)
         val restricted=Build.VERSION.SDK_INT>=28 && a.getSystemService(android.app.ActivityManager::class.java)?.isBackgroundRestricted==true
         val battery=if(restricted)"Background activity restricted" else if(power?.isIgnoringBatteryOptimizations(a.packageName)==true)"unrestricted" else "managed by Android"
-        val locked=if(Build.VERSION.SDK_INT>=34 && alerts?.canUseFullScreenIntent()!=true)"permission off" else "check incoming alert channel"
+        val channel=if(Build.VERSION.SDK_INT>=26)alerts?.getNotificationChannel("du84.calls") else null
+        val locked=when{
+            alerts?.areNotificationsEnabled()!=true->"notifications blocked"
+            Build.VERSION.SDK_INT>=34 && !alerts.canUseFullScreenIntent()->"full-screen access off"
+            channel!=null && channel.importance<NotificationManager.IMPORTANCE_HIGH->"set Incoming DU calls to Alert and allow pop-ups"
+            else->"test with the display off"
+        }
         val reason=when{
             access(Manifest.permission.CAMERA)=="blocked"->"Allow the camera before sharing your picture."
             route=="Offline"||route=="Checking internet"->"Check internet access first."
@@ -118,21 +124,40 @@ internal object Check88{
             val dst=if(alert&&Build.VERSION.SDK_INT>=26)Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE,a.packageName)
             else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.packageName))
-            runCatching{a.startActivity(dst)}.onFailure{a.info76("Android settings","Open the app details for DU Camera 90.")}
+            runCatching{a.startActivity(dst)}.onFailure{a.info76("Android settings","Open the app details for DU Camera 91.")}
         }
         val shortcuts=a.row76()
         shortcuts.add76(a.btn76("Permissions"){settings(false)},0,48,1f,2)
         shortcuts.add76(a.btn76("Alerts"){settings(true)},0,48,1f,2)
         body.add76(shortcuts)
+        if(Build.VERSION.SDK_INT>=26 && a.getSystemService(NotificationManager::class.java)?.getNotificationChannel("du84.calls")!=null){
+            body.add76(a.btn76("Incoming DU calls · pop-up and sound"){
+                runCatching{a.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,a.packageName).putExtra(Settings.EXTRA_CHANNEL_ID,"du84.calls"))}.onFailure{settings(true)}
+            },h=48)
+        }
         val limits=a.row76()
         limits.add76(a.btn76("Battery settings"){runCatching{a.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))}.onFailure{settings(false)}},0,48,1f,2)
         if(Build.VERSION.SDK_INT>=34)limits.add76(a.btn76("Lock screen"){
             runCatching{a.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+a.packageName)))}.onFailure{settings(true)}
         },0,48,1f,2)
         body.add76(limits)
+        if(a.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==false){
+            val nameKey=Cloud84.me+".showCaller91"
+            val prefs=Pulse87.prefs(a)
+            body.add76(android.widget.CheckBox(a).apply{
+                this.text="Show caller name, number and photo while locked"
+                setTextColor(ice76)
+                isChecked=prefs.getBoolean(nameKey,false)
+                setOnCheckedChangeListener{_,on->
+                    if(a.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==false)
+                        prefs.edit().putBoolean(nameKey,on).apply()
+                }
+            })
+        }
         if(Build.MANUFACTURER.equals("Samsung",true)){
             body.add76(a.btn76("Samsung sleeping apps guide"){
-                a.info76("Keep DU available","① Settings → Battery → Background usage limits. On some versions open Device care first.\n\n② Remove DU Camera 90 from Sleeping apps and Deep sleeping apps. Add it to Never sleeping apps if available.\n\n③ Apps → DU Camera 90 → Battery → Unrestricted. This may use more battery. Lock the phone and make a test call.")
+                a.info76("Keep DU available","① Settings → Battery → Background usage limits. On some versions open Device care first.\n\n② Remove DU Camera 91 from Sleeping apps and Deep sleeping apps. Add it to Never sleeping apps if available.\n\n③ Apps → DU Camera 91 → Battery → Unrestricted. This may use more battery. Lock the phone and make a test call.")
             },h=48,m=2)
         }
         body.add76(a.btn76("Review before sharing"){

@@ -102,9 +102,21 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
             m.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);m.setAudioSamplingRate(24000);m.setAudioEncodingBitRate(48000)
             m.setOutputFile(tmp.path);m.prepare();m.start()
             val start=SystemClock.elapsedRealtime()
+            var pausedAt=0L
+            var rested=0L
             val dialog=AlertDialog.Builder(a).setTitle("Voice note").setMessage("Recording…")
-                .setNegativeButton("Discard"){_,_->stop()}.setOnCancelListener{stop()}.setPositiveButton("Stop",null).show()
+                .setNeutralButton("Pause",null).setNegativeButton("Discard"){_,_->stop()}.setOnCancelListener{stop()}.setPositiveButton("Stop",null).show()
             recording=dialog
+            val pauseButton=dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+            pauseButton.setOnClickListener{
+                if(recorder===m)runCatching{
+                    if(pausedAt==0L){
+                        m.pause();pausedAt=SystemClock.elapsedRealtime();pauseButton.text="Resume"
+                    }else{
+                        m.resume();rested+=SystemClock.elapsedRealtime()-pausedAt;pausedAt=0L;pauseButton.text="Pause"
+                    }
+                }.onFailure{tell("Pause unavailable on this recorder")}
+            }
             fun finish(){
                 if(recorder!==m)return
                 val ok=runCatching{m.stop()}.isSuccess
@@ -118,8 +130,8 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{finish()}
             main.post(object:Runnable{override fun run(){
                 if(recorder!==m)return
-                val sec=(SystemClock.elapsedRealtime()-start)/1000
-                dialog.setMessage("Recording   •   "+sec+" / 120 seconds")
+                val sec=((if(pausedAt==0L)SystemClock.elapsedRealtime() else pausedAt)-start-rested)/1000
+                dialog.setMessage((if(pausedAt==0L)"Recording" else "Paused")+"   •   "+sec+" / 120 seconds")
                 if(sec>=120)finish()else main.postDelayed(this,400)
             }})
         }.onFailure{stop();tell("Microphone unavailable")}
@@ -150,11 +162,11 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
             main.postDelayed({if(locationUpdate===receiver){lm.removeUpdates(receiver);locationUpdate=null;tell("No location fix. Nothing sent.")}},18000)
         }.onFailure{locationUpdate=null;tell("Enable location services first")}
     }
-    private fun play(file:File){
+    private fun play(file:File,speed:Float=1f){
         runCatching{
             player?.release()
-            val p=MediaPlayer();player=p;p.setDataSource(file.path);p.setOnCompletionListener{it.release();if(player===it)player=null};p.prepare();p.start()
-        }.onFailure{tell("Audio playback unavailable")}
+            val p=MediaPlayer();player=p;p.setDataSource(file.path);p.setOnCompletionListener{it.release();if(player===it)player=null};p.prepare();p.start();p.playbackParams=p.playbackParams.setSpeed(speed)
+        }.onFailure{player?.release();player=null;tell("Audio playback unavailable")}
     }
     fun preview(j:JSONObject){
         if(!Mail86.local(j).exists())tell("Downloading encrypted file…")
@@ -214,7 +226,25 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
                     ImageView(a).apply{adjustViewBounds=true;maxHeight=a.dp76(390);setImageBitmap(requireNotNull(BitmapFactory.decodeFile(f.path,opt)))}
                 }
                 mime.startsWith("video/")->VideoView(a).apply{setVideoPath(f.path);setMediaController(MediaController(a));setOnPreparedListener{it.seekTo(10)};setOnClickListener{if(isPlaying)pause() else start()}}
-                mime.startsWith("audio/")->a.btn76("Play recording"){play(f)}
+                mime.startsWith("audio/")->a.row76(true).apply{
+                    val speeds=floatArrayOf(.5f,1f,1.5f,2f)
+                    var rate=1
+                    val speed=a.btn76("Speed · 1×"){}
+                    speed.tap76{
+                        rate=(rate+1)%speeds.size
+                        speed.text="Speed · "+speeds[rate]+"×"
+                        runCatching{player?.let{if(it.isPlaying)it.playbackParams=it.playbackParams.setSpeed(speeds[rate])}}
+                    }
+                    add76(a.btn76("Play / pause"){
+                        val active=player
+                        if(active==null)play(f,speeds[rate])
+                        else runCatching{
+                            if(active.isPlaying)active.pause()
+                            else{active.playbackParams=active.playbackParams.setSpeed(speeds[rate]);active.start()}
+                        }.onFailure{tell("Could not resume playback")}
+                    })
+                    add76(speed)
+                }
                 else->{
                     val text=when{
                         mime.startsWith("text/")||ext in listOf("csv","txt","md")->f.bufferedReader().use{r->val buf=CharArray(5000);val n=r.read(buf);String(buf,0,maxOf(0,n))}
