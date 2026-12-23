@@ -124,9 +124,9 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DEVELOP UGANDA    /    SERVER  5.1",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DEVELOP UGANDA    /    SERVER  5.2",12,MINT,true);small.setLetterSpacing(.09f);
         add(body,small,28,3);add(body,text("DU Call Server",29,INK,true),46,4);
-        add(body,text("Private host  •  Up to 8 seats (preview)\nFor internet calls, install only Camera 85. Open DU Calls for your automatic number.",14,INK,false),-2,14);
+        add(body,text("Private host   /   8 seats including the host\nFor internet calls and messages, use Camera 86 on each phone. No SIM or private host required.",14,INK,false),-2,14);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
         health=text("",20,MINT,true);sub=text("",14,INK,false);stats=text("",14,BLUE,false);
@@ -142,6 +142,11 @@ public final class ServerActivity extends Activity {
         }
         add(body,tabs,-2,16);
         area=box(false);add(body,area,-2,2);
+        add(body,key("Check DU Cloud   •   Internet services",false,this::checkCloud),-2,10);
+        add(body,key("Open Camera 86",false,()->{
+            Intent jump=getPackageManager().getLaunchIntentForPackage("com.sentongoharuna.pulse.camera86");
+            if(jump!=null)startActivity(jump);else say("Install Camera 86 on this phone first");
+        }),-2,9);
         shownRunning=CallServerService.running;
         if(page==0)host();else if(page==1)devices();else receiver();
         main.removeCallbacks(tick);main.post(tick);
@@ -153,6 +158,31 @@ public final class ServerActivity extends Activity {
         startForegroundService(new Intent(this,CallServerService.class).setAction(CallServerService.START)
             .putExtra("internet",remote).putExtra("address",ip));
         main.postDelayed(this::render,1400);
+    }
+    private boolean checking;
+    private void checkCloud(){
+        if(checking)return;
+        checking=true;say("Checking the public service…");
+        new Thread(()->{
+            long begin=SystemClock.elapsedRealtime();
+            String status="No response. Check your data connection and try again.";
+            HttpURLConnection c=null;
+            try{
+                c=(HttpURLConnection)new URL("https://du-call-network.haruna52.chatgpt.site/health").openConnection();
+                c.setConnectTimeout(7000);c.setReadTimeout(9000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+                try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"))){
+                    org.json.JSONObject r=new org.json.JSONObject(in.readLine());
+                    if("DU".equals(r.getString("service"))&&r.getBoolean("ready"))
+                        status="DU Cloud "+r.getString("version")+"   •   "+(SystemClock.elapsedRealtime()-begin)+" ms round trip\n\n"+
+                          "Registration    Ready\nMessage relay    "+(r.optBoolean("chat86")?"Available":"Unavailable")+
+                          "\nCall relay    "+(r.optBoolean("turn")?"Configured":"Direct calls only")+
+                          "\nBackground alerts    "+(r.optBoolean("wake")?"Push available":"Use Enable alerts")+
+                          "\nMeeting capacity    "+r.optInt("maxRoom")+" people\n\nThis checks the internet service only. Your private host settings stay unchanged.";
+                }
+            }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+            String report=status;
+            main.post(()->{checking=false;if(!isFinishing()&&!isDestroyed())secure(new AlertDialog.Builder(this).setTitle("Connection check").setMessage(report).setPositiveButton("Done",null));});
+        },"DU service check").start();
     }
     private void host(){
         heading("Connection");
@@ -258,7 +288,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 85 account. Keep this service connected.");
+        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 86 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
