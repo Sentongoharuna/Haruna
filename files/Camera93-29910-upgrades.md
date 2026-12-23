@@ -1,6 +1,6 @@
-# DU Camera 93 V299.09 · maintenance register
+# DU Camera 93 V299.10 · maintenance register
 
-[Setup](Camera93-29909.md) · [Samsung worksheet](Camera93-29909-trials.csv) · [Earlier register](Camera93-upgrades.md)
+[Setup](Camera93-29910.md) · [Samsung worksheet](Camera93-29910-trials.csv) · [Earlier register](Camera93-upgrades.md)
 
 These are the 22 entries marked partial in V299.08. The numbering follows that release. All have changes in this update. The other 78 entries have no new scope.
 
