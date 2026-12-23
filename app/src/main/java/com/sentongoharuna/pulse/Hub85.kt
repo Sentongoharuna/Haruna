@@ -82,7 +82,15 @@ internal class Hub85(val a:IslandLanCallActivity){
     fun audio(){
         val keys=listOf("EchoCancellation","NoiseSuppression","AutoGainControl")
         val marks=BooleanArray(3){media.getBoolean(keys[it],true)}
-        AlertDialog.Builder(a).setTitle("Audio for the next call").setMultiChoiceItems(arrayOf("Reduce echo","Reduce background noise","Automatic microphone gain"),marks){_,i,on->marks[i]=on}
+        fun presets(){
+            val values=listOf(listOf(true,true,true),listOf(true,false,true),listOf(true,true,false))
+            a.pick76("Next call  /  Voice processing",listOf("Automatic speech   ·   echo, noise and gain","Quiet room   ·   preserve ambience","Steady gain   ·   suppress noise and echo")){n->
+                val ed=media.edit()
+                keys.forEachIndexed{i,k->ed.putBoolean(k,values[n][i])};ed.apply()
+                error("Audio preferences saved for your next call")
+            }
+        }
+        AlertDialog.Builder(a).setNeutralButton("Presets"){_,_->presets()}.setTitle("Audio for the next call").setMultiChoiceItems(arrayOf("Reduce echo","Reduce background noise","Automatic microphone gain"),marks){_,i,on->marks[i]=on}
             .setPositiveButton("Save"){_,_->keys.forEachIndexed{i,k->media.edit().putBoolean(k,marks[i]).apply()}}.setNegativeButton("Cancel",null).show()
     }
     private fun edit(){
@@ -120,7 +128,7 @@ internal class Hub85(val a:IslandLanCallActivity){
                 val seen=device.optLong("seen88")
                 "Remove  ·  "+device.optString("label")+"\n"+if(seen>0L)"Last contact   "+longTime86(seen) else "Last contact unavailable"
             }
-            a.pick76("Linked devices  /  "+devices.length(),listOf("Get code on second phone","Approve a second phone","Refresh this phone")+rows){i->
+            fun choose(i:Int){
                 when(i){
                     0->confirm("Use another number here?","Only share the code with your main phone. Once approved, refresh this phone to switch accounts."){
                         a.edit76("Name this device",android.os.Build.MODEL.take(40),"Device name",40){label->
@@ -135,6 +143,26 @@ internal class Hub85(val a:IslandLanCallActivity){
                     else->confirm("Remove linked phone?","The phone will lose access to this number."){api("detach",JSONObject().put("ref",devices.getJSONObject(i-3).optString("ref"))){error(if(it.optBoolean("removed88"))"Server confirmed removal" else "Already removed or unavailable")}}
                 }
             }
+            val d=Dialog(a);d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+            val body=a.row76(true).apply{background=a.shape76(night76,line76,24);pad76(14,10)}
+            val head=a.row76().apply{background=Island89.header(a)}
+            head.add76(GuideArt87(a,"lock"),56,55)
+            head.add76(a.type76("Linked devices   /   "+devices.length(),16,ice76,true),0,54,1f)
+            head.add76(a.btn76("×"){d.dismiss()},44,44,0f,3);body.add76(head)
+            body.add76(a.type76("A link approves access to this DU number. Verify messaging keys separately in the chat.",14,hint76).apply{maxLines=5;pad76(4,10)})
+            rows.forEachIndexed{i,label->
+                val card=a.row76(true).apply{background=a.shape76(slate76,line76,20);pad76(12,10)}
+                card.add76(a.type76("APPROVED LINK   ·   CHECK CHAT KEYS",11,sky76,true),h=30)
+                card.add76(a.type76(label.substringAfter("Remove  ·  "),15,ice76).apply{maxLines=4})
+                card.add76(a.btn76("Remove access"){d.dismiss();choose(i+3)}.apply{setTextColor(warm76)},h=45,m=3)
+                body.add76(card,m=3)
+            }
+            listOf("Get code on second phone","Approve a second phone","Refresh this phone").forEachIndexed{i,title->
+                body.add76(a.btn76(title){d.dismiss();choose(i)},h=48,m=3)
+            }
+            d.setContentView(ScrollView(a).apply{addView(body)})
+            d.window?.apply{addFlags(WindowManager.LayoutParams.FLAG_SECURE);setBackgroundDrawableResource(android.R.color.transparent)}
+            d.show();d.window?.setLayout(minOf(a.dp76(490),(a.resources.displayMetrics.widthPixels*.95).toInt()),-2)
         },::error)
     }
     private fun mobile(){

@@ -67,6 +67,17 @@ internal class LiveIsland private constructor(
     private var mergeAt=0L
     private var preferredUntil=0L
     private val mini=Chip59(a)
+    var hints89=""
+        private set
+    fun frame89():android.graphics.Bitmap?{
+        if(busy()||feed.recording||!isShown||preview !is androidx.camera.view.PreviewView)return null
+        val source89=preview as? androidx.camera.view.PreviewView?:return null
+        val b=runCatching{source89.bitmap}.getOrNull()?:return null
+        val f=minOf(1f,440f/maxOf(b.width,b.height))
+        val out=android.graphics.Bitmap.createScaledBitmap(b,maxOf(1,(b.width*f).toInt()),maxOf(1,(b.height*f).toInt()),true)
+        if(b!==out)b.recycle()
+        return out
+    }
     private val vision=IslandVision(this,preview,flags,page)
     internal val engine=Engine20(a,page,host,preview,camera,feed,mode,{fold(false)},{pick=true;removeCallbacks(endPick);postDelayed(endPick,12000);message("Tap a subject")})
     internal val desk=LiveDesk21(engine,::command,::canLeave)
@@ -967,6 +978,7 @@ internal class LiveIsland private constructor(
         horizon40(enabled("level40") && !expanded && !pick && !this@LiveIsland.engine.visible)
         vision.step(now,hot || economy,this@LiveIsland.engine.scope22)
         detail=vision.reading(now)
+        hints89=listOfNotNull(focus,zoom,value,level,detail,vision.lighting40(now),vision.motion43()).joinToString("  ·  ")
         tracking=vision.tracking(now)
         val engineReading=if(vision.hasTarget() && (this@LiveIsland.engine.on(68) || this@LiveIsland.engine.on(62) || Studio41.on(a,page,43)))this@LiveIsland.engine.watch20(vision,now) else null
         if(watch20!=tracking && this@LiveIsland.engine.on(68) && tracking in listOf("Subject lost","Subject soft")){

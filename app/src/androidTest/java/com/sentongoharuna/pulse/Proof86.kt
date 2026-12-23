@@ -21,6 +21,10 @@ internal fun proofShot86(test:Instrumentation, app:Context, a:Chat86Activity, na
     bmp.recycle()
 }
 internal fun proof86(test:Instrumentation,app:Context){
+    check(Coach87.count89()>=100)
+    check(Lessons89.rows.all{it.size==5&&it.all(String::isNotBlank)})
+    check(Coach87.suggestion("eddoboozi")=="Kebera eddoboozi")
+    check(Coach87.suggestion("mwanga")=="Boresha mwanga")
     check(Coach87.suggestion("How can I get incoming calls?")=="Fix a quiet phone")
     check(Coach87.suggestion("Why do calls drop on Wi-Fi?")=="Move between networks")
     check(Coach87.suggestion("Pause a video upload")=="Manage a transfer")
@@ -136,8 +140,31 @@ internal fun proof86(test:Instrumentation,app:Context){
                 val image=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
                 v.draw(Canvas(image))
                 File(app.filesDir,"Coach-86.png").outputStream().use{check(image.compress(Bitmap.CompressFormat.PNG,100,it))}
-                image.recycle();d.dismiss()
+                image.recycle()
+                check(v.findViewWithTag<View>("lang89.1").performClick())
+                check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Yakusa ekifaananyi")
+                check(v.findViewWithTag<View>("lang89.2").performClick())
+                check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Lenga picha")
+                check(v.findViewWithTag<View>("lang89.0").performClick())
+                check(v.findViewWithTag<View>("lab89").performClick())
             }
+            fun capture89(d:android.app.Dialog,name:String){
+                val view=requireNotNull(d.window).decorView
+                val frame=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(frame))
+                File(app.filesDir,name+"-86.png").outputStream().use{check(frame.compress(Bitmap.CompressFormat.PNG,100,it))}
+                frame.recycle();d.dismiss()
+            }
+            Thread.sleep(700)
+            ui{
+                val d=requireNotNull(Lab89.current.get())
+                d.findViewById<View>(android.R.id.content).findViewWithTag<android.widget.SeekBar>("split89").progress=43
+                capture89(d,"Compare")
+                requireNotNull(Coach87.current.get()).dismiss()
+                check(page87.findViewById<View>(android.R.id.content).findViewWithTag<View>("island89").performClick())
+            }
+            Thread.sleep(700)
+            ui{capture89(requireNotNull(Island89.current.get()),"Island")}
         }
         ui{page87.finish()}
         test.waitForIdleSync()

@@ -111,11 +111,14 @@ internal class VideoLink78(
         projecting86=width!=640||height!=360
         if(!done)source.adaptOutputFormat(width,height,12)
     }
+    private var detail89=false
+    private var rated89=0
     fun quality(level:Int){
+        rated89=level
         if(projecting86)return
         if(done)return
         val w=intArrayOf(320,640,1280,1920)[level]
-        val fps=intArrayOf(12,20,24,30)[level]
+        val fps=if(detail89)intArrayOf(12,18,20,24)[level] else intArrayOf(12,20,24,30)[level]
         source.adaptOutputFormat(w,w*9/16,fps)
         runCatching{
             val params=sender.parameters
@@ -142,6 +145,9 @@ internal class VideoLink78(
                     stable88=if(rateBps>=520000&&loss<.04&&rtt in 0.0..0.30)stable88+1 else 0
                     if(stable88>=3)constrained88=false
                 }
+                // Under moderate congestion preserve detail by giving each frame more of the budget.
+                val detail=!constrained88&&loss in 0.0..0.05&&rateBps in 520000.0..1850000.0
+                if(detail89!=detail){detail89=detail;quality(rated89)}
                 adjust(if(constrained88)0 else level)
                 main.postDelayed({if(!done)poll()},3000)
             }

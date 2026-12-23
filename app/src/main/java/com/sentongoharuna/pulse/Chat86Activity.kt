@@ -165,7 +165,7 @@ class Chat86Activity:Activity(){
     private fun icon(name:String,label:String,block:()->Unit)=Icon76(this,name,sky76).apply{contentDescription=label;tap76(block)}
     private fun line(s:String,n:Int=15,col:Int=ice76)=type76(s,n,col).apply{maxLines=5;pad76(5,3)}
     private fun caption(s:String)=type76(s,11,sky76,true).apply{letterSpacing=.11f;pad76(6,9)}
-    private fun primary(s:String,fn:()->Unit)=btn76(s,fn).apply{background=shape76(mint76,0,15);setTextColor(night76)}
+    private fun primary(s:String,fn:()->Unit)=btn76(s,fn).apply{background=shape76(mint76,0,26);setTextColor(night76)}
     private fun pair(box:LinearLayout,a:View,b:View){
         val r=row76();r.add76(a,0,47,1f,3);r.add76(b,0,47,1f,3);box.add76(r)
     }
@@ -173,8 +173,13 @@ class Chat86Activity:Activity(){
     private fun title(s:String)=type76(s,25,ice76,true).apply{letterSpacing=-.025f}
     private fun bar(label:String){
         val b=row76()
+        if(Island89.on(this)){b.background=Island89.header(this);b.pad76(8,2)}
         if(page!="home")b.add76(icon("back","Back"){back86()},40,42)
         b.add76(title(label).apply{
+            if(Island89.on(context)){
+                tag="island89";contentDescription=label+". Open Dynamic Island"
+                text="  "+label;tap76{Island89.open(this@Chat86Activity,label)}
+            }
             if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(14,25,1,2)
             else textSize=if(label.length>11)18f else 22f
         },0,52,1f)
@@ -410,7 +415,7 @@ class Chat86Activity:Activity(){
     private fun renderList(rows:List<JSONObject>){
         val dest=directory?:return
         dest.removeAllViews()
-        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 88 for saved messages.",14,hint76),m=4)
+        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 89 for saved messages.",14,hint76),m=4)
         for(v in rows){
             val other=v.members86().firstOrNull{it!=owner}?:continue
             val row=row76().apply{background=shape76(slate76,line76,18);pad76(11,8)}
@@ -585,7 +590,7 @@ class Chat86Activity:Activity(){
     private fun network87(){
         bar("Connection lab")
         val b=pane(root)
-        banner87(b,"network","DU CLOUD   /   5.4",Pulse87.route(this),Pulse87.readiness(this))
+        banner87(b,"network","DU CLOUD   /   5.5",Pulse87.route(this),Pulse87.readiness(this))
         val check=card()
         check.add76(type76("Incoming calls",17,ice76,true),h=32)
         check.add76(line("Last successful mailbox check\n"+Pulse87.last(this),14,hint76))
@@ -620,6 +625,7 @@ class Chat86Activity:Activity(){
         banner87(b,"files","ENCRYPTED ARCHIVE",Cloud84.number,"Save your number and recovery key separately.")
         b.add76(caption("1    /    BEFORE YOU MOVE"))
         fun installed(n:Int)=runCatching{packageManager.getApplicationInfo("com.sentongoharuna.pulse.camera"+n,0)}.isSuccess
+        if(installed(88))b.add76(line("Camera 88 detected  ·  Export an archive in 88. Save the recovery key separately before moving the number.",14,mint76))
         if(installed(87))b.add76(line("Camera 87 detected  ·  Use Move account in 87 to export chats, contacts, call history and selected settings.",14,mint76))
         if(installed(86))b.add76(line("Camera 86 detected  ·  No archive exporter",14,warm76))
         b.add76(line("Keep the old installation. In DU calls open Account and save your private recovery key. Finish sending any queued messages."))
@@ -630,13 +636,18 @@ class Chat86Activity:Activity(){
         b.add76(caption("3    /    RESTORE ON THE NEW PHONE"))
         b.add76(line("Select Restore my DU number in Account. This revokes the old sign-in. Then unlock the archive with the separate archive key. Review the totals before merging.",14,hint76))
         pair(b,btn76("DU calls"){go("calls")},btn76("Open archive"){archive87.restore()})
+        if(archive87.pending89()>0){
+            b.add76(line("Interrupted encrypted copy  ·  "+archive87.pending89()/1024+" KiB saved. Open the same file to continue. Some providers restart from the beginning.",14,sky76))
+            b.add76(btn76("Discard partial copy"){archive87.clear89();draw()},h=46)
+        }
         b.add76(line("Check the new phone before removing anything. Archives support 10,000 entries and 18 MiB of uncompressed data.",13,hint76))
     }
     private var meterRefresh87:(()->Unit)?=null
+    private var filter89=0
     private fun transfers87(){
         bar("Transfer centre")
         val b=pane(root)
-        banner87(b,"files","ORIGINAL QUALITY","128 MiB per file","Transfers resume in 256 KiB parts. Cloud copies expire after 30 days.")
+        banner87(b,"files","ORIGINAL QUALITY","256 MiB per file","Transfers resume in 256 KiB parts. Cloud copies expire after 30 days.")
         val quota=line("Checking your allowance…",13,mint76)
         b.add76(quota,m=3)
         Mail86.quota87{quota.text=it}
@@ -645,11 +656,19 @@ class Chat86Activity:Activity(){
             Mail86.setWifi88(!only);draw()
         }.apply{tag="wifi88";mark82("options63",sky76)},h=48,m=2)
         pair(b,btn76("Storage"){storage()},btn76("Retry queue"){Mail86.kick();draw()})
-        b.add76(caption("FILES    /    MOST RECENT FIRST"))
+        val categories=listOf("All files","Outgoing","Incoming","Paused","Priority")
+        b.add76(btn76("Queue    /    "+categories[filter89]+"    ▾"){pick76("Filter transfers",categories){filter89=it;draw()}},h=47,m=2)
+        b.add76(caption("FILES    /    PRIORITY FIRST"))
         val body=row76(true);b.add76(body)
         val rev=epoch
         Mail86.async{
-            val files=Mail86.files()
+            val files=Mail86.files().filter{j->when(filter89){
+                1->j.str("from")==owner
+                2->j.str("from")!=owner
+                3->Mail86.paused87(j)
+                4->Mail86.priority89(j)
+                else->true
+            }}.sortedByDescending{Mail86.priority89(it)}
             Mail86.ui{
                 if(epoch!=rev||isDestroyed)return@ui
                 val refreshers=mutableListOf<()->Unit>()
@@ -667,9 +686,12 @@ class Chat86Activity:Activity(){
                     }
                     box.add76(meter,h=14);box.add76(label,h=29)
                     val row=row76();box.add76(row)
+                    val star=btn76(if(Mail86.priority89(j))"★  Priority   ·   Return to normal" else "☆  Give priority"){Mail86.toggle89(j);draw()}
+                    box.add76(star,h=44,m=2)
                     var last=""
                     val update:()->Unit={
                         val current=Mail86.meter87(j)
+                        star.visibility=if(current.first<100||Mail86.priority89(j))View.VISIBLE else View.GONE
                         meter.progress=current.first;label.text=current.first.toString()+"%   ·   "+current.second
                         val mode=when{
                             current.first==100->"Open"

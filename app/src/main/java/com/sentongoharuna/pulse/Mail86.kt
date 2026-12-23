@@ -135,7 +135,7 @@ internal object Mail86 {
             check(user.isNotEmpty()&&user==owner&&j.members86().contains(user))
             j.put("id",UUID.randomUUID().toString()).put("from",user).put("time",System.currentTimeMillis()).put("queued",true)
             if(file!=null){
-                require(file.length() in 1L..134217728L){"Select a file up to 128 MiB"}
+                require(file.length() in 1L..268435456L){"Select a file up to 256 MiB"}
                 j.put("file",UUID.randomUUID().toString()).put("size",file.length()).put("secret",Box86.b64(Box86.key().encoded))
                 file.copyTo(local(j,user))
                 if(file.parentFile==app.cacheDir&&file.name.startsWith("send86-"))file.delete()
@@ -204,7 +204,7 @@ internal object Mail86 {
             require(first==null||first.members86()==people)
         }
         if(j.str("kind")=="file"){
-            require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..134217728L&&Box86.raw(j.str("secret")).size==32)
+            require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..268435456L&&Box86.raw(j.str("secret")).size==32)
         }
         val v=compose86(people,j.str("title"),j.str("room"),j.str("kind"))
         for(k in listOf("text","file","secret","size","mime","reply","target","forward"))if(j.has(k))v.put(k,j.get(k))
@@ -241,6 +241,8 @@ internal object Mail86 {
     }
     private class Stopped87:Exception()
     private fun action87(j:JSONObject)="transfer."+j.str("file")
+    fun priority89(j:JSONObject)=prefs.getBoolean(action87(j)+".priority."+owner,false)
+    fun toggle89(j:JSONObject){prefs.edit().putBoolean(action87(j)+".priority."+owner,!priority89(j)).apply();kick()}
     fun paused87(j:JSONObject)=prefs.getString(action87(j),"")=="pause"
     fun wifi88()=prefs.getBoolean("transfers.wifi."+owner,false)
     fun setWifi88(on:Boolean){
@@ -355,7 +357,7 @@ internal object Mail86 {
         val key=Box86.key();val wrapped=JSONObject()
         for(h in people){
             val keys=reply.getJSONArray(h)
-            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 88"}
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 89"}
             for(k in 0 until keys.length()){
                 val info=keys.getJSONObject(k)
                 val device=info.str("device");val box=info.str("box")
@@ -438,11 +440,11 @@ internal object Mail86 {
                 runCatching{receive(user,row)}.onFailure{err="An unverified message was skipped"}
                 prefs.edit().putLong(cursor,row.getLong("seq")).apply()
             }
-            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
+            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
             val wait=waiting88()
             val ready=read(user,"pending=1 ORDER BY stamp ASC").filterNot{paused87(it)}
             if(wait&&ready.any{it.str("kind")=="file"})workWifi88()
-            val pending=ready.filterNot{wait&&it.str("kind")=="file"}.take(48)
+            val pending=ready.filterNot{wait&&it.str("kind")=="file"}.sortedBy{if(it.str("kind")!="file")0 else if(priority89(it))1 else 2}.take(48)
             for(j in pending){
                 try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){err=error(t);if(t is IOException)break}
             }

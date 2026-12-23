@@ -47,12 +47,22 @@ class CloudReceiver84:Service(){
             if(e.optString("kind")=="offer"){
                 val left=e.optLong("until")-System.currentTimeMillis()
                 if(left<=0L)return
-                val person=Person.Builder().setName(name).setImportant(true).build()
+                val alias=Cloud84.saved().optString(h)
+                val icon=runCatching{
+                    val bytes=android.util.Base64.decode(e.optString("photo").take(8000),android.util.Base64.DEFAULT)
+                    val dims=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,dims)
+                    if(dims.outWidth in 1..1024&&dims.outHeight in 1..1024)
+                        android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.let{androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)}
+                    else null
+                }.getOrNull()
+                val person=Person.Builder().setName(if(alias.isBlank())name else "$alias  ·  $name").setImportant(true).apply{if(icon!=null)setIcon(icon)}.build()
                 val b=NotificationCompat.Builder(c,calls).setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(name).setCategory(NotificationCompat.CATEGORY_CALL).setOngoing(true)
                     .setContentText(if(e.optBoolean("video78"))"DU video call" else "DU voice call")
                     .setStyle(NotificationCompat.CallStyle.forIncomingCall(person,action(c,"decline",h,key),open(c,"answer84",h,key)).setIsVideo(e.optBoolean("video78")))
                     .setContentIntent(open(c,"ring84",h,key)).setFullScreenIntent(open(c,"ring84",h,key),true)
+                    .addAction(android.R.drawable.ic_lock_silent_mode,"Silence",action(c,"quiet89",h,key))
                     .setOnlyAlertOnce(true).setTimeoutAfter(left).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                 if(Pulse87.fresh(c,key)){
@@ -102,6 +112,23 @@ class CloudAction84:BroadcastReceiver(){
     override fun onReceive(c:Context,i:Intent){
         Cloud84.init(c)
         if(i.action=="pause"){Cloud84.listen(false);return}
+        if(i.action=="quiet89"){
+            if(Pulse87.prefs(c).getString("ring","")==i.getStringExtra("key")){
+                IslandAppCallState.silence()
+                val manager=c.getSystemService(NotificationManager::class.java)
+                val alert=manager?.activeNotifications?.find{it.id==8481}?.notification
+                CloudReceiver84.dismiss(c)
+                if(alert!=null)runCatching{
+                    val silent=Notification.Builder.recoverBuilder(c,alert).setOnlyAlertOnce(true).setFullScreenIntent(null,false)
+                    if(Build.VERSION.SDK_INT>=26){
+                        manager?.createNotificationChannel(NotificationChannel("quiet89","Silenced DU calls",NotificationManager.IMPORTANCE_LOW))
+                        silent.setChannelId("quiet89")
+                    }else silent.setSound(null)
+                    manager?.notify(8481,silent.build())
+                }
+            }
+            return
+        }
         if(i.action!="decline")return
         val h=i.getStringExtra("peer")?:return
         val key=i.getStringExtra("key")?:return

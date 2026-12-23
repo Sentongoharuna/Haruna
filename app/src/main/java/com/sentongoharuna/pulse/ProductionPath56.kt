@@ -247,6 +247,7 @@ internal class ProductionPath56(
         val history=recent()
         val scoped=all.filter{target(it)==stage}
         val doneTotal=scoped.count(::done)
+        (guidance88.getChildAt(0) as? Stage88)?.checked89=if(flag("progress"))"$doneTotal / ${scoped.size}" else ""
         status.text=buildString{
             append(stage+"   /   "+DevelopUgandaModeProfiles.selected(a).shortName)
             if(flag("progress"))append("    ·    $doneTotal of ${scoped.size} checked")
@@ -306,7 +307,7 @@ internal class ProductionPath56(
         stage=initial.takeIf{it in stages}?:"Home"
         for(n in stages)stagesBar.addView(key(n,"go_$n"){stage=n;offset=0;searchAll=false;draw()})
         body.addView(stagesBar)
-        body.addView(guidance88,LinearLayout.LayoutParams(-1,a.dp76(46)))
+        body.addView(guidance88,LinearLayout.LayoutParams(-1,a.dp76(74)))
         body.addView(status)
         body.addView(search)
         toolbar.addView(key("This stage","scope"){searchAll=!searchAll;offset=0;draw()})

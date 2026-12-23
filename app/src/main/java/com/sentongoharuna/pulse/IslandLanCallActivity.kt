@@ -172,7 +172,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun request(withCamera:Boolean){
             if(!idle || !ready()){show("Return to your connected call to request video");return}
-            if(remote() !in videoPeers78){show("Video needs Camera 88 online on both phones");return}
+            if(remote() !in videoPeers78){show("Video needs Camera 89 online on both phones");return}
             val id=newDuId()
             if(!gate.request(id,true,SystemClock.elapsedRealtime()))return
             share=withCamera
@@ -492,6 +492,7 @@ class IslandLanCallActivity : Activity() {
         hub85.stop()
         val box=row76(true).apply{gravity=Gravity.CENTER;background=shape76(night76);pad76(20);isClickable=true;tag="du85_ring"}
         fun line(s:String,n:Int,color:Int,h:Int){box.add76(type76(s,n,color,true).apply{gravity=Gravity.CENTER},h=h)}
+        Pulse87.timeline89(this,e.optString("id"),"Ring screen")
         line(if(e.optBoolean("video78"))"INCOMING    /    DU VIDEO" else "INCOMING    /    DU VOICE",13,mint76,48)
         val image=IslandAppCallState.photo
         if(image==null)box.add76(Orbit85(this),110,110) else box.add76(android.widget.ImageView(this).apply{setImageBitmap(image)},108,108)
@@ -501,7 +502,7 @@ class IslandLanCallActivity : Activity() {
         line(if(e.optBoolean("video78"))"Your camera starts off" else "Internet call",14,hint76,42)
         val actions=row76()
         actions.add76(btn76("Decline"){decline84(e.optString("id"))}.apply{tag="du85_decline";setTextColor(0xffff8d8d.toInt())},0,58,1f,4)
-        actions.add76(btn76("Answer"){IslandAppCallState.answer()}.apply{background=shape76(mint76);setTextColor(night76)},0,58,1f,4)
+        actions.add76(btn76("Answer"){IslandAppCallState.answer()}.apply{background=shape76(mint76,0,30);setTextColor(night76)},0,58,1f,4)
         box.add76(actions)
         box.add76(btn76("Silence ring"){islandSilence()},h=48,m=4)
         box.add76(btn76("Screen call and more"){hidden85=e.optString("id");incoming85()},h=48,m=4)
@@ -616,6 +617,7 @@ class IslandLanCallActivity : Activity() {
             mgr.isSpeakerphoneOn=!mgr.isSpeakerphoneOn
         }
     }
+    private val signal89 by lazy{Signal89(this)}
     private fun options85(){
         if(!active())return
         val key88=if(resources.configuration.screenWidthDp>=620)"open88" else "cover88"
@@ -626,8 +628,12 @@ class IslandLanCallActivity : Activity() {
         choices.add("Check microphone and alerts")
         pick76("DU  /  "+person84(remote()),choices){i->
             if(i==display88){
-                pick76("Current screen",listOf("Automatic","Stack controls","Side by side")){value->
-                    profile.edit().putInt(key88,value).apply();arrange()
+                pick76("Current screen",listOf("Automatic","Stack controls","Side by side","Controls left","Controls right","Floating call window")){value->
+                    if(value==5){
+                        if(Build.VERSION.SDK_INT>=26&&packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+                            runCatching{enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build())}.onFailure{show("Floating calls unavailable")}
+                        else show("Floating calls unavailable")
+                    }else{profile.edit().putInt(key88,value).apply();arrange()}
                 }
                 return@pick76
             }
@@ -636,7 +642,7 @@ class IslandLanCallActivity : Activity() {
                 0->hold(!held)
                 1->route85()
                 2->hub85.audio()
-                3->info76("Live call",pulse85.text.toString()+"\n"+trace77+"\nNetwork changes   "+routeCount83+"\nICE restarts   "+restarts77)
+                3->signal89.show(wifiOnly){pulse85.text.toString()+"\n"+trace77+"\nNetwork changes   "+routeCount83+"\nICE restarts   "+restarts77}
                 4->AlertDialog.Builder(this).setTitle(if(parked85!=null)"Merge into a new meeting?" else "Start a meeting?")
                     .setMessage("This ends the direct calls. Each person must accept a meeting invitation before joining. Your microphone and camera start off.")
                     .setPositiveButton("Start muted"){_,_->if(active()){
@@ -670,6 +676,7 @@ class IslandLanCallActivity : Activity() {
                 if(leg===link&&leg.open){
                     val secs=(SystemClock.elapsedRealtime()-(started85[leg.id]?:SystemClock.elapsedRealtime()))/1000
                     if(bytes>=0)bytes85[leg.id]=bytes
+                    signal89.sample(leg.id,rtt,loss,wifiOnly,internet84)
                     val ms=if(rtt<0)"—" else (rtt*1000).toInt().toString()
                     val strength=(level*18).toInt().coerceIn(0,8)
                     val meter="▂▃▅▇▆▅▄▂".take(strength).padEnd(8,'·')
@@ -1134,7 +1141,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.4")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.5")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -1164,7 +1171,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 5.4."
+                else->"Use a one-time invitation from DU Call Server 5.5."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -1204,7 +1211,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 5.4 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 5.5 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -1475,7 +1482,7 @@ class IslandLanCallActivity : Activity() {
         desk77=Desk77(dashboard,body)
         desk77?.render(0)
         current77=manager77.activeNetwork
-        runCatching{manager77.registerDefaultNetworkCallback(monitor77)}
+        runCatching{manager77.registerDefaultNetworkCallback(monitor77)};signal89.watch()
         show(if(saved==null)"Set up your DU calling account" else "Sign in with your saved device")
         if(internet84){account84()}else if(saved!=null && profile.getBoolean("auto77",false) && profile.getBoolean("retry77",true)){
             wanted77=true
@@ -1593,10 +1600,12 @@ class IslandLanCallActivity : Activity() {
             small->false
             wide&&docs86->true
             style88==1&&current.screenHeightDp>=550->false
-            style88==2&&current.screenWidthDp>=540->true
+            style88 in 2..4&&current.screenWidthDp>=540->true
             else->wide || (watching && current.screenWidthDp>current.screenHeightDp)
         }
         call.orientation=if(split)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        call.layoutDirection=if(split&&style88==4)View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        for(i in 0 until call.childCount)call.getChildAt(i).layoutDirection=View.LAYOUT_DIRECTION_LOCALE
         controls.visibility=if(watching || small)View.GONE else View.VISIBLE
         status.visibility=if(small || watching)View.GONE else View.VISIBLE
         files86.visibility=if(docs86&&active()&&wide&&!small)View.VISIBLE else View.GONE
@@ -1742,7 +1751,7 @@ class IslandLanCallActivity : Activity() {
         if(internet84){account84();return}
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.4");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.5");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -2111,7 +2120,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 88 open on both phones and Server 5.4");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 89 open on both phones and Server 5.5");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)
@@ -2140,7 +2149,7 @@ class IslandLanCallActivity : Activity() {
         if(!textOnly && !requireMic())return false
         return runCatching{
             if(!textOnly){prepare(true);current.addVoice(requireNotNull(mic))}
-            if(internet84){Cloud84.record(current.handle,current.id,"Answered");CloudReceiver84.dismiss(this)}
+            if(internet84){Pulse87.timeline89(this,current.id,"Answered");Cloud84.record(current.handle,current.id,"Answered");CloudReceiver84.dismiss(this)}
             clear76();pending=null;silenceRingtone();refresh()
             IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING,current.handle)
             applyMute()
@@ -2398,7 +2407,7 @@ class IslandLanCallActivity : Activity() {
         if(planning80())planner80.close()
         if(::meeting79.isInitialized)meeting79.destroy()
         if(::planner80.isInitialized){planner80.calendar82.destroy();planner80.desk83.documents.destroy()}
-        runCatching{manager77.unregisterNetworkCallback(monitor77)}
+        signal89.release();runCatching{manager77.unregisterNetworkCallback(monitor77)}
         IslandInCallService.listeners.remove(phoneListener)
         IslandAppCallState.detach(this)
         endCall(true);dropPair()

@@ -93,6 +93,11 @@ internal object StudioCardStyle {
                            role: Role? = null): android.graphics.drawable.Drawable {
         val style = StudioCardAppearance.resolve(view.context, role)
         val skin=InterfaceSkin.active(view.context)
+        if(Island89.on(view.context)&&view is TextView&&view !is android.widget.CompoundButton&&
+            view !is android.widget.EditText&&Color.alpha(baseFill)>200&&
+            !CameraPreviewStyle.cameraContext(view.context)&&role!=Role.READOUT&&role!=Role.CONSOLE){
+            return Island89.skin(view.context,style.fill?:baseFill,skin.border,accent,active,view.tag=="du_primary_action")
+        }
         val raised = StudioHardware.on(skin) && skin.flag("keyDepth") && role!=null && Color.alpha(baseFill)>200 &&
             (skin.instrument30!=null || SwitchDesign.raised(view.context))
         val primary = raised && view.tag=="du_primary_action" && role==Role.CAMERA && style.fill==null

@@ -9,12 +9,12 @@ import android.view.*
 import android.widget.*
 import kotlin.math.*
 
-internal val night76=0xff08131f.toInt()
-internal val slate76=0xff101f30.toInt()
-internal val line76=0xff284154.toInt()
+internal val night76=0xff060f1c.toInt()
+internal val slate76=0xff101f31.toInt()
+internal val line76=0xff365369.toInt()
 internal val ice76=0xffeef6ff.toInt()
 internal val hint76=0xff9bb1c7.toInt()
-internal val mint76=0xff5be2c1.toInt()
+internal val mint76=0xff6fead0.toInt()
 internal val sky76=0xff85bdff.toInt()
 internal val warm76=0xffffc383.toInt()
 internal fun Context.dp76(n:Int)=(resources.displayMetrics.density*n+0.5f).toInt()
@@ -41,12 +41,12 @@ internal fun View.tap76(fn:()->Unit){
     setOnTouchListener{v,e->
         if(e.actionMasked==MotionEvent.ACTION_DOWN || e.actionMasked==MotionEvent.ACTION_CANCEL || e.actionMasked==MotionEvent.ACTION_UP){
             val f=if(e.actionMasked==MotionEvent.ACTION_DOWN)0.94f else 1f
-            v.animate().scaleX(f).scaleY(f).setDuration(94).start()
+            if(Island89.motion(v.context))v.animate().scaleX(f).scaleY(f).setDuration(94).start()
         };false
     }
 }
 internal fun Context.btn76(title:String,fn:()->Unit)=type76(title,14,mint76,true).apply{
-    minHeight=dp76(48);pad76(7,4);gravity=Gravity.CENTER;maxLines=2;background=shape76(slate76,line76,15);tap76(fn)
+    minHeight=dp76(48);pad76(7,4);gravity=Gravity.CENTER;maxLines=2;background=if(Island89.on(context))Island89.skin(context)else shape76(slate76,line76,15);tap76(fn)
 }
 internal fun Context.badge76(who:Person76,big:Boolean=false,side:Int=44):TextView{
     val accent=DuDirectory.colour(IslandPhone67.get(this,"colour",who.phone),listOf(mint76,sky76,warm76,0xffc4abff.toInt())[(who.name.hashCode() ushr 1)%4])

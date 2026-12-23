@@ -262,6 +262,16 @@ internal object LiveCoach {
                 val r=android.graphics.RectF(item.bounds);r.offset(-xy[0].toFloat(),-xy[1].toFloat())
                 paint.color=theme.accent;paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(a,3).toFloat()
                 canvas.drawRoundRect(r,dp(a,10).toFloat(),dp(a,10).toFloat(),paint)
+                val direction=if(r.top>dp(a,66))-1f else 1f
+                val y=if(direction<0)r.top else r.bottom
+                val x=r.centerX()
+                val move=Island89.motion(a)
+                val gap=dp(a,9)+(if(move)dp(a,4)*kotlin.math.sin(android.os.SystemClock.uptimeMillis()/190.0).toFloat() else 0f)
+                val tip=y+direction*gap
+                paint.strokeCap=Paint.Cap.ROUND
+                canvas.drawLine(x,tip,x,tip+direction*dp(a,28),paint)
+                for(d in listOf(-1,1))canvas.drawLine(x,tip,x+d*dp(a,8),tip+direction*dp(a,10),paint)
+                if(move&&isShown)postInvalidateDelayed(60)
             }
         }
         host.addView(highlight,FrameLayout.LayoutParams(-1,-1))

@@ -21,6 +21,10 @@ internal object WorkflowMenuStyle {
         theme.applyTypeScale(view, if (compact) 16f else 20f)
         view.typeface = Typeface.DEFAULT_BOLD
         view.setTextColor(theme.content)
+        if(Island89.on(view.context)&&!CameraPreviewStyle.cameraContext(view.context)){
+            view.background=Island89.header(view.context)
+            view.setTextColor(ice76);view.pad76(14,7)
+        }
         ViewCompat.setAccessibilityHeading(view, true)
     }
 

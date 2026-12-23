@@ -137,6 +137,9 @@ internal class DuRtcLeg(
                 val power=if(d>duration79 && e>=energy79)kotlin.math.sqrt((e-energy79)/(d-duration79)) else 0.0
                 duration79=d;energy79=e
                 available81=bps
+                val local=pair?.members?.get("localCandidateId") as? String
+                val url=local?.let{report.statsMap[it]?.members?.get("url") as? String}
+                if(url!=null)Relay85.observed89(url,rtt,loss)
                 result(maxOf(direct ?:0.0,power),rate79.sample(bps,rtt,loss),bytes,rtt,loss)
             }
         })

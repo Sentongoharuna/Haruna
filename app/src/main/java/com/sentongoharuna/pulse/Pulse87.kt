@@ -80,17 +80,34 @@ internal object Pulse87{
         val t=prefs(c).getLong(key()+"last",0L)
         return if(t==0L)"Waiting for first check" else longTime86(t)
     }
+    @Synchronized fun timeline89(c:Context,id:String,stage:String){
+        if(id.isBlank())return
+        val p=prefs(c);val now=System.currentTimeMillis()
+        val marker=key()+"invite89"
+        if(p.getString(marker,"")!=id||now-p.getLong(marker+".at",0)>90000){
+            p.edit().putString(marker,id).putLong(marker+".at",now).apply()
+            event(c,"Invitation received")
+        }
+        val elapsed=now-p.getLong(marker+".at",now)
+        if(stage.isNotEmpty())event(c,stage+"   +"+elapsed.coerceAtLeast(0)+" ms")
+    }
     @Synchronized fun fresh(c:Context,id:String):Boolean{
         if(id.isBlank()||!Cloud84.alerts(c))return false
         val p=prefs(c)
-        if(p.getString("ring","")==id&&System.currentTimeMillis()-p.getLong("stamp",0L) in 0..58000L)return false
-        p.edit().putString("ring",id).putLong("stamp",System.currentTimeMillis()).apply()
+        val now=System.currentTimeMillis()
+        val prefix=key()+"rings89."
+        val slot=prefix+id
+        if(now-p.getLong(slot,0L) in 0..58000L)return false
+        val editor=p.edit()
+        for((k,v)in p.all)if(k.startsWith(prefix)&&v is Long&&now-v>58000L)editor.remove(k)
+        editor.putLong(slot,now).putString("ring",id).putLong("stamp",now).apply()
+        timeline89(c,id,"Delivered")
         return true
     }
     fun posted(c:Context,id:String){
         if(id.isEmpty())return
         val locked=c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
-        event(c,if(locked)"Alert posted · locked" else "Alert posted · unlocked")
+        timeline89(c,id,if(locked)"Alert posted · locked" else "Alert posted · unlocked")
     }
     fun fav(c:Context)=prefs(c).getString(key()+"fav","").orEmpty().split(",").filter{Cloud84.handle(it).isNotEmpty()&&it!=Cloud84.me}.distinct().take(3)
     fun saveFav(c:Context,list:List<String>){

@@ -56,6 +56,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             r.add76(picker,0,48,1.7f);layout.add76(r)
             return picker
         }
+        layout.add76(a.btn76("Dynamic Island   /   Whole app"){Island89.options(a)},h=48,m=3)
         val level=choice("Guidance",listOf("Beginner","Middle","Pro"),"level",1)
         val hand=choice("Reach",listOf("Both sides","Left hand","Right hand"),"hand",0)
         val rhythm=choice("Motion",listOf("Quick","Soft","Off"),"rhythm",0)
@@ -89,7 +90,18 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
     }
     private fun connect86(stage:String){
         val tip=Stage88(a,stage)
-        addView(tip,LayoutParams(-1,px(44)).apply{topMargin=px(4)})
+        tip.checked89=runCatching{
+            val s=DevelopUgandaV28012ProWorkflowConsole.snapshot(a)
+            when(stage.lowercase()){
+                "prepare"->s.readiness.toString()+"% ready"
+                "shoot"->"Take "+s.take
+                "direct"->s.coverage.toString()+"% covered"
+                "review"->s.clipCount.toString()+" clips"
+                "deliver"->s.deliveryQueue.toString()+" queued"
+                else->s.battery.toString()+"%  ·  "+s.freeGb+" GB"
+            }
+        }.getOrDefault("")
+        addView(tip,LayoutParams(-1,px(74)).apply{topMargin=px(4)})
         tip.visibility=if(prefs83.getBoolean(step83+"icons",true))View.VISIBLE else View.GONE
         val line=row()
         line.tag="connectRow86"
@@ -112,6 +124,11 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
     }
     private fun decorate83(t:TextView,id:String){
         val icon=when{
+            id=="MAIN"->"inspect62"
+            id=="INTERVIEW"->"people"
+            id=="LIVE"->"monitor"
+            id=="STATUS"->"reports"
+            id=="TIKTOK"->"open"
             id.startsWith("list") || id=="check"->"tasks"
             id.startsWith("monitor")->"monitor"
             id.startsWith("view83") || id=="controls" || id.startsWith("more") || id=="style"->"options63"
@@ -122,7 +139,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             else->""
         }
         val graphics=prefs83.getBoolean(step83+"icons",true)
-        if(icon.isNotBlank() && graphics && resources.configuration.screenWidthDp>=360){
+        if(icon.isNotBlank() && graphics && resources.configuration.screenWidthDp>=(if(id in listOf("MAIN","INTERVIEW","LIVE","STATUS","TIKTOK"))600 else 360)){
             t.setPadding(px(5),0,px(4),0);t.mark82(icon,accent,if(resources.configuration.screenWidthDp>=600)18 else 14)
         }else t.setCompoundDrawablesRelative(null,null,null,null)
         val bigger=prefs83.getBoolean(step83+"labels",false)||prefs83.getInt(posture85+"level",1)==0
@@ -161,7 +178,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             t.textSize=if(mode==2)11f else 12f
             t.ellipsize=android.text.TextUtils.TruncateAt.END
         }
-        t.background=StateListDrawable().apply{
+        t.background=if(Island89.on(a))Island89.skin(a,accent=accent,active=selected,primary=mode==1)else StateListDrawable().apply{
             addState(intArrayOf(android.R.attr.state_pressed),shape(0xff28465c.toInt(),accent))
             addState(intArrayOf(android.R.attr.state_focused),shape(0xff172e40.toInt(),accent))
             addState(intArrayOf(android.R.attr.state_selected),shape(0xff162d3f.toInt(),0xff82b7ce.toInt()))
@@ -192,7 +209,8 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         background=shape(0xff09141e.toInt(),0xff425a6c.toInt())
         setPadding(px(11),px(5),px(11),px(10))
         val head=row(0)
-        head.addView(title("Workflow",21,fg),LayoutParams(0,px(48),1.3f))
+        if(Island89.on(a)){head.background=Island89.header(a);head.setPadding(px(14),0,px(6),0)}
+        head.addView(title("Workflow",20,fg).apply{tap76{Island89.open(a,"Home")}},LayoutParams(0,px(48),1.3f))
         key(head,"style","Appearance",2,false,.9f){Pro59.edit(a,cam)}
         val bank=row(1)
         for(p in Field58.cameras){

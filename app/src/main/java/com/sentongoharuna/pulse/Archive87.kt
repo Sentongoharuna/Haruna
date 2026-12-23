@@ -126,12 +126,49 @@ internal class Archive87(private val a:Chat86Activity){
         AlertDialog.Builder(a).setTitle("Export "+rows.size+" calls?").setMessage("This readable CSV includes DU numbers, call times, duration and data use. Choose a private folder.")
             .setNegativeButton("Cancel",null).setPositiveButton("Export"){_,_->log=snapshot;pick(8703,"text/csv","DU-calls.csv")}.show()
     }
-    fun export(){pick(8701,"application/octet-stream","DU-88-"+System.currentTimeMillis()+".du87")}
+    fun export(){pick(8701,"application/octet-stream","DU-89-"+System.currentTimeMillis()+".du87")}
     fun restore(){pick(8702,"*/*")}
+    private fun staging89()=File(a.noBackupFilesDir,"pending89-"+Cloud84.me.hashCode()+".part")
+    fun pending89()=staging89().length()
+    fun clear89(){staging89().delete()}
+    // Only ciphertext is staged. For a seekable document resume at the previous offset.
+    // Authenticated decryption checks the entire result, including the retained prefix.
+    @Synchronized private fun read89(uri:Uri,key:SecretKey):JSONObject{
+        val user=Cloud84.me
+        require(user.isNotEmpty())
+        val file=staging89()
+        val marker="resume89."+user
+        val prefs=Pulse87.prefs(a)
+        val ref=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray()),android.util.Base64.NO_WRAP)
+        if(prefs.getString(marker,null)!=ref)require(!file.exists()||file.delete())
+        check(prefs.edit().putString(marker,ref).commit())
+        requireNotNull(a.contentResolver.openInputStream(uri)).use{stream->
+            val offset=file.length()
+            val resume=offset>0&&stream is FileInputStream&&runCatching{stream.channel.position(offset);true}.getOrDefault(false)
+            if(!resume&&offset>0){
+                requireNotNull(a.contentResolver.openInputStream(uri)).use{copy89(it,file,false)}
+            }else copy89(stream,file,resume)
+        }
+        require(user==Cloud84.me)
+        return try{file.inputStream().use{Vault87.open(it,key)}}finally{
+            file.delete();prefs.edit().remove(marker).apply()
+        }
+    }
+    private fun copy89(stream:InputStream,file:File,append:Boolean){
+        var n=if(append)file.length() else 0L
+        FileOutputStream(file,append).use{out->
+            val data=ByteArray(65536)
+            while(true){
+                val len=stream.read(data);if(len<0)break
+                n+=len;require(n<=26L*1024*1024);out.write(data,0,len)
+            }
+            out.fd.sync()
+        }
+    }
     private fun job(work:()->(()->Unit)){
         Mail86.async{
             val task=runCatching{work()}.getOrElse{{
-                a.info76("Could not complete","Check available space, the archive key, file and current DU number. Keep the original phone until the transfer is verified.")
+                a.info76("Could not complete","Check available space, the archive key, file and current DU number. After an interrupted read, select the same archive again. Keep the original phone until the transfer is verified.")
             }}
             Mail86.ui{if(!a.isDestroyed&&!a.isFinishing)task()}
         }
@@ -167,7 +204,7 @@ internal class Archive87(private val a:Chat86Activity){
                 .setPositiveButton("Check"){_,_->
                     val key=input.text.toString().trim();input.text.clear()
                     job{
-                        val o=requireNotNull(a.contentResolver.openInputStream(uri)).use{Vault87.open(it,Box86.aes(key))}
+                        val o=read89(uri,Box86.aes(key))
                         val summary="Settings groups   "+o.getJSONObject("settings").length()+"\nFavourites   "+o.getJSONArray("favourites").length()+"\nSaved messages and file entries   "+o.getJSONArray("chats").length()+"\nDU contacts   "+o.getJSONObject("saved").length()+"\nCall entries   "+o.getJSONArray("history").length()+"\n\nAdds missing records and preferences. Keeps existing settings and the 500 most recent DU calls. Recheck trusted devices afterwards."
                         return@job {
                             secure(AlertDialog.Builder(a).setTitle("Restore to "+Cloud84.number+"?").setMessage(summary).setNegativeButton("Cancel",null)

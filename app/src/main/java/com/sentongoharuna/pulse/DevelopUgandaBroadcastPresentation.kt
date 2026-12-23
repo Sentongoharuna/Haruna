@@ -216,7 +216,11 @@ object DevelopUgandaBroadcastPresentation {
         }
         val content = DevelopUgandaFivemods8Theme.content
         view.backgroundTintList = null
-        view.background = if (sectionTab) {
+        view.background = if (Island89.on(view.context)&&!CameraPreviewStyle.cameraContext(view.context)&&view !is android.widget.CompoundButton) {
+            Island89.skin(view.context,fill,DevelopUgandaFivemods8Theme.outline,
+                if(weight==DevelopUgandaButtonWeight.DESTRUCTIVE)DevelopUgandaFivemods8Theme.record else accent,
+                latched,weight==DevelopUgandaButtonWeight.PRIMARY)
+        } else if (sectionTab) {
             // Every page has one uninterrupted perimeter. Selection only changes its ink.
             val skin=InterfaceSkin.active(view.context)
             val mark=skin.stage(view.text.toString())
@@ -340,7 +344,8 @@ object DevelopUgandaBroadcastPresentation {
             weight == DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.outline
         }
-        view.background = RippleDrawable(
+        view.background = if(Island89.on(view.context)&&!CameraPreviewStyle.cameraContext(view.context)&&android.graphics.Color.alpha(resolvedFill)>200)
+            Island89.skin(view.context,resolvedFill,border,modeAccent,latched) else RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),
             rounded(resolvedFill, border),
             null,

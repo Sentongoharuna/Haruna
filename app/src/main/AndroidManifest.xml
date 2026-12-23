@@ -41,6 +41,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
     <queries>
+        <package android:name="com.sentongoharuna.pulse.camera88"/>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <package android:name="com.sentongoharuna.pulse.camera86"/>
         <package android:name="com.sentongoharuna.pulse.camera87"/>

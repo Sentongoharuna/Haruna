@@ -40,10 +40,21 @@ class DeskWidget86:AppWidgetProvider(){
                 else->"DU log   ·   "+history.length()+" calls"
             }
             r.setTextViewText(R.id.w86status,status)
+            val start=IslandAppCallState.startedAt
+            val timer=stage==IslandAppCallState.Stage.ACTIVE&&start>0
+            r.setViewVisibility(R.id.clock89,if(timer)View.VISIBLE else View.GONE)
+            r.setChronometer(R.id.clock89,SystemClock.elapsedRealtime()-if(timer)(System.currentTimeMillis()-start).coerceAtLeast(0) else 0L,null,timer)
+            val route=Pulse87.route(c)
+            val signal=when{route.contains("Wi-Fi")->"● Wi-Fi";route.contains("Mobile")->"● Data";route=="Offline"->"○ Off";else->"◇ Net"}
+            r.setTextViewText(R.id.signal89,if(missed>0)"● "+missed else signal)
+            r.setTextColor(R.id.signal89,if(missed>0||route=="Offline")warm76 else mint76)
+            r.setViewVisibility(R.id.signal89,if(!timer&&Island89.prefs(c).getBoolean("widget89",true))View.VISIBLE else View.GONE)
             fun bind(id:Int,k:String){
                 val i=launch(c,k).setAction("com.sentongoharuna.du.desk."+k)
                 r.setOnClickPendingIntent(id,PendingIntent.getActivity(c,id,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             }
+            bind(R.id.signal89,if(missed>0)"log" else "network")
+            bind(R.id.clock89,"active")
             bind(R.id.w86head,if(live)"active" else "log");bind(R.id.w86more,"tools")
             listOf(if(live)"active" else "calls","video","home","keypad","contacts","log","phone","meetings","settings").forEachIndexed{i,s->bind(buttons[i],s)}
             val fav=Pulse87.fav(c)
@@ -86,7 +97,7 @@ class DeskWidget86:AppWidgetProvider(){
         internal fun pin(a:Activity){
             val m=AppWidgetManager.getInstance(a)
             if(Build.VERSION.SDK_INT>=26&&m.isRequestPinAppWidgetSupported&&m.requestPinAppWidget(ComponentName(a,DeskWidget86::class.java),null,null))return
-            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 88 and drag DU Phone to your Home screen.")
+            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 89 and drag DU Phone to your Home screen.")
         }
     }
 }

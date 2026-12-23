@@ -7,6 +7,8 @@ android:orientation="vertical" android:background="@drawable/du_widget86">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DU   /   PHONE" android:textSize="11sp" android:textColor="#81ECD1" android:letterSpacing="0.12"/>
 <TextView android:id="@+id/w86status" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:text="Tap for DU calls" android:textSize="14sp" android:textColor="#F2F7FF"/>
 </LinearLayout>
+<Chronometer android:id="@+id/clock89" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:textColor="#83F3D3" android:textSize="13sp"/>
+<TextView android:id="@+id/signal89" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="12sp"/>
 <TextView android:id="@+id/w86more" android:layout_width="54dp" android:layout_height="match_parent" android:gravity="center" android:text="More" android:textColor="#ABD6FF" android:textSize="14sp"/>
 </LinearLayout>
 <LinearLayout android:id="@+id/row871" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">

@@ -12,6 +12,8 @@ import android.speech.tts.TextToSpeech
 
 /** Stroke art scaled from a 104 by 92 grid. No bitmaps, network or permission prompts. */
 internal class GuideArt87(c:Context,private val kind:String="coach"):View(c){
+    var active89:()->Boolean={false}
+    private val animate89=kind=="coach"&&Island89.motion(c)
     private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=2.4f;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
     override fun onDraw(g:Canvas){
         g.save()
@@ -80,7 +82,13 @@ internal class GuideArt87(c:Context,private val kind:String="coach"):View(c){
                 line(47,24,47,10,sky76);dot(47,8,4,mint76)
                 box(20,22,77,69,17,ice76)
                 box(26,30,71,56,12,sky76)
-                for(x in listOf(39,58))line(x,39,x,45)
+                val ms=SystemClock.uptimeMillis()
+                val active=active89()
+                val up=if(animate89)(3*kotlin.math.sin(ms/265.0)).toInt()else 0
+                for(x in listOf(39,58))if(animate89&&ms%4200<175)line(x-3,42,x+3,42)else line(x,if(active)36 else 39,x,45)
+                if(animate89&&isShown)postInvalidateDelayed(if(active)70L else 140L)
+                if(active)for(j in 0..3){val h=4+(4*kotlin.math.sin(ms/115.0+j)).toInt();line(90+j*3,54-h,90+j*3,54+h)}
+                line(70,80,84,73+up,sky76);line(84,73+up,88,65+up,sky76);dot(88,65+up,3,mint76)
                 box(11,37,19,53,4,mint76);box(78,37,86,53,4,mint76)
                 g.drawArc(RectF(39f,52f,58f,62f),25f,130f,false,pen(mint76))
                 line(30,82,37,74,sky76);line(37,74,61,74,sky76);line(61,74,69,82,sky76)
@@ -113,7 +121,7 @@ internal object Coach87{
         topic("Pin your favourites","tools widget widgets shortcuts favourites favorites favourite resize","Save a DU contact. Open Phone tools and select Widget favourites.","Choose contacts you want to reach quickly. The widget can hide their names.","Add DU Phone to Home. Long press and resize for a compact row or the full keypad and favourites."),
         topic("Check missed calls","log missed duration export history csv","Open DU log. Search by DU number or name and choose Missed.","Tap a group to see each time, duration and available usage. Mark reviewed calls as seen.","Choose Export and a private folder. Your file contains the filtered entries and DU numbers."),
         topic("Verify a chat","thread chat connect keys devices private messages verify compare verified fingerprint fingerprints security encryption","In a direct chat open Compare keys on both phones. Scan the other phone’s QR, then check every device with the person.","Approve only recognised fingerprints. A changed identity needs another check.","Long press a message and select Delivery to see who has opened the conversation."),
-        topic("Manage a transfer","media file files transfer transfers upload download large slow pause paused cancel resume progress send attachment attachments","In a conversation press + and choose an original file up to 128 MiB.","Open Transfer centre. Pause a transfer at the next part or resume from the last confirmed part.","Check the recipient has the file before removing local copies. Cloud content expires after 30 days."),
+        topic("Manage a transfer","media file files transfer transfers upload download large slow pause paused cancel resume progress send attachment attachments","In a conversation press + and choose an original file up to 256 MiB.","Open Transfer centre. Pause a transfer at the next part or resume from the last confirmed part.","Check the recipient has the file before removing local copies. Cloud content expires after 30 days."),
         topic("Keep a Fold session","fold unfold panels documents keyboard","In an active DU call choose Files. Unfold to see the wider panel.","Close the keyboard to give the video space. Fold to return to the compact call.","Reopen to return to the same panel. In saved chat the draft and cursor stay in place."),
         topic("Move your account","move migration migrate backup archive restore recovery import","Save your DU number and recovery key privately. If you have Camera 86, only the number can move. Keep 86 installed for its saved records.","On Camera 87 or 88, open Phone tools and select Move account. Save an encrypted archive and store its key separately. Save original files too.","Restore your DU number first. This signs out the old installation. Open the archive, check the totals and choose Merge. Compare device keys again."),
         topic("Link a calendar","calendar conflict unlink sync synchronise",
@@ -157,7 +165,9 @@ internal object Coach87{
             "Review the number of fallbacks and recoveries. Data sent and received are estimates.",
             "Choose PDF for printing or Excel to filter figures. Save to a private folder."),
         topic("Plan a meeting","meetings schedule agenda invite","Open Meetings, choose Schedule and set the time zone and duration.","Add DU participants and check availability. Confirm the agenda and reminders.","Open the meeting at the appointed time and use Check & join.")
-    )
+    )+Lessons89.rows.map{topic(it[0],it[1],it[2],it[3],it[4])}
+    fun count89()=topics.size
+    private fun Topic.lang89()=when(match.substringBefore(" ")){"lg"->"lg-UG";"sw"->"sw-KE";else->"en-US"}
     private fun Topic.art()=when(name){
         "Link a calendar","Personal reminders","Time the agenda","Recover meeting notices"->"calendar"
         "Track invitations","Appoint a moderator","Read attendance clocks"->"people"
@@ -169,7 +179,13 @@ internal object Coach87{
         "Move between networks","Fix a quiet phone"->"network"
         "Make an internet call","Check missed calls","Plan a meeting"->"log"
         "Set up the viewfinder","Keep a Fold session","Pin your favourites"->"fold"
-        else->"lens"
+        else->when{
+            match.contains("device")||match.contains("archive")->"lock"
+            match.contains("network")||match.contains("latency")||match.contains("packets")->"network"
+            match.contains("queue")||match.contains("attachment")->"files"
+            match.contains("cover")||match.contains("handedness")->"fold"
+            else->"lens"
+        }
     }
     private fun Topic.destination():Pair<String,String>?=when(name){
         "Move your account"->"Move account" to "move"
@@ -221,7 +237,9 @@ internal object Coach87{
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val content=a.row76(true).apply{tag="guide87";background=a.shape76(night76,line76,24);pad76(16,14)}
         val head=a.row76()
-        head.add76(GuideArt87(a),71,72)
+        val bot=GuideArt87(a)
+        head.background=Island89.header(a)
+        head.add76(bot,67,70)
         val title=a.row76(true)
         title.add76(a.type76("LIVE COACH    /    "+screen.uppercase(),11,mint76,true),h=23)
         title.add76(a.type76("How can I help?",20,ice76,true).apply{maxLines=2},h=-2)
@@ -231,12 +249,16 @@ internal object Coach87{
         val status=a.type76("",13,hint76).apply{maxLines=4;pad76(4,6)}
         content.add76(status)
         val prefs=a.duSharedPreferences("coach87",0)
+        var language=prefs.getString("lang89","en-US")?:"en-US"
+        val resume=topics.find{it.name==prefs.getString("last88","")}
         val search=EditText(a).apply{tag="ask87";hint="Ask about focus, ringing, files…";setTextColor(ice76);setHintTextColor(hint76);textSize=15f;isSingleLine=true;pad76(12,9);background=a.shape76(slate76,line76,14)}
         content.add76(search,h=49,m=2)
         val voiceRow=a.row76()
         val heard=a.type76("",12,sky76).apply{visibility=View.GONE;maxLines=3;pad76(4,4)}
         // Keep speech, its feedback and call checks directly below the question on both layouts.
         content.add76(voiceRow);content.add76(heard)
+        val languages=a.row76()
+        content.add76(languages)
         val panel=a.row76(true)
         val scroll=ScrollView(a).apply{addView(content);isVerticalScrollBarEnabled=false}
         val hint=a.type76("",13,warm76).apply{maxLines=4;pad76(4,6)}
@@ -259,15 +281,20 @@ internal object Coach87{
         }
         val rails=a.row76(true)
         content.add76(hint);content.add76(panel,m=2)
-        val guide=a.btn76("Show controls on this screen"){dialog.dismiss();LiveCoach.open(a,a.window.decorView as ViewGroup)}
+        val guide=a.btn76("Explain any button   ·   Tap a control"){dialog.dismiss();LiveCoach.open(a,a.window.decorView as ViewGroup)}
         guide.tag="tour87"
         content.add76(guide,h=46,m=2)
+        content.add76(a.btn76("Compare light, focus and colour"){Lab89.open(a)}.apply{tag="lab89"},h=46,m=2)
         content.add76(rails,m=2)
         var speaker:TextToSpeech?=null
         var speech=""
         val speed=listOf(.8f,1f,1.2f)
         var rate=prefs.getInt("rate88",1).coerceIn(-1,2)
-        val mic=Ask88(a,search,{heard.visibility=View.VISIBLE;heard.text=it},{scroll.smoothScrollTo(0,0)})
+        var listening=false
+        var reading="en-US"
+        var engineLang=""
+        bot.active89={listening||speaker?.isSpeaking==true}
+        val mic=Ask88(a,search,{listening=it.startsWith("Listening");heard.visibility=View.VISIBLE;heard.text=it},{scroll.smoothScrollTo(0,0)})
         fun start(){speaker?.stop();mic.begin()}
         fun name()=if(rate<0)"Silent" else speed[rate].toString()+"×"
         val pace=a.btn76(name()){ }.apply{tag="speed88";contentDescription="Read aloud speed or silent"}
@@ -281,20 +308,23 @@ internal object Coach87{
 
         fun say(){
             if(rate<0){heard.visibility=View.VISIBLE;heard.text="Silent mode  ·  Tap Silent to enable speech";return}
+            if(engineLang!=reading){speaker?.shutdown();speaker=null;engineLang=reading}
             val engine=speaker
             if(engine!=null){engine.setSpeechRate(speed[rate]);engine.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87");return}
             speaker=TextToSpeech(a.applicationContext){code->a.runOnUiThread{
                 if(!dialog.isShowing)return@runOnUiThread
-                val voice=speaker?.voices?.firstOrNull{it.locale.language=="en"&&!it.isNetworkConnectionRequired}
+                val voice=speaker?.voices?.firstOrNull{it.locale.language==reading.substringBefore("-")&&!it.isNetworkConnectionRequired}
                 if(code==TextToSpeech.SUCCESS&&voice!=null){
                     if(rate<0){speaker?.shutdown();speaker=null;return@runOnUiThread};speaker?.voice=voice;speaker?.setSpeechRate(speed[rate]);speaker?.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87")
-                }else{speaker?.shutdown();speaker=null;Toast.makeText(a,"Install an offline English voice to listen",Toast.LENGTH_LONG).show()}
+                }else{speaker?.shutdown();speaker=null;Toast.makeText(a,"Install an offline voice for this lesson to listen",Toast.LENGTH_LONG).show()}
             }}
         }
         fun show(t:Topic,n:Int){
-            speaker?.stop();lesson=t.name;diagnose()
+            speaker?.stop();lesson=t.name;reading=t.lang89();diagnose()
             val i=n.coerceIn(t.steps.indices)
-            prefs.edit().putInt(t.name,i).putString("last88",t.name).apply()
+            val save=prefs.edit().putInt(t.name,i)
+            if(search.text.isNotEmpty()||n!=0||resume==null)save.putString("last88",t.name)
+            save.apply()
             speech=t.name+". "+t.steps[i]
             panel.removeAllViews()
             val card=a.row76(true).apply{background=a.shape76(0xff0e2635.toInt(),0xff265162.toInt(),18);pad76(13,10)}
@@ -309,7 +339,7 @@ internal object Coach87{
             for(j in t.steps.indices)progress.add76(View(a).apply{background=a.shape76(if(j<=i)mint76 else line76,0,3)},0,3,1f,2)
             card.add76(progress)
             val level=a.duSharedPreferences("du.workflow83",0).getInt((if(a.resources.configuration.screenWidthDp>=600)"open." else "cover.")+"level",1)
-            val guidance=when(level){
+            val guidance=when(if(reading=="en-US")level else 1){
                 0->t.steps[i].replace(". ",".\n")
                 2->t.steps[i]+"\n"+when(t.art()){
                     "network"->"Read the active route and last mailbox check in Call check."
@@ -337,6 +367,15 @@ internal object Coach87{
                 if(IslandAppCallState.stage!=IslandAppCallState.Stage.ACTIVE)
                     card.add76(a.btn76("Preview lighter or darker"){dialog.dismiss();Walk88.example(a)},h=46,m=2)
             }
+            val camera=a.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+            if(camera!=null&&Island89.prefs(a).getBoolean("advice89",true)){
+                card.add76(a.type76(camera.hints89,13,sky76).apply{tag="read89";maxLines=6;pad76(0,6)})
+                card.add76(a.btn76("Check framing   ·   Compare changes"){Lab89.open(a)},h=47,m=2)
+                val key=Lessons89.targets[t.name]
+                val target=if(key!=null)a.window.decorView.findViewWithTag<View>("cam62_"+key)else null
+                if(i==0&&target!=null&&target.isShown&&target.isEnabled)
+                    card.add76(a.btn76("Show "+key){dialog.dismiss();target.post{Walk88.point(target,t.name,1)}},h=46,m=2)
+            }
             val dest=t.destination()
             if(dest!=null&&!(a is IslandLanCallActivity&&dest.second in setOf("calls","meetings"))){
                 card.add76(a.btn76("Open "+dest.first+"   ›"){
@@ -347,28 +386,48 @@ internal object Coach87{
             }
             panel.add76(card,m=2)
         }
-        val followUps=setOf("next","what next","what now","go back","previous","repeat","continue","again")
+        val followUps=setOf("and then","what should i do next","what do i do next","say it again","repeat that","go on","next","what next","what now","go back","previous","repeat","continue","again")
         fun filter(s:String){
             val q=s.lowercase().trim().trimEnd('?','.')
-            val last=topics.firstOrNull{it.name==prefs.getString("last88","")}
+            val last=topics.firstOrNull{it.name==lesson}?:topics.firstOrNull{it.name==prefs.getString("last88","")}
             if(last!=null&&q in followUps){
-                val delta=when(q){"repeat","again"->0;"previous","go back"->-1;else->1}
+                val delta=when(q){"repeat","again","say it again","repeat that"->0;"previous","go back"->-1;else->1}
                 show(last,prefs.getInt(last.name,0)+delta);return
             }
             // Clearing a question or typing the first words of a follow-up must retain its subject.
             if(lesson.isNotBlank() && (q.isEmpty() || followUps.any{it.startsWith(q)}))return
-            val matches=rank(s,screen)
-            val results=matches+(topics-matches.toSet())
-            val best=results.first()
+            val sorted=topics.sortedByDescending{prefs.getInt("use89."+it.name,0)}
+            val matches=if(s.isBlank()&&language!="en-US")sorted.filter{it.lang89()==language}
+                else rank(s,screen).sortedByDescending{if(it.lang89()==language&&language!="en-US")1 else 0}
+            val results=matches+(sorted-matches.toSet())
+            val best=if(s.isBlank()&&language=="en-US")matches.firstOrNull()?:results.first() else results.first()
             rails.removeAllViews()
             if(s.isBlank()||matches.isNotEmpty())show(best,prefs.getInt(best.name,0))else{
                 speaker?.stop();lesson="";diagnose();heard.visibility=View.GONE
                 panel.removeAllViews();panel.add76(a.type76("Choose a lesson below, or try “ringing”, “move account” or “focus”.",14,warm76).apply{maxLines=4;pad76(4,8)})
             }
             rails.add76(a.type76("OFFLINE LESSONS    /    "+topics.size,11,sky76,true),h=34)
-            results.forEach{t->
-                rails.add76(a.btn76(t.name+"    ›"){search.clearFocus();show(t,prefs.getInt(t.name,0));scroll.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
+            if(resume!=null){
+                rails.add76(a.btn76("Resume   /   "+resume.name){show(resume,prefs.getInt(resume.name,0));scroll.smoothScrollTo(0,0)},h=48,m=2)
             }
+            fun more89(first:Int){
+            results.drop(first).take(12).forEach{t->
+                rails.add76(a.btn76(t.name+"    ›"){prefs.edit().putInt("use89."+t.name,prefs.getInt("use89."+t.name,0)+1).putString("last88",t.name).apply();search.clearFocus();show(t,prefs.getInt(t.name,0));scroll.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
+            }
+            if(results.size>first+12)rails.add76(a.btn76("More lessons"){rails.removeViewAt(rails.childCount-1);more89(first+12)},h=48)
+            }
+            more89(0)
+        }
+        val locales=listOf("en-US","lg-UG","sw-KE")
+        for((i,name) in listOf("English","Luganda","Kiswahili").withIndex()){
+            val v=a.btn76(name){
+                mic.releaseForLanguage89();speaker?.stop();listening=false
+                language=locales[i];prefs.edit().putString("lang89",language).apply()
+                for(j in locales.indices)languages.getChildAt(j).isSelected=i==j
+                heard.visibility=View.GONE;lesson="";search.text.clear();filter("")
+                search.hint=listOf("Ask about focus, ringing, files…","Buuza ku kifaananyi, essimu…","Uliza kuhusu picha, sauti…")[i]
+            }.apply{isSelected=language==locales[i];textSize=13f;pad76(2);tag="lang89."+i}
+            languages.add76(v,0,42,1f,2)
         }
         if(query.isNotBlank())search.setText(query)
         filter(query)
@@ -381,7 +440,12 @@ internal object Coach87{
             override fun run(){
                 if(!dialog.isShowing)return
                 status.text=Pulse87.route(a)+"   •   "+Pulse87.readiness(a)+"   •   "+(if(a.resources.configuration.screenWidthDp>=600)"Wide" else "Compact")
-                diagnose();status.postDelayed(this,2000)
+                panel.findViewWithTag<TextView>("read89")?.let{meter->
+                    val live=a.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+                    val micIssue=if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0)"  ·  Check mic access" else ""
+                    meter.text=live?.hints89.orEmpty()+micIssue
+                }
+                diagnose();status.postDelayed(this,1500)
             }
         }
         dialog.setContentView(scroll)

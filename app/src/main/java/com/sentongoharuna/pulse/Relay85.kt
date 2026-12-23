@@ -16,10 +16,19 @@ internal object Relay85 {
     private var expires=0L
     private var busy=false
     private var proof:PeerConnection.IceServer?=null
+    // Hints only. ICE still checks every configured candidate and nominates the live path.
+    private val route89=mutableMapOf<String,Pair<Double,Long>>()
+    fun observed89(url:String,rtt:Double,loss:Double){
+        if(rtt<0||turns.none{url in it.urls})return
+        val value=rtt+loss.coerceAtLeast(0.0)*2
+        route89[url]=((route89[url]?.first?:value)*.7+value*.3) to android.os.SystemClock.elapsedRealtime()
+    }
     fun servers():List<PeerConnection.IceServer>{
         proof?.let{return listOf(it)}
         if(System.currentTimeMillis()>expires)turns=emptyList()
-        return turns+PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
+        val now=android.os.SystemClock.elapsedRealtime()
+        route89.keys.removeAll{now-(route89[it]?.second?:0L)>300000}
+        return turns.sortedBy{it.urls.firstOrNull()?.let{u->route89[u]?.first}?:.22}+PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
     }
     fun token(c:Context,t:String){
         if(!Cloud84.alerts(c)||Cloud84.privateHost(c)||Cloud84.me.isBlank())return
