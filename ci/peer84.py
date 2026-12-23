@@ -53,6 +53,7 @@ async def main():
                     print('Answered the Android offer',flush=True)
                 elif kind=='ice' and m['id']==session:
                     v=candidate_from_sdp(m['sdp'].removeprefix('candidate:'))
+                    print("ICE path",v.type,v.protocol,flush=True)
                     v.sdpMid=m['mid'];v.sdpMLineIndex=m['line']
                     await pc.addIceCandidate(v)
                 elif kind=='bye' and m['id']==session:ended=True
