@@ -41,6 +41,7 @@ public final class ServerActivity extends Activity {
     private final Runnable tick=new Runnable(){public void run(){
         boolean up=CallServerService.running;
         if(up!=shownRunning && page!=2){render();return;}
+        if(watching89&&!checking&&SystemClock.elapsedRealtime()-last89>=60000)query89(false);
         if(network!=null)network.invalidate();
         health.setText(up?"●   Host online":CallServerService.starting?"Starting encrypted host…":"Host stopped");
         health.setTextColor(up?MINT:INK);
@@ -80,7 +81,12 @@ public final class ServerActivity extends Activity {
     }
     private TextView key(String t,boolean on,Runnable action){
         TextView v=text(t,15,on?BG:MINT,true);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(48));
-        v.setBackground(plate(on?MINT:PANEL,on?0:BORDER,16));v.setPadding(dp(5),dp(8),dp(5),dp(8));
+        v.setBackground(plate(on?MINT:PANEL,on?0:0xff375468,28));v.setPadding(dp(5),dp(8),dp(5),dp(8));
+        v.setOnTouchListener((btn,event)->{
+            if(event.getActionMasked()!=MotionEvent.ACTION_MOVE){
+                float scale=event.getActionMasked()==MotionEvent.ACTION_DOWN?.96f:1f;
+                btn.animate().scaleX(scale).scaleY(scale).setDuration(110).start();
+            }return false;});
         v.setFocusable(true);v.setOnClickListener(x->{x.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);action.run();});return v;
     }
     private void note(String label){add(area,text(label,14,FAINT,false),-2,14);}
@@ -124,22 +130,28 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DU   /   CALL SERVICES    5.4",12,MINT,true);small.setLetterSpacing(.09f);
-        add(body,small,28,3);
+        TextView small=text("DU   /   CALL SERVICES    5.5",12,MINT,true);small.setLetterSpacing(.09f);
+        small.setGravity(Gravity.CENTER);small.setBackground(plate(0xff0d2537,0xff365971,26));
+        small.setText("◉    DU    /    CALL SERVICES    5.5     •    CLOUD");
+        small.setOnClickListener(v->checkCloud());small.setContentDescription("Check DU Cloud");add(body,small,48,5);
         LinearLayout brand=box(true);
         brand.addView(text("DU Call Server",27,INK,true),new LinearLayout.LayoutParams(0,dp(50),1));
         TextView guide=key("?",false,()->secure(new AlertDialog.Builder(this).setTitle("Live Coach  /  Host")
-          .setMessage("Calling with DU numbers? Open Camera 88 on both phones, then turn on incoming alerts. The private host is optional.\n\nHost starts your own group. Devices lets you review and remove members. Receiver watches for invitations to your private group.\n\nUse Check DU Cloud to see whether backup routes and push delivery are configured. For scheduled calls, open the Island in Camera 88, then Meetings. Set a time zone and link the calendar. Use People to appoint moderators. Open Room for agenda timing and consent, then Reports for PDF or Excel.")
+          .setMessage("Calling with DU numbers? Open Camera 89 on both phones, then turn on incoming alerts. The private host is optional.\n\nHost starts your own group. Devices lets you review and remove members. Receiver watches for invitations to your private group.\n\nUse Check DU Cloud to see whether backup routes and push delivery are configured. For scheduled calls, open the Island in Camera 89, then Meetings. Set a time zone and link the calendar. Use People to appoint moderators. Open Room for agenda timing and consent, then Reports for PDF or Excel.")
           .setPositiveButton("Check DU Cloud",(d,w)->checkCloud()).setNegativeButton("Close",null)));
         guide.setContentDescription("Live Coach for the private host");
         brand.addView(guide,new LinearLayout.LayoutParams(dp(50),dp(48)));add(body,brand,54,6);
-        add(body,text("Private host   /   8 seats including the host\nFor internet calls and messages, use Camera 88 on each phone. No SIM or private host required.",14,INK,false),-2,14);
+        add(body,text("Private host   /   8 seats including the host\nFor internet calls and messages, use Camera 89 on each phone. No SIM or private host required.",14,INK,false),-2,14);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
         health=text("",20,MINT,true);sub=text("",14,INK,false);stats=text("",14,BLUE,false);
         network=new Signal();add(card,network,48,8);
         health.setGravity(Gravity.CENTER);sub.setGravity(Gravity.CENTER);stats.setGravity(Gravity.CENTER);
         add(card,health,-2,6);add(card,sub,-2,13);add(card,stats,-2,0);add(body,card,-2,14);
+        cloud89=text("",14,BLUE,true);cloud89.setGravity(Gravity.CENTER);cloud89.setPadding(dp(8),dp(10),dp(8),dp(10));
+        cloud89.setBackground(plate(0xff0e2130,BORDER,22));cloud89.setOnClickListener(v->checkCloud());cloud89.setMinHeight(dp(48));
+        watch89=key("",false,()->{watching89=!watching89;draw89();if(watching89)query89(false);});
+        add(body,cloud89,-2,6);add(body,watch89,-2,12);draw89();
         LinearLayout tabs=box(true);
         String[] labels={"Host","Devices","Receiver"};
         for(int i=0;i<3;i++){
@@ -150,9 +162,9 @@ public final class ServerActivity extends Activity {
         add(body,tabs,-2,16);
         area=box(false);add(body,area,-2,2);
         add(body,key("Check DU Cloud   •   Internet services",false,this::checkCloud),-2,10);
-        add(body,key("Open Camera 88",false,()->{
-            Intent jump=getPackageManager().getLaunchIntentForPackage("com.sentongoharuna.pulse.camera88");
-            if(jump!=null)startActivity(jump);else say("Install Camera 88 on this phone first");
+        add(body,key("Open Camera 89",false,()->{
+            Intent jump=getPackageManager().getLaunchIntentForPackage("com.sentongoharuna.pulse.camera89");
+            if(jump!=null)startActivity(jump);else say("Install Camera 89 on this phone first");
         }),-2,9);
         shownRunning=CallServerService.running;
         if(page==0)host();else if(page==1)devices();else receiver();
@@ -166,33 +178,60 @@ public final class ServerActivity extends Activity {
             .putExtra("internet",remote).putExtra("address",ip));
         main.postDelayed(this::render,1400);
     }
-    private boolean checking;
-    private void checkCloud(){
+    private boolean checking,watching89;
+    private TextView cloud89,watch89;
+    private long last89;
+    private int lastRoutes89=-1;
+    private boolean online89=false;
+    private final ArrayDeque<String> history89=new ArrayDeque<>();
+    private void draw89(){
+        if(cloud89==null)return;
+        cloud89.setText(history89.isEmpty()?"DU Cloud  /  Tap to test routes and alerts":String.join("\n",history89));
+        watch89.setText(watching89?"Monitoring every minute   ·   Stop":"Monitor while this page is open");
+    }
+    private void check89(boolean success,int routes,boolean wake,long ms){
+        boolean drop=online89&&(!success||routes<lastRoutes89);
+        String line=android.text.format.DateFormat.getTimeFormat(this).format(new Date())+"   "+(success?ms+" ms   ·   "+routes+"/3 routes   ·   "+(wake?"Push ready":"Listener"):"Service unavailable");
+        history89.addFirst(line);
+        if(history89.size()>4)history89.removeLast();
+        if(drop&&watching89){cloud89.announceForAccessibility("DU service or relay configuration has changed");say("DU network change. Check your routes.");}
+        cloud89.setTextColor(!success||drop?RED:BLUE);
+        online89=success;lastRoutes89=routes;
+        draw89();
+    }
+    private void query89(boolean interactive){
+
         if(checking)return;
-        checking=true;say("Checking the public service…");
+        checking=true;last89=SystemClock.elapsedRealtime();if(interactive)say("Checking the public service…");
         new Thread(()->{
             long begin=SystemClock.elapsedRealtime();
             String status="No response. Check your data connection and try again.";
+            org.json.JSONObject sample=null;
             HttpURLConnection c=null;
             try{
                 c=(HttpURLConnection)new URL("https://du-call-network.haruna52.chatgpt.site/health").openConnection();
                 c.setConnectTimeout(7000);c.setReadTimeout(9000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
                 try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"))){
                     org.json.JSONObject r=new org.json.JSONObject(in.readLine());
-                    if("DU".equals(r.getString("service"))&&r.getBoolean("ready"))
+                    if("DU".equals(r.getString("service"))&&r.getBoolean("ready")){
+                        sample=r;
                         status="DU Cloud "+r.getString("version")+"   •   "+(SystemClock.elapsedRealtime()-begin)+" ms round trip\n\n"+
                           "Registration    Ready\nMessage relay    "+(r.optBoolean("chat86")?"Available":"Unavailable")+
                           "\nCall relay    "+(r.optBoolean("turn")?"Configured":"Direct calls only")+
                           "\nDedicated routes    "+r.optInt("relays87")+" of 3 planned"+
                           "\nMaximum file    "+r.optInt("maxMiB",64)+" MiB"+
                           "\nBackground alerts    "+(r.optBoolean("wake")?"Push available":"Use Enable alerts")+
-                          "\nMeeting capacity    "+r.optInt("maxRoom")+" people\n\nA configured route still needs a test call. Lock the receiving phone and check for sound, then switch networks and listen in both directions.";
+                          "\nMeeting capacity    "+r.optInt("maxRoom")+" people\n\nA configured route still needs a test call. Lock the receiving phone and check for sound, then switch networks and listen in both directions.";}
                 }
             }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+            final org.json.JSONObject measurement=sample;
             String report=status;
-            main.post(()->{checking=false;if(!isFinishing()&&!isDestroyed())secure(new AlertDialog.Builder(this).setTitle("Connection check").setMessage(report).setPositiveButton("Done",null));});
+            main.post(()->{checking=false;if(isFinishing()||isDestroyed())return;
+                check89(measurement!=null,measurement==null?0:measurement.optInt("relays87"),measurement!=null&&measurement.optBoolean("wake"),SystemClock.elapsedRealtime()-begin);
+                if(interactive)secure(new AlertDialog.Builder(this).setTitle("Connection check").setMessage(report).setPositiveButton("Done",null));});
         },"DU service check").start();
     }
+    private void checkCloud(){query89(true);}
     private void host(){
         heading("Connection");
         if(!CallServerService.running){
@@ -297,7 +336,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 88 account. Keep this service connected.");
+        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 89 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){

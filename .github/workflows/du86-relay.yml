@@ -1,7 +1,7 @@
-name: DU 5.4 three-route relay and failover
+name: DU 5.5 live route monitor integration
 on:
   push:
-    branches: ['codex/du29901-server54']
+    branches: ['codex/du29902-server55']
 permissions:
   contents: read
 jobs:
@@ -45,4 +45,12 @@ jobs:
           sleep 2
           kill -0 "$pid" "$alt" "$third"
           export PRIMARY_PID=$pid
+          node relay/credentials.mjs | python3 relay/watch88.py --local-ci
           python3 relay/verify.py
+          if node relay/credentials.mjs | python3 relay/watch88.py --local-ci; then
+            echo "Outage alarm was not raised"
+            exit 1
+          else
+            test "$?" = 2
+            echo "PASS outage alarm"
+          fi
