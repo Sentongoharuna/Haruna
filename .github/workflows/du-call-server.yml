@@ -1,7 +1,7 @@
 name: DU Call Server 5.6 companion
 on:
   push:
-    branches: ['codex/du29903-camera90']
+    branches: ['codex/du29903-server56']
   workflow_dispatch:
 permissions:
   contents: read
