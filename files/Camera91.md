@@ -1,11 +1,11 @@
 # DU Camera 91 · Samsung installation and test guide
 
-V299.04 is an ARM64 Android debug build for testing. DU Call Server 6.0 is running at [DU Cloud](https://du-call-network.haruna52.chatgpt.site). Its [health check](https://du-call-network.haruna52.chatgpt.site/health) reports configured services. The Android companion is optional for private groups. Installing it does not add an internet relay.
+V299.05 is an ARM64 Android debug build for testing. DU Call Server 6.0 is running at [DU Cloud](https://du-call-network.haruna52.chatgpt.site). Its [health check](https://du-call-network.haruna52.chatgpt.site/health) reports configured services. The Android companion is optional for private groups. Installing it does not add an internet relay.
 
 ## Update both Samsung phones
 
 1. Save the DU recovery key privately. In Messages → Phone tools → Move account, make an encrypted backup and keep its password separately. Save originals separately.
-2. Download the Camera 91 APK from the [Haruna test release](https://github.com/Sentongoharuna/Haruna/releases/tag/du-91-29904). Open Samsung My Files → Downloads, select the APK and tap **Update**. The old .camera90 application ID keeps the existing Firebase registration and app storage. The optional companion keeps its .callserver56 ID. If Android reports an incompatible signature, stop and keep the installed app.
+2. Download the Camera 91 APK from the [Haruna test release](https://github.com/Sentongoharuna/Haruna/releases/tag/du-91-29905). Open Samsung My Files → Downloads, select the APK and tap **Update**. The old .camera90 application ID keeps the existing Firebase registration and app storage. The optional companion keeps its .callserver56 ID. If Android reports an incompatible signature, stop and keep the installed app.
 3. Launch Camera 91 and check that your own DU number is still correct. Open the camera preview and tap the Dynamic Island. Select **Call check**. On Android 14 or later, tap **Lock screen** and permit full-screen calls. Android or device policy can restrict this.
 4. In Call check, choose **Alerts** and enable notifications. Open **Incoming DU calls · pop-up and sound** if available. Choose Alert, allow pop-ups and enable lock-screen notifications in Samsung settings. If the channel is missing, enable alerts in DU calls, then reopen Call check.
 5. The caller identity setting controls what appears on this device while it is locked. Keep caller identity hidden for privacy or enable **Show caller name, number and photo while locked** while unlocked. Android may separately hide notification content.
@@ -21,6 +21,14 @@ In DU calls → Connection lab press Start test. Put one phone on Wi-Fi and the 
 - In the caller's UI the screen acknowledgement omits the lock state. Server 6.0 uses the existing signed signalling path and checks that the sender is the recipient of a pending call. Older clients can ignore unfamiliar stages.
 
 For reproducible tests, copy Camera91-trials.csv for each direction. Fill in only observed trials. Use milliseconds from dial for push, receipt, posted alert, focus, visibility and sound. Measure answer-to-audio from tapping Answer. Record network switching interruptions separately. Use rang, missed or blocked for audible results. Leave unavailable measurements blank. Use both for the ordinary combined delivery path. Isolating the listener or push requires a controlled diagnostic setup. Summarise with python3 ci/trials91.py path/to/sheet.csv.
+
+## V299.05 messaging and phone controls
+
+- In chat tap **+ → Scan pages to PDF**. Take a page photo or select an image, review it and keep it. Add up to eight pages in order. Tap **Create PDF** and confirm the size and page count. Scan pages are temporary. Avoid switching chats or closing the app until finished.
+- Choose **+ → Photo · smaller copy** to preview the size and appearance before sending a JPEG. The original option still sends the original file, including metadata.
+- Choose **+ → Create a poll** and enter a question and choices separated by vertical bars, for example `When should we meet? | Monday | Tuesday`. Tap the poll and select **Vote and view results**. Votes are visible and replace reactions. Use V299.05 on all participating phones.
+- Swipe right or hold a message and select **Reply**. Tap a quote sent by V299.05 to read the original if available on this phone.
+- In the phone dialler hold **0** for + or hold **⌫** to clear. In Contacts, search for an email or a linked DU handle. Tap an email address to open a draft. Under **Duplicate review**, pick one name for an exact shared number. Select **Show all separately** to undo. This changes DU search results only.
 
 ## Other controls
 
