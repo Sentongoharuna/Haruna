@@ -59,7 +59,7 @@ internal object Cloud84 {
         WakeRenewal90.schedule(app,on&&!privateHost(app))
         val i=Intent(app,CloudReceiver84::class.java)
         if(!on){
-            Relay85.push=false
+            Signal92.close();Relay85.push=false
             if(me.isNotBlank())api("push",JSONObject(),{Relay85.push=false},{})
             app.stopService(i);return
         }
@@ -112,6 +112,9 @@ internal object Cloud84 {
         }
         val body=data.put("nonce",UUID.randomUUID().toString()).put("time",System.currentTimeMillis()).toString()
         val payload=JSONObject().put("body",body).put("pub",Device75.public84()).put("sig",signature(body)).toString().toByteArray()
+        if(data.optString("action")=="poll" && !data.optBoolean("wait85") && prefs.getBoolean("socket92",true)){
+            runCatching{Signal92.poll(payload)}.getOrNull()?.let{return it}
+        }
         val c=URL(ENDPOINT+"/v5").openConnection() as HttpsURLConnection
         try{
             c.connectTimeout=8500;c.readTimeout=16000;c.instanceFollowRedirects=false
@@ -139,6 +142,11 @@ internal object Cloud84 {
         return v
     }
     private fun verifier(s:String)=Device75.digest(("DU84:"+s).toByteArray())
+    fun settings92(payload:JSONObject,ok:(JSONObject)->Unit,fail:(String)->Unit){
+        val user=me
+        async({check(me==user && user.isNotBlank() && !privateHost(app));request(payload)},
+            {if(me==user)ok(it)},{if(me==user)fail(it)})
+    }
     fun api(op:String,v:JSONObject,ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
         request(v.put("action","plus85").put("op",op))
     },ok,fail)
@@ -206,7 +214,7 @@ internal object Cloud84 {
     fun attach(receive:(JSONObject)->Unit,offline:()->Unit){
         event=receive;lost=offline;gen++;failures=0;speed()
     }
-    fun detach(){gen++;event=null;lost=null;live=false}
+    fun detach(){Signal92.close();gen++;event=null;lost=null;live=false}
     private val tick=Runnable{poll()}
     fun speed(){pulse=SystemClock.elapsedRealtime()+9000;handler.removeCallbacks(tick);handler.post(tick)}
     private fun schedule(ms:Long){handler.removeCallbacks(tick);handler.postDelayed(tick,ms)}
@@ -249,15 +257,16 @@ internal object Cloud84 {
     private fun poll(){
         if(pollPending||privateHost(app)||(!listener&&event==null))return
         if(me.isBlank()){schedule(5000);return}
-        val seq=prefs.getLong("ack",0L);val epoch=gen
+        val seq=prefs.getLong("ack",0L);val epoch=gen;val account92=me
         val beat=live&&SystemClock.elapsedRealtime()-heartbeat>25000
         val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat).put("wait85",listener&&event==null&&SystemClock.elapsedRealtime()>=pulse)
+        if(b.optBoolean("wait85"))Signal92.close()
         pollPending=true
         inbox.execute{
             val r=runCatching{request(b)}.getOrNull()
             handler.post{
                 pollPending=false
-                if(epoch!=gen){schedule(120);return@post}
+                if(epoch!=gen||me!=account92||privateHost(app)){schedule(120);return@post}
                 if(r==null){
                     if(++failures==2)lost?.invoke()
                     schedule((if(failures<3)750L else if(failures<5)2500L else 8000L)+kotlin.random.Random.nextLong(50,450));return@post

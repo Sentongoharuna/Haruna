@@ -130,18 +130,18 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DU   /   CALL SERVICES    6.0",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DU   /   CALL SERVICES    6.1",12,MINT,true);small.setLetterSpacing(.09f);
         small.setGravity(Gravity.CENTER);small.setBackground(plate(0xff0d2537,0xff365971,26));
-        small.setText("◉    DU    /    CALL SERVICES    6.0     •    CLOUD");
+        small.setText("◉    DU    /    CALL SERVICES    6.1     •    CLOUD");
         small.setOnClickListener(v->checkCloud());small.setContentDescription("Check DU Cloud");add(body,small,48,5);
         LinearLayout brand=box(true);
         brand.addView(text("DU Call Server",27,INK,true),new LinearLayout.LayoutParams(0,dp(50),1));
         TextView guide=key("?",false,()->secure(new AlertDialog.Builder(this).setTitle("Live Coach  /  Host")
-          .setMessage("Calling with DU numbers? Open Camera 91 on both phones, then turn on incoming alerts. The private host is optional.\n\nHost starts your own group. Devices lets you review and remove members. Receiver watches for invitations to your private group.\n\nUse Check DU Cloud to see whether backup routes and push delivery are configured. For scheduled calls, open the Island in Camera 91, then Meetings. Set a time zone and link the calendar. Use People to appoint moderators. Open Room for agenda timing and consent, then Reports for PDF or Excel.")
+          .setMessage("Calling with DU numbers? Open Camera 92 on both phones, then turn on incoming alerts. The private host is optional.\n\nHost starts your own group. Devices lets you review and remove members. Receiver watches for invitations to your private group.\n\nUse Check DU Cloud to see whether backup routes and push delivery are configured. For scheduled calls, open the Island in Camera 92, then Meetings. Set a time zone and link the calendar. Use People to appoint moderators. Open Room for agenda timing and consent, then Reports for PDF or Excel.")
           .setPositiveButton("Check DU Cloud",(d,w)->checkCloud()).setNegativeButton("Close",null)));
         guide.setContentDescription("Live Coach for the private host");
         brand.addView(guide,new LinearLayout.LayoutParams(dp(50),dp(48)));add(body,brand,54,6);
-        add(body,text("Private host   /   8 seats including the host\nFor internet calls and messages, use Camera 91 on each phone. No SIM or private host required.",14,INK,false),-2,14);
+        add(body,text("Private host   /   8 seats including the host\nFor internet calls and messages, use Camera 92 on each phone. No SIM or private host required.",14,INK,false),-2,14);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
         health=text("",20,MINT,true);sub=text("",14,INK,false);stats=text("",14,BLUE,false);
@@ -162,9 +162,9 @@ public final class ServerActivity extends Activity {
         add(body,tabs,-2,16);
         area=box(false);add(body,area,-2,2);
         add(body,key("Check DU Cloud   •   Internet services",false,this::checkCloud),-2,10);
-        add(body,key("Open Camera 91",false,()->{
+        add(body,key("Open Camera 92",false,()->{
             Intent jump=getPackageManager().getLaunchIntentForPackage("com.sentongoharuna.pulse.camera90");
-            if(jump!=null)startActivity(jump);else say("Install Camera 91 on this phone first");
+            if(jump!=null)startActivity(jump);else say("Install Camera 92 on this phone first");
         }),-2,9);
         shownRunning=CallServerService.running;
         if(page==0)host();else if(page==1)devices();else receiver();
@@ -338,7 +338,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 91 account. Keep this service connected.");
+        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 92 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){

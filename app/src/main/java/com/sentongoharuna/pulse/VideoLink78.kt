@@ -78,7 +78,7 @@ internal class VideoLink78(
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
     },observer))
     private val sender=pc.addTrack(track,listOf("du78"))
-    init{track.setEnabled(false);quality(1)}
+    init{track.setEnabled(false);Media92.prefer(factory,pc);quality(1)}
     override fun enable(on:Boolean){if(!done)track.setEnabled(on)}
     fun offer(){if(caller && !done)pc.createOffer(callback{local(it)},MediaConstraints())}
     private fun callback(next:(SessionDescription)->Unit)=object:SdpObserver{
@@ -143,7 +143,8 @@ internal class VideoLink78(
             later{
                 val time=android.os.SystemClock.elapsedRealtime()
                 fun video(kind:String)=stats.values.firstOrNull{it.type==kind && it.members["kind"]=="video"}?.members
-                measurement="↑ "+sent90.read(video("outbound-rtp"),time)+"\n↓ "+received90.read(video("inbound-rtp"),time)
+                val codec=stats[video("outbound-rtp")?.get("codecId") as? String?:""]?.members?.get("mimeType")?.toString()?.substringAfter("/")?:""
+                measurement=codec+" ↑ "+sent90.read(video("outbound-rtp"),time)+"\n↓ "+received90.read(video("inbound-rtp"),time)
                 // Protect the independent voice stream first. Restore one tier at a time.
                 Mail86.prioritiseVoice90(loss>=.06 || rtt>=.35 || rateBps in 0.0..400000.0)
                 val level=rate.sample(rateBps,rtt,loss)

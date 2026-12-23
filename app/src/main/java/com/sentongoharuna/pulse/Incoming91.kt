@@ -14,7 +14,7 @@ class Incoming91 : Activity() {
         fun screen(c:Context, e:JSONObject):PendingIntent {
             val key=e.getString("id")
             val i=Intent(c,Incoming91::class.java).putExtra("key",key)
-                .putExtra("peer",e.optString("from")).putExtra("until",e.optLong("until"))
+                .putExtra("device92",e.optString("device92")).putExtra("peer",e.optString("from")).putExtra("until",e.optLong("until"))
                 .putExtra("video",e.optBoolean("video78")).putExtra("picture",e.optString("photo").take(8000))
             return PendingIntent.getActivity(c,key.hashCode(),i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
@@ -98,6 +98,9 @@ class Incoming91 : Activity() {
         val alias=Cloud84.saved().optString(peer)
         label(if(redacted)"Incoming DU call" else alias.ifBlank{Cloud84.label(peer)},30)
         if(!redacted && alias.isNotBlank())label(Cloud84.label(peer),17)
+        val compared=duSharedPreferences("mail86",0).getString("checked87."+Cloud84.me+"."+peer,"").orEmpty()
+        val device=intent.getStringExtra("device92").orEmpty()
+        if(!redacted && device.length==182 && device in compared.split(", "))label("✓ Compared device",15,mint76)
         if(redacted)label("Unlock to see caller details",15,hint76)
         if(video)label("Your camera stays off until you enable it",15,hint76)
         fun choice(title:String,color:Int,go:()->Unit){

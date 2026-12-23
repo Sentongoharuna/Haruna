@@ -124,7 +124,7 @@ internal object Check88{
             val dst=if(alert&&Build.VERSION.SDK_INT>=26)Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE,a.packageName)
             else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+a.packageName))
-            runCatching{a.startActivity(dst)}.onFailure{a.info76("Android settings","Open the app details for DU Camera 91.")}
+            runCatching{a.startActivity(dst)}.onFailure{a.info76("Android settings","Open the app details for DU Camera 92.")}
         }
         val shortcuts=a.row76()
         shortcuts.add76(a.btn76("Permissions"){settings(false)},0,48,1f,2)
@@ -157,7 +157,7 @@ internal object Check88{
         }
         if(Build.MANUFACTURER.equals("Samsung",true)){
             body.add76(a.btn76("Samsung sleeping apps guide"){
-                a.info76("Keep DU available","① Settings → Battery → Background usage limits. On some versions open Device care first.\n\n② Remove DU Camera 91 from Sleeping apps and Deep sleeping apps. Add it to Never sleeping apps if available.\n\n③ Apps → DU Camera 91 → Battery → Unrestricted. This may use more battery. Lock the phone and make a test call.")
+                a.info76("Keep DU available","① Settings → Battery → Background usage limits. On some versions open Device care first.\n\n② Remove DU Camera 92 from Sleeping apps and Deep sleeping apps. Add it to Never sleeping apps if available.\n\n③ Apps → DU Camera 92 → Battery → Unrestricted. This may use more battery. Lock the phone and make a test call.")
             },h=48,m=2)
         }
         body.add76(a.btn76("Review before sharing"){

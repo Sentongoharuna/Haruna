@@ -38,8 +38,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29905
-        versionName = "299.05-island"
+        versionCode = 29906
+        versionName = "299.06-island"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -48,7 +48,7 @@ android {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
                 applicationIdSuffix = ".camera90"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 91"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 92"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -139,6 +139,7 @@ dependencies {
     implementation(files("libs/rootencoder-rtmp-2.8.1.aar"))
     implementation(files("libs/rootencoder-common-2.8.1.aar"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.java-websocket:Java-WebSocket:1.6.0")
     implementation("io.github.webrtc-sdk:android:150.7871.10")
     implementation("androidx.core:core-telecom:1.0.0")

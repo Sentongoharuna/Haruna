@@ -30,6 +30,7 @@ internal object Mail86 {
     private lateinit var app:Context
     private lateinit var db:android.database.sqlite.SQLiteDatabase
     private val io=Executors.newSingleThreadExecutor()
+    private val chunks92=Executors.newFixedThreadPool(2)
     private val net=Executors.newSingleThreadExecutor()
     private val busy=AtomicBoolean()
     private val urgent91=AtomicInteger()
@@ -91,6 +92,32 @@ internal object Mail86 {
         check(r.optString("account",user)==user&&owner==user){"DU account changed"}
         return r
     }
+    fun schedule92(j:JSONObject,at:Long,done:(Boolean)->Unit){
+        val user=owner
+        async{
+            val success=runCatching{
+                val delay=at-System.currentTimeMillis()
+                check(user.isNotBlank()&&owner==user&&user in j.members86()&&delay in 1000L..31536000000L)
+                val id=UUID.randomUUID().toString()
+                j.put("id",id).put("from",user).put("time",at).put("queued",true)
+                val job=OneTimeWorkRequest.Builder(Retry86::class.java)
+                    .setInitialDelay(delay,TimeUnit.MILLISECONDS)
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+                WorkManager.getInstance(app).enqueueUniqueWork("du92.$id",ExistingWorkPolicy.KEEP,job).result.get()
+                val data=Box86.seal(Box86.local,user+id,j.toString().toByteArray())
+                db.execSQL("INSERT INTO notes VALUES(?,?,?,?,?,2,0)",arrayOf<Any>(user,id,j.str("room"),at,data))
+            }.isSuccess
+            ui{done(success)}
+        }
+    }
+    fun scheduled92(room:String,done:(List<JSONObject>)->Unit){
+        val user=owner
+        async{
+            val rows=read(user,"room=? AND pending=2 ORDER BY stamp",room)
+            ui{if(owner==user)done(rows)}
+        }
+    }
+    fun cancel92(id:String)=db.delete("notes","owner=? AND id=? AND pending=2",arrayOf(owner,id))==1
     private fun save(user:String,j:JSONObject){
         val rid=j.getString("id")
         val encrypted=Box86.seal(Box86.local,user+rid,j.toString().toByteArray())
@@ -132,7 +159,7 @@ internal object Mail86 {
     }
     private fun notify(user:String,row:JSONObject){
         if(user!=owner||roomOpen==row.str("room"))return
-        val show=prefs.getBoolean("show",false)
+        val show=prefs.getBoolean("show",false) && !prefs.getBoolean("lock92."+user,false)
         preview=if(show)Cloud84.label(row.str("from"))+"  ·  "+row.str("text").take(34) else "DU   •   New message"
         until=android.os.SystemClock.elapsedRealtime()+16000
         if(!Cloud84.alerts(app))return
@@ -140,10 +167,18 @@ internal object Mail86 {
             val nm=app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("messages86","DU messages",NotificationManager.IMPORTANCE_DEFAULT))
             val code=row.str("room").hashCode()
-            val target=PendingIntent.getActivity(app,code,Chat86Activity.open(app,"thread",row.str("room")),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val target=PendingIntent.getActivity(app,code,Chat86Activity.open(app,"thread",row.str("room")).setAction("du.thread."+row.str("room")),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val note=NotificationCompat.Builder(app,"messages86").setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle("DU Camera").setContentText(preview).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setAutoCancel(true).setContentIntent(target).build()
+                .setAutoCancel(true).setContentIntent(target)
+                .addAction(android.R.drawable.ic_dialog_email,"Open chat",target)
+                .apply{
+                    if(row.members86().size==2&&!prefs.getBoolean("lock92."+user,false)){
+                        val caller=row.str("from")
+                        val call=PendingIntent.getActivity(app,code,address86(app,caller,false).setAction("du.callback."+caller),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                        addAction(android.R.drawable.sym_action_call,"Call back",call)
+                    }
+                }.build()
             nm.notify(code,note)
         }
     }
@@ -226,7 +261,7 @@ internal object Mail86 {
             require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..268435456L&&Box86.raw(j.str("secret")).size==32)
         }
         val v=compose86(people,j.str("title"),j.str("room"),j.str("kind"))
-        for(k in listOf("text","file","secret","size","mime","reply","replyId","choices91","target","forward"))if(j.has(k))v.put(k,j.get(k))
+        for(k in listOf("text","file","secret","size","mime","reply","replyId","rich92","choices91","target","forward"))if(j.has(k))v.put(k,j.get(k))
         v.put("from",row.str("author")).put("id",p.str("id")).put("time",row.getLong("created"))
         apply86(user,v)
     }
@@ -371,14 +406,28 @@ internal object Mail86 {
         val key=Box86.aes(j.str("secret"))
         RandomAccessFile(file,"r").use{source->
             val ticket=urgent91.get()
-            for(i in res.getInt("cursor") until count){
-                yield91(ticket)
-                allow87(j);if(i==res.getInt("cursor"))progress87(id,i.toLong()*PART)
-                val offset=i.toLong()*PART;source.seek(offset)
-                val data=ByteArray(minOf(PART.toLong(),size-offset).toInt());source.readFully(data)
-                state="Sending file   "+(100*i/count)+"%"
-                api(user,"part",JSONObject().put("id",id).put("part",i).put("data",Box86.seal(key,"file86/"+id+"/"+i,data)))
-                progress87(id,offset+data.size)
+            var index=res.getInt("cursor")
+            val dual=res.optBoolean("parallel92") && prefs.getBoolean("parallel92",true)
+            progress87(id,index.toLong()*PART)
+            while(index<count){
+                yield91(ticket);allow87(j)
+                val end=minOf(count,index+if(dual && !Cloud84.live)2 else 1)
+                val tasks=(index until end).map{i->
+                    val offset=i.toLong()*PART;source.seek(offset)
+                    val data=ByteArray(minOf(PART.toLong(),size-offset).toInt());source.readFully(data)
+                    Callable {
+                        yield91(ticket);allow87(j)
+                        api(user,"part",JSONObject().put("id",id).put("part",i).put("parallel92",dual)
+                            .put("data",Box86.seal(key,"file86/"+id+"/"+i,data))).getInt("cursor")
+                    }
+                }
+                state="Sending file   "+(100*index/count)+"%"
+                val confirmed=chunks92.invokeAll(tasks).maxOf{
+                    try{it.get()}catch(e:ExecutionException){throw (e.cause?:e)}
+                }
+                check(confirmed in end..count){"Resume from last confirmed part"}
+                index=confirmed
+                progress87(id,minOf(size,index.toLong()*PART))
             }
         }
     }
@@ -389,7 +438,7 @@ internal object Mail86 {
         val key=Box86.key();val wrapped=JSONObject()
         for(h in people){
             val keys=reply.getJSONArray(h)
-            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 91"}
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 92"}
             for(k in 0 until keys.length()){
                 val info=keys.getJSONObject(k)
                 val device=info.str("device");val box=info.str("box")
@@ -409,7 +458,7 @@ internal object Mail86 {
         if(j.str("kind")=="file"){upload(user,j);allow87(j)}
         val id=j.str("id")
         val data=JSONObject()
-        for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","replyId","choices91","target","forward"))if(j.has(k))data.put(k,j.get(k))
+        for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","replyId","rich92","choices91","target","forward"))if(j.has(k))data.put(k,j.get(k))
         if(j.str("kind")=="file")allow87(j)
         val packet=JSONObject().put("v",1).put("id",id).put("author",user).put("members",members)
             .put("keys",wrapped).put("body",Box86.seal(key,id,data.toString().toByteArray())).toString()
@@ -472,6 +521,7 @@ internal object Mail86 {
                 runCatching{receive(user,row)}.onFailure{err="An unverified message was skipped"}
                 prefs.edit().putLong(cursor,row.getLong("seq")).apply()
             }
+            db.execSQL("UPDATE notes SET pending=1,visible=1 WHERE owner=? AND pending=2 AND stamp<=?",arrayOf<Any>(user,System.currentTimeMillis()))
             val wait=waiting88()
             val ready=read(user,"pending=1 ORDER BY stamp ASC").filterNot{paused87(it)}
             if(wait&&ready.any{it.str("kind")=="file"})workWifi88()

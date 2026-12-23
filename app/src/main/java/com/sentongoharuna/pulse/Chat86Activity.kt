@@ -74,10 +74,153 @@ class Chat86Activity:Activity(){
     private val drafts91=linkedMapOf<String,Triple<String,String,String>>()
     private var listFilter91="All"
     private var search91=""
+    private val presence92=mutableMapOf<String,String>()
+    private var checked92=0L
+    private fun refreshPresence92(){
+        val now=SystemClock.elapsedRealtime()
+        if(now<checked92||page!="home"||locked92||!active)return
+        checked92=now+60000
+        val account=owner
+        for(h in Pulse87.fav(this).take(8)){
+            Cloud84.find(h,{v->
+                if(!isDestroyed && account==owner){
+                    presence92[h]=v.optString("presence92","Hidden")
+                    if(page=="home"&&active)refresh()
+                }
+            },{presence92.remove(h)})
+        }
+    }
     private val chatPrefs91 by lazy { duSharedPreferences("du91Rooms",MODE_PRIVATE) }
     private fun mark91(v:JSONObject,kind:String)=kind+"."+owner+"."+v.str("room")
     private fun flagged91(v:JSONObject,kind:String)=chatPrefs91.getBoolean(mark91(v,kind),false)
+    private val groups92 by lazy{Rooms92(this)}
+    private var deferred92:(()->Unit)?=null
+    private var unlocking92=false
+    private var locked92=false
+    private fun guarded92()=hub.getBoolean("lock92."+owner,false)
+    private fun unlock92(){
+        if(unlocking92||!locked92)return
+        unlocking92=true
+        ChatGuard92.verify(this,{
+            unlocking92=false;locked92=false;root.visibility=View.VISIBLE
+            if(user.isBlank()){deferred92=null;route(intent)} else {
+                val ready=deferred92;deferred92=null;ready?.invoke()
+                Mail86.roomOpen=room;refresh()
+                if(active){main.removeCallbacks(pulse);main.post(pulse)}
+            }
+        },{unlocking92=false;finish()})
+    }
+    override fun onStop(){
+        if(guarded92()&&!unlocking92){
+            locked92=true;root.visibility=View.INVISIBLE
+        }
+        super.onStop()
+    }
+    private fun controls92(){
+        val network=duSharedPreferences("network84",0)
+        val ws=network.getBoolean("socket92",true)
+        val parallel=hub.getBoolean("parallel92",true)
+        val lock=guarded92()
+        pick76("Communication controls",listOf("Who can see my activity","Messages lock · "+if(lock)"On" else "Off",
+            "Persistent signalling · "+(if(ws)"On" else "Off"),"Paired uploads · "+(if(parallel)"On" else "Off"),
+            "Appearance and motion","Restore connection defaults")){i->
+            when(i){
+                0->Cloud84.settings92(JSONObject().put("action","presence92"),{v->
+                    if(!isDestroyed&&!isFinishing)pick76("Activity · "+v.str("mode"),listOf("Hidden","Online and busy","Also share last active minute")){idx->
+                        Cloud84.settings92(JSONObject().put("action","presence92").put("mode",listOf("hidden","online","last")[idx]),
+                            {note("Activity sharing updated")},::note)
+                    }
+                },::note)
+                1->ChatGuard92.verify(this,{
+                    hub.edit().putBoolean("lock92."+owner,!lock).apply()
+                    if(!lock){Mail86.preview="";Mail86.until=0L}
+                    note(if(lock)"Messages lock off" else "Reopen messages to unlock")
+                },{note("Requires Android 11 or later and a secure screen lock")})
+                2->{network.edit().putBoolean("socket92",!ws).apply();Signal92.close();controls92()}
+                3->{hub.edit().putBoolean("parallel92",!parallel).apply();controls92()}
+                4->Island89.options(this)
+                5->{network.edit().remove("socket92").apply();hub.edit().remove("parallel92").apply();controls92()}
+            }
+        }
+    }
+    private fun saveDraft92(){
+        if(room.isEmpty()||owner!=user||page!="thread")return
+        val label="draft92.$owner.$room"
+        val e=hub.edit()
+        if(draft.isBlank()&&reply.isEmpty())e.remove(label).apply()
+        else runCatching{
+            val data=JSONArray().put(draft).put(reply).put(source91).toString()
+            e.putString(label,Box86.seal(Box86.local,label,data.toByteArray())).apply()
+        }
+    }
+    private fun loadDraft92(rid:String):Triple<String,String,String>?=runCatching{
+        val label="draft92.$owner.$rid"
+        val data=hub.getString(label,null)?:return null
+        val array=JSONArray(String(Box86.open(Box86.local,label,data),Charsets.UTF_8))
+        Triple(array.getString(0),array.getString(1),array.getString(2))
+    }.getOrNull()
+    private fun scheduled92(){
+        val id=room
+        Mail86.scheduled92(id){rows->
+            if(isFinishing||isDestroyed||room!=id)return@scheduled92
+            if(rows.isEmpty())note("No scheduled messages here")
+            else pick76("Select a message to cancel",rows.map{longTime86(it.getLong("time"))+" · "+it.str("text").take(50)}){i->
+                confirm("Cancel this scheduled message?"){
+                    note(if(Mail86.cancel92(rows[i].str("id")))"Cancelled" else "Already queued")
+                }
+            }
+        }
+    }
+    private fun schedule92(){
+        val value=draft.trim()
+        if(value.isEmpty()){note("Write your message first");return}
+        val target=destination91()
+        val time=Calendar.getInstance().apply{add(Calendar.MINUTE,5)}
+        DatePickerDialog(this,{_,y,m,d->
+            TimePickerDialog(this,{_,hour,min->
+                time.set(y,m,d,hour,min,0);time.set(Calendar.MILLISECOND,0)
+                val at=time.timeInMillis
+                if(at-System.currentTimeMillis() !in 5000L..31536000000L)note("Pick a future time within one year")
+                else confirm("Queue for "+longTime86(at)+"? Android may delay delivery while offline or asleep."){
+                    if(destination91()==target&&target.isNotBlank()&&draft.trim()==value){
+                        val j=compose86(peers,title86,room).put("text",value).put("reply",reply).put("replyId",source91).put("rich92",true)
+                        Mail86.schedule92(j,at){ok->
+                            if(!isDestroyed&&!isFinishing){
+                                if(ok&&target==destination91()&&value==draft.trim()){
+                                    draft="";reply="";source91="";remember91();draw()
+                                }
+                                note(if(ok)"Scheduled" else "Could not schedule message")
+                            }
+                        }
+                    }
+                }
+            },time.get(Calendar.HOUR_OF_DAY),time.get(Calendar.MINUTE),true).show()
+        },time.get(Calendar.YEAR),time.get(Calendar.MONTH),time.get(Calendar.DAY_OF_MONTH)).show()
+    }
+    private fun format92(){
+        val input=editor?:return
+        val start=minOf(input.selectionStart,input.selectionEnd)
+        val end=maxOf(input.selectionStart,input.selectionEnd)
+        pick76("Format selected text",listOf("Bold","Italic","Monospace")){n->
+            val marker=listOf("**","_","`")[n]
+            val a=if(start>=0&&end>start)start else 0
+            val b=if(start>=0&&end>start)end else input.length()
+            if(input.length()+2*marker.length<=3500)input.text.replace(a,b,marker+input.text.substring(a,b)+marker)
+        }
+    }
+    private fun formatted92(value:String):CharSequence{
+        val text=SpannableStringBuilder(value)
+        for(m in Regex("""(\*\*|_|`)([^\n]{1,500}?)\1""").findAll(value).toList().asReversed()){
+            val key=m.groupValues[1]
+            val start=m.range.first;val end=m.range.last+1
+            text.delete(end-key.length,end);text.delete(start,start+key.length)
+            val span=if(key=="`")android.text.style.TypefaceSpan("monospace") else android.text.style.StyleSpan(if(key=="_")Typeface.ITALIC else Typeface.BOLD)
+            text.setSpan(span,start,end-2*key.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return text
+    }
     private fun remember91(){
+        saveDraft92()
         if(page!="thread" || room.isBlank())return
         if(draft.isBlank() && reply.isBlank())drafts91.remove(room)
         else drafts91[room]=Triple(draft,reply,source91)
@@ -92,7 +235,8 @@ class Chat86Activity:Activity(){
     private var messages=emptyList<JSONObject>()
     private var limit=70
     private val hub get()=duSharedPreferences("mail86",0)
-    private fun destination91()=if(user==owner && page=="thread" && peers.size>1)owner+"/"+room else ""
+    private fun destination91()=if(!locked92 && user==owner && page=="thread" && peers.size>1)owner+"/"+room else ""
+    private val copy92 by lazy{VideoCopy92(this,::destination91,::sendFile)}
     private val scan91 by lazy{Scan91(this,::destination91,::sendFile)}
     private val share by lazy{Share86(this,::destination91){j,f->sendFile(j,f)}}
     private val pulse=object:Runnable{
@@ -100,16 +244,18 @@ class Chat86Activity:Activity(){
         override fun run(){
             if(!active)return
             if(user.isNotBlank()&&owner!=user){finish();return}
-            if(n++%(if(page=="thread")2 else 5)==0)Mail86.kick()
+            val slow=getSystemService(PowerManager::class.java)?.isPowerSaveMode==true
+            if(n++%(if(page=="thread")if(slow)4 else 2 else if(slow)12 else 5)==0)Mail86.kick()
             if(page=="files")meterRefresh87?.invoke()
             if(n%26==0)updateSignal()
+            if(n%25==1)refreshPresence92()
             status?.text=Mail86.typing[room]?.let{it.duName86()+" is typing…"}?:Mail86.state
             if(snapshot!=Mail86.revision.get())refresh()
             main.postDelayed(this,600)
         }
     }
     private fun updateSignal(){
-        signal?.text=Pulse87.readiness(this)+"   •   "+Pulse87.route(this)
+        signal?.text=(if(Signal92.connected())"Live · " else "")+Pulse87.readiness(this)+"   •   "+Pulse87.route(this)
     }
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
@@ -131,9 +277,9 @@ class Chat86Activity:Activity(){
                 root.removeAllViews();root.add76(type76(why,15,warm76),h=56)
                 root.add76(btn76("Retry"){recreate()})
             })
-        }else route(intent)
+        }else if(guarded92()){locked92=true;root.visibility=View.INVISIBLE}else route(intent)
     }
-    override fun onNewIntent(i:Intent){super.onNewIntent(i);setIntent(i);route(i)}
+    override fun onNewIntent(i:Intent){super.onNewIntent(i);setIntent(i);if(locked92){user="";unlock92()}else route(i)}
     private fun route(i:Intent){
         user=owner;Mail86.ready(this)
         page=i.getStringExtra("view86")?:"home"
@@ -160,13 +306,13 @@ class Chat86Activity:Activity(){
         if(hasFocus&&active&&page=="thread")refresh()
     }
     override fun onResume(){
-        super.onResume();active=true;Mail86.roomOpen=room
+        super.onResume();active=true;if(locked92){unlock92();return};Mail86.roomOpen=room
         if(user.isNotEmpty()){snapshot=-1;main.removeCallbacks(pulse);main.post(pulse)}
     }
     override fun onPause(){
-        active=false;Mail86.roomOpen="";main.removeCallbacks(pulse);share.stop();super.onPause()
+        remember91();active=false;Mail86.roomOpen="";main.removeCallbacks(pulse);share.stop();super.onPause()
     }
-    override fun onDestroy(){scan91.close();main.removeCallbacksAndMessages(null);share.stop();super.onDestroy()}
+    override fun onDestroy(){copy92.clear();scan91.close();main.removeCallbacksAndMessages(null);share.stop();super.onDestroy()}
     private var scroll87:Int?=null
     override fun onConfigurationChanged(c:Configuration){
         val pos=editor?.selectionStart?:0;val end=editor?.selectionEnd?:0;val focus=editor?.hasFocus()==true
@@ -178,7 +324,12 @@ class Chat86Activity:Activity(){
         draw()
         editor?.let{e->e.setSelection(pos.coerceIn(0,e.length()),end.coerceIn(0,e.length()));if(focus)e.requestFocus()}
     }
-    override fun onActivityResult(req:Int,result:Int,data:Intent?){super.onActivityResult(req,result,data);if(req in 9101..9102){scan91.result(req,result==RESULT_OK,data?.data);return};if(result==RESULT_OK){if(req in 8701..8703)data?.data?.let{archive87.result(req,it)}else share.result(req,data)}}
+    override fun onActivityResult(req:Int,result:Int,data:Intent?){super.onActivityResult(req,result,data)
+        if(locked92){deferred92={receiveResult92(req,result,data)};return}
+        receiveResult92(req,result,data)
+    }
+    private fun receiveResult92(req:Int,result:Int,data:Intent?){
+        if(req==9204){if(result==RESULT_OK)copy92.received(data?.data);return};if(req in 9101..9102){scan91.result(req,result==RESULT_OK,data?.data);return};if(result==RESULT_OK){if(req in 8701..8703)data?.data?.let{archive87.result(req,it)}else share.result(req,data)}}
     override fun onRequestPermissionsResult(req:Int,p:Array<out String>,grants:IntArray){
         super.onRequestPermissionsResult(req,p,grants);if(req==9103){scan91.permission(grants.firstOrNull()==0);return};share.permission(req,grants.firstOrNull()==0)
     }
@@ -264,6 +415,7 @@ class Chat86Activity:Activity(){
             nav.add76(tile,0,71,1f,3)
         }
         body.add76(nav,m=1)
+        pair(body,btn76("Managed groups"){groups92.open()},btn76("Privacy and speed"){controls92()})
         pair(body,btn76("Call check"){Check88.open(this)},btn76("Phone tools"){open87("tools")})
         pair(body,primary("New message"){address()}.apply{tag="new86"},btn76("New group"){group()})
         link87(body,"files","Transfer centre","Progress, pause and resume"){open87("files")}
@@ -322,13 +474,14 @@ class Chat86Activity:Activity(){
         require(owner in members&&members.size in 2..8)
         remember91()
         peers=members.sorted();room=rid;title86=label;page="thread"
+        if(rid !in drafts91)loadDraft92(rid)?.let{drafts91[rid]=it}
         draft=drafts91[rid]?.first.orEmpty();reply=drafts91[rid]?.second.orEmpty();source91=drafts91[rid]?.third.orEmpty();messages=emptyList();limit=70
         draw()
         intent.getParcelableExtra<android.net.Uri>("media86")?.let{uri->intent.removeExtra("media86");share.confirm(uri)}
     }
     private fun peer()=peers.firstOrNull{it!=owner}.orEmpty()
     private fun conversation(){
-        val top=row76()
+        val top=row76().apply{if(Island89.on(context))background=Island89.header(context)}
         top.add76(icon("back","Back to chats"){back86()},39,46)
         val who=row76(true)
         who.add76(type76(title86.ifBlank{peer().duName86()},18,ice76,true),h=28)
@@ -349,8 +502,19 @@ class Chat86Activity:Activity(){
         root.add76(mainPanel,-1,0,1f)
         val dialog=row76(true)
         mainPanel.add76(dialog,0,-1,if(wide).58f else 1f)
+        val context92=destination91()
         val shield=line(if(peers.size>2)"Group · "+peers.size+" members  /  Compare keys" else "End-to-end encrypted   •   Compare keys",12,hint76)
         shield.mark82("minutes",mint76,16);shield.tap76{keys()};dialog.add76(shield,h=37)
+        if(peers.size==2){
+            val label=peer()
+            Cloud84.find(label,{v->
+                if(!isDestroyed && destination91()==context92){
+                    val state=v.optString("presence92","Hidden")
+                    val time=v.optLong("last92")
+                    if(state!="Hidden")shield.text=(if(time>0)"Last active "+longTime86(time) else state)+" · Compare keys"
+                }
+            },{})
+        }
         scroll=ScrollView(this).apply{isFillViewport=true}
         timeline=row76(true);scroll!!.addView(timeline);dialog.add76(scroll!!,-1,0,1f)
         if(reply.isNotBlank())dialog.add76(btn76("Reply   /   "+reply.take(38)+"   ×"){reply="";source91="";draw()},h=43)
@@ -371,8 +535,8 @@ class Chat86Activity:Activity(){
         row.add76(primary("Send"){
             val s=input.text.toString().trim()
             if(s.isNotBlank()){
-                drafts91.remove(room)
-                Mail86.send(compose86(peers,title86,room).put("text",s).put("reply",reply).put("replyId",source91))
+                drafts91.remove(room);hub.edit().remove("draft92.$owner.$room").apply()
+                Mail86.send(compose86(peers,title86,room).put("text",s).put("reply",reply).put("replyId",source91).put("rich92",true))
                 input.setText("");if(reply.isNotBlank()){reply="";source91="";draw()}
             }
         }.apply{tag="send86"},65,47,0f,3)
@@ -421,7 +585,7 @@ class Chat86Activity:Activity(){
         }
     }
     private fun options(){
-        pick76("Conversation",listOf("Photos, voice notes and files","Pinned messages","Compare device keys","Save a DU contact","Participants","Search messages","Retry pending transfers","Shared links","Voice notes","Messages by member","Start another group")){i->
+        pick76("Conversation",listOf("Photos, voice notes and files","Pinned messages","Compare device keys","Save a DU contact","Participants","Search messages","Retry pending transfers","Shared links","Voice notes","Messages by member","Start another group","Format text","Schedule message","View scheduled messages","Managed groups")){i->
             when(i){
                 0->gallery()
                 1->history91("Pinned messages"){it.optBoolean("pinned")}
@@ -439,6 +603,10 @@ class Chat86Activity:Activity(){
                     history91("From "+target.duName86()){it.str("from")==target}
                 }
                 10->group()
+                11->format92()
+                12->schedule92()
+                13->scheduled92()
+                14->groups92.open()
 
             }
         }
@@ -479,19 +647,29 @@ class Chat86Activity:Activity(){
             val main=row76(true)
             main.add76(type76((if(flagged91(v,"pin"))"★  " else "")+v.str("title").ifBlank{other.duName86()},16,ice76,true),h=24)
             val saved=drafts91[v.str("room")]?.first
+            if(v.members86().size==2)presence92[other]?.takeIf{it!="Hidden"}?.let{main.add76(type76(it,12,mint76),h=20)}
             main.add76(type76(if(saved.isNullOrBlank())v.str("text") else "Draft · "+saved,14,hint76),h=24)
             row.add76(main,0,-2,1f,6)
             row.add76(type76(if(v.optBoolean("queued"))"Queued" else if(!v.optBoolean("seen")&&v.str("from")!=owner)"New" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(v.getLong("time"))),11,mint76),-2,35)
             row.tap76{thread(v.members86(),v.str("title"),v.str("room"))}
             row.setOnLongClickListener{
                 val actions=mutableListOf(if(flagged91(v,"pin"))"Unpin" else "Pin",if(flagged91(v,"archive"))"Restore" else "Archive")
-                if(v.members86().size==2)actions.addAll(listOf("DU voice","DU video"))
+                if(v.members86().size==2)actions.addAll(listOf("DU voice","DU video","Send document","Voice message","Write email"))
                 pick76("Chat on this phone",actions){i->
                     if(i<2){
                         val key=mark91(v,if(i==0)"pin" else "archive")
                         chatPrefs91.edit().putBoolean(key,!chatPrefs91.getBoolean(key,false)).apply()
                         refresh()
-                    }else startActivity(address86(this,other,i==3))
+                    }else when(i){
+                        2,3->startActivity(address86(this,other,i==3))
+                        4->{thread(listOf(owner,other));share.pick("*/*")}
+                        5->{thread(listOf(owner,other));share.record()}
+                        6->edit76("Write email",Pulse87.prefs(this).getString(DeskWidget86.key90(other)+".email","").orEmpty(),"Address",200){mail->
+                            if(android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()){
+                                runCatching{startActivity(Intent(Intent.ACTION_SENDTO,android.net.Uri.fromParts("mailto",mail,null)))}.onFailure{note("No email app available")}
+                            }else note("Check email address")
+                        }
+                    }
                 }
                 true
             }
@@ -521,6 +699,7 @@ class Chat86Activity:Activity(){
             if(j.optBoolean("forward"))bubble.add76(line("Forwarded",11,hint76))
             val file=j.str("kind")=="file"&&!j.optBoolean("deleted")
             val text=line(j.str("text"),16).apply{maxLines=if(file)4 else Int.MAX_VALUE;tag="body86"}
+            if(!file&&!j.optBoolean("deleted") && j.optBoolean("rich92"))text.text=formatted92(j.str("text"))
             if(file)text.mark82("files",mint76)
             bubble.add76(text)
             if(file)bubble.add76(line(share.describe(j),12,mint76))
@@ -645,7 +824,7 @@ class Chat86Activity:Activity(){
     }
     private fun confirm(s:String,fn:()->Unit){AlertDialog.Builder(this).setMessage(s).setPositiveButton("Continue"){_,_->fn()}.setNegativeButton("Cancel",null).show()}
     private fun attach(){
-        pick76("Share with this chat",listOf("Photo or video · original","Document or other file","Voice note","DU contact","Approximate location","Media gallery","Compare keys","Scan pages to PDF","Photo · smaller copy","Create a poll")){i->
+        pick76("Share with this chat",listOf("Photo or video · original","Document or other file","Voice note","DU contact","Approximate location","Media gallery","Compare keys","Scan pages to PDF","Photo · smaller copy","Create a poll","Video · make smaller MP4")){i->
             when(i){
                 0->share.pick("media")
                 1->share.pick("*/*")
@@ -663,6 +842,7 @@ class Chat86Activity:Activity(){
                 7->scan91.begin(true)
                 8->scan91.begin(false)
                 9->poll91()
+                10->copy92.pick()
             }
         }
     }
@@ -687,7 +867,7 @@ class Chat86Activity:Activity(){
             Mail86.ui{
                 if(isDestroyed)return@ui
                 pick76("On this phone   ·   "+android.text.format.Formatter.formatFileSize(this,bytes),
-                    listOf("Received and sent files","Downloaded on this phone","Remove downloaded copies","Retry pending transfers","Shared links","Voice notes","Messages by member","Start another group")){i->
+                    listOf("Received and sent files","Downloaded on this phone","Remove downloaded copies","Retry pending transfers")){i->
                     when(i){
                         0->showList("Media and files",rows)
                         1->showList("Saved locally",local)

@@ -94,7 +94,7 @@ async function rtc(d,h,m,pub){
   const a=await reach(d,h,to)
   const wait=(await profile85(d,to)).waiting===1
   const profile=await d.first("SELECT name,photo FROM accounts WHERE h=?",h)
-  Object.assign(e,{video78:!!m.video78,questions:true,name:profile.name||du(h),photo:profile.photo,purpose:String(m.purpose||'').slice(0,140)})
+  Object.assign(e,{device92:pub,video78:!!m.video78,questions:true,name:profile.name||du(h),photo:profile.photo,purpose:String(m.purpose||'').slice(0,140)})
   const made=await d.run("INSERT OR IGNORE INTO calls(id,a,b,expiry) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM calls WHERE (a=? OR b=?) AND expiry>?) AND (SELECT COALESCE(SUM(CASE WHEN accepted=1 THEN 1 ELSE 2 END),0) FROM calls WHERE (a=? OR b=?) AND expiry>?)<?",key,h,to,now()+45000,h,h,now(),to,to,now(),wait?2:1)
   need(made.meta.changes,"Busy or already ringing",409)
   e.until=now()+44000
@@ -121,7 +121,94 @@ async function rtc(d,h,m,pub){
  await queue(d,to,e,50000).run()
  return []
 }
+// A channel carries signed poll requests only. Never cache the owner or skip a device check.
+// One response per request allows migration to ordinary HTTP on disconnect.
+export async function poll92(d,raw,headers){
+ need(typeof raw==="string"&&raw.length<8192)
+ let parsed
+ try{parsed=JSON.parse(JSON.parse(raw).body)}catch{}
+ need(parsed?.action==="poll" && parsed.wait85!==true)
+ const [h,b]=await signed(d,{headers,text:async()=>raw})
+ return cloud(d,h,b)
+}
+function socket92(d,r){
+ need(r.method==="GET"&&r.headers.get("Upgrade")?.toLowerCase()==="websocket"&&!r.headers.has("Origin"),"App connection only",403)
+ const [client,server]=Object.values(new WebSocketPair())
+ const headers=new Headers({"CF-Connecting-IP":r.headers.get("CF-Connecting-IP")||"local"})
+ server.accept()
+ let pending=false, last=0
+ server.addEventListener("message",async ev=>{
+  if(pending||now()-last<90){server.close(1008,"Wait for reply");return}
+  pending=true;last=now()
+  try{
+   const result=await poll92(d,ev.data,headers)
+   server.send(JSON.stringify(result))
+  }catch{server.close(1008,"Use HTTPS")}finally{pending=false}
+ })
+ return new Response(null,{status:101,webSocket:client})
+}
+async function status92(d,a){
+ const mode=(await get(d,"presence92/"+a.h))?.mode
+ if(mode!=="online"&&mode!=="last")return {presence92:"Hidden"}
+ const live=a.touch>now()-65000
+ const busy=live&&!!await d.first("SELECT 1 FROM calls WHERE (a=? OR b=?) AND expiry>? LIMIT 1",a.h,a.h,now())
+ return {online:live,busy,presence92:busy?"Busy":live?"Online":"Offline",...(mode==="last"&&!live?{last92:Math.floor(a.touch/60000)*60000}:{})}
+}
+// A managed roster creates a fresh encrypted conversation after a membership change.
+// Only an administrator may issue a one-use invite. Prior messages stay with their original recipients.
+async function groups92(d,h,b){
+ await limit(d,"group92/"+h,30)
+ const op=b.op
+ if(op==="create"){
+  const roster={owner:h,admins:[],members:[h],title:clean(b.title,52),room:id(),key:id()}
+  await put(d,"roster92/"+roster.key,roster)
+  return roster
+ }
+ need(uuid(b.key))
+ const key="roster92/"+b.key, p=await get(d,key)
+ need(p,"Group unavailable",404)
+ if(op==="join"||op==="preview"){
+  need(uuid(b.token)&&b.token===p.token&&p.until>now()&&!p.members.includes(h)&&p.members.length<8,"Invitation unavailable",403)
+  await reach(d,h,p.owner)
+  if(op==="preview")return {owner:p.owner,title:p.title}
+  for(const m of p.members)await reach(d,h,m)
+  p.members.push(h);p.members.sort();p.room=id();delete p.token;delete p.until
+ }else{
+  need(p.members.includes(h),"Members only",403)
+  if(op!=="view"){
+   need(h===p.owner||p.admins.includes(h),"Administrator required",403)
+   if(op==="invite"){
+    need(p.members.length<8,"Group full")
+    p.token=id();p.until=now()+15*60000
+   }else{
+    if(op!=="revoke"){
+     const t=b.target
+     need(h===p.owner&&p.members.includes(t)&&t!==p.owner,"Owner required",403)
+     need(["grant","demote","remove"].includes(op))
+     p.admins=p.admins.filter(x=>x!==t)
+     if(op==="grant")p.admins.push(t)
+     if(op==="remove"){p.members=p.members.filter(x=>x!==t);p.room=id()}
+    }
+    delete p.token;delete p.until
+   }
+  }
+ }
+ if(op!=="view")await put(d,key,p)
+ if(op!=="invite"){delete p.token;delete p.until}
+ return p
+}
+
 async function cloud(d,h,b,env,ctx){
+ if(b.action==="groups92")return groups92(d,h,b)
+ if(b.action==="presence92"){
+  const key="presence92/"+h
+  if(b.mode!==undefined){
+   need(["hidden","online","last"].includes(b.mode))
+   const prev=await get(d,key)
+   await put(d,key,{owner:h,mode:b.mode,_rev:prev?._rev||0})
+  }
+  return {mode:(await get(d,key))?.mode||"hidden"}
+ }
  if(b.action==='chat86')return service86(d,h,b,env,ctx)
  if(b.action==='plus85')return extras85(d,h,b,env)
  const action=b.action
@@ -146,7 +233,7 @@ async function cloud(d,h,b,env,ctx){
  }else if(action==='find'){
   await limit(d,"lookup/"+h,100)
   const a=await reach(d,h,b.target)
-  return {h:a.h,name:a.name,photo:a.photo,...await profile85(d,a.h),online:a.touch>now()-65000}
+  return {h:a.h,name:a.name,photo:a.photo,...await profile85(d,a.h),...await status92(d,a)}
  }else if(action==='block'||action==='report'){
   need(valid(b.target)&&b.target!==h)
   if(action==='report')await d.run("INSERT OR REPLACE INTO reports(reporter,subject,at84) VALUES(?,?,?)",h,b.target,now())
@@ -187,7 +274,7 @@ async function cleanDB(d){
 function status(){
  return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DU Call Server 6.0</title>
+<title>DU Call Server 6.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131f;color:#eef6ff;font:16px/1.57 system-ui,sans-serif}
 main{max-width:780px;margin:auto;padding:32px 22px 70px}header{display:flex;gap:16px;align-items:center;letter-spacing:.1em;text-transform:uppercase;font-size:13px;font-weight:650;color:#78e6cf}
@@ -200,8 +287,8 @@ button{font:inherit;font-weight:650;cursor:pointer;color:#041728;background:#77e
 button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:4px}
 summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px solid #284354}small{color:#a7c1d4}svg{flex:none}
 </style><main>
-<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 91 &nbsp; / &nbsp; Internet calls</header>
-<h1>DU Call Server 6.0</h1>
+<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 92 &nbsp; / &nbsp; Internet calls</header>
+<h1>DU Call Server 6.1</h1>
 <p>Check the service, then place a test call from the Dynamic Island. Both phones need a DU number and an internet connection.</p>
 <section aria-label="Network checks"><h3>Current service status</h3>
 <dl><div><dt>Signalling</dt><dd id="signal">Checking</dd></div>
@@ -213,12 +300,13 @@ summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px 
 <p><small>Configuration alone cannot confirm a working media route, an audible ring or a successful call.</small></p></section>
 <h2>Set up both phones</h2>
 <details open><summary>1 &nbsp; Show calls on a locked Samsung</summary>
-<p>Keep Camera 90 installed and update it in place. Save your recovery key and encrypted chat archive before upgrading. If Android rejects the update, check the signing certificate before proceeding.</p>
+<p>Keep your existing DU Camera installed and update it in place. Save your recovery key and encrypted chat archive before upgrading. If Android rejects the update, check the signing certificate before proceeding.</p>
 <p>Open the Dynamic Island and tap Call check. On Android 14 or later choose Lock screen and allow full-screen alerts. Under Alerts, enable Incoming DU calls. Leave caller information hidden if you prefer.</p>
 <p>In DU calls, tap Connection lab and Start test. Lock the phone for ten minutes and call it. Compare the time of the push, alert and screen focus with what you saw. Repeat in the other direction.</p></details>
 <details><summary>2 &nbsp; Make a call</summary><p>Open Main Cam, tap the Dynamic Island and choose DU calls. Enter the other DU number. Choose DU Voice or DU Video. Allow incoming alerts on the receiving phone. If push is unavailable, keep the listener active.</p><p>Lock the second phone, make a call and check for sound in both directions. Use the question mark and select Call check for microphone and notification help.</p></details>
 <details><summary>3 &nbsp; Run a meeting</summary><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
 <details><summary>4 &nbsp; Check a contact in person</summary><p>Open your direct chat on both phones and tap Compare keys. Scan the other screen and review every device before approving it. If the list changes, verify again.</p></details>
+<details><summary>5 &nbsp; Privacy, group invitations and files</summary><p>Open Connect → Privacy and speed. Activity is hidden until you share it. You can turn off persistent signalling or paired uploads there. Chat lock uses the phone’s biometric or screen lock on Android 11 and later.</p><p>Managed groups use one-use QR invitations valid for 15 minutes. Changing membership creates a new conversation. Previous members retain their copies of the earlier conversation. Reopen the managed group before sending to a changed roster.</p></details>
 <h2>Using the network</h2>
 <p>Numbers work between DU accounts. Mobile data charges may apply. DU cannot call emergency numbers. Availability depends on your connection.</p>
 <details><summary>Privacy and retention</summary><p>The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number can look up your profile. Linked devices can access calls and messages.</p>
@@ -302,8 +390,9 @@ hLjhnN7Tk97sZNjVZeNBm+rSpP+5wMm1XyqVKJOgOXYdxBy/jr76MOZlqdNKKc84
     }})
   }
   const d=store(env.DB)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.0,chat86:true,ready:true,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
-  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 91"},404)
+  if(path==='/signal92')return socket92(d,request)
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.1,signal92:true,chat86:true,ready:true,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 92"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
   return json(await cloud(d,h,b,env,ctx))
@@ -827,11 +916,13 @@ async function service86(d,h,b,env,ctx){
  if(op==='part'){
   need(uuid(b.id)&&Number.isSafeInteger(b.part)&&b.part>=0)
   const f=await d.first("SELECT * FROM media86 WHERE id=? AND owner=? AND expiry>?",b.id,h,t)
-  need(f&&b.part<f.parts&&b.part<=f.cursor,"Resume from the last confirmed part",409)
+  need(f&&b.part<f.parts&&b.part<=f.cursor+(b.parallel92===true?1:0),"Resume from the last confirmed part",409)
   if(f.cursor>b.part)return {cursor:f.cursor}
   need(typeof b.data==='string'&&b.data.length>=40&&b.data.length<=349600&&/^[A-Za-z0-9+/=]+$/.test(b.data))
   await d.batch([d.q("INSERT OR IGNORE INTO blocks86 VALUES(?,?,?,?)",b.id,b.part,b.data,f.expiry),
-    d.q("UPDATE media86 SET cursor=cursor+1 WHERE id=? AND cursor=?",b.id,b.part)])
+    d.q("UPDATE media86 SET cursor=cursor+1 WHERE id=? AND EXISTS(SELECT 1 FROM blocks86 WHERE file=media86.id AND part=media86.cursor)",b.id),
+    d.q("UPDATE media86 SET cursor=cursor+1 WHERE id=? AND EXISTS(SELECT 1 FROM blocks86 WHERE file=media86.id AND part=media86.cursor)",b.id)])
+  if(b.parallel92===true)return await d.first("SELECT cursor FROM media86 WHERE id=?",b.id)
   return {cursor:b.part+1}
  }
  need(Array.isArray(b.members)&&b.members.length>=2&&b.members.length<=8)
@@ -839,10 +930,10 @@ async function service86(d,h,b,env,ctx){
  need(ids.length===b.members.length&&ids.every(valid)&&ids.includes(h))
  const others=ids.filter(x=>x!==h)
  await limit(d,"chat86/"+h,210)
- for(const who of others)await reach(d,h,who)
+ await Promise.all(others.map(who=>reach(d,h,who)))
  if(op==='keys'){
   const keys={}
-  for(const who of ids)keys[who]=await devices86(d,who)
+  await Promise.all(ids.map(async who=>{keys[who]=await devices86(d,who)}))
   return {keys}
  }
  if(op==='typing'){
@@ -855,12 +946,12 @@ async function service86(d,h,b,env,ctx){
   const existing=await d.first('SELECT * FROM media86 WHERE id=?',b.id)
   if(existing){
    need(existing.owner===h&&existing.members===JSON.stringify(ids)&&existing.parts===b.parts&&existing.expiry>t,'Upload expired or changed',409)
-   return {cursor:existing.cursor}
+   return {cursor:existing.cursor,parallel92:true}
   }
   const q=await d.first('SELECT COALESCE(SUM(parts),0) AS n FROM media86 WHERE owner=? AND expiry>?',h,t)
   need(q.n+b.parts<=2048,'This test account has reached its 30-day transfer allowance',429)
   await d.run('INSERT INTO media86(id,owner,members,parts,expiry) VALUES(?,?,?,?,?)',b.id,h,JSON.stringify(ids),b.parts,t+ttl86)
-  return {cursor:0}
+  return {cursor:0,parallel92:true}
  }
  if(op==='post'){
   const {packet,proof}=b

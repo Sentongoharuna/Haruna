@@ -112,18 +112,32 @@ class Push85:FirebaseMessagingService(){
 }
 
 // Render a separate frame. Never change the camera's source or a retained mask buffer.
-internal object Shadows85 {
+internal class Shadows85 {
+    private var history=ByteArray(0)
+    private var last=0L
+    private var shape=""
+    fun reset(){history=ByteArray(0);last=0L}
     private val lift=ByteArray(256){i->(i+((210-i).coerceIn(0,190)*.12f).toInt()).toByte()}
     fun light(frame:VideoFrame):VideoFrame?{
         val input=frame.buffer.toI420()?:return null
         try{
             val w=input.width;val h=input.height
+            val geometry="$w,$h,"+frame.rotation
+            val reuse=shape==geometry && history.size==w*h && frame.timestampNs-last in 1..120000000L
+            if(history.size!=w*h)history=ByteArray(w*h)
+            shape=geometry;last=frame.timestampNs
             val out=JavaI420Buffer.allocate(w,h)
             fun plane(src:ByteBuffer,stride:Int,dest:ByteBuffer,dst:Int,width:Int,height:Int,luma:Boolean){
                 val from=src.duplicate();val to=dest.duplicate();val arr=ByteArray(width)
                 for(row in 0 until height){
                     from.position(row*stride);from.get(arr)
-                    if(luma)for(x in arr.indices)arr[x]=lift[arr[x].toInt() and 255]
+                    if(luma)for(x in arr.indices){
+                        val n=row*width+x
+                        val y=arr[x].toInt() and 255
+                        val value=if(reuse)Media92.blend(y,history[n].toInt() and 255)else y
+                        history[n]=value.toByte()
+                        arr[x]=lift[value]
+                    }
                     to.position(row*dst);to.put(arr)
                 }
             }

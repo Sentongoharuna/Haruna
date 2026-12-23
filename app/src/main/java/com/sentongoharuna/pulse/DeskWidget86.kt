@@ -50,7 +50,7 @@ class DeskWidget86:AppWidgetProvider(){
                         }.getOrNull()
                         if(photo!=null)contact90[key]=photo
                         val whenChecked=android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date())
-                        val status=if(v.optBoolean("online"))"Online" else "Away"
+                        val status=v.optString("presence92",if(v.optBoolean("online"))"Online" else "Away")
                         Mail86.async{
                             val n=Mail86.unread90(owner,h)
                             Mail86.ui{
@@ -198,7 +198,7 @@ class DeskWidget86:AppWidgetProvider(){
         internal fun pin(a:Activity){
             val m=AppWidgetManager.getInstance(a)
             if(Build.VERSION.SDK_INT>=26&&m.isRequestPinAppWidgetSupported&&m.requestPinAppWidget(ComponentName(a,DeskWidget86::class.java),null,null))return
-            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 91 and drag DU Phone to your Home screen.")
+            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 92 and drag DU Phone to your Home screen.")
         }
     }
 }

@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29905' in gradle and 'versionName = "299.05-island"' in gradle,
+need('versionCode = 29906' in gradle and 'versionName = "299.06-island"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -914,7 +914,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du-camera91-server60", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "299.05-island", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du-camera92-server61", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "299.06-island", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -927,7 +927,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 need('+" of 8"' in read("MeetingStage79.kt") and "in 1..8" in read("GroupMesh79.kt"),
      "Camera 90 group capacity must match the displayed eight places")
 need('applicationIdSuffix = ".camera90"'  in gradle and
-     'DU Camera 91' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
+     'DU Camera 92' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
      "Camera 90 must install beside Camera 31")
 for anchor in (
     "      - 'codex/du29873-regression'",
@@ -1432,6 +1432,6 @@ for src, items in {
     "Workflow59.kt":["connect86(stage)", "DU shortcuts"],
 }.items():
     for item in items:
-        need(item in read(src), "Missing DU Camera 91 integration "+src+" / "+item)
+        need(item in read(src), "Missing DU Camera 92 integration "+src+" / "+item)
 need("android.appwidget.action.APPWIDGET_UPDATE" in phone_manifest,"Missing phone widget")
 print("PASS: committed-source contracts verified")

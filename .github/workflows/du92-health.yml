@@ -1,0 +1,22 @@
+name: DU Cloud external health
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+permissions: {}
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check DU Cloud and Firebase configuration from outside the server
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://du-call-network.haruna52.chatgpt.site
+          t=$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 --retry 2 --retry-all-errors "$url/health" -o health.json -w '%{time_total}')
+          jq -e '.service=="DU" and .ready==true and .wake==true and .signal92==true' health.json
+          count=$(jq -er '.relays87 | select(type=="number")' health.json)
+          echo "DU Cloud responded in $t seconds. Dedicated TURN hosts configured $count / 3." >> "$GITHUB_STEP_SUMMARY"
+          if (( count < 3 )); then echo "::warning::Dedicated TURN capacity below three hosts"; fi
+          curl --fail --silent --show-error --max-time 15 --retry 1 "$url/DU-Firebase-public.pem" | openssl x509 -noout -checkend 2592000

@@ -93,6 +93,7 @@ internal class DuRtcLeg(
         if(iceServers.isNotEmpty() && iceServers.all{it.urls.all{u->u.startsWith("turn:") || u.startsWith("turns:")}})
             iceTransportsType=PeerConnection.IceTransportsType.RELAY
         audioJitterBufferFastAccelerate=true
+        audioJitterBufferMaxPackets=if(voiceCap90<=24000)100 else 60
         enableDscp=true
         continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -140,6 +141,22 @@ internal class DuRtcLeg(
     }
     var available81=-1.0
         private set
+    var bufferDelay92:Double?=null
+        private set
+    private var emitted92=0.0
+    private var delay92=0.0
+    fun firstAudio92(report:(Long)->Unit){
+        val start=android.os.SystemClock.elapsedRealtime()
+        fun measure(){
+            if(closed||android.os.SystemClock.elapsedRealtime()-start>20000)return
+            pc.getStats(RTCStatsCollectorCallback{r->
+                val audio=r.statsMap.values.firstOrNull{it.type=="inbound-rtp"&&it.members["kind"]=="audio"}
+                val count=(audio?.members?.get("jitterBufferEmittedCount") as? Number)?.toLong()?:0
+                later{if(count>0)report(android.os.SystemClock.elapsedRealtime()-start)else main.postDelayed({measure()},150)}
+            })
+        }
+        main.postDelayed({measure()},100)
+    }
     fun sample79(result:(Double,Int,Long,Double,Double)->Unit){
         if(closed || !open)return
         pc.getStats(RTCStatsCollectorCallback{report->
@@ -169,6 +186,10 @@ internal class DuRtcLeg(
                 mic90=mic?.toDouble()
                 loss90=measured?.toDouble()
                 jitter91=(audio?.get("jitter") as? Number)?.toDouble()?.takeIf{it>=0.0}
+                val emitted=(audio?.get("jitterBufferEmittedCount") as? Number)?.toDouble()?:0.0
+                val total=(audio?.get("jitterBufferDelay") as? Number)?.toDouble()?:0.0
+                bufferDelay92=if(emitted>emitted92 && total>=delay92)1000*(total-delay92)/(emitted-emitted92)else null
+                delay92=total;emitted92=emitted
                 voice90=CallPolicy91.grade(rtt,loss90,jitter91)
                 cap90(minOf(voiceCap90,when{
                     bps in 0.0..90000.0||loss>=.08 -> 20000
@@ -208,6 +229,7 @@ internal class DuRtcLeg(
     fun refresh77(servers:List<PeerConnection.IceServer>){
         if(!closed)runCatching{pc.setConfiguration(PeerConnection.RTCConfiguration(servers).apply{
             audioJitterBufferFastAccelerate=true
+        audioJitterBufferMaxPackets=if(voiceCap90<=24000)100 else 60
             enableDscp=true
             continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
             if(servers.isNotEmpty()&&servers.all{it.urls.all{u->u.startsWith("turn:")||u.startsWith("turns:")}})
@@ -241,7 +263,7 @@ internal class DuRtcLeg(
     private fun local(sdp:SessionDescription,kind:String=sdp.type.canonicalForm()){
         pc.setLocalDescription(callback{
             if(kind=="restart_answer")negotiating=false
-            signal(JSONObject().put("kind",kind).put("sdp",sdp.description))
+            signal(JSONObject().put("kind",kind).put("sdp",Media92.opus(sdp.description)))
             announced=true;localIce.forEach(signal);localIce.clear()
         },sdp)
     }

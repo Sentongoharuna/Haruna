@@ -24,7 +24,28 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
     private val work=Executors.newSingleThreadExecutor()
     private val backlog=AtomicInteger()
     private val prefs=WorkflowSetup.prefs(a)
-    private val root=File(a.noBackupFilesDir,"du-speech-en15")
+    private data class Pack(val name:String,val file:String,val code:String,val digest:String)
+    private val packs=listOf(
+        Pack("English · US","en-us-0.15","en","30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"),
+        Pack("English · India","en-in-0.4","en","20663dcac4d5cb783a579c54d98339344a688e4ec6e1b4a4b059fd1235454cc7"),
+        Pack("Français","fr-0.22","fr","cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad"),
+        Pack("Español","es-0.42","es","09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f"))
+    @Volatile private var pack=packs.find{it.file==prefs.getString("du92.speech","")}?:packs.first()
+    val selected92 get()=pack.name
+    private fun location(p:Pack)=File(a.noBackupFilesDir,if(p==packs.first())"du-speech-en15" else "du-speech-"+p.file)
+    private val root get()=location(pack)
+    fun choose92(){
+        if(preparing||a.active()||current.isNotEmpty())return
+        a.pick76("Spoken language · Wi-Fi download",packs.map{it.name+if(location(it).exists())" · installed" else " · up to 43 MB"}){i->
+            if(!preparing && !a.active() && current.isEmpty()){
+                stop();ready=false
+                work.execute{model?.close();model=null}
+                pack=packs[i]
+                prefs.edit().putString("du92.speech",pack.file).apply()
+                prepare(true)
+            }
+        }
+    }
     private var model:Model?=null
     private var decoder:Recognizer?=null
     private var translator:Translator?=null
@@ -51,7 +72,7 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
         val dest=File(root.parentFile,"du75-build-"+newDuId())
         try{
             val digest=MessageDigest.getInstance("SHA-256")
-            val conn=URL("https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip").openConnection()
+            val conn=URL("https://alphacephei.com/vosk/models/vosk-model-small-${pack.file}.zip").openConnection()
             conn.connectTimeout=15000;conn.readTimeout=35000
             conn.getInputStream().buffered().use{input->zip.outputStream().use{out->
                 val buf=ByteArray(65536);var total=0
@@ -61,7 +82,7 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
                     digest.update(buf,0,n);out.write(buf,0,n)
                 }
             }}
-            check(Device75.hex(digest.digest())=="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498")
+            check(Device75.hex(digest.digest())==pack.digest)
             dest.mkdirs()
             ZipFile(zip).use{archive->
                 val entries=archive.entries()
@@ -81,7 +102,7 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
     fun prepare(fetch:Boolean){
         if(preparing || ready || destroyed)return
         preparing=true
-        if(fetch)a.show("Preparing English speech recognition · about 41 MB")
+        if(fetch)a.show("Preparing ${pack.name} captions · up to 43 MB")
         work.execute{
             val ok=runCatching{
                 if(!root.isDirectory && fetch)download()
@@ -90,7 +111,7 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
                 catch(t:Throwable){m.close();throw t}
             }.isSuccess
             ready=ok
-            ui{preparing=false;a.show(if(ok)"English speech model checked" else "Speech unavailable · check Wi-Fi and model storage");a.routeChanged()}
+            ui{preparing=false;a.show(if(ok)"${pack.name} speech model checked" else "Speech unavailable · check Wi-Fi and model storage");a.routeChanged()}
         }
     }
     fun start(token:String){stop();current=token}
@@ -131,7 +152,7 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
                         val w=words.getJSONObject(it)
                         duSpoken75(w.optString("word"),w.optDouble("conf",0.0))
                     }else result.optString("text").takeIf{it.isNotBlank()}?.let{"[$it?]"}.orEmpty()
-                    if(text.isNotBlank())ui{if(token==current && gen==generation && sending)line(token,text.take(1200))}
+                    if(text.isNotBlank())ui{if(token==current && gen==generation && sending)line(token,((if(pack.code=="en")"" else "[${pack.code}] ")+text).take(1200))}
                 }
             }catch(t:Throwable){ui{if(token==current)abort()}}
             finally{data.fill(0);backlog.decrementAndGet()}
@@ -172,14 +193,14 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
             .addOnSuccessListener{if(it)verify() else unavailable()}.addOnFailureListener{unavailable()}
     }
     fun translate(token:String,text:String,receive:(String)->Unit){
-        if(language.isEmpty() || token!=current)return
+        if(language.isEmpty() || token!=current || text.startsWith("[es] ") || text.startsWith("[fr] "))return
         if(!translating){receive("Translation unavailable offline");return}
         translator?.translate(text)?.addOnSuccessListener{if(token==current)receive(it)}
             ?.addOnFailureListener{if(token==current)receive("Translation unavailable offline")}
     }
     fun remove(){
         stop();ready=false
-        work.execute{model?.close();model=null;root.deleteRecursively();ready=false}
+        work.execute{model?.close();model=null;packs.forEach{location(it).deleteRecursively()};ready=false}
         if(language.isNotEmpty())RemoteModelManager.getInstance().deleteDownloadedModel(TranslateRemoteModel.Builder(language).build())
         configure("",false)
     }

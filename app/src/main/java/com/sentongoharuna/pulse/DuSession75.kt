@@ -63,7 +63,7 @@ internal class DuSession75(private val a:IslandLanCallActivity,private val live:
     }
     fun captionButton(){
         if(requested){stop();return}
-        if(!eligible() || !speech.ready){a.show("Prepare English captions before the call");return}
+        if(!eligible() || !speech.ready){a.show("Prepare the caption language before the call");return}
         val peer=a.remote();val current=book
         prompt=AlertDialog.Builder(a).setTitle("Allow spoken captions?")
             .setMessage("Each device transcribes its own outgoing DU speech and sends words to the other participant. Translations may be inaccurate. Either person can stop at any time.")

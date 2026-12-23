@@ -22,6 +22,7 @@ internal class VideoCamera78(
         private set
     private var capturer:CameraVideoCapturer?=null
     private var helper:SurfaceTextureHelper?=null
+    private val shadows92=Shadows85()
     private val mask=Mask78{fail("Effect unavailable · camera stopped")}
     private val cameras:CameraEnumerator by lazy{
         if(Camera2Enumerator.isSupported(ctx))Camera2Enumerator(ctx) else Camera1Enumerator(true)
@@ -38,7 +39,7 @@ internal class VideoCamera78(
     private fun forward(frame:VideoFrame,version:Int){
         synchronized(lock){
             if(!open || revision!=version)return
-            val bright=if(prefs85.getBoolean("lift",false))Shadows85.light(frame)else null
+            val bright=if(prefs85.getBoolean("lift",false))shadows92.light(frame)else null
             try{
                 leg.input.onFrameCaptured(bright?:frame)
                 val local=bright?:frame
@@ -99,7 +100,7 @@ internal class VideoCamera78(
     }
     fun close(){
         synchronized(lock){
-            open=false;revision++
+            open=false;revision++;shadows92.reset()
             preview.display(false);leg.enable(false)
         }
         mask.close()

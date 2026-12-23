@@ -1,8 +1,8 @@
-name: DU Camera 91 and Server 6.0 verification
+name: DU Camera 92 and Server 6.1 verification
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du-camera91-server60']
+    branches: ['codex/du-camera92-server61']
 permissions:
   contents: read
 jobs:
@@ -27,8 +27,8 @@ jobs:
       - name: Verify test builds
         run: |
           mkdir output
-          cp app/build/outputs/apk/debug/app-debug.apk output/DU-Camera-91.apk
-          cp callserver/build/outputs/apk/debug/callserver-debug.apk output/DU-Server-6.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk output/DU-Camera-92.apk
+          cp callserver/build/outputs/apk/debug/callserver-debug.apk output/DU-Server-6.1.apk
           cd output
           for apk in *.apk; do
             "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs "$apk"
@@ -36,5 +36,5 @@ jobs:
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: DU-91-isolated-debug-signing
+          name: DU-92-isolated-debug-signing
           path: output/
