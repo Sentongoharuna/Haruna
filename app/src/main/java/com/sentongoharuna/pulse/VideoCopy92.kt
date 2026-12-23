@@ -36,6 +36,34 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
         runCatching{a.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*")
             .addCategory(Intent.CATEGORY_OPENABLE),9204)}.onFailure{Toast.makeText(a,"Cannot open videos",Toast.LENGTH_SHORT).show()}
     }
+    private fun compare(uri:Uri,f:File):android.view.View?{
+        if(!Glass93.on(a)||android.os.Build.VERSION.SDK_INT<27||a.resources.configuration.screenHeightDp<540)return null
+        val row=a.row76()
+        // Decode a small matching sample on a worker. Keep Send and Discard independent of the decoder.
+        for(i in 0..1){
+            val column=a.row76(true)
+            val still=android.widget.ImageView(a).apply{scaleType=android.widget.ImageView.ScaleType.FIT_CENTER}
+            val title=if(i==0)"Original" else "MP4 copy"
+            val text=a.type76(title,13,ice76,true).apply{gravity=android.view.Gravity.CENTER;maxLines=2}
+            column.add76(still,h=92);column.add76(text)
+            row.add76(column,0,-2,1f,4)
+            Thread({
+                val sample=runCatching{
+                    val reader=android.media.MediaMetadataRetriever()
+                    try{
+                        if(i==0)reader.setDataSource(a,uri) else reader.setDataSource(f.absolutePath)
+                        reader.getScaledFrameAtTime(250000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST,384,384)
+                    }finally{reader.release()}
+                }.getOrNull()
+                a.runOnUiThread{
+                    if(active()&&output==f&&dialog?.isShowing==true){
+                        if(sample!=null)still.setImageBitmap(sample) else text.text=title+" · No preview"
+                    }
+                }
+            },"DU-video-sample").start()
+        }
+        return row
+    }
     fun received(uri:Uri?,automatic:Boolean=false){
         if(uri==null||uri.scheme!="content"||!active())return
         fun convert(which:Int){
@@ -66,6 +94,7 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
                                     (if(delta>0)"  ·  $delta% smaller" else if(delta<0)"  ·  ${-delta}% larger" else "")
                             }else "MP4  ·  "+Formatter.formatFileSize(a,f.length())
                             dialog=AlertDialog.Builder(a).setTitle("Send video copy?")
+                                .apply{compare(uri,f)?.let{setView(it)}}
                                 .setMessage(summary+"\nH.264 · "+height+"p target  ·  AAC audio if present")
                                 .setNegativeButton("Discard"){_,_->clear()}
                                 .setOnCancelListener{clear()}

@@ -84,23 +84,18 @@ class Incoming91 : Activity() {
             content.add76(type76(text,size,color,true).apply{gravity=Gravity.CENTER;maxLines=2},m=8)
         }
         label("DU   /   INCOMING "+if(video)"VIDEO" else "VOICE",15,mint76)
-        if(!redacted){
-            runCatching {
-                val bytes=android.util.Base64.decode(intent.getStringExtra("picture").orEmpty(),0)
-                val o=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                BitmapFactory.decodeByteArray(bytes,0,bytes.size,o)
-                if(o.outWidth in 1..1024 && o.outHeight in 1..1024){
-                    val photo=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-                    content.add76(ImageView(this).apply{
-                        setImageBitmap(photo)
-                        if(Glass93.on(context)){
-                            background=shape76(night76,line76,72).apply{cornerRadius=dp76(72).toFloat()}
-                            clipToOutline=true;scaleType=ImageView.ScaleType.CENTER_CROP
-                        }
-                    },144,144,m=10)
-                }
-            }
-        }
+        val photo=if(redacted)null else runCatching {
+            val bytes=android.util.Base64.decode(intent.getStringExtra("picture").orEmpty(),0)
+            val o=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            BitmapFactory.decodeByteArray(bytes,0,bytes.size,o)
+            if(o.outWidth in 1..1024 && o.outHeight in 1..1024)
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
+        }.getOrNull()
+        if(Glass93.on(this)){
+            val side=if(photo==null)68 else 144
+            if(resources.configuration.screenHeightDp>=620 || photo!=null)
+                content.add76(CallPortrait93.show(this,photo,quiet,video),side,side,m=8)
+        }else if(photo!=null)content.add76(ImageView(this).apply{setImageBitmap(photo)},144,144,m=10)
         val alias=Cloud84.saved().optString(peer)
         label(if(redacted)"Incoming DU call" else alias.ifBlank{Cloud84.label(peer)},30)
         if(!redacted && alias.isNotBlank())label(Cloud84.label(peer),17)

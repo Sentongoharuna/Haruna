@@ -50,8 +50,12 @@ internal fun View.tap76(fn:()->Unit){
     setOnTouchListener{v,e->
         if(e.actionMasked==MotionEvent.ACTION_DOWN || e.actionMasked==MotionEvent.ACTION_CANCEL || e.actionMasked==MotionEvent.ACTION_UP){
             val f=if(e.actionMasked==MotionEvent.ACTION_DOWN)0.94f else 1f
-            if(Island89.motion(v.context))v.animate().scaleX(f).scaleY(f).setDuration(if(Glass93.on(v.context)&&Glass93.get(v.context,"pace")==0)165L else 94L)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            if(Island89.motion(v.context)){
+                val rebound=Glass93.on(v.context)&&Glass93.get(v.context,"pace")==0&&f==1f
+                v.animate().scaleX(f).scaleY(f).setDuration(if(rebound)220L else 94L)
+                    .setInterpolator(if(rebound)android.view.animation.OvershootInterpolator(1.45f)
+                        else android.view.animation.DecelerateInterpolator()).start()
+            }else if(f==1f){v.animate().cancel();v.scaleX=1f;v.scaleY=1f}
         };false
     }
 }
