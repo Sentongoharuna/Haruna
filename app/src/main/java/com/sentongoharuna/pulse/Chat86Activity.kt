@@ -395,7 +395,7 @@ class Chat86Activity:Activity(){
             if(j.str("reply").isNotBlank())bubble.add76(line("↳  "+j.str("reply"),13,sky76))
             if(j.optBoolean("forward"))bubble.add76(line("Forwarded",11,hint76))
             val file=j.str("kind")=="file"&&!j.optBoolean("deleted")
-            val text=line(j.str("text"),16).apply{maxLines=12;tag="body86"}
+            val text=line(j.str("text"),16).apply{maxLines=if(file)4 else Int.MAX_VALUE;tag="body86"}
             if(file)text.mark82("files",mint76)
             bubble.add76(text)
             if(file)bubble.add76(line(share.describe(j),12,mint76))

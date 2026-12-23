@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p voice-evidence
-app=com.sentongoharuna.pulse.camera85r2
+app=com.sentongoharuna.pulse.camera86
 adb shell wm size 1080x1920
 adb shell wm density 400
 adb shell input keyevent KEYCODE_WAKEUP
@@ -10,7 +10,7 @@ sleep 22
 adb install -g runner/device.apk
 adb install -g runner/test.apk
 test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera85r2)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera86)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 235s python3 -u ci/peer84.py >voice-evidence/peer.txt 2>&1 &
 pid=$!
@@ -38,6 +38,7 @@ grep -F 'OK (1 device tests)' voice-evidence/camera.txt
 adb exec-out run-as "$app" cat files/LiveCall-85.png >voice-evidence/LiveCall-85.png
 adb exec-out run-as "$app" cat files/Incoming-85.png >voice-evidence/Incoming-85.png
 adb exec-out run-as "$app" cat files/media85 >voice-evidence/route.txt
+adb exec-out run-as "$app" cat files/Log-86.png >voice-evidence/Log-86.png
 cat voice-evidence/route.txt
 if [[ "${RELAY85:-0}" == 1 ]]; then grep -F "TURN relay" voice-evidence/route.txt; fi
 wait "$pid"

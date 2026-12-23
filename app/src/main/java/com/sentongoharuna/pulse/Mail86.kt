@@ -57,6 +57,7 @@ internal object Mail86 {
         app=c.applicationContext;Cloud84.init(app)
         db=app.openOrCreateDatabase("private86.db",0,null)
         db.execSQL("CREATE TABLE IF NOT EXISTS notes(owner TEXT,id TEXT,room TEXT,stamp INTEGER,data TEXT,pending INTEGER,visible INTEGER,PRIMARY KEY(owner,id))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS wanted86(owner TEXT,id TEXT,PRIMARY KEY(owner,id))")
         db.execSQL("CREATE INDEX IF NOT EXISTS folders ON notes(owner,room,stamp)")
     }
     fun ready(c:Context){
@@ -271,14 +272,19 @@ internal object Mail86 {
                     val keys=reply.getJSONArray(h)
                     val list=(0 until keys.length()).map{keys.getJSONObject(it)}
                     val set=list.map{it.str("device")}.sorted().joinToString()
-                    if(list.isNotEmpty())edit.putString("approved."+user+"."+h,set)
+                    if(list.isNotEmpty()){
+                        edit.putString("approved."+user+"."+h,set)
+                        list.forEach{v->edit.putString("pin."+user+"."+h+"."+v.str("device"),Box86.fingerprint(v.str("device"),v.str("box")))}
+                    }
                     Cloud84.label(h)+"\n"+list.joinToString("\n\n"){Box86.fingerprint(it.str("device"),it.str("box"))}.ifBlank{"No chat device"}
                 }
                 ui{show(text,{if(owner==user){edit.apply();kick()}})}
             }.onFailure{state=error(it)}
         }
     }
-    @Synchronized fun sync():Boolean{
+    private val syncLock86=Any()
+    fun sync():Boolean=synchronized(syncLock86){batch86()}
+    private fun batch86():Boolean{
         val user=owner
         if(user.isBlank()||Cloud84.privateHost(app))return true
         return runCatching{
@@ -297,14 +303,14 @@ internal object Mail86 {
                 runCatching{receive(user,row)}.onFailure{err="An unverified message was skipped"}
                 prefs.edit().putLong(cursor,row.getLong("seq")).apply()
             }
-            for(v in files().filter{it.optBoolean("download")})if(downloads.add(v.str("file"))){try{download(user,v)}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
+            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")})if(downloads.add(v.str("file"))){try{download(user,v)}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
             val pending=read(user,"pending=1 ORDER BY stamp ASC LIMIT 48")
             for(j in pending){
                 try{post(user,j)}catch(t:Exception){err=error(t);if(t is IOException)break}
             }
             state=err.ifBlank{"Connected"}
             val more=rows.length()==24||pending.size>=48
-            if(more)main.postDelayed({kick()},500)
+            if(more&&err.isBlank())main.postDelayed({kick()},500)
             err.isBlank()&&!more
         }.getOrElse{state=error(it);false}
     }
@@ -319,10 +325,12 @@ internal object Mail86 {
         if(f.exists()){done(f);return}
         val id=j.str("file")
         if(!downloads.add(id))return
-        async{val fresh=one(user,j.str("id"))?:return@async
-            fresh.put("download",true);save(user,fresh);work()}
-        net.execute{
-            try{download(user,j);ui{if(user==owner)done(f)}}catch(e:Exception){state=error(e);work()}finally{downloads.remove(id)}
+        async{
+            db.execSQL("INSERT OR IGNORE INTO wanted86 VALUES(?,?)",arrayOf<Any>(user,j.str("id")))
+            work()
+            net.execute{
+                try{download(user,j);ui{if(user==owner)done(f)}}catch(e:Exception){state=error(e);work()}finally{downloads.remove(id)}
+            }
         }
     }
     private fun download(user:String,j:JSONObject){
@@ -345,7 +353,10 @@ internal object Mail86 {
             }
             check(tmp.renameTo(f))
         }
-        val v=one(user,j.str("id"))?:return
-        v.remove("download");save(user,v);state="Connected"
+        db.delete("wanted86","owner=? AND id=?",arrayOf(user,j.str("id")))
+        if(one(user,j.str("id"))?.optBoolean("deleted")!=false){
+            f.delete();throw IOException("Removed")
+        }
+        revision.incrementAndGet();state="Connected"
     }
 }

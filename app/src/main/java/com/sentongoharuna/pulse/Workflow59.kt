@@ -111,6 +111,8 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             id.startsWith("monitor")->"monitor"
             id.startsWith("view83") || id=="controls" || id.startsWith("more") || id=="style"->"options63"
             id=="open" || id=="studio"->"open"
+            id.startsWith("chat86_")->"people"
+            id.startsWith("link86_")->when(step83){"0"->"tasks";"3","4"->"files";else->"reports"}
             id=="widget"->"reports"
             else->""
         }

@@ -82,4 +82,9 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         until("decline delivery",160){!Cloud84.finishing84()&&IslandAppCallState.stage!=IslandAppCallState.Stage.RINGING}
         Thread.sleep(800)
     }finally{ui{c.finish()}}
+    test.waitForIdleSync()
+    val log=test.startActivitySync(Chat86Activity.open(app,"log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Chat86Activity
+    check(Cloud84.history().length()>=2)
+    proofShot86(test,app,log,"Log")
+    ui{log.finish()}
 }

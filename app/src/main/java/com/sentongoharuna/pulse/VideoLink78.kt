@@ -10,7 +10,7 @@ import org.webrtc.*
 internal interface VideoSender79{
     val input:CapturerObserver
     fun enable(on:Boolean)
-    fun screenFormat(width:Int,height:Int)
+    fun screenFormat(width:Int,height:Int){}
 }
 internal class VideoLink78(
     factory:PeerConnectionFactory,servers:List<PeerConnection.IceServer>,
