@@ -1,0 +1,351 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.os.*
+import androidx.core.app.NotificationCompat
+import androidx.work.*
+import com.sentongoharuna.du.Device75
+import org.json.*
+import java.io.*
+import java.util.*
+import java.util.concurrent.*
+import java.util.concurrent.atomic.*
+
+internal fun JSONObject.str(k:String)=optString(k,"")
+internal fun JSONArray.items86()=(0 until length()).map{getString(it)}
+internal fun JSONObject.members86()=getJSONArray("members").items86()
+internal fun peerRoom86(peers:List<String>)=peers.sorted().joinToString(".")
+internal fun compose86(peers:List<String>,name:String="",room:String=peerRoom86(peers),kind:String="text")=
+    JSONObject().put("members",JSONArray(peers.distinct().sorted())).put("room",room).put("title",name.take(52)).put("kind",kind)
+internal class Retry86(c:Context,p:WorkerParameters):Worker(c,p){
+    override fun doWork():Result {
+        Mail86.init(applicationContext)
+        if(Cloud84.privateHost(applicationContext)||Cloud84.me.isEmpty())return Result.success()
+        return if(Mail86.sync()||runAttemptCount>=10)Result.success()else Result.retry()
+    }
+}
+
+internal object Mail86 {
+    private lateinit var app:Context
+    private lateinit var db:android.database.sqlite.SQLiteDatabase
+    private val io=Executors.newSingleThreadExecutor()
+    private val net=Executors.newSingleThreadExecutor()
+    private val busy=AtomicBoolean()
+    private val main=Handler(Looper.getMainLooper())
+    private val owner get()=Cloud84.me
+    private val prefs get()=app.duSharedPreferences("mail86",0)
+    private const val PART=262144
+    val revision=AtomicInteger()
+    @Volatile var state="Connecting"
+    @Volatile var typing=emptyMap<String,String>()
+    @Volatile var preview=""
+    @Volatile var until=0L
+    @Volatile var roomOpen=""
+    @Volatile private var activeUser=""
+    private val uuid=Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    private val downloads=ConcurrentHashMap.newKeySet<String>()
+    private var nextType=0L
+    fun ui(f:()->Unit){main.post(f)}
+    fun async(f:()->Unit){io.execute{runCatching(f).onFailure{state=error(it);revision.incrementAndGet()}}}
+    private fun error(t:Throwable)=when(t){
+        is IOException->"Offline · will retry"
+        else->t.message?.takeIf{it.length<108}?:"Check connection or keys"
+    }
+    @Synchronized fun init(c:Context){
+        if(::db.isInitialized)return
+        app=c.applicationContext;Cloud84.init(app)
+        db=app.openOrCreateDatabase("private86.db",0,null)
+        db.execSQL("CREATE TABLE IF NOT EXISTS notes(owner TEXT,id TEXT,room TEXT,stamp INTEGER,data TEXT,pending INTEGER,visible INTEGER,PRIMARY KEY(owner,id))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS folders ON notes(owner,room,stamp)")
+    }
+    fun ready(c:Context){
+        init(c)
+        if(owner.isNotBlank()&&!Cloud84.privateHost(app))kick()
+    }
+    private fun work(){
+        runCatching{
+            val rules=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val job=OneTimeWorkRequest.Builder(Retry86::class.java).setConstraints(rules)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build()
+            WorkManager.getInstance(app).enqueueUniqueWork("mail86."+owner,ExistingWorkPolicy.KEEP,job)
+        }
+    }
+    fun kick(){
+        if(!::db.isInitialized||!busy.compareAndSet(false,true))return
+        net.execute{try{sync()}finally{busy.set(false)}}
+    }
+    private fun api(user:String,op:String,j:JSONObject=JSONObject()):JSONObject{
+        check(owner==user&&!Cloud84.privateHost(app)){"Reconnect to DU Cloud"}
+        val r=Cloud84.chat86(j.put("action","chat86").put("op",op))
+        check(r.optString("account",user)==user&&owner==user){"DU account changed"}
+        return r
+    }
+    private fun save(user:String,j:JSONObject){
+        val rid=j.getString("id")
+        val encrypted=Box86.seal(Box86.local,user+rid,j.toString().toByteArray())
+        db.execSQL("INSERT OR REPLACE INTO notes VALUES(?,?,?,?,?,?,?)",
+            arrayOf<Any>(user,rid,j.str("room"),j.getLong("time"),encrypted,if(j.optBoolean("queued"))1 else 0,
+                if(j.str("kind") in listOf("text","file"))1 else 0))
+        revision.incrementAndGet()
+    }
+    private fun read(user:String,where:String,vararg args:String):List<JSONObject>{
+        val out=mutableListOf<JSONObject>()
+        db.rawQuery("SELECT id,data FROM notes WHERE owner=? AND "+where,arrayOf(user,*args)).use{r->
+            while(r.moveToNext()){
+                val bytes=Box86.open(Box86.local,user+r.getString(0),r.getString(1))
+                out.add(JSONObject(String(bytes,Charsets.UTF_8)))
+            }
+        }
+        return out
+    }
+    private fun one(user:String,id:String)=read(user,"id=?",id).firstOrNull()
+    fun list(room:String="",limit:Int=100):List<JSONObject>{
+        val h=owner
+        return if(room.isBlank())read(h,"rowid IN (SELECT rowid FROM notes WHERE owner=? AND visible=1 GROUP BY room HAVING MAX(stamp)) ORDER BY stamp DESC",h)
+        else read(h,"room=? AND visible=1 ORDER BY stamp DESC LIMIT "+limit.coerceIn(1,10000),room).reversed()
+    }
+    fun files()=read(owner,"visible=1 ORDER BY stamp DESC").filter{it.str("kind")=="file"&&!it.optBoolean("deleted")}
+    fun folder(user:String=owner)=File(app.filesDir,"transfer86/"+user).apply{mkdirs()}
+    fun local(j:JSONObject,user:String=owner):File{
+        require(uuid.matches(j.str("file")))
+        return File(folder(user),j.str("file"))
+    }
+    private fun notify(user:String,row:JSONObject){
+        if(user!=owner||roomOpen==row.str("room"))return
+        val show=prefs.getBoolean("show",false)
+        preview=if(show)Cloud84.label(row.str("from"))+"  ·  "+row.str("text").take(34) else "DU   •   New message"
+        until=SystemClock.elapsedRealtime()+16000
+        if(!Cloud84.alerts(app))return
+        runCatching{
+            val nm=app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("messages86","DU messages",NotificationManager.IMPORTANCE_DEFAULT))
+            val code=row.str("room").hashCode()
+            val target=PendingIntent.getActivity(app,code,Chat86Activity.open(app,"thread",row.str("room")),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val note=NotificationCompat.Builder(app,"messages86").setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentTitle("DU Camera").setContentText(preview).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setAutoCancel(true).setContentIntent(target).build()
+            nm.notify(code,note)
+        }
+    }
+    fun send(j:JSONObject,file:File?=null){
+        val user=owner
+        async{
+            check(user.isNotEmpty()&&user==owner&&j.members86().contains(user))
+            j.put("id",UUID.randomUUID().toString()).put("from",user).put("time",System.currentTimeMillis()).put("queued",true)
+            if(file!=null){
+                require(file.length() in 1L..67108864L){"Select a file up to 64 MiB"}
+                j.put("file",UUID.randomUUID().toString()).put("size",file.length()).put("secret",Box86.b64(Box86.key().encoded))
+                file.copyTo(local(j,user))
+                if(file.parentFile==app.cacheDir&&file.name.startsWith("send86-"))file.delete()
+            }
+            save(user,j);work();kick()
+        }
+    }
+    fun change(row:JSONObject,op:String,text:String=""){
+        val j=compose86(row.members86(),row.str("title"),row.str("room"),op).put("target",row.str("id")).put("text",text.take(3500))
+        send(j)
+    }
+    fun seen(rows:List<JSONObject>){
+        val user=owner
+        async{
+            for(j in rows.filter{it.str("from")!=user&&!it.optBoolean("seen")}.takeLast(40)){
+                val v=one(user,j.str("id"))?:continue
+                if(v.optBoolean("seen"))continue
+                v.put("seen",true);save(user,v);change(v,"read")
+            }
+        }
+    }
+    private fun apply86(user:String,j:JSONObject){
+        val kind=j.str("kind")
+        if(kind in listOf("text","file")){
+            if(one(user,j.str("id"))!=null)return
+            save(user,j)
+            if(j.str("from")!=user){
+                notify(user,j)
+                change(j,"delivered")
+            }
+            return
+        }
+        val item=one(user,j.str("target"))?:return
+        if(item.str("room")!=j.str("room")||item.members86()!=j.members86()||item.optBoolean("deleted"))return
+        val who=j.str("from")
+        when(kind){
+            "delivered","read"->{
+                if(who==item.str("from"))return
+                if(item.str("ack."+who)!="read")item.put("ack."+who,kind)
+            }
+            "edit"->if(item.str("from")==who&&item.str("kind")=="text")item.put("text",j.str("text")).put("edited",true)
+            "delete"->if(item.str("from")==who){
+                if(item.str("kind")=="file"){local(item,user).delete();item.remove("secret")}
+                item.put("deleted",true).put("text","Message deleted").put("pinned",false).remove("reply")
+            }
+            "react"->item.put("emoji."+who,j.str("text").take(12))
+            "pin"->item.put("pinned",j.str("text")=="on")
+            else->return
+        }
+        save(user,item)
+    }
+    private fun receive(user:String,row:JSONObject){
+        val packet=row.getString("packet")
+        Box86.verify(row.getString("device"),packet,row.getString("proof"))
+        val p=JSONObject(packet)
+        require(p.getInt("v")==1&&p.str("author")==row.str("author")&&uuid.matches(p.str("id")))
+        val people=p.members86()
+        require(people.size in 2..8&&people.contains(user)&&people.contains(p.str("author"))&&people.all{it==Cloud84.handle(it)&&it.isNotEmpty()})
+        val sealed=p.getJSONObject("keys").str(Device75.public84())
+        if(sealed.isEmpty())return
+        val raw=Box86.open(Box86.unwrap(sealed),p.str("id"),p.getString("body"))
+        val j=JSONObject(String(raw,Charsets.UTF_8))
+        require(j.str("room")==peerRoom86(people)||uuid.matches(j.str("room")))
+        if(uuid.matches(j.str("room"))){
+            val first=read(user,"room=? LIMIT 1",j.str("room")).firstOrNull()
+            require(first==null||first.members86()==people)
+        }
+        if(j.str("kind")=="file"){
+            require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..67108864L&&Box86.raw(j.str("secret")).size==32)
+        }
+        val v=compose86(people,j.str("title"),j.str("room"),j.str("kind"))
+        for(k in listOf("text","file","secret","size","mime","reply","target","forward"))if(j.has(k))v.put(k,j.get(k))
+        v.put("from",row.str("author")).put("id",p.str("id")).put("time",row.getLong("created"))
+        apply86(user,v)
+    }
+    private fun upload(user:String,j:JSONObject){
+        val file=local(j,user)
+        val size=j.getLong("size")
+        require(file.length()==size){"Original is missing"}
+        val id=j.str("file")
+        val count=((size+PART-1)/PART).toInt()
+        val res=api(user,"begin",JSONObject().put("members",j.getJSONArray("members")).put("id",id).put("parts",count))
+        val key=Box86.aes(j.str("secret"))
+        RandomAccessFile(file,"r").use{source->
+            for(i in res.getInt("cursor") until count){
+                val offset=i.toLong()*PART;source.seek(offset)
+                val data=ByteArray(minOf(PART.toLong(),size-offset).toInt());source.readFully(data)
+                state="Sending file   "+(100*i/count)+"%"
+                api(user,"part",JSONObject().put("id",id).put("part",i).put("data",Box86.seal(key,"file86/"+id+"/"+i,data)))
+            }
+        }
+    }
+    private fun post(user:String,j:JSONObject){
+        val people=j.members86()
+        val members=JSONArray(people)
+        val reply=api(user,"keys",JSONObject().put("members",members)).getJSONObject("keys")
+        val key=Box86.key();val wrapped=JSONObject()
+        for(h in people){
+            val keys=reply.getJSONArray(h)
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 86"}
+            for(k in 0 until keys.length()){
+                val info=keys.getJSONObject(k)
+                val device=info.str("device");val box=info.str("box")
+                val hash=Box86.fingerprint(device,box)
+                val pin="pin."+user+"."+h+"."+device
+                check(prefs.getString(pin,hash)==hash){"Key mismatch. Verify the device."}
+                if(!prefs.contains(pin))prefs.edit().putString(pin,hash).apply()
+                wrapped.put(device,Box86.wrap(key,box))
+            }
+            val set=(0 until keys.length()).map{keys.getJSONObject(it).str("device")}.sorted().joinToString()
+            check(prefs.getString("approved."+user+"."+h,set)==set){"Device changed. Compare keys in chat."}
+            prefs.edit().putString("approved."+user+"."+h,set).apply()
+        }
+        if(j.str("kind")=="file")upload(user,j)
+        val id=j.str("id")
+        val data=JSONObject()
+        for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","target","forward"))if(j.has(k))data.put(k,j.get(k))
+        val packet=JSONObject().put("v",1).put("id",id).put("author",user).put("members",members)
+            .put("keys",wrapped).put("body",Box86.seal(key,id,data.toString().toByteArray())).toString()
+        api(user,"post",JSONObject().put("members",members).put("packet",packet).put("proof",Device75.sign("DU86\n"+packet)))
+        if(j.str("kind") in listOf("text","file")){
+            j.remove("queued");save(user,j)
+        }else{
+            apply86(user,j);db.delete("notes","owner=? AND id=?",arrayOf(user,id))
+        }
+    }
+    fun keyList(people:List<String>,show:(String,()->Unit)->Unit){
+        val user=owner
+        net.execute{
+            runCatching{
+                val reply=api(user,"keys",JSONObject().put("members",JSONArray(people))).getJSONObject("keys")
+                val edit=prefs.edit()
+                val text=people.joinToString("\n\n"){h->
+                    val keys=reply.getJSONArray(h)
+                    val list=(0 until keys.length()).map{keys.getJSONObject(it)}
+                    val set=list.map{it.str("device")}.sorted().joinToString()
+                    if(list.isNotEmpty())edit.putString("approved."+user+"."+h,set)
+                    Cloud84.label(h)+"\n"+list.joinToString("\n\n"){Box86.fingerprint(it.str("device"),it.str("box"))}.ifBlank{"No chat device"}
+                }
+                ui{show(text,{if(owner==user){edit.apply();kick()}})}
+            }.onFailure{state=error(it)}
+        }
+    }
+    @Synchronized fun sync():Boolean{
+        val user=owner
+        if(user.isBlank()||Cloud84.privateHost(app))return true
+        return runCatching{
+            if(activeUser!=user){
+                api(user,"register",JSONObject().put("box",Box86.public))
+                activeUser=user
+            }
+            var err=""
+            val cursor="since."+user
+            val result=api(user,"mail",JSONObject().put("since",prefs.getLong(cursor,0)))
+            val rows=result.getJSONArray("rows")
+            val typed=result.getJSONArray("typing")
+            typing=(0 until typed.length()).associate{val r=typed.getJSONObject(it);r.str("room") to r.str("author")}
+            for(i in 0 until rows.length()){
+                val row=rows.getJSONObject(i)
+                runCatching{receive(user,row)}.onFailure{err="An unverified message was skipped"}
+                prefs.edit().putLong(cursor,row.getLong("seq")).apply()
+            }
+            for(v in files().filter{it.optBoolean("download")})if(downloads.add(v.str("file"))){try{download(user,v)}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
+            val pending=read(user,"pending=1 ORDER BY stamp ASC LIMIT 48")
+            for(j in pending){
+                try{post(user,j)}catch(t:Exception){err=error(t);if(t is IOException)break}
+            }
+            state=err.ifBlank{"Connected"}
+            val more=rows.length()==24||pending.size>=48
+            if(more)main.postDelayed({kick()},500)
+            err.isBlank()&&!more
+        }.getOrElse{state=error(it);false}
+    }
+    fun typing(members:List<String>,room:String){
+        val now=SystemClock.elapsedRealtime()
+        if(now<nextType)return
+        nextType=now+3100
+        net.execute{runCatching{api(owner,"typing",JSONObject().put("members",JSONArray(members)).put("room",room))}}
+    }
+    fun fetch(j:JSONObject,done:(File)->Unit){
+        val user=owner;val f=local(j,user)
+        if(f.exists()){done(f);return}
+        val id=j.str("file")
+        if(!downloads.add(id))return
+        async{val fresh=one(user,j.str("id"))?:return@async
+            fresh.put("download",true);save(user,fresh);work()}
+        net.execute{
+            try{download(user,j);ui{if(user==owner)done(f)}}catch(e:Exception){state=error(e);work()}finally{downloads.remove(id)}
+        }
+    }
+    private fun download(user:String,j:JSONObject){
+        val f=local(j,user);val id=j.str("file")
+        val tmp=File(f.path+".part")
+        val size=j.getLong("size")
+        if(!f.exists()){
+            RandomAccessFile(tmp,"rw").use{out->
+                val start=(out.length()/PART).toInt()
+                out.seek(start.toLong()*PART)
+                val count=((size+PART-1)/PART).toInt()
+                val key=Box86.aes(j.str("secret"))
+                for(i in start until count){
+                    state="Downloading   "+(100*i/count)+"%"
+                    val block=api(user,"read",JSONObject().put("id",id).put("part",i))
+                    val data=Box86.open(key,"file86/"+id+"/"+i,block.getString("data"))
+                    require(data.size==minOf(PART.toLong(),size-i.toLong()*PART).toInt());out.write(data)
+                }
+                require(out.length()==size)
+            }
+            check(tmp.renameTo(f))
+        }
+        val v=one(user,j.str("id"))?:return
+        v.remove("download");save(user,v);state="Connected"
+    }
+}

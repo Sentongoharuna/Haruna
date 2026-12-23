@@ -100,6 +100,7 @@ internal object Cloud84 {
         return Device75.hex(raw)
     }
     private class ServiceError(val description:String):Exception()
+    internal fun chat86(data:JSONObject)=request(data)
     private fun request(data:JSONObject):JSONObject{
         val settings=app.duSharedPreferences("du.private75",0)
         if(settings.getBoolean("wifi77",false)){
@@ -132,6 +133,7 @@ internal object Cloud84 {
         val e=prefs.edit()
         if(h!=me)e.remove("ack").remove("recent").remove("saved")
         check(e.putString("me",h).putString("card",v.toString()).commit())
+        handler.post{Mail86.ready(app)}
         return v
     }
     private fun verifier(s:String)=Device75.digest(("DU84:"+s).toByteArray())
@@ -166,16 +168,17 @@ internal object Cloud84 {
     }
     fun saved()=JSONObject(prefs.getString("saved","{}")?:"{}")
     fun history()=JSONArray(prefs.getString("recent","[]")?:"[]")
-    fun record(h:String,key:String,what:String,at:Long=System.currentTimeMillis()){
+    fun record(h:String,key:String,what:String,at:Long=System.currentTimeMillis(),video:Boolean=false){
         if(handle(h).isBlank())return
         val old=history();val list=JSONArray()
-        list.put(JSONObject().put("h",h).put("id",key).put("when",at).put("what",what))
+        list.put(JSONObject().put("h",h).put("id",key).put("when",at).put("what",what).put("video86",video||what=="Video"))
         for(i in 0 until minOf(old.length(),59)){
             val v=old.getJSONObject(i)
+            if(v.optString("id")==key&&v.optBoolean("video86"))list.getJSONObject(0).put("video86",true)
             if(v.optString("id")!=key)list.put(v)
             else if(what=="Missed"&&v.optString("what")!="Missed")return
         }
-        prefs.edit().putString("recent",list.toString()).apply()
+        prefs.edit().putString("recent",list.toString()).apply();DeskWidget86.refresh(app,true)
     }
     fun finish85(id:String,seconds:Long,bytes:Long,path:String){
         val list=history()
@@ -183,12 +186,18 @@ internal object Cloud84 {
             val row=list.getJSONObject(i)
             if(row.optString("id")==id){
                 row.put("details","   ·   "+seconds+" s   ·   "+(bytes/1024)+" KiB media   ·   "+path)
-                prefs.edit().putString("recent",list.toString()).apply()
+                prefs.edit().putString("recent",list.toString()).apply();DeskWidget86.refresh(app,true)
                 break
             }
         }
     }
-    fun clearHistory(){prefs.edit().remove("recent").apply()}
+    fun remove86(id:String){
+        val old=history();val next=JSONArray()
+        for(i in 0 until old.length())if(old.getJSONObject(i).str("id")!=id)next.put(old.getJSONObject(i))
+        prefs.edit().putString("recent",next.toString()).apply()
+        DeskWidget86.refresh(app,true)
+    }
+    fun clearHistory(){prefs.edit().remove("recent").apply();DeskWidget86.refresh(app,true)}
     fun attach(receive:(JSONObject)->Unit,offline:()->Unit){
         event=receive;lost=offline;gen++;failures=0;speed()
     }
@@ -261,8 +270,8 @@ internal object Cloud84 {
                 events(r){v->
                     val kind=v.optString("kind")
                     val h=v.optString("from")
-                    if(v.optString("type")=="history84"){
-                        record(h,v.optString("id"),"Missed",v.optLong("at"))
+                    if(v.optString("type")=="sync86"){Mail86.ready(app)}else if(v.optString("type")=="history84"){
+                        record(h,v.optString("id"),"Missed",v.optLong("at"),v.optBoolean("video"))
                     }else if(callback!=null){
                         if(kind!="offer"||v.optLong("until")>System.currentTimeMillis())callback(v)
                     }else{

@@ -63,6 +63,11 @@
 
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="mediaProcessing|dataSync" tools:node="merge"/>
+        <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
+        <receiver android:name=".DeskWidget86" android:label="DU Phone · calls and messages" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_desk86"/>
+        </receiver>
         <activity android:name=".IslandCentreActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".IslandInboxActivity" android:exported="false"/>
         <service android:name=".IslandVoiceNote68" android:exported="false" android:foregroundServiceType="microphone"/>
