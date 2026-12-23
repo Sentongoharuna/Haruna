@@ -220,4 +220,35 @@ internal fun proof86(test:Instrumentation,app:Context){
     val again=test.startActivitySync(Chat86Activity.direct(app,peer).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Chat86Activity
     check(Mail86.list(room).count{it.str("from")==peer}>=2)
     ui{again.finish()}
+    test.waitForIdleSync()
+    val before=Glass93.config(app)
+    val oldStudio=InterfaceSkin.custom(app)
+    val account=Cloud84.me
+    fun base93(which:Int){
+        val intent=Intent(app,GlassStudio93::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val studio=test.startActivitySync(intent) as GlassStudio93
+        ui{
+            val root=studio.findViewById<View>(android.R.id.content)
+            check(root.findViewWithTag<View>("glass93.base.$which").performClick())
+            check(Glass93.on(app)==(which==1))
+        }
+        Thread.sleep(360)
+        ui{
+            val root=studio.findViewById<View>(android.R.id.content)
+            check(root.findViewWithTag<View>("glass93.apply").performClick())
+        }
+        test.waitForIdleSync()
+        check(Glass93.on(app)==(which==0))
+        check(InterfaceSkin.custom(app)==oldStudio && Cloud84.me==account)
+    }
+    try{
+        check(Glass93.on(app))
+        base93(1)
+        val classic=start("home")
+        ui{check(!Glass93.on(classic));classic.finish()}
+        test.waitForIdleSync()
+        base93(0)
+        check(Glass93.config(app)==before)
+        check(Mail86.list(room).count{it.str("from")==peer}>=2)
+    }finally{ui{Glass93.save(app,before)}}
 }

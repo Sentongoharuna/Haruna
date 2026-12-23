@@ -469,6 +469,11 @@ class FieldMonitor58Activity:Activity(){
         root.removeAllViews()
         val head=box(false)
         val title=box()
+        if(Glass93.on(this)){
+            head.background=Island89.header(this)
+            title.contentDescription="DU Island and monitor tools"
+            title.tap76{Island89.open(this,"Field Monitor")}
+        }
         title.place(words("DU  /  63    +    "+name.uppercase(Locale.ROOT),12,ink,true))
         title.place(words(if(appearance)"Appearance" else if(preview)"Widget studio" else "Field Monitor",24),-2,2)
         head.place(title,-2,0,1f)

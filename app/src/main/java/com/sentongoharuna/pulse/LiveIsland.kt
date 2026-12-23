@@ -318,10 +318,13 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
+        key(row(),"centre93","DU Island   ·   Activities and tools"){
+            if(canOpenWorkflow()){fold(false);Island89.open(a,"Camera")}
+        }
         key(row(),"network91","Call check   ·   Lock screen & alerts"){
             if(canLeave()){fold(false);Check88.open(a)}
         }
-        key(row(),"dial76","Dialler   ·   DU 92"){
+        key(row(),"dial76","Dialler   ·   DU 93"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
         }
@@ -347,6 +350,9 @@ internal class LiveIsland private constructor(
         }
         key(camera63,"islands63","Island behaviour and gestures"){
             fold(false);modes57.settings()
+        }
+        key(layout63,"glass93","Liquid Glass  /  Classic"){
+            if(canOpenWorkflow()){fold(false);GlassStudio93.open(a)}
         }
         key(layout63,"appearance59","Appearance"){
             if(canOpenWorkflow()){fold(false);Pro59.edit(a,page)}
@@ -536,6 +542,12 @@ internal class LiveIsland private constructor(
         }
         if(Pro59.spec(a).surface==0)for(button in buttons.values)button.background=ToolFace60(button)
         host.findViewWithTag<ShootingDial>("m4_console")?.style57()
+        if(Glass93.on(a)){
+            details.background=Glass93.panel(a,22).apply{alpha=flags.opacity}
+            bubble.background=Glass93.panel(a,28).apply{alpha=flags.opacity}
+            mini.background=Glass93.panel(a,28).apply{alpha=flags.opacity}
+            for(b in buttons.values)b.background=Glass93.action(a)
+        }
         meter.alphaFill=flags.opacity
         readout.setTextColor(accent)
         buttons["close"]?.setTextColor(accent)
@@ -1310,7 +1322,7 @@ internal class LiveIsland private constructor(
             face57?.let{lines+=it}
             modes57.details?.let{lines+=it}
             button("field58",!rolling,can)
-            button("appearance59",!rolling,can)
+            button("centre93",!rolling && Glass93.on(a),can);button("appearance59",!rolling,can);button("glass93",!rolling,can)
             button("modes57",!rolling,can)
             button("options57",!rolling,can)
             button("outputs57",!rolling && (page==DevelopUgandaCameraPage.INTERVIEW || modes57.details!=null),can)

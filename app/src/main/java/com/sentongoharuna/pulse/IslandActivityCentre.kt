@@ -23,7 +23,15 @@ internal object IslandActivityCentre {
         val old=tasks[id] ?:return
         tasks[id]=Task(old.page,text,SystemClock.elapsedRealtime()+(if(done)45_000L else 3_600_000L),engine?.let{WeakReference(it)},done)
     }
-    fun end(id:Long,text:String){update(id,text,null,true)}
+    fun end(id:Long,text:String){
+        val kind=when{
+            text.contains("fail",true)||text.contains("error",true)->"Processing error"
+            text.contains("cancel",true)->"Processing cancelled"
+            else->"Processing finished"
+        }
+        History93.record(kind,"Deliveries")
+        update(id,text,null,true)
+    }
     fun cancel(engine:Transformer?) {
         if(engine!=null)tasks.entries.filter{it.value.engine?.get()===engine}.forEach{end(it.key,"Export cancelled")}
     }

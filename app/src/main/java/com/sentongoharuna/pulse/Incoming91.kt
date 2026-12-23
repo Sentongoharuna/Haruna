@@ -91,7 +91,13 @@ class Incoming91 : Activity() {
                 BitmapFactory.decodeByteArray(bytes,0,bytes.size,o)
                 if(o.outWidth in 1..1024 && o.outHeight in 1..1024){
                     val photo=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-                    content.add76(ImageView(this).apply{setImageBitmap(photo)},144,144,m=10)
+                    content.add76(ImageView(this).apply{
+                        setImageBitmap(photo)
+                        if(Glass93.on(context)){
+                            background=shape76(night76,line76,72).apply{cornerRadius=dp76(72).toFloat()}
+                            clipToOutline=true;scaleType=ImageView.ScaleType.CENTER_CROP
+                        }
+                    },144,144,m=10)
                 }
             }
         }
@@ -131,6 +137,6 @@ class Incoming91 : Activity() {
                 })
             }else Toast.makeText(this,"Unlock to reply",Toast.LENGTH_SHORT).show()
         }
-        setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(0xff061522.toInt());addView(content)})
+        setContentView(ScrollView(this).apply{isFillViewport=true;if(Glass93.on(context))background=Glass93.canvas(context)else setBackgroundColor(0xff061522.toInt());addView(content)})
     }
 }

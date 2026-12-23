@@ -299,6 +299,13 @@ internal object Mail86 {
         val old=samples87[id]
         samples87[id]=if(old==null||old.bytes>bytes||now-old.now>25000)Sample87(now,bytes,now,bytes)else old.copy(now=now,bytes=bytes)
     }
+    fun rate93(j:JSONObject):String?{
+        val s=samples87[j.str("file")]?:return null
+        val delta=s.now-s.start
+        if(delta<500||s.bytes<=s.base||paused87(j)||android.os.SystemClock.elapsedRealtime()-s.now>4500)return null
+        val mbps=(s.bytes-s.base)*.008/delta
+        return String.format(java.util.Locale.US,"%.2f Mbps",mbps)
+    }
     fun meter87(j:JSONObject):Pair<Int,String>{
         val f=local(j);val len=j.optLong("size").coerceAtLeast(1)
         if(!j.optBoolean("queued")&&f.exists())return 100 to "Saved"
@@ -461,7 +468,7 @@ internal object Mail86 {
         val key=Box86.key();val wrapped=JSONObject()
         for(h in people){
             val keys=reply.getJSONArray(h)
-            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 92"}
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 92 or later"}
             for(k in 0 until keys.length()){
                 val info=keys.getJSONObject(k)
                 val device=info.str("device");val box=info.str("box")

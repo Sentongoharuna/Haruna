@@ -189,7 +189,7 @@ class DevelopUgandaFivemods8Application : Application() {
                 // The monitor uses its own responsive controls and an exact preview of the launcher.
                 // Private phone screens own their type, colour, controls and text.
                 // Never collect contact details or live text into the camera coach.
-                if(activity is DuPhone76 || activity is DuRing76 || activity is IslandLanCallActivity)return
+                if(activity is GlassStudio93 || activity is DuPhone76 || activity is DuRing76 || activity is IslandLanCallActivity)return
                 if(activity is IslandInboxActivity || activity is IslandCentreActivity || activity is FieldMonitor58Activity)return
                 val content = activity.findViewById<View>(android.R.id.content) ?: return
                 runOptionalStartupStep("PAGE CHROME") {

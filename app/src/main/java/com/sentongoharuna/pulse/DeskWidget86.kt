@@ -74,6 +74,16 @@ class DeskWidget86:AppWidgetProvider(){
         internal fun render(c:Context,size:Int=2,compact:Int=0):RemoteViews{
             Cloud84.init(c)
             val r=RemoteViews(c.packageName,if(compact==0)R.layout.du_desk86 else R.layout.du_compact90)
+            if(Glass93.on(c)){
+                r.setInt(R.id.glass93_root,"setBackgroundResource",R.drawable.du_glass93)
+                val keys=if(compact==0)buttons.toList()+listOf(R.id.f870,R.id.f871,R.id.f872)
+                    else listOf(R.id.f870,R.id.f871,R.id.f872)
+                for(id in keys)r.setInt(id,"setBackgroundResource",R.drawable.du_glass93_key)
+            }else{
+                r.setInt(R.id.glass93_root,"setBackgroundResource",R.drawable.du_widget86)
+                for(id in (if(compact==0)buttons.toList() else emptyList())+listOf(R.id.f870,R.id.f871,R.id.f872))
+                    r.setInt(id,"setBackgroundResource",R.drawable.du_key86)
+            }
             val history=Cloud84.history()
             val missed=Pulse87.unseen(c)
             val stage=IslandAppCallState.stage
@@ -198,7 +208,7 @@ class DeskWidget86:AppWidgetProvider(){
         internal fun pin(a:Activity){
             val m=AppWidgetManager.getInstance(a)
             if(Build.VERSION.SDK_INT>=26&&m.isRequestPinAppWidgetSupported&&m.requestPinAppWidget(ComponentName(a,DeskWidget86::class.java),null,null))return
-            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 92 and drag DU Phone to your Home screen.")
+            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 93 and drag DU Phone to your Home screen.")
         }
     }
 }

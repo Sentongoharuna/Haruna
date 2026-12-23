@@ -295,7 +295,7 @@ async function cleanDB(d){
 function status(){
  return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DU Call Server 6.2</title>
+<title>DU Call Server 6.3</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131f;color:#eef6ff;font:16px/1.57 system-ui,sans-serif}
 main{max-width:780px;margin:auto;padding:32px 22px 70px}header{display:flex;gap:16px;align-items:center;letter-spacing:.1em;text-transform:uppercase;font-size:13px;font-weight:650;color:#78e6cf}
@@ -311,11 +311,30 @@ header{border:1px solid #38617a;border-radius:36px;background:linear-gradient(11
 header svg{width:38px;height:38px}button{border-radius:26px;min-height:48px;margin-block:5px}button[aria-pressed=true]{background:#aed5ff}
 @media(max-width:520px){main{padding:18px 14px 40px}header{font-size:.82rem}section{padding:16px}dl div{flex-direction:column;gap:4px}dd{text-align:left}button{width:100%}}
 @media(prefers-reduced-motion:no-preference){button{transition:background-color .16s}button:hover{background:#c7faff}}
-</style><main>
-<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 92 &nbsp; / &nbsp; Internet calls</header>
-<h1>DU Call Server 6.2</h1>
+body{font-variant-numeric:tabular-nums}
+body:not(.classic){background:radial-gradient(ellipse 550px 500px at 78% 6%,#143b54,transparent),radial-gradient(ellipse 620px 550px at 8% 35%,#0d2c30,transparent),#070b10}
+body:not(.classic) :is(header,section,details){border:1px solid #526b80;background:linear-gradient(115deg,#aacfff16,#11233494 65%,#7ddcff0d);box-shadow:inset 0 1px #def7ff28,0 20px 70px #0002;backdrop-filter:blur(14px)}
+body:not(.classic) section{border-radius:28px;padding:clamp(16px,3vw,30px)}
+body:not(.classic) details{padding:0 18px;margin:10px 0;border-radius:19px}
+main{max-width:860px}.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+#style93,#watch{color:#cfefff;border:1px solid #7394ad;background:#102332}#watch[aria-pressed=true]{color:#a2ffe1;border-color:#75edcc}
+#style93{font-size:14px;padding:8px 16px;width:auto}button:active{transform:scale(.99)}
+#island93{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:8px 14px;margin:16px 0 8px;border-radius:22px;background:#061320;border:1px solid #416277}
+#island93 b:before{content:"";display:inline-block;width:8px;height:8px;border-radius:8px;background:currentColor;margin-right:9px}
+#island93[data-state=bad] b,#relays.warn{color:#ffc26b}
+#chart93{display:flex;align-items:end;gap:4px;min-width:88px;height:28px}
+#chart93 i{background:#83d7ff;display:block;width:6px;border-radius:5px}
+#history{font-size:14px;padding-left:24px}#history:empty{display:none}
+body:not(.classic) summary{min-height:54px}
+@media(min-width:690px){body:not(.classic) dl{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}body:not(.classic) dl div:first-child{grid-column:1/-1}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){body:not(.classic) :is(header,section,details){background:#101820;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style><main><div class="top">
+<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 93 &nbsp; / &nbsp; Internet calls</header><button id="style93" type="button">Use Classic</button></div>
+<h1>DU Call Server 6.3</h1>
 <p>Check the service, then place a test call from the Dynamic Island. Both phones need a DU number and an internet connection.</p>
 <section aria-label="Network checks"><h3>Current service status</h3>
+<div id="island93"><b id="live93">Checking DU Cloud</b><span id="time93"></span><span id="chart93" role="img" aria-label="No response measurements yet"></span></div>
 <dl><div><dt>Signalling</dt><dd id="signal">Checking</dd></div>
 <div><dt>Dedicated relays</dt><dd id="relays">Checking</dd></div>
 <div><dt>Android push</dt><dd id="wake">Checking</dd></div>
@@ -325,12 +344,13 @@ header svg{width:38px;height:38px}button{border-radius:26px;min-height:48px;marg
 <button type="button" id="refresh">Check again</button> <button type="button" id="watch" aria-pressed="false">Monitor this page</button><ol id="history" aria-label="Recent checks"></ol>
 <p><small>Configuration alone cannot confirm a working media route, an audible ring or a successful call.</small></p></section>
 <h2>Set up both phones</h2>
+<details><summary>Switch between Liquid Glass and Classic</summary><p>On the Workflow screen choose Glass or Classic. Select a base and tap Apply. The button at the top of this page changes only this browser.</p></details>
 <details open><summary>1 &nbsp; Show calls on a locked Samsung</summary>
 <p>Keep your existing DU Camera installed and update it in place. Save your recovery key and encrypted chat archive before upgrading. If Android rejects the update, check the signing certificate before proceeding.</p>
 <p>Open the Dynamic Island and tap Call check. On Android 14 or later choose Lock screen and allow full-screen alerts. Under Alerts, enable Incoming DU calls. Leave caller information hidden if you prefer.</p>
 <p>In DU calls, tap Connection lab and Start test. Lock the phone for ten minutes and call it. Compare the time of the push, alert and screen focus with what you saw. Repeat in the other direction.</p></details>
 <details><summary>2 &nbsp; Make a call</summary><p>Open Main Cam, tap the Dynamic Island and choose DU calls. Enter the other DU number. Choose DU Voice or DU Video. Allow incoming alerts on the receiving phone. If push is unavailable, keep the listener active.</p><p>Lock the second phone, make a call and check for sound in both directions. Use the question mark and select Call check for microphone and notification help.</p></details>
-<details><summary>3 &nbsp; Run a meeting</summary><p>On Camera 92 V299.07, choose DU calls, Group call, then Voice rooms. Start a voice conference or choose a saved managed group. Everyone starts muted. A 12-person voice conference requires updated phones and a good network.</p><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
+<details><summary>3 &nbsp; Run a meeting</summary><p>On Camera 93 V299.08, choose DU calls, Group call, then Voice rooms. Start a voice conference or choose a saved managed group. Everyone starts muted. A 12-person voice conference requires updated phones and a good network.</p><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
 <details><summary>4 &nbsp; Check a contact in person</summary><p>Open your direct chat on both phones and tap Compare keys. Scan the other screen and review every device before approving it. If the list changes, verify again.</p></details>
 <details><summary>5 &nbsp; Privacy, group invitations and files</summary><p>Open Connect → Privacy and speed. Activity is hidden until you share it. You can turn off persistent signalling or paired uploads there. Chat lock uses the phone’s biometric or screen lock on Android 11 and later.</p><p>Managed groups use one-use QR invitations valid for 15 minutes. Changing membership creates a new conversation. Previous members retain their copies of the earlier conversation. Reopen the managed group before sending to a changed roster.</p></details>
 <h2>Using the network</h2>
@@ -348,6 +368,33 @@ function remember(value) {
 }
 let watch89=null,lastRoutes=null
 const samples91=[]
+const appearance=document.getElementById('style93')
+function style93(classic){
+ document.body.classList.toggle('classic',classic)
+ appearance.textContent=classic?'Use Liquid Glass':'Use Classic'
+}
+try{style93(localStorage.getItem('du.base93')==='classic')}catch{}
+appearance.onclick=()=>{
+ const classic=!document.body.classList.contains('classic')
+ style93(classic)
+ try{localStorage.setItem('du.base93',classic?'classic':'glass')}catch{}
+}
+let failures93=0
+function status93(ok){
+ document.getElementById('island93').dataset.state=ok?'ok':'bad'
+ label('live93',ok?'DU Cloud online':'Service unconfirmed')
+ if(!ok)failures93++
+ label('time93', (ok?samples91.at(-1)+' ms  ·  ':'')+failures93+' failed checks this visit')
+ const chart=document.getElementById('chart93')
+ chart.replaceChildren()
+ chart.setAttribute('aria-label','Recent HTTP response times in milliseconds '+samples91.join(', '))
+ for(const ms of samples91){
+   const bar=document.createElement('i')
+   bar.style.height=Math.max(3,26*ms/Math.max(100,...samples91))+'px'
+   bar.title=ms+' ms'
+   chart.append(bar)
+ }
+}
 document.getElementById('watch').onclick=function(){
  if(watch89){clearInterval(watch89);watch89=null}
  else{check();watch89=setInterval(()=>{if(!document.hidden)check()},60000)}
@@ -372,14 +419,16 @@ async function check(){
   if(samples91.length>20)samples91.shift()
   const sorted=samples91.slice().sort((a,b)=>a-b)
   label('signal','Online · median '+sorted[Math.floor(sorted.length/2)]+' ms · '+sorted.length+' checks')
-  label('relays',v.relays87+' configured')
+  status93(true)
+  document.getElementById('relays').classList.toggle('warn',routes<3)
+  label('relays',routes+' of 3 configured')
   label('wake',v.wake?'Configured · device check required':'Unavailable')
   label('capacity',v.maxRoom+' video · '+v.maxVoice93+' audio only')
   label('limit',v.maxMiB+' MiB')
   label('health','Checked at '+new Date().toLocaleTimeString()+' · '+Math.round(performance.now()-start)+' ms response')
  }catch{
   for(const id of ['signal','relays','wake','limit','capacity'])label(id,'Unconfirmed')
-  label('path89','Route status unknown');remember(new Date().toLocaleTimeString()+'   ·   Check failed')
+  status93(false);label('path89','Route status unknown');remember(new Date().toLocaleTimeString()+'   ·   Check failed')
   label('health','Unable to reach the service. Check your connection and try again.')
  }finally{clearTimeout(timer);button.disabled=false}
 }
@@ -418,7 +467,7 @@ hLjhnN7Tk97sZNjVZeNBm+rSpP+5wMm1XyqVKJOgOXYdxBy/jr76MOZlqdNKKc84
   }
   const d=store(env.DB)
   if(path==='/signal92')return socket92(d,request)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.2,signal92:true,chat86:true,ready:true,voiceRoom93:true,maxVoice93:12,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.3,signal92:true,chat86:true,ready:true,voiceRoom93:true,maxVoice93:12,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
   if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 92"},404)
   const [h,b]=await signed(d,request);delete b.socket93
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))

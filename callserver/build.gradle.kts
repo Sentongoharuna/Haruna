@@ -8,8 +8,8 @@ android {
         applicationId = "com.sentongoharuna.callserver56"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "6.2-island"
+        versionCode = 24
+        versionName = "6.3-island"
         testInstrumentationRunner = "com.sentongoharuna.callserver.Proof77"
     }
     compileOptions {

@@ -246,6 +246,10 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         }
         stateView = label("${DevelopUgandaFivemods12Identity.forPage(DevelopUgandaCameraPage.LIVE).badge} • RTMPS DISCONNECTED", 13f, DevelopUgandaFivemods8Theme.content)
         detailView = label("DESTINATION • NOT SET", 11f, DevelopUgandaFivemods8Theme.contentDim)
+        if(Glass93.on(this)){
+            console.background=Glass93.panel(this,20)
+            GlassIsland93.attach(stateView,this,"Live broadcast")
+        }
         console.addView(stateView)
         tierIndex=Field58.index(this,Cam19.LIVE,"tier62",tiers.size)
         clock54=label("OFF AIR",12f,DevelopUgandaFivemods8Theme.content)

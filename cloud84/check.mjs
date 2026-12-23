@@ -81,7 +81,7 @@ if(!process.env.DU_SERVER){
  assert.notEqual((await voice(c)).id,session.id)
  await a.poll();await b.poll();await c.poll()
  await manage(b,"view",{},403)
- console.log("6.2 signed poll, presence privacy and revocable group invitations OK")
+ console.log("6.3 signed poll, presence privacy and revocable group invitations OK")
 }
 console.log('Independent numbers and repeat registration OK')
 await a.go("profile",{name:"Test host",photo:""})
@@ -248,7 +248,7 @@ const run86=async()=>{
  assert.equal((await go(l,'quota87')).used,base87+1024)
  await go(l,'cancel87',{id:reserve})
  assert.equal((await go(l,'quota87')).used,base87)
- console.log("6.2 OK · 256 MiB reservation, access control, cancellation and quota recovery")
+ console.log("6.3 OK · 256 MiB reservation, access control, cancellation and quota recovery")
  const dual=crypto.randomUUID()
  await go(l,'begin',{id:dual,parts:3,members})
  const up=(part,code=200)=>go(l,"part",{id:dual,part,data:piece,parallel92:true},code)
@@ -322,4 +322,38 @@ if(!process.env.DU_SERVER){
   assert.equal(db.prepare('SELECT count(*) n FROM token85 WHERE token=?').get('fake-device').n,0)
   console.log('Offline FCM envelope, unregistered device cleanup and three TURN credentials OK')
  }finally{globalThis.fetch=savedFetch}
+}
+
+// The public status panel must stay useful without browser storage or an available health endpoint.
+if(!process.env.DU_SERVER){
+ const vm=await import('node:vm')
+ const response=await sender(new Request(host+'/'))
+ const html=await response.text()
+ assert.equal(response.status,200)
+ assert.match(html,/DU Call Server 6\.3/)
+ const script=html.split('<script>')[1].split('</script>')[0]
+ const nodes=new Map()
+ const element=()=>({dataset:{},style:{},classList:{toggle(k,v){this[k]=v},contains(k){return this[k]===true}},children:[],setAttribute(){},
+   append(c){this.children.push(c)},prepend(c){this.children.unshift(c)},replaceChildren(){this.children=[]}})
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes.set(id,element())
+ const get=id=>{assert.ok(nodes.has(id),id);return nodes.get(id)}
+ let fail=false
+ const context={document:{getElementById:get,createElement:element,body:element()},AbortController,
+    performance,setTimeout,clearTimeout,fetch:async path=>{
+     if(fail)throw Error('test interruption')
+     return sender(new Request(host+path))
+    }}
+ vm.runInNewContext(script,context)
+ await new Promise(resolve=>setTimeout(resolve,20))
+ assert.equal(get('island93').dataset.state,'ok')
+ assert.equal(get('chart93').children.length,1)
+ get('style93').onclick()
+ assert.equal(get('style93').textContent,'Use Liquid Glass')
+ fail=true;await get('refresh').onclick()
+ assert.equal(get('island93').dataset.state,'bad')
+ assert.equal(get('wake').textContent,'Unconfirmed')
+ fail=false;await get('refresh').onclick()
+ assert.equal(get('island93').dataset.state,'ok')
+ assert.match(get('time93').textContent,/1 failed/)
+ console.log('Glass status, offline fallback, recovery and Classic toggle OK')
 }

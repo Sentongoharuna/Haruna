@@ -1,7 +1,7 @@
-name: DU 6.2 isolated TURN and outage tests
+name: DU 6.3 isolated TURN and outage tests
 on:
   push:
-    branches: ['codex/du-92-maintenance-29907']
+    branches: ['codex/du-camera93-glass']
 permissions:
   contents: read
 jobs:

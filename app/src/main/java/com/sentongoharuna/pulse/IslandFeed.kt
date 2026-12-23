@@ -42,6 +42,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     }
     private fun remember(u:Uri?,photo:Boolean){
         if(u==null || u==Uri.EMPTY)return
+        History93.record(if(photo)"Photo saved" else "Recording saved","Gallery")
         Pulse62.saved(app,page,photo,duration)
         val key="is18.last."+page.name
         WorkflowSetup.prefs(app).edit().putString(key,u.toString()).putBoolean(key+".photo",photo).apply()

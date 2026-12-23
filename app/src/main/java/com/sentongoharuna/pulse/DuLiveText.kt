@@ -89,6 +89,16 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
                 v.background=a.shape76(night76,line76,14);v.setTextColor(mint76);v.minHeight=dp(if(duringVideo)44 else 48)
             }
         }
+        if(Glass93.on(a)&&!contrast){
+            val color=Glass93.get(a,"caption")
+            val shade=Glass93.get(a,"captionBack")
+            if(shade>0 || color>0){
+                val fg93=listOf(ice76,0xffa4dfff.toInt(),mint76,0xffffe491.toInt())[color]
+                messages.setTextColor(fg93)
+                messages.setBackgroundColor(if(shade==2)Color.BLACK else night76)
+                messages.pad76(8,4)
+            }
+        }
         prefs.edit().putInt("du74.size",size).putBoolean("du74.contrast",contrast)
             .putBoolean("du74.vibrate",vibrate).apply()
     }

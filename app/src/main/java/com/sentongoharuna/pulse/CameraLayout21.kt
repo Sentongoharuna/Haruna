@@ -48,6 +48,7 @@ internal object CameraLayout21 {
         a.window.decorView.invalidate()
     }
     fun face(c:Context,selected:Boolean=false,round:Int=14,skin:InterfaceSkin=InterfaceSkin.active(c)):Drawable{
+        if(Glass93.on(c) && !skin.basicLines && ColorUtils.calculateLuminance(skin.panel)<.35)return Glass93.action(c,selected)
         val face=StudioCardAppearance.resolve(c,null)
         val edge=if(selected)skin.accent else face.color
         val radius=if(skin.instrument30!=null || skin.basicLines)face.radius else c.px15(round).toFloat()

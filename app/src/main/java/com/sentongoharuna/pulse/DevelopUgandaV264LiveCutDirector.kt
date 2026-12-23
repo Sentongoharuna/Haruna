@@ -175,7 +175,12 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
             setBackgroundColor(navy)
             setPadding(dp(14), dp(12), dp(14), dp(22))
         }
-        root.addView(label("Live Cut Director", 22f, white, true))
+        val islandTitle=label("Live Cut Director", 22f, white, true)
+        if(Glass93.on(this)){
+            root.background=Glass93.canvas(this)
+            GlassIsland93.attach(islandTitle,this,"Live Cut Director")
+        }
+        root.addView(islandTitle)
         val tabs = LinearLayout(this)
         root.addView(tabs)
         val sections = LinkedHashMap<String, List<View>>()

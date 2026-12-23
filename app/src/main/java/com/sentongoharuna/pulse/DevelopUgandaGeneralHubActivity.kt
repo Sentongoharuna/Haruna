@@ -78,6 +78,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var lastOpenedCard: View? = null
     private var refreshModeSelection: (() -> Unit)? = null
     private var hasResumedOnce = false
+    private var glassLaunch93:Map<String,Int>?=null
     private lateinit var initialAppearance: DevelopUgandaAppearance.Snapshot
     private val uiFaultMarkers = mutableMapOf<String, TextView>()
 
@@ -254,6 +255,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             runCatching{androidx.camera.lifecycle.ProcessCameraProvider.getInstance(applicationContext)}
         }
         initialAppearance = DevelopUgandaAppearance.snapshot(this)
+        glassLaunch93=Glass93.config(this)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }
         val recoveryNeedsReview = runCatching {
@@ -325,6 +327,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (isFinishing) return
+        if(glassLaunch93!=null && glassLaunch93!=Glass93.config(this)){recreate();return}
         if(shown59!=null && shown59!=choice59()){recreate();return}
         homeActive = true
         deviceSpecAt = 0L

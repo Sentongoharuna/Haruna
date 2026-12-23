@@ -28,7 +28,7 @@ internal object StudioCardStyle {
     fun words(c: Context) = read(c, "words", Words.SLIDE)
     fun badge(c: Context) = read(c, "badge", Badge.TACTILE)
     fun interval(c: Context) = prefs(c).getInt("seconds", 7).coerceIn(4, 15)
-    fun motion(c: Context) = DevelopUgandaBroadcastPresentation.motionLevel(c) != DevelopUgandaMotionLevel.OFF &&
+    fun motion(c: Context) = !Glass93.reduced(c) && DevelopUgandaBroadcastPresentation.motionLevel(c) != DevelopUgandaMotionLevel.OFF &&
         DevelopUgandaMotionPreferences.animationAllowed(c) && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
 
     private data class Binding(val role: Role, val accent: Int, var active: Boolean)
@@ -75,6 +75,8 @@ internal object StudioCardStyle {
     }
 
     fun shell(context:Context,face:GradientDrawable,fill:Int):android.graphics.drawable.Drawable {
+        if(Glass93.on(context)&&Color.alpha(fill)>200 && ColorUtils.calculateLuminance(fill)<.28 &&
+            !CameraPreviewStyle.cameraContext(context))return Glass93.panel(context,18)
         val skin=InterfaceSkin.active(context)
         if(Color.alpha(fill)<201 || !StudioHardware.on(skin) || !skin.flag("shells") ||
             (skin.instrument30==null && !SwitchDesign.raised(context)))return face

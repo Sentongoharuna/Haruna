@@ -206,12 +206,16 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         val spec=Pro59.read(a,cam)
         val name=Field58.names[cam.ordinal]
         val minimal=spec.flow==2
-        background=shape(0xff09141e.toInt(),0xff425a6c.toInt())
+        background=if(Glass93.on(a))Glass93.panel(a,24)else shape(0xff09141e.toInt(),0xff425a6c.toInt())
         setPadding(px(11),px(5),px(11),px(10))
         val head=row(0)
         if(Island89.on(a)){head.background=Island89.header(a);head.setPadding(px(14),0,px(6),0)}
-        head.addView(title("Workflow",20,fg).apply{tap76{Island89.open(a,"Home")}},LayoutParams(0,px(48),1.3f))
+        head.addView(title("Workflow",20,fg).apply{
+            tap76{Island89.open(a,"Home")}
+            if(Glass93.on(a))GlassIsland93.badge(this,a,"Workflow")
+        },LayoutParams(0,px(48),1.3f))
         key(head,"style","Appearance",2,false,.9f){Pro59.edit(a,cam)}
+        key(head,"glass93",if(Glass93.on(a))"Glass" else "Classic",2,false,.65f){GlassStudio93.open(a)}
         val bank=row(1)
         for(p in Field58.cameras){
             key(bank,p.name,Field58.names[p.ordinal],2,p==cam,if(p==Cam19.INTERVIEW)1.28f else 1f){

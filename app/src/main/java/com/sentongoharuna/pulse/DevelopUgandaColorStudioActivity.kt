@@ -122,7 +122,12 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         reference = LutCameraFrame.read(intent.getStringExtra(EXTRA_FRAME)) ?: colourChart()
         val root = column().apply { setBackgroundColor(ink) }
         val title = row()
-        title.addView(label("LUT studio", 25, white, true), weight())
+        val islandTitle=label("LUT studio", 25, white, true)
+        if(Glass93.on(this)){
+            title.background=Island89.header(this)
+            GlassIsland93.attach(islandTitle,this,"Colour studio")
+        }
+        title.addView(islandTitle, weight())
         if (clipUri != null) {
             title.addView(button("Cancel") { finish() })
             title.addView(button("Apply to clip", true) { returnClipGrade() }.apply { tag = "lut_apply_to_clip" })
@@ -130,7 +135,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         root.addView(title)
         val body = LinearLayout(this)
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
-        val monitor = column().apply { background = shape(surface); setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val monitor = column().apply { background = if(Glass93.on(context))Glass93.panel(context,20) else shape(surface); setPadding(dp(12), dp(8), dp(12), dp(8)) }
         caption = label("", 15, white, true)
         monitor.addView(caption)
         picture = LutComparisonView(this).apply { tag = "lut_studio_image"; scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(ink) }

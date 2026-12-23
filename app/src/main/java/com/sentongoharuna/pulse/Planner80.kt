@@ -93,7 +93,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(ready){
             send("list")
             if(requested)open(token)
-        }else if(requested) a.show("Meetings require DU Call Server 6.2")
+        }else if(requested) a.show("Meetings require DU Call Server 6.3")
     }
     fun connectionLost83(){
         ready=false;calendar82.offline();received.clear();opened.clear()
@@ -128,7 +128,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(a.meeting79.active || a.active() || a.moving()){a.show("Finish the call first");return}
         if(waiting)return
         requested=true;token=input
-        if(!ready){a.show("Connect to DU Call Server 6.2 to open meetings");return}
+        if(!ready){a.show("Connect to DU Call Server 6.3 to open meetings");return}
         requested=false;route("agenda")
         if(token.isNotEmpty())lookup("du-meet://private/"+token)else send("list")
         token=""

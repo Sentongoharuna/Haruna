@@ -614,6 +614,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             setPadding(0, dp(2), 0, dp(3))
         }
         val stripScroll = android.widget.HorizontalScrollView(this)
+        if(Glass93.on(this)){
+            stripScroll.background=Glass93.panel(this,18)
+            assemblyView.fontFeatureSettings="tnum"
+            GlassIsland93.attach(assemblyView,this,"Timeline")
+        }
         clipStrip = LinearLayout(this)
         musicLane = action("Music", DevelopUgandaFivemods8Theme.accent) {
             DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Soundtrack").setItems(arrayOf("Replace soundtrack", "Remove soundtrack")) { _, item ->
@@ -1058,6 +1063,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         frameControls.addView(frameReadout, weight())
         frameControls.addView(frameButton(1), LinearLayout.LayoutParams(dp(48), dp(48)))
         val timelineHeader = LinearLayout(this)
+        if(Glass93.on(this))timelineHeader.background=Island89.header(this)
         var more = false
         val extraTools = listOf(timelineTools, assemblyControlRow, assemblyActionRow, assemblyView)
         fun moreVisibility() {

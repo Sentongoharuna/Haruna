@@ -32,6 +32,7 @@ internal object Field58{
     ).apply{
         cornerRadius=c.px15(radius).toFloat()
         setStroke((c.resources.displayMetrics.density*.62f).toInt().coerceAtLeast(1),if(highlight)ink else edge)
+        if(Glass93.on(c))Glass93.tint(c,this,radius,if(highlight)ink else null,highlight)
     }
     fun pref(p:Cam19?)="field58."+(p?.name?:"default")+"."
     fun on(c:Context,p:Cam19?,key:String,initial:Boolean=true):Boolean{

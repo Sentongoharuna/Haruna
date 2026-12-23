@@ -77,6 +77,13 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         val header=a.row76()
         header.add76(roomButton,59,44,m=2)
         val title=a.row76(true)
+        if(Glass93.on(a)){
+            header.background=Island89.header(a)
+            actions.background=Glass93.panel(a,24)
+            title.tap76{Island89.open(a,"Meeting")}
+            title.contentDescription="Meeting status and DU Island"
+            pulse.fontFeatureSettings="tnum"
+        }
         title.add76(headline,h=26);title.add76(pulse,h=19)
         header.add76(title,0,-2,1f,5)
         header.add76(layout,77,42,m=3)
@@ -331,6 +338,10 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
             val sub=when{!mine && h !in connected->"Joining";h==presenter->"Screen";seat.locked->"Muted";h in mutedHere->"Quiet";!seat.mic->"Mic off";else->"Live"}
             val tag=label(title+"  ·  "+sub,12,if(chosen)mint76 else ice76,true).apply{
                 background=a.shape76(0xdf06111c.toInt(),0,11);pad76(8,3)
+            }
+            if(Glass93.on(a)){
+                tag.background=Glass93.panel(a,13,if(chosen)mint76 else line76,chosen)
+                if(chosen)box.foreground=a.shape76(0,mint76,17).apply{setStroke(a.dp76(2),mint76)}
             }
             val margin=a.dp76(6)
             box.addView(tag,FrameLayout.LayoutParams(-2,a.dp76(26),Gravity.BOTTOM or Gravity.START).apply{setMargins(margin,0,margin,margin)})

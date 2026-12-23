@@ -17,11 +17,13 @@ import org.json.JSONObject
 internal class VideoCopy92(private val a:Activity,private val target:()->String,private val deliver:(JSONObject,File)->Unit){
     private var destination=""
     private var task:Transformer?=null
+    private var job93:Long?=null
+    private fun stop93(){job93?.let{IslandActivityCentre.dismiss(it)};job93=null}
     private var output:File?=null
     private var dialog:AlertDialog?=null
     private fun active()=!a.isFinishing&&!a.isDestroyed&&destination.isNotEmpty()&&destination==target()
     fun clear(){
-        task?.cancel();task=null;output?.delete();output=null
+        stop93();task?.cancel();task=null;output?.delete();output=null
         dialog?.dismiss();dialog=null
     }
     fun pick4k(){
@@ -54,11 +56,17 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
                         override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){fail()}
                         override fun onCompleted(composition:Composition,exportResult:ExportResult){
                             if(output!=f)return
-                            task=null;dialog?.dismiss()
+                            stop93();task=null;dialog?.dismiss()
                             if(!active()){clear();return}
                             if(f.length() !in 1L..268435456L){fail();return}
+                            val source=runCatching{a.contentResolver.openAssetFileDescriptor(uri,"r")?.use{it.length}}.getOrNull()
+                            val summary=if(source!=null && source>0){
+                                val delta=(100.0*(source-f.length())/source).toInt()
+                                "Original  ·  "+Formatter.formatFileSize(a,source)+"\nCopy  ·  "+Formatter.formatFileSize(a,f.length())+
+                                    (if(delta>0)"  ·  $delta% smaller" else if(delta<0)"  ·  ${-delta}% larger" else "")
+                            }else "MP4  ·  "+Formatter.formatFileSize(a,f.length())
                             dialog=AlertDialog.Builder(a).setTitle("Send video copy?")
-                                .setMessage("MP4 · "+Formatter.formatFileSize(a,f.length()))
+                                .setMessage(summary+"\nH.264 · "+height+"p target  ·  AAC audio if present")
                                 .setNegativeButton("Discard"){_,_->clear()}
                                 .setOnCancelListener{clear()}
                                 .setPositiveButton("Send"){_,_->
@@ -70,9 +78,20 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
                         }
                     }).build()
                 task=engine
+                job93=IslandActivityCentre.begin("Preparing MP4",engine=engine)
                 dialog=AlertDialog.Builder(a).setTitle("Preparing video copy").setMessage("Keep this conversation open.")
                     .setNegativeButton("Cancel"){_,_->clear()}.setOnCancelListener{clear()}.show()
                 engine.start(item,f.absolutePath)
+                val view=dialog?.window?.decorView
+                view?.post(object:Runnable{
+                    override fun run(){
+                        if(task!==engine||dialog?.isShowing!=true)return
+                        val h=ProgressHolder()
+                        if(runCatching{engine.getProgress(h)}.getOrNull()==Transformer.PROGRESS_STATE_AVAILABLE)
+                            dialog?.setMessage("MP4   ·   "+h.progress+"%   ·   "+Formatter.formatFileSize(a,f.length())+"\nKeep this conversation open.")
+                        view.postDelayed(this,500)
+                    }
+                })
             }.onFailure{fail()}
         }
         fun choose()=a.pick76("Make an MP4 copy",listOf("720p · smaller","1080p · detail"),::convert)

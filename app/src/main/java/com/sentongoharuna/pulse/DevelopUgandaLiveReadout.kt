@@ -47,7 +47,7 @@ object DevelopUgandaMotionPreferences {
                 1f,
             ) == 0f
         }.getOrDefault(false)
-        if (reduceMotion) return DevelopUgandaMotionLevel.OFF
+        if (reduceMotion || Glass93.reduced(context)) return DevelopUgandaMotionLevel.OFF
         val control = context.duSharedPreferences(
             DevelopUgandaV275ControlSurface.PREFS,
             Context.MODE_PRIVATE,

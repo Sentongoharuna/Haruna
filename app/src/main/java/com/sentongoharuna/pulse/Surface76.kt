@@ -21,6 +21,13 @@ internal fun Context.dp76(n:Int)=(resources.displayMetrics.density*n+0.5f).toInt
 internal fun Context.shape76(fill:Int,stroke:Int=0,r:Int=18)=GradientDrawable().also{
     it.setColor(fill);it.cornerRadius=dp76(r).toFloat()
     if(stroke!=0)it.setStroke(max(1,dp76(1)),stroke)
+    if(Glass93.on(this)&&r>=10&&stroke!=0&&Color.alpha(fill)>=192&&
+        androidx.core.graphics.ColorUtils.calculateLuminance(fill)<.14){
+        val selected=stroke!=line76 && androidx.core.graphics.ColorUtils.calculateLuminance(stroke)>.32
+        val sw=Glass93.ink(this)
+        Glass93.tint(this,it,r,if(selected)stroke else null,selected,
+            swatch=if(fill==slate76 || fill==night76)sw else sw.copy(panel=Glass93.mix(sw.panel,fill,.56f)))
+    }
 }
 internal fun Context.row76(vertical:Boolean=false)=LinearLayout(this).apply{
     orientation=if(vertical)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -32,7 +39,9 @@ internal fun LinearLayout.add76(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,m:Int=0
     addView(v,LinearLayout.LayoutParams(if(w>0)context.dp76(w) else w,if(h>0)context.dp76(h) else h,weight).apply{setMargins(d,d,d,d)})
 }
 internal fun Context.type76(title:String,size:Int=15,colour:Int=ice76,strong:Boolean=false)=TextView(this).apply{
-    text=title;textSize=size.toFloat();setTextColor(colour);includeFontPadding=false;gravity=Gravity.CENTER_VERTICAL
+    text=title;textSize=size.toFloat()
+    if(Glass93.on(context))fontFeatureSettings="tnum"
+    setTextColor(colour);includeFontPadding=false;gravity=Gravity.CENTER_VERTICAL
     typeface=Typeface.create(if(strong)"sans-serif-medium" else "sans-serif",Typeface.NORMAL)
     maxLines=1;ellipsize=TextUtils.TruncateAt.END
 }
@@ -41,7 +50,8 @@ internal fun View.tap76(fn:()->Unit){
     setOnTouchListener{v,e->
         if(e.actionMasked==MotionEvent.ACTION_DOWN || e.actionMasked==MotionEvent.ACTION_CANCEL || e.actionMasked==MotionEvent.ACTION_UP){
             val f=if(e.actionMasked==MotionEvent.ACTION_DOWN)0.94f else 1f
-            if(Island89.motion(v.context))v.animate().scaleX(f).scaleY(f).setDuration(94).start()
+            if(Island89.motion(v.context))v.animate().scaleX(f).scaleY(f).setDuration(if(Glass93.on(v.context)&&Glass93.get(v.context,"pace")==0)165L else 94L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         };false
     }
 }

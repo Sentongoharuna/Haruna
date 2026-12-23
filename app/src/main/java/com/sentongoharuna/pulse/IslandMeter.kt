@@ -18,6 +18,11 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     }
     fun useFont(face:Typeface){label.typeface=face}
     private val arc=RectF()
+    private var glass93:android.graphics.drawable.GradientDrawable?=null
+    private var config93:Map<String,Int>?=null
+    private val track93=android.graphics.Path()
+    private val segment93=android.graphics.Path()
+    private val measure93=android.graphics.PathMeasure()
     private val face60=ToolFace60(this)
     private val bound60=RectF()
     var line=""
@@ -63,7 +68,23 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         if(morph<1f)postInvalidateOnAnimation()
         ink.style=Paint.Style.FILL
         val skin60=Pro59.spec(context)
-        if(skin60.surface==0){
+        if(Glass93.on(context)){
+            if(config93!==Glass93.config(context)){
+                config93=Glass93.config(context);glass93=Glass93.panel(context,30)
+            }
+            val glass93=requireNotNull(glass93)
+            glass93.setBounds(d.toInt(),edge.toInt(),(w-d).toInt(),(height-edge).toInt())
+            glass93.alpha=alphaFill
+            glass93.draw(canvas)
+            ink.style=Paint.Style.STROKE;ink.strokeWidth=d;ink.color=hue
+            if(loading && fraction!=null){
+                track93.rewind();segment93.rewind()
+                track93.addRoundRect(d,edge,w-d,height-edge,glass93.cornerRadius,glass93.cornerRadius,android.graphics.Path.Direction.CW)
+                measure93.setPath(track93,true)
+                measure93.getSegment(0f,measure93.length*(fraction?:0f).coerceIn(0f,1f),segment93,true)
+                canvas.drawPath(segment93,ink)
+            }
+        }else if(skin60.surface==0){
             bound60.set(d,edge,w-d,height-edge)
             face60.alpha=alphaFill
             face60.render(canvas,bound60,if(skin60.outline)hue else rim)

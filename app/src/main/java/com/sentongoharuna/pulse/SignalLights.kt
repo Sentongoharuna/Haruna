@@ -45,7 +45,7 @@ internal object SignalLights {
         return Sample(percent,free,heat,charging,temp)
     }
     val options=listOf("Overview","Alerts only","Battery","Free space","Heat")
-    fun motion(c:Context)=c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled!=true &&
+    fun motion(c:Context)=!Glass93.reduced(c)&&c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled!=true &&
         (Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled())
     fun render(c:Context,v:RemoteViews,here:Boolean,record:Boolean=ModeFaces.session()!=null,sample:Sample=read(c)) {
         val p=WorkflowSetup.prefs(c)

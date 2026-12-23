@@ -37,6 +37,7 @@ object IslandAppCallState {
     fun update(next: Stage, peer: String = peerHandle) {
         if(next == Stage.RINGING && stage != Stage.RINGING) ringingAt=System.currentTimeMillis()
         if(next != Stage.RINGING) ringingAt=0L
+        if(next==Stage.ENDED && stage==Stage.ACTIVE)History93.record("DU call ended","Calls")
         stage = next
         if(next!=Stage.ACTIVE){reconnect88=0L;quality90=""}
         peerHandle = peer

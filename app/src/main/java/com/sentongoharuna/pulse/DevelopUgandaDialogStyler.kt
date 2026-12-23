@@ -109,6 +109,9 @@ object DevelopUgandaDialogStyler {
                 val t=v.resources.displayMetrics.density.toInt().coerceAtLeast(1)
                 setLayerInset(1,t,t,t,t)
             } else shell
-        window.setBackgroundDrawable(finish)
+        if(Glass93.on(v.context)&&androidx.core.graphics.ColorUtils.calculateLuminance(skin.panel)<.35){
+            window.setBackgroundDrawable(Glass93.panel(v.context,24))
+            if(!CameraPreviewStyle.cameraContext(v.context))Glass93.blur(v.context,window)
+        }else window.setBackgroundDrawable(finish)
     }
 }

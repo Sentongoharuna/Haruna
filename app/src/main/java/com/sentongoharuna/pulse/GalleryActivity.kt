@@ -137,11 +137,12 @@ class GalleryActivity : AppCompatActivity() {
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(5), dp(6), dp(5))
-            setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
+            if(Glass93.on(context))background=Island89.header(context)else setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
         }
         header.addView(button("‹", "Back") { onBackPressedDispatcher.onBackPressed() }, dp(48), -2)
         header.addView(label(if (item == null) "Gallery" else if (video) "Gallery · Video" else "Gallery · Photo").apply {
             tag = "du_page_title"
+            if(Glass93.on(context))GlassIsland93.attach(this,this@GalleryActivity,"Gallery")
             WorkflowMenuStyle.heading(this, compact = true)
             setPadding(dp(8), 0, dp(4), 0)
         }, weight())

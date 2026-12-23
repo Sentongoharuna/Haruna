@@ -61,7 +61,7 @@ class DuPhone76:Activity(){
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.statusBarColor=night76;window.navigationBarColor=night76
-        root.setBackgroundColor(night76)
+        if(Glass93.on(this))root.background=Glass93.canvas(this)else root.setBackgroundColor(night76)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root){v,insets->
             val edge=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.ime() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
             v.setPadding(edge.left+dp(14),edge.top+dp(5),edge.right+dp(14),edge.bottom+dp(4));insets
@@ -132,8 +132,13 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("91",12,mint76,true),-2,28)
+        else logo.add76(type76("93",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
+        if(Glass93.on(this)){
+            logo.background=Island89.header(this)
+            logo.setOnLongClickListener{Island89.open(this,"Phone");true}
+            logo.contentDescription="DU phone. Hold for Dynamic Island"
+        }
         val mid=row76().apply{gravity=Gravity.CENTER}
         mid.add76(logo,-2,36)
         top.add76(mid,0,48,1f)
@@ -235,6 +240,7 @@ class DuPhone76:Activity(){
             for(digit in keys){
                 val k=row76(true).apply{
                     tag="du76_"+digit;gravity=Gravity.CENTER;background=shape76(slate76,line76,19)
+                    if(Glass93.on(context))background=Glass93.action(context)
                     contentDescription=digit.toString()
                 }
                 val letters=if(digit.isDigit())Rules76.keypad[digit-'0'] else ""
@@ -339,6 +345,7 @@ class DuPhone76:Activity(){
     }
     internal fun personRow(p:Person76,caption:String="",active:Boolean=false,act:()->Unit):View{
         val box=row76().apply{pad76(10,6);background=shape76(if(active)0xff102f35.toInt() else slate76,if(active)0xff275a57.toInt() else 0,16)}
+        if(Glass93.on(this))box.background=Glass93.action(this,active)
         box.add76(badge76(p),40,40)
         val label=row76(true).apply{pad76(11,0)}
         val term=if(tab==1)query.trim() else raw

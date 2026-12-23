@@ -36,7 +36,12 @@ internal object IslandPhone78 {
         }
         runCatching{(c.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(effect)}
     }
-    fun feedback(view:android.view.View){when(prefs(view.context).getString("phone78.haptic","Light")){
+    fun feedback(view:android.view.View){
+        if(Glass93.on(view.context)){
+            if(prefs(view.context).getString("phone78.haptic","Light")!="Off")Glass93.feedback(view)
+            return
+        }
+        when(prefs(view.context).getString("phone78.haptic","Light")){
         "Off"->Unit
         "Strong"->view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         "Standard"->view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)

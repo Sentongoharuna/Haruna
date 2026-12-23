@@ -305,6 +305,7 @@ class Chat86Activity:Activity(){
             val b=insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(b.left+dp76(10),b.top+dp76(6),b.right+dp76(10),b.bottom+dp76(6));insets
         }
+        if(Glass93.on(this))root.background=Glass93.canvas(this)
         setContentView(root)
         if(Cloud84.privateHost(this)){
             info76("Private host","Choose Return to DU Cloud in DU calls for internet chat.")
@@ -531,6 +532,7 @@ class Chat86Activity:Activity(){
     private fun peer()=peers.firstOrNull{it!=owner}.orEmpty()
     private fun conversation(){
         val top=row76().apply{if(Island89.on(context))background=Island89.header(context)}
+        if(Glass93.on(this))top.setOnLongClickListener{Island89.open(this,"Conversation");true}
         top.add76(icon("back","Back to chats"){back86()},39,46)
         val who=row76(true)
         who.add76(type76(title86.ifBlank{peer().duName86()},18,ice76,true),h=28)
@@ -743,7 +745,15 @@ class Chat86Activity:Activity(){
         for(j in rows){
             val mine=j.str("from")==owner
             val row=row76()
-            val bubble=row76(true).apply{background=shape76(if(mine)0xff10413f.toInt()else slate76,if(mine)0xff205953.toInt()else line76,16);pad76(11,8)}
+            val bubble=row76(true).apply{background=if(Glass93.on(context)){
+                val sw=Glass93.ink(context)
+                val corner=dp76(20).toFloat()
+                val tail=dp76(6).toFloat()
+                Glass93.panel(context,20,sw.accent,mine).apply{
+                    if(Glass93.get(context,"round")==0)
+                        cornerRadii=floatArrayOf(corner,corner,corner,corner,if(mine)tail else corner,if(mine)tail else corner,if(mine)corner else tail,if(mine)corner else tail)
+                }
+            }else shape76(if(mine)0xff10413f.toInt()else slate76,if(mine)0xff205953.toInt()else line76,16);pad76(11,8)}
             if(mine)row.add76(Space(this),0,1,.14f)
             if(!mine&&peers.size>2)bubble.add76(type76(j.str("from").duName86(),12,sky76,true),h=22)
             if(j.str("reply").isNotBlank())bubble.add76(line("↳  "+j.str("reply"),13,sky76).apply{
@@ -1075,6 +1085,11 @@ class Chat86Activity:Activity(){
                         val current=Mail86.meter87(j)
                         star.visibility=if(current.first<100||Mail86.priority89(j))View.VISIBLE else View.GONE
                         meter.progress=current.first;label.text=current.first.toString()+"%   ·   "+current.second
+                        if(Glass93.on(this)){
+                            meter.progressTintList=android.content.res.ColorStateList.valueOf(Glass93.ink(this).accent)
+                            if(current.first<100)Mail86.rate93(j)?.let{label.append("  ·  "+it)}
+                            meter.contentDescription=label.text
+                        }
                         val mode=when{
                             current.first==100->"Open"
                             Mail86.paused87(j)->"Resume"

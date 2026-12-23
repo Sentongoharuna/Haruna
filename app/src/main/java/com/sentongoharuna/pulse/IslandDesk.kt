@@ -1,4 +1,5 @@
 package com.sentongoharuna.pulse
+import android.graphics.Color
 
 import android.app.Activity
 import android.content.Context
@@ -16,6 +17,9 @@ internal fun Context.plate15(fill:Int,stroke:Int,r:Int)=GradientDrawable().apply
     setColor(fill)
     setStroke(px15(1),stroke)
     cornerRadius=px15(r).toFloat()
+    if(r>=10 && stroke!=0 && Color.alpha(fill)>185 && Glass93.on(this@plate15) &&
+        androidx.core.graphics.ColorUtils.calculateLuminance(fill)<.15)
+        Glass93.tint(this@plate15,this,r,stroke,opacity=Color.alpha(fill))
 }
 internal object IslandDesk {
     val names=listOf("Main","Live","TikTok","Status","Interview")

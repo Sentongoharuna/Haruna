@@ -610,6 +610,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         val config=a.resources.configuration
         val compact=config.screenHeightDp<570 || config.fontScale>1.22f
         val fixed=if(compact) LinearLayout(a).apply { orientation=LinearLayout.VERTICAL } else root
+        fixed.addView(WorkflowSetup.button(a,"Liquid Glass  /  Camera 92 Classic","glass93"){GlassStudio93.open(a)})
         fixed.addView(preview,LinearLayout.LayoutParams(-1,px(95)))
         fixed.addView(status)
         fixed.addView(tabs)

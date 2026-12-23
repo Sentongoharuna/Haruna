@@ -61,6 +61,7 @@ internal object WorkflowTouch {
 
     /** Explicit clicks also work for accessibility actions which never enter a pressed state. */
     fun action(view: View, kind: Int = HapticFeedbackConstants.CLOCK_TICK) {
+        if(Glass93.on(view.context)&&Glass93.get(view.context,"touch")==2)return
         val observer = view.getTag(R.id.du_workflow_touch) as? Press
         if (observer?.feltPress == true) return
         if (observer != null) observer.feltPress = true
@@ -90,6 +91,7 @@ internal object WorkflowTouch {
     }
     fun detent(v:View)=vibrate(v,group(v),HapticFeedbackConstants.CLOCK_TICK)
     private fun vibrate(view: View, group: Group, kind: Int) {
+        if(Glass93.on(view.context)&&Glass93.get(view.context,"touch")==2)return
         val options=cameraWindows[view.rootView]
         if(options?.on("haptic")==false)return
         if (!view.isEnabled || CameraButtonSetup.get(view.context, CameraButtonSetup.Option.FEEDBACK) == "Off") return

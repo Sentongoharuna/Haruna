@@ -41,6 +41,7 @@ class IslandPhoneSettingsActivity:Activity(){
     private fun render(){
         body.removeAllViews()
         body.addView(label("CALL ISLAND · ${IslandPhone78.shape(this).uppercase()}",true))
+        add("Liquid Glass or Camera 92 Classic"){GlassStudio93.open(this)}
         add("Preview incoming call"){
             val frame=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL
                 setPadding(dp(12),dp(12),dp(12),dp(12))

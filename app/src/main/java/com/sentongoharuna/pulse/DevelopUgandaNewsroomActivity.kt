@@ -75,6 +75,11 @@ class DevelopUgandaNewsroomActivity : AppCompatActivity() {
                 )
             }
 
+        if(Glass93.on(this)){
+            top.background=Island89.header(this)
+            top.tap76{Island89.open(this,"Newsroom")}
+            top.contentDescription="Newsroom tools and DU Island"
+        }
         top.addView(
             label(
                 "develop.uganda",
