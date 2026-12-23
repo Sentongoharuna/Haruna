@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GlassProfile93Test {
+    @Test fun precisionDialStepsAndGap(){
+        for (n in 2..120) for(i in 0 until n)
+            assertEquals(i,DialScale93.index(DialScale93.angle(i,n),n))
+        assertEquals(4,DialScale93.index(60f,5))
+        assertEquals(0,DialScale93.index(120f,5))
+    }
     private val defaults=GlassProfile93.clean(emptyMap<String,Int>())
     @Test fun defaultGlassAndClassicAreSeparate(){
         assertEquals(0,defaults["base"])

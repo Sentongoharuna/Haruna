@@ -93,6 +93,19 @@ internal object ProductionRunSheet {
             val plan = estimate(a,page)
             val (manualRate,target,reserve,copies,planned,bytes) = plan
             line(plan.reading,"run_capacity")
+            if(Glass93.on(a)){
+                val sample=SignalLights.read(a)
+                line("Battery "+sample.power+"   ·   Heat "+sample.thermal,"run93_thermal")
+                plan.capacity?.let { minutes ->
+                    val pct=(100.0*plan.planned/minutes.coerceAtLeast(1)).coerceIn(0.0,100.0).toInt()
+                    content.addView(android.widget.ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal).apply{
+                        max=100
+                        progress=pct
+                        progressTintList=android.content.res.ColorStateList.valueOf(if(minutes<plan.planned)warm76 else mint76)
+                        contentDescription=if(minutes<plan.planned)"Plan exceeds available recording time" else "Plan uses $pct percent of available recording time"
+                    })
+                }
+            }
             plan.margin?.let { line(it,"run_margin") }
             if (bytes != null) line(String.format(Locale.getDefault(),"%.1f GB free · %d GB reserved",bytes / 1_000_000_000.0,reserve),"run_free")
             fun picker(id: String,label: String,values: List<Int>,captions: List<String>,value: Int,unit: String) {

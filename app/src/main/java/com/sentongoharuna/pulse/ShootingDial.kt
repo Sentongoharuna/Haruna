@@ -45,6 +45,7 @@ internal class ShootingDial(
         setColor(if(active)ColorUtils.blendARGB(0xff0b1b26.toInt(),CameraPreviewStyle.accent(host),.15f) else 0xdd091922.toInt())
         cornerRadius=dp(14).toFloat()
         setStroke(dp(1).coerceAtLeast(1),if(active)CameraPreviewStyle.accent(host) else skin.border)
+        if(Glass93.on(host)) Glass93.tint(host,this,18,CameraPreviewStyle.accent(host),active)
     }
     private fun key(label:String,id:String,active:Boolean=false,action:()->Unit)=Chip59(host).apply {
         text=label;tag=id;gravity=Gravity.CENTER

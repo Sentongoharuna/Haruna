@@ -768,6 +768,9 @@ internal class ViewfinderControls(
             }
             render()
         }
+        if (Glass93.on(camera)) row.addView(button("Dial") {
+            Precision93.show(camera,dial,::commit)
+        }.apply { tag="glass93.precision" },spaced())
         val choices = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         if (dial.values.size <= 3 || key.name == "Focus and subject" || key.name == "White balance") {
             for ((index, name) in dial.values.withIndex()) {

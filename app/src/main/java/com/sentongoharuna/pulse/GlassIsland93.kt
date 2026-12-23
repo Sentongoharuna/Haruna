@@ -102,6 +102,7 @@ internal object GlassIsland93 {
             status.text=selected.text
             track.visibility=if(selected.progress<0)View.GONE else View.VISIBLE
             track.value=selected.progress;track.invalidate()
+            rows.maxLines=if(level>=3)16 else 4
             rows.text=data.filterIndexed{i,_->index!=i}.joinToString("\n"){it.text}
             wave.visibility=if(IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE)View.VISIBLE else View.GONE
         }
@@ -136,10 +137,26 @@ internal object GlassIsland93 {
             "Saved workflows" to {WorkflowSetup.setups(a){}},
             "Storage settings" to {a.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))}
         )
+        val stages=listOf(
+            "Plan the shoot" to listOf("Saved workflows","Record budget"),
+            "Prepare the camera" to listOf("Camera settings","Focus assistant"),
+            "Set the frame" to listOf("Framing guides","Frame check"),
+            "Monitor a take" to listOf("Monitor","Picture clarity"),
+            "Compare shots" to listOf("Shot match","Spot colour"),
+            "Review selects" to listOf("Review takes","Activity history"),
+            "Check connectivity" to listOf("Connection lab","Permissions"),
+            "Deliver" to listOf("Delivery queue","Transfers")
+        )
         fun go(name:String){
             if(a.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true){dialog.dismiss();return}
             dialog.dismiss()
             try{routes.getValue(name)()}catch(_:ActivityNotFoundException){a.info76("Unavailable","This device does not offer that settings screen.")}
+        }
+        routes["Production"]= {
+            a.pick76("Production",stages.mapIndexed{i,pair->"${i+1}    ${pair.first}"}){i->
+                val (title,choices)=stages[i]
+                a.pick76(title,choices){j->go(choices[j])}
+            }
         }
         fun draw(){
             controls.removeAllViews();body.removeAllViews()

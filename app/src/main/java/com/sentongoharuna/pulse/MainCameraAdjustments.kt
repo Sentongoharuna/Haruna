@@ -93,6 +93,9 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
                         if (activity.irisLensKey() == lastLens) change(i)
                         render()
                     }
+                    if (Glass93.on(activity)) body.addView(button("Precision dial") {
+                        Precision93.show(activity,row,::commit)
+                    })
                     tools.addView(button("−") { commit((row.index-1).coerceAtLeast(0)) }.apply { contentDescription = "Decrease " + row.name; isEnabled = row.index > 0 })
                     tools.addView(SeekBar(activity).apply {
                         contentDescription = row.name

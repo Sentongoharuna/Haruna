@@ -73,17 +73,10 @@ class DeskWidget86:AppWidgetProvider(){
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or (if(dest=="active")Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0))
         internal fun render(c:Context,size:Int=2,compact:Int=0):RemoteViews{
             Cloud84.init(c)
-            val r=RemoteViews(c.packageName,if(compact==0)R.layout.du_desk86 else R.layout.du_compact90)
-            if(Glass93.on(c)){
-                r.setInt(R.id.glass93_root,"setBackgroundResource",R.drawable.du_glass93)
-                val keys=if(compact==0)buttons.toList()+listOf(R.id.f870,R.id.f871,R.id.f872)
-                    else listOf(R.id.f870,R.id.f871,R.id.f872)
-                for(id in keys)r.setInt(id,"setBackgroundResource",R.drawable.du_glass93_key)
-            }else{
-                r.setInt(R.id.glass93_root,"setBackgroundResource",R.drawable.du_widget86)
-                for(id in (if(compact==0)buttons.toList() else emptyList())+listOf(R.id.f870,R.id.f871,R.id.f872))
-                    r.setInt(id,"setBackgroundResource",R.drawable.du_key86)
-            }
+            val layout=if(Glass93.on(c)){
+                if(compact==0) R.layout.du_desk93 else R.layout.du_compact93
+            }else if(compact==0) R.layout.du_desk86 else R.layout.du_compact90
+            val r=RemoteViews(c.packageName,layout)
             val history=Cloud84.history()
             val missed=Pulse87.unseen(c)
             val stage=IslandAppCallState.stage
