@@ -14,6 +14,9 @@ internal object Relay85 {
     var relayCount=0
     var wakeReady=false
     private var expires=0L
+    private var usableUntil90=0L
+    private var owner90=""
+    private var nextAttempt90=0L
     private var busy=false
     private var proof:PeerConnection.IceServer?=null
     // Hints only. ICE still checks every configured candidate and nominates the live path.
@@ -25,21 +28,39 @@ internal object Relay85 {
     }
     fun servers():List<PeerConnection.IceServer>{
         proof?.let{return listOf(it)}
-        if(System.currentTimeMillis()>expires)turns=emptyList()
+        if(android.os.SystemClock.elapsedRealtime()>=usableUntil90 || owner90!=Cloud84.me)turns=emptyList()
         val now=android.os.SystemClock.elapsedRealtime()
         route89.keys.removeAll{now-(route89[it]?.second?:0L)>300000}
         return turns.sortedBy{it.urls.firstOrNull()?.let{u->route89[u]?.first}?:.22}+PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
     }
+    @Synchronized fun initialise90(c:Context,config:JSONObject){
+        val options=FirebaseOptions.Builder().setApplicationId(config.getString("app"))
+            .setApiKey(config.getString("key")).setGcmSenderId(config.getString("sender"))
+            .setProjectId(config.getString("project")).build()
+        val current=runCatching{FirebaseApp.getInstance()}.getOrNull()
+            ?:FirebaseApp.initializeApp(c.applicationContext,options)
+        check(current.options.applicationId==options.applicationId && current.options.projectId==options.projectId)
+    }
     fun token(c:Context,t:String){
         if(!Cloud84.alerts(c)||Cloud84.privateHost(c)||Cloud84.me.isBlank())return
-        Cloud84.api("push",JSONObject().put("token",t),{push=true},{push=false})
+        val owner=Cloud84.me
+        Cloud84.api("push",JSONObject().put("token",t),{
+            push=Cloud84.me==owner && Cloud84.alerts(c) && !Cloud84.privateHost(c)
+        },{push=false;Pulse87.event(c,"Push registration declined")})
     }
     fun refresh(c:Context,force:Boolean=false){
-        if(busy|| !force && System.currentTimeMillis()+60000<expires)return
+        val elapsed=android.os.SystemClock.elapsedRealtime()
+        val account=Cloud84.me
+        if(account.isBlank()||Cloud84.privateHost(c)||busy)return
+        if(!force && owner90==account && (elapsed<nextAttempt90 || elapsed+60000<expires))return
+        owner90.takeIf{it!=account}?.let{turns=emptyList();push=false;route89.clear()}
+        owner90=account
+        nextAttempt90=elapsed+15000
         val app=c.applicationContext
         busy=true
         Cloud84.api("services",JSONObject(),{v->
             busy=false
+            if(account!=Cloud84.me||Cloud84.privateHost(app))return@api
             val list=v.optJSONArray("turn")
             turns=runCatching{(0 until (list?.length()?:0)).flatMap{index->
                 val item=list!!.getJSONObject(index)
@@ -48,16 +69,17 @@ internal object Relay85 {
                     PeerConnection.IceServer.builder(it).setUsername(item.getString("username")).setPassword(item.getString("credential")).createIceServer()
                 }
             }}.getOrDefault(emptyList())
-            expires=System.currentTimeMillis()+240000
+            expires=elapsed+240000
+            // The worker issues hour-long TURN credentials. Keep a bounded
+            // fallback during signalling failures, never past the lease.
+            usableUntil90=elapsed+3000000
             sms=v.optBoolean("sms")
             val config=v.optJSONObject("push")
             relayCount=v.optInt("relays87")
             wakeReady=config!=null
             if(!wakeReady)push=false
             if(Cloud84.alerts(app)&&config!=null)runCatching{
-                if(FirebaseApp.getApps(app).isEmpty())FirebaseApp.initializeApp(app,FirebaseOptions.Builder()
-                    .setApplicationId(config.getString("app")).setApiKey(config.getString("key"))
-                    .setGcmSenderId(config.getString("sender")).setProjectId(config.getString("project")).build())
+                initialise90(app,config)
                 FirebaseMessaging.getInstance().token.addOnSuccessListener{token(app,it)}
                     .addOnFailureListener{push=false;Pulse87.event(app,"Firebase registration failed")}
             }.onFailure{push=false;Pulse87.event(app,"Firebase initialisation failed")}

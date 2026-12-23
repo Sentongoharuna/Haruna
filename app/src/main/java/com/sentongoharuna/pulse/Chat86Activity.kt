@@ -817,8 +817,21 @@ class Chat86Activity:Activity(){
         body.add76(DeskWidget86.render(this,size87).apply(this,body),h=listOf(if(hasFav)160 else 122,if(hasFav)249 else 209,264)[size87],m=3)
         val names=Pulse87.prefs(this).getBoolean("names",false)
         pair(body,btn76("Widget favourites"){chooseFav87()},btn76("Show names   ·   "+if(names)"On" else "Off"){
-            Pulse87.prefs(this).edit().putBoolean("names",!names).apply();DeskWidget86.refresh(this,true);draw()
+            Pulse87.prefs(this).edit().putBoolean("names",!names).apply()
+            if(names)Pulse87.prefs(this).edit().remove(owner+".details90").apply()
+            DeskWidget86.load90(this);draw()
         })
+        if(names){
+            val details=DeskWidget86.details90(this)
+            body.add76(btn76("Photos and activity  ·  "+if(details)"On" else "Off"){
+                Pulse87.prefs(this).edit().putBoolean(owner+".details90",!details).apply()
+                DeskWidget86.load90(this);draw()
+            },m=3)
+            if(details){
+                body.add76(line("Refresh to show profile photos, status at the time checked and unread counts from the latest 100 direct messages on Home.",12,hint76))
+                body.add76(btn76("Refresh Home screen contacts"){DeskWidget86.load90(this)},m=3)
+            }
+        }
         body.add76(primary("Add DU Phone to Home screen"){DeskWidget86.pin(this)},m=3)
         body.add76(line("Tap a favourite on Home to use its action. Voice calls start immediately. Choose an action below.",12,hint76))
         Pulse87.fav(this).forEach{h->

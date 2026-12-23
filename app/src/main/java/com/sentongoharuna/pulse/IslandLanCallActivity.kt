@@ -113,7 +113,7 @@ class IslandLanCallActivity : Activity() {
         if(::planner80.isInitialized)planner80.calendar82.sync()
         if(registered)groupRelay79(JSONObject().put("type","visible80").put("on",true))
         if(inGroup79())meeting79.foreground()
-        if(::video78.isInitialized)video78.foreground()
+        if(::video78.isInitialized){video78.foreground();consumeWidget90()}
     }
     override fun onStop(){
         visible78=false
@@ -409,6 +409,17 @@ class IslandLanCallActivity : Activity() {
                 }
             }
         }
+        fun widget90(mode:String){
+            if(!ready() || pip78())return
+            when(mode){
+                "video90"->if(accepted)stop("Video off · call continues") else if(idle)request(false)
+                "camera90"->if(accepted)action78("cam")
+                "flip90"->if(accepted){
+                    if(camera==null){front=!front;message=if(front)"Front selected · camera off" else "Rear selected · camera off";update()}
+                    else switchCamera()
+                }
+            }
+        }
         private fun action78(key:String){
             if(!accepted)return
             when(key){
@@ -687,6 +698,11 @@ class IslandLanCallActivity : Activity() {
             }
         }
     }
+    private fun reportQuality90(label:String){
+        if(IslandAppCallState.quality90==label)return
+        IslandAppCallState.quality90=label
+        DeskWidget86.refresh(this,true)
+    }
     private var waiting87=0L
     private val scan85=object:Runnable{
         override fun run(){
@@ -695,6 +711,7 @@ class IslandLanCallActivity : Activity() {
             if(!leg.open){
                 if(waiting87==0L)waiting87=SystemClock.elapsedRealtime()
                 val lost=(SystemClock.elapsedRealtime()-waiting87)/1000
+                reportQuality90("Reconnecting")
                 pulse85.text="Reconnecting   •   "+lost+" s\n"+Pulse87.route(this@IslandLanCallActivity)+"   ·   Controls"
                 if(lost>=3&&lost%5L<2L)recover77(leg)
             }else if(waiting87!=0L){
@@ -706,6 +723,8 @@ class IslandLanCallActivity : Activity() {
                     val secs=(SystemClock.elapsedRealtime()-(started85[leg.id]?:SystemClock.elapsedRealtime()))/1000
                     if(bytes>=0)bytes85[leg.id]=bytes
                     signal89.sample(leg.id,rtt,loss,wifiOnly,internet84)
+                    reportQuality90(leg.voice90)
+                    Mail86.prioritiseVoice90(loss>=.03||rtt>=.30||leg.available81 in 0.0..350000.0)
                     val ms=if(rtt<0)"—" else (rtt*1000).toInt().toString()
                     val strength=((leg.mic90?:level)*18).toInt().coerceIn(0,8)
                     val source90=if(leg.mic90==null)"RX " else "Mic "
@@ -1534,7 +1553,20 @@ class IslandLanCallActivity : Activity() {
         refresh()
         openPage(intent)
     }
+    private var pendingWidget90:Pair<Long,String>?=null
+    private fun consumeWidget90(){
+        val (session,mode)=pendingWidget90?:return
+        pendingWidget90=null
+        if(!active()||session<=0||session!=IslandAppCallState.startedAt||Call76.locked(this))return
+        video78.widget90(mode)
+    }
     private fun openPage(i:Intent){
+        i.getStringExtra("control90")?.let{mode->
+            pendingWidget90=i.getLongExtra("session",0L) to mode
+            i.removeExtra("control90")
+            if(visible78)consumeWidget90()
+            return
+        }
         if(internet84){
             val mode=i.getStringExtra("page")
             if(mode=="pickVideo86"&&link==null){

@@ -56,9 +56,11 @@ internal object Cloud84 {
     }
     fun listen(on:Boolean){
         prefs.edit().putBoolean("listen",on).apply()
+        WakeRenewal90.schedule(app,on&&!privateHost(app))
         val i=Intent(app,CloudReceiver84::class.java)
         if(!on){
-            if(me.isNotBlank()&&!privateHost(app))api("push",JSONObject(),{Relay85.push=false},{})
+            Relay85.push=false
+            if(me.isNotBlank())api("push",JSONObject(),{Relay85.push=false},{})
             app.stopService(i);return
         }
         if(me.isNotBlank())Relay85.refresh(app,true)

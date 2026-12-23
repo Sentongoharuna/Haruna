@@ -24,6 +24,46 @@ class DeskWidget86:AppWidgetProvider(){
         val actions90=listOf("Voice","Video","Chat","File","Email","Voice note")
         fun key90(h:String)="widget90."+Cloud84.me+"."+h
         fun mode90(c:Context,h:String)=Pulse87.prefs(c).getInt(key90(h),0).coerceIn(actions90.indices)
+        private val portraits90=intArrayOf(R.id.portrait900,R.id.portrait901,R.id.portrait902)
+        private val contact90=mutableMapOf<String,android.graphics.Bitmap>()
+        private val summary90=mutableMapOf<String,String>()
+        fun details90(c:Context)=Pulse87.prefs(c).getBoolean("names",false) &&
+            Pulse87.prefs(c).getBoolean(Cloud84.me+".details90",false) && !Cloud84.privateHost(c)
+        fun load90(context:Context){
+            val c=context.applicationContext
+            val owner=Cloud84.me
+            contact90.clear();summary90.clear()
+            refresh(c,true)
+            if(!details90(c)||owner.isBlank())return
+            Mail86.init(c)
+            for(h in Pulse87.fav(c)){
+                val key=key90(h)
+                fun valid()=owner==Cloud84.me && details90(c) && h in Pulse87.fav(c)
+                Cloud84.find(h,{v->
+                    if(valid()){
+                        val photo=runCatching{
+                            val bytes=android.util.Base64.decode(v.optString("photo").take(15000),0)
+                            val opts=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                            android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
+                            if(opts.outWidth in 1..128 && opts.outHeight in 1..128)
+                                android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
+                        }.getOrNull()
+                        if(photo!=null)contact90[key]=photo
+                        val whenChecked=android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date())
+                        val status=if(v.optBoolean("online"))"Online" else "Away"
+                        Mail86.async{
+                            val n=Mail86.unread90(owner,h)
+                            Mail86.ui{
+                                if(valid()){
+                                    summary90[key]=if(n>0)"$n unread" else "$status $whenChecked"
+                                    refresh(c,true)
+                                }
+                            }
+                        }
+                    }
+                },{})
+            }
+        }
         private val buttons=intArrayOf(R.id.w86b0,R.id.w86b1,R.id.w86b2,R.id.w86b3,R.id.w86b4,R.id.w86b5,R.id.w86b6,R.id.w86b7,R.id.w86b8)
         internal fun launch(c:Context,dest:String)=when(dest){
             "keypad","contacts","phone","settings"->Intent(c,DuPhone76::class.java).putExtra("tab",listOf("keypad","contacts","phone","settings").indexOf(dest))
@@ -39,6 +79,7 @@ class DeskWidget86:AppWidgetProvider(){
             val stage=IslandAppCallState.stage
             val live=stage in listOf(IslandAppCallState.Stage.RINGING,IslandAppCallState.Stage.ACTIVE,IslandAppCallState.Stage.CONNECTING)||IslandInCallService.active()!=null
             val status=when{
+                stage==IslandAppCallState.Stage.ACTIVE->"DU call   ·   "+IslandAppCallState.quality90.ifBlank{"Controls"}
                 live->"Call in progress  ›  Controls"
                 missed>0->"$missed missed   ·   "+history.length()+" in DU log"
                 Cloud84.me.isBlank()->"Open DU to get a number"
@@ -85,6 +126,10 @@ class DeskWidget86:AppWidgetProvider(){
             r.setViewVisibility(R.id.row874,if(size==2||fav.isNotEmpty())View.VISIBLE else View.GONE)
             for((i,b)in listOf(R.id.f870,R.id.f871,R.id.f872).withIndex()){
                 val h=fav.getOrNull(i)
+                val photo=if(h!=null && details90(c))contact90[key90(h)] else null
+                val image=portraits90[i]
+                r.setViewVisibility(image,if(photo==null)View.GONE else View.VISIBLE)
+                if(photo!=null)r.setImageViewBitmap(image,photo)
                 if(h==null){r.setTextViewText(b,"+ Favourite");bind(b,"tools")}
                 else bindFavourite90(c,r,b,i,h,names)
             }
@@ -93,15 +138,25 @@ class DeskWidget86:AppWidgetProvider(){
                 val ringing=stage==IslandAppCallState.Stage.RINGING
                 val op=if(ringing)"silence" else "mute"
                 r.setTextViewText(buttons[1],if(ringing)"Silence" else if(IslandAppCallState.muted)"Unmute" else "Mute")
-                val i=Intent(c,Action87::class.java).setAction(op).putExtra("session",if(ringing)IslandAppCallState.ringingAt else IslandAppCallState.startedAt)
+                val i=Intent(c,Action87::class.java).setAction(op).setData(android.net.Uri.parse("du-widget:call/"+if(ringing)IslandAppCallState.ringingAt else start)).putExtra("session",if(ringing)IslandAppCallState.ringingAt else IslandAppCallState.startedAt)
                 r.setOnClickPendingIntent(buttons[1],PendingIntent.getBroadcast(c,8701,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 r.setTextViewText(buttons[2],"Return")
                 bind(buttons[2],"active")
                 if(!ringing){
+                    if(size==2 && IslandInCallService.active()==null){
+                        listOf("Video","Camera","Flip").forEachIndexed{n,label->
+                            val button=buttons[6+n]
+                            val op=listOf("video90","camera90","flip90")[n]
+                            val intent=launch(c,"active").setAction("du.$op.$start")
+                                .putExtra("control90",op).putExtra("session",start)
+                            r.setTextViewText(button,label)
+                            r.setOnClickPendingIntent(button,PendingIntent.getActivity(c,button,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                        }
+                    }
                     listOf("Speaker","Bluetooth","End call").forEachIndexed{index,label->
                         val id=buttons[3+index]
                         val op90=listOf("speaker90","bluetooth90","end90")[index]
-                        val intent=Intent(c,Action87::class.java).setAction(op90).putExtra("session",start)
+                        val intent=Intent(c,Action87::class.java).setAction(op90).setData(android.net.Uri.parse("du-widget:call/$start")).putExtra("session",start)
                         r.setTextViewText(id,label)
                         r.setOnClickPendingIntent(id,PendingIntent.getBroadcast(c,id,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     }
@@ -111,7 +166,15 @@ class DeskWidget86:AppWidgetProvider(){
         }
         private fun bindFavourite90(c:Context,r:RemoteViews,b:Int,i:Int,h:String,names:Boolean){
             val mode=mode90(c,h)
-            r.setTextViewText(b,actions90[mode]+" "+if(names)h.duName86() else "★"+(i+1))
+            val lastRead=Pulse87.prefs(c).getLong(Cloud84.me+".read",0L)
+            val log=Cloud84.history()
+            val missed=if(!names)0 else (0 until log.length()).count{index->
+                val row=log.getJSONObject(index)
+                row.str("h")==h && row.str("what")=="Missed" && row.optLong("when")>lastRead
+            }
+            val summary=if(details90(c))summary90[key90(h)].orEmpty() else ""
+            val count=if(missed>0)" · $missed missed" else if(summary.isNotBlank())"\n"+summary else ""
+            r.setTextViewText(b,actions90[mode]+" "+if(names)h.duName86()+count else "★"+(i+1))
             r.setTextColor(b,sky76)
             val i87=when(mode){
                 0,1->address86(c,h,mode==1).putExtra("widgetVideo90",mode==1)

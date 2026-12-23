@@ -31,6 +31,40 @@ internal class RingWork87(c:Context,p:WorkerParameters):Worker(c,p){
         }.getOrElse{if(runAttemptCount<1)Result.retry()else Result.failure()}
     }
 }
+/** Renew the 28-day registration even when the call screen stays closed. */
+internal class WakeRenewal90(c:Context,p:WorkerParameters):Worker(c,p){
+    companion object {
+        fun schedule(c:Context,on:Boolean){
+            val work=WorkManager.getInstance(c)
+            val id="du.push.renew90"
+            if(!on){work.cancelUniqueWork(id);return}
+            val task=PeriodicWorkRequestBuilder<WakeRenewal90>(1,java.util.concurrent.TimeUnit.DAYS)
+                .setInitialDelay(1,java.util.concurrent.TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+            work.enqueueUniquePeriodicWork(id,ExistingPeriodicWorkPolicy.KEEP,task)
+        }
+    }
+    override fun doWork():Result{
+        val c=applicationContext
+        Cloud84.init(c)
+        val owner=Cloud84.me
+        fun allowed()=!isStopped && owner.isNotBlank() && owner==Cloud84.me && Cloud84.alerts(c)&&!Cloud84.privateHost(c)
+        if(!allowed())return Result.success()
+        return runCatching{
+            fun request(op:String,data:JSONObject=JSONObject())=Cloud84.chat86(data.put("action","plus85").put("op",op))
+            val config=request("services").optJSONObject("push")?:return Result.success()
+            if(!allowed())return Result.success()
+            Relay85.initialise90(c,config)
+            val token=com.google.android.gms.tasks.Tasks.await(
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token,25,java.util.concurrent.TimeUnit.SECONDS)
+            if(!allowed())return Result.success()
+            request("push",JSONObject().put("token",token))
+            if(owner==Cloud84.me&&!Cloud84.alerts(c))request("push")
+            Result.success()
+        }.getOrElse{if(runAttemptCount<3 && allowed())Result.retry() else Result.success()}
+    }
+}
+
 internal object Pulse87{
     fun prefs(c:Context)=c.duSharedPreferences("continuity87",0)
     private fun key()=Cloud84.me+"."

@@ -112,7 +112,7 @@ internal class DuRtcLeg(
                 params.encodings.forEach{
                     it.maxBitrateBps=bps
                     it.bitratePriority=2.0
-                    it.networkPriority=3 // WebRTC Priority.kHigh
+                    it.networkPriority=org.webrtc.Priority.HIGH
                 }
                 sender.setParameters(params)
             }
@@ -210,8 +210,8 @@ internal class DuRtcLeg(
     fun refresh77(servers:List<PeerConnection.IceServer>){
         if(!closed)runCatching{pc.setConfiguration(PeerConnection.RTCConfiguration(servers).apply{
             audioJitterBufferFastAccelerate=true
-        enableDscp=true
-        continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            enableDscp=true
+            continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
             if(servers.isNotEmpty()&&servers.all{it.urls.all{u->u.startsWith("turn:")||u.startsWith("turns:")}})
                 iceTransportsType=PeerConnection.IceTransportsType.RELAY
             sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN

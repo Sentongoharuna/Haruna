@@ -106,6 +106,11 @@ internal object Mail86 {
         return if(room.isBlank())read(h,"rowid IN (SELECT rowid FROM notes WHERE owner=? AND visible=1 GROUP BY room HAVING MAX(stamp)) ORDER BY stamp DESC",h)
         else read(h,"room=? AND visible=1 ORDER BY stamp DESC LIMIT "+limit.coerceIn(1,10000),room).reversed()
     }
+    fun unread90(user:String,h:String):Int{
+        if(owner!=user)return 0
+        val messages=read(user,"room=? AND visible=1 ORDER BY stamp DESC LIMIT 100",peerRoom86(listOf(user,h)))
+        return messages.count{it.str("from")==h && !it.optBoolean("deleted") && !it.optBoolean("seen")}
+    }
     fun files()=read(owner,"visible=1 ORDER BY stamp DESC").filter{it.str("kind")=="file"&&!it.optBoolean("deleted")}
     fun folder(user:String=owner)=File(app.filesDir,"transfer86/"+user).apply{mkdirs()}
     fun local(j:JSONObject,user:String=owner):File{
@@ -261,7 +266,18 @@ internal object Mail86 {
         val cap=manager.getNetworkCapabilities(manager.activeNetwork)?:return true
         return !cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
     }
+    @Volatile private var pauseUntil90=0L
+    fun prioritiseVoice90(congested:Boolean){
+        if(congested){
+            pauseUntil90=android.os.SystemClock.elapsedRealtime()+6000
+            main90.removeCallbacks(resume90)
+            main90.postDelayed(resume90,6100)
+        }
+    }
+    private val main90 by lazy{android.os.Handler(android.os.Looper.getMainLooper())}
+    private val resume90=Runnable{kick()}
     private fun allow87(j:JSONObject){
+        if(android.os.SystemClock.elapsedRealtime()<pauseUntil90)throw Stopped87()
         if(waiting88()){workWifi88();throw Stopped87()}
         if(!prefs.getString(action87(j),"").isNullOrEmpty())throw Stopped87()
     }
