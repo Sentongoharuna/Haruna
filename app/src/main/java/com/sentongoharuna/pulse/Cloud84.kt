@@ -57,7 +57,11 @@ internal object Cloud84 {
     fun listen(on:Boolean){
         prefs.edit().putBoolean("listen",on).apply()
         val i=Intent(app,CloudReceiver84::class.java)
-        if(!on){app.stopService(i);return}
+        if(!on){
+            if(Relay85.push)api("push",JSONObject(),{Relay85.push=false},{})
+            app.stopService(i);return
+        }
+        if(me.isNotBlank())Relay85.refresh(app,true)
         runCatching{if(Build.VERSION.SDK_INT>=26)app.startForegroundService(i) else app.startService(i)}
             .onFailure{prefs.edit().putBoolean("listen",false).apply()}
     }
@@ -131,6 +135,9 @@ internal object Cloud84 {
         return v
     }
     private fun verifier(s:String)=Device75.digest(("DU84:"+s).toByteArray())
+    fun api(op:String,v:JSONObject,ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
+        request(v.put("action","plus85").put("op",op))
+    },ok,fail)
     fun ensure(ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
         if(me.isNotBlank())remember(request(JSONObject().put("action","me")))
         else{
@@ -169,6 +176,17 @@ internal object Cloud84 {
             else if(what=="Missed"&&v.optString("what")!="Missed")return
         }
         prefs.edit().putString("recent",list.toString()).apply()
+    }
+    fun finish85(id:String,seconds:Long,bytes:Long,path:String){
+        val list=history()
+        for(i in 0 until list.length()){
+            val row=list.getJSONObject(i)
+            if(row.optString("id")==id){
+                row.put("details","   ·   "+seconds+" s   ·   "+(bytes/1024)+" KiB media   ·   "+path)
+                prefs.edit().putString("recent",list.toString()).apply()
+                break
+            }
+        }
     }
     fun clearHistory(){prefs.edit().remove("recent").apply()}
     fun attach(receive:(JSONObject)->Unit,offline:()->Unit){
@@ -219,7 +237,7 @@ internal object Cloud84 {
         if(me.isBlank()){schedule(5000);return}
         val seq=prefs.getLong("ack",0L);val epoch=gen
         val beat=live&&SystemClock.elapsedRealtime()-heartbeat>25000
-        val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat)
+        val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat).put("wait85",listener&&event==null)
         pollPending=true
         inbox.execute{
             val r=runCatching{request(b)}.getOrNull()
@@ -229,6 +247,11 @@ internal object Cloud84 {
                 if(r==null){
                     if(++failures==2)lost?.invoke()
                     schedule(if(failures<3)1500L else 8500L);return@post
+                }
+                if(r.optString("account85",me)!=me){
+                    prefs.edit().remove("ack").apply()
+                    ensure({lost?.invoke();speed()},{schedule(8000)})
+                    return@post
                 }
                 failures=0
                 if(beat)heartbeat=SystemClock.elapsedRealtime()
@@ -253,7 +276,7 @@ internal object Cloud84 {
                     live||pulse>SystemClock.elapsedRealtime()->420L
                     callback!=null->1900L
                     hold->2600L
-                    else->7000L
+                    else->750L
                 })
             }
         }

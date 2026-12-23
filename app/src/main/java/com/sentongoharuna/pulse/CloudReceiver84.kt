@@ -55,12 +55,12 @@ class CloudReceiver84:Service(){
                 runCatching{m.notify(8481,b.build())};return
             }
             val missed=type=="history84"
-            if(!missed&&type!="sync84"&&e.optString("op")!="invite")return
+            if(!missed&&type!="memo85"&&type!="sync84"&&e.optString("op")!="invite")return
             if(missed&&System.currentTimeMillis()-e.optLong("at")<44000)return
             if(type=="sync84"&&e.optString("notice").isBlank())return
             val note=NotificationCompat.Builder(c,alerts).setSmallIcon(android.R.drawable.sym_call_missed)
-                .setContentTitle(if(missed)"Missed DU call" else "DU meeting")
-                .setContentText(if(missed)name else e.optString("notice","Open DU calls to join"))
+                .setContentTitle(if(type=="memo85")"DU voice message" else if(missed)"Missed DU call" else "DU meeting")
+                .setContentText(if(type=="memo85")"DU Calls  /  Hub  /  Inbox" else if(missed)name else e.optString("notice","Open DU calls to join"))
                 .setOnlyAlertOnce(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true)
                 .setContentIntent(open(c,if(missed)"callback84" else if(type=="sync84")"meetings" else "ring84",h,key))
             runCatching{m.notify(key.hashCode(),note.build())}

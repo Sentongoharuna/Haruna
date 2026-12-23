@@ -35,6 +35,7 @@ internal class People84(val a:IslandLanCallActivity,val use:(String)->Unit,val v
         }
     }
     fun resolve(raw:String){
+        if(raw.trim().startsWith("@")){a.lookup85(raw.trim());return}
         val h=Cloud84.handle(raw)
         if(h.isBlank()){open();return}
         if(h==Cloud84.me){fail("This is your number");return}
@@ -53,9 +54,15 @@ internal class People84(val a:IslandLanCallActivity,val use:(String)->Unit,val v
                     box.add76(ImageView(a).apply{setImageBitmap(BitmapFactory.decodeByteArray(rawPhoto,0,rawPhoto.size))},64,64)
             }
             box.add76(a.type76(Cloud84.label(h)+"   ·   "+if(v.optBoolean("online"))"Recently online" else "Offline",15,sky76,true))
-            val dlg=AlertDialog.Builder(a).setTitle(label).setView(box).setNegativeButton("Close",null).create()
+            val details=listOf("nick","company","state","bio").mapNotNull{k->
+                if(v.isNull(k)||v.optString(k).isBlank())null else (if(k=="nick")"@" else "")+v.optString(k)
+            }
+            if(details.isNotEmpty())box.add76(a.type76(details.joinToString("  ·  "),14,sky76).apply{maxLines=4},m=4)
+            val dlg=AlertDialog.Builder(a).setTitle(label).setView(ScrollView(a).apply{addView(box)}).setNegativeButton("Close",null).create()
             fun item(title:String,fn:()->Unit){box.add76(a.btn76(title){dlg.dismiss();use(h);fn()},h=48,m=2)}
             item("DU Voice",voice);item("DU Video",video)
+            item("Voice message"){a.hub85.record(h)}
+            item("Schedule meeting"){a.planner80.schedule85(h)}
             item("Save DU contact"){remember(h,label)}
             item("Block or report"){block(h)}
             dlg.show()
@@ -86,14 +93,14 @@ internal class People84(val a:IslandLanCallActivity,val use:(String)->Unit,val v
         val labels=(0 until list.length()).map{n->
             val q=list.getJSONObject(n)
             val time=java.text.DateFormat.getDateTimeInstance(3,3).format(java.util.Date(q.getLong("when")))
-            q.getString("what")+"    "+Cloud84.label(q.getString("h"))+"\n"+time
+            q.getString("what")+"    "+Cloud84.label(q.getString("h"))+"\n"+time+q.optString("details")
         }
         a.pick76("DU calls · tap to call back",labels+"Clear DU call history"){index->
             if(index==labels.size)AlertDialog.Builder(a).setTitle("Clear local DU call history?").setPositiveButton("Clear"){_,_->Cloud84.clearHistory()}.setNegativeButton("Keep",null).show()
             else{
                 val h=list.getJSONObject(index).getString("h")
-                a.pick76(Cloud84.label(h),listOf("Call back","Video call","Save contact","Block or report")){v->
-                    use(h);when(v){0->voice();1->video();2->remember(h,"");3->block(h)}
+                a.pick76(Cloud84.label(h),listOf("Call back","Video call","Save contact","Block or report","Voice message","Schedule meeting")){v->
+                    use(h);when(v){0->voice();1->video();2->remember(h,"");3->block(h);4->a.hub85.record(h);5->a.planner80.schedule85(h)}
                 }
             }
         }

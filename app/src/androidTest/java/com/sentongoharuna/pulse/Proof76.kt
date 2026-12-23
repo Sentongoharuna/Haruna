@@ -43,7 +43,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-84.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-85.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -103,6 +103,8 @@ internal fun verify76(test:Instrumentation,app:Context){
         snap(cloud,"Cloud")
         ui{check(cloud.window.decorView.findViewWithTag<View>("du77_account").performClick())}
         snap(cloud,"Account")
+        ui{check(cloud.window.decorView.findViewWithTag<View>("du77_hub").performClick())}
+        snap(cloud,"Hub")
     }finally{ui{cloud.finish()}}
     test.waitForIdleSync()
     app.duSharedPreferences("network84",0).edit().putBoolean("private",true).commit()
@@ -508,10 +510,10 @@ internal fun verify76(test:Instrumentation,app:Context){
         action80("reports");snap(c,"Report")
         val reports=Reports81.rows(c)
         check(reports.first().optInt("restores")>=2)
-        File(c.filesDir,"Meeting84.pdf").outputStream().use{MeetingExport82.pdf(reports,it)}
-        File(c.filesDir,"Meeting84.xlsx").outputStream().use{MeetingExport82.workbook(reports,it)}
-        check(File(c.filesDir,"Meeting84.pdf").length()>500)
-        java.util.zip.ZipFile(File(c.filesDir,"Meeting84.xlsx")).use{check(it.getEntry("xl/worksheets/sheet1.xml")!=null)}
+        File(c.filesDir,"Meeting85.pdf").outputStream().use{MeetingExport82.pdf(reports,it)}
+        File(c.filesDir,"Meeting85.xlsx").outputStream().use{MeetingExport82.workbook(reports,it)}
+        check(File(c.filesDir,"Meeting85.pdf").length()>500)
+        java.util.zip.ZipFile(File(c.filesDir,"Meeting85.xlsx")).use{check(it.getEntry("xl/worksheets/sheet1.xml")!=null)}
         action80("back");action80("minutes");snap(c,"Minutes");ui{planner.close()}
         cmd83("revoke"){it.put("to","office")}
         waitFor("remove reissued access"){peer.plans80.length()==0}
@@ -544,5 +546,5 @@ internal fun verify76(test:Instrumentation,app:Context){
         tap("connect")
         ui{c.forgetServer()}
     }finally{ui{c.finish();peer.release();third.release()}}
-    println("DU Phone 84 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
+    println("DU Phone 85 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }

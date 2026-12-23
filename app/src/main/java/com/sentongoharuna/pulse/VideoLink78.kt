@@ -104,12 +104,12 @@ internal class VideoLink78(
     }
     fun quality(level:Int){
         if(done)return
-        val w=intArrayOf(320,640,1280)[level]
-        val fps=intArrayOf(12,20,24)[level]
+        val w=intArrayOf(320,640,1280,1920)[level]
+        val fps=intArrayOf(12,20,24,30)[level]
         source.adaptOutputFormat(w,w*9/16,fps)
         runCatching{
             val params=sender.parameters
-            params.encodings.forEach{it.maxBitrateBps=intArrayOf(290000,950000,2200000)[level];it.maxFramerate=fps}
+            params.encodings.forEach{it.maxBitrateBps=intArrayOf(290000,950000,2200000,3800000)[level];it.maxFramerate=fps}
             sender.setParameters(params)
         }
     }

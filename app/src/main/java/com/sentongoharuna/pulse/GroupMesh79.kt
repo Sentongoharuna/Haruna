@@ -11,7 +11,7 @@ internal data class Seat79(val name:String,val session:String,val online:Boolean
 
 internal fun seats79(e:JSONObject):Map<String,Seat79>{
     val arr=e.getJSONArray("members")
-    require(arr.length() in 1..4)
+    require(arr.length() in 1..8)
     return (0 until arr.length()).map{
         val p=arr.getJSONObject(it)
         Seat79(p.getString("name"),p.getString("session"),p.optBoolean("online"),p.optBoolean("co"),
@@ -42,7 +42,7 @@ internal class Floor79{
 }
 
 internal fun budget79(count:Int,level:Int,saver:Boolean):Int=
-    if(saver)0 else minOf(level.coerceIn(0,2),if(count>=3)1 else 2)
+    if(saver || count>=5)0 else minOf(level.coerceIn(0,2),if(count>=3)1 else 2)
 
 /** One sender source, one authorised WebRTC peer per remote phone. The host never mixes media. */
 internal class GroupMesh79(

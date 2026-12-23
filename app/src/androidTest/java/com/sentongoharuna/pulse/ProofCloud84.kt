@@ -29,6 +29,14 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandLanCallActivity
     val peer=File(app.filesDir,"test-peer84").readText().trim()
     check(peer.matches(Regex("DU-[1-9][0-9]{8}")))
+    val relay=File(app.filesDir,"relay85")
+    if(relay.exists()){
+        val password=relay.readText().trim()
+        require(relay.delete())
+        val server=org.webrtc.PeerConnection.IceServer.builder("turn:10.0.2.2:3478?transport=tcp")
+            .setUsername("du85").setPassword(password).createIceServer()
+        Relay85::class.java.getDeclaredField("proof").apply{isAccessible=true}.set(Relay85,server)
+    }
     val a=start()
     until("first sign in"){a.internet84 && DuDirectory.online && a.ownHandle()==Cloud84.me && Cloud84.number!=peer}
     val mine=Cloud84.number
@@ -46,13 +54,16 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         val packets=IslandLanCallActivity::class.java.getDeclaredField("audioReady").apply{isAccessible=true}
         until("audio received",75){c.active()&&packets.getBoolean(c)}
         Thread.sleep(5000)
+        val route=IslandLanCallActivity::class.java.getDeclaredField("trace77").apply{isAccessible=true}.get(c).toString()
+        if(Relay85.servers().first().urls.first().startsWith("turn:"))check("TURN relay" in route){route}
+        File(app.filesDir,"media85").writeText(route)
         lateinit var bmp:Bitmap
         ui{
             val v=c.findViewById<View>(android.R.id.content)
             check(c.active() && v.isShown)
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888);v.draw(Canvas(bmp))
         }
-        File(app.filesDir,"LiveCall-84.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,"LiveCall-85.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
         ui{check(IslandAppCallState.end())}
         until("hang up",45){!c.active()}

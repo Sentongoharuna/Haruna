@@ -106,7 +106,7 @@ final class Meetings79 {
         }
     }
     private void request(Room r,String who,long now)throws Exception{
-        if(r.locked || r.members.size()+r.waiting.size()>=4 || active.containsKey(who) ||
+        if(r.locked || r.members.size()+r.waiting.size()>=8 || active.containsKey(who) ||
            r.removed.contains(who) || busy.test(who) || r.waiting.containsKey(who)){
             notify(who,"error",r.id,"Meeting locked, full or unavailable");return;
         }
@@ -201,7 +201,7 @@ final class Meetings79 {
         if(op.equals("join") || op.equals("decline")){
             Room target=rooms.get(id);
             Long expires=target==null?null:target.invited.remove(who);
-            if(expires==null || expires<=now || r!=null || busy.test(who) || target.members.size()>=4 || target.removed.contains(who)){
+            if(expires==null || expires<=now || r!=null || busy.test(who) || target.members.size()>=8 || target.removed.contains(who)){
                 notify(who,"error",id,"Invitation expired or room full");return;
             }
             if(op.equals("decline")){notify(target.host,"notice",id,"@"+who+" declined");roster(target);return;}
@@ -277,13 +277,13 @@ final class Meetings79 {
             Long deadline=r.waiting.remove(to);
             if(deadline==null)return;
             if(r.locked || deadline<=now || !online.test(to) || r.removed.contains(to) ||
-                r.members.size()>=4 || active.containsKey(to) || busy.test(to)){
+                r.members.size()>=8 || active.containsKey(to) || busy.test(to)){
                 notify(to,"cancel",r.id,"Cannot enter now");roster(r);return;
             }
             r.members.put(to,new Person());active.put(to,r);r.changed();roster(r);return;
         }
         if(op.equals("invite")){
-            if(r.locked || !r.admin(who) || r.waiting.containsKey(to) || r.members.size()+r.invited.size()+r.waiting.size()>=4 || active.containsKey(to) ||
+            if(r.locked || !r.admin(who) || r.waiting.containsKey(to) || r.members.size()+r.invited.size()+r.waiting.size()>=8 || active.containsKey(to) ||
                 r.invited.containsKey(to) || r.removed.contains(to) || !online.test(to) || busy.test(to) ||
                 !limits.allow("ask79/"+who,now,10) || !limits.allow("target79/"+to,now,8)){
                 notify(who,"notice",id,"Cannot invite this person now · check capacity and availability");return;

@@ -354,6 +354,12 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
             grid.add76(line,-1,0,weight)
         }
         when{
+            ordered.size>4->{
+                val focused=focus in ordered
+                if(focused)row(ordered.take(1),.51f)
+                val tiles=ordered.drop(if(focused)1 else 0).chunked(if(wide)4 else 3)
+                tiles.forEach{row(it,(if(focused).49f else 1f)/tiles.size)}
+            }
             focus in ordered && ordered.size>1->{row(ordered.take(1),.70f);row(ordered.drop(1),.30f)}
             ordered.size==3->{row(ordered.take(1),.53f);row(ordered.drop(1),.47f)}
             ordered.size==2 && wide->{row(ordered.take(1),1f);row(ordered.drop(1),1f)}

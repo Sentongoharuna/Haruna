@@ -92,7 +92,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             val caption=android.text.TextUtils.ellipsize(label,ink,(width-px(7)).coerceAtLeast(1).toFloat(),android.text.TextUtils.TruncateAt.END).toString()
             val y=(height-ink.ascent()-ink.descent())*.5f
             ink.style=Paint.Style.STROKE
-            ink.strokeWidth=resources.displayMetrics.density*1.45f
+            ink.strokeWidth=resources.displayMetrics.density*1.08f
             ink.color=0xe6071420.toInt()
             c.drawText(caption,width*.5f,y,ink)
             ink.style=Paint.Style.FILL
@@ -136,6 +136,10 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         safe=Rect(left,y,right,max(y+px(48),lower))
         slots.clear()
         val space=min(island.left-left,right-island.right)
+        val studio=a.duSharedPreferences("du.workflow83",0)
+        val profile85=if(resources.configuration.screenWidthDp>=600)"open." else "cover."
+        val hand85=studio.getInt(profile85+"hand",0)
+        val level85=studio.getInt(profile85+"level",1)
         val n=space/px(48)
         val plus=if(n>=3)listOf("AF","LUT","Mode") else if(n==2)listOf("AF","Mode") else listOf("AF")
         val minus=if(n>=2)listOf("Q","Monitor") else listOf("Q")
@@ -153,7 +157,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 val ideal=widths[ids.indexOf(id)]+listOf(0,-9,10,22)[value("$id.width",4)]
                 val w=min(px(ideal),space-used-(group.size-i-1)*px(48))
                 if(w<px(48))continue
-                val x=if(group===plus)left+used else right-used-w
+                val x=if((group===plus) xor (hand85==2))left+used else right-used-w
                 val r=Rect(x,y,x+w,y+px(48));used+=w;slots[id]=r
                 v.invalidate()
                 v.faceHeight=listOf(30,26,34,38)[value("$id.height",4)]
@@ -161,8 +165,9 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 v.face.alpha=(opacity[value("$id.opacity",opacity.size)]*255/100)
                 val short=when(mode){"Pro Video"->"Pro V";"Pro Photo"->"Pro P";"Expert Video"->"Exp V";"Expert Photo"->"Exp P";"Slow motion","Slow Motion"->"Slow";"Hyperlapse"->"Hyper";else->mode}
                 val shown=if(id=="Mode" && w<px(76))short else if(w<px(60) && id=="Monitor")"MON" else if(w<px(57) && id=="LUT")"LUT" else label
-                val font=listOf(12,11,13,14)[value("$id.font",4)]
+                val font=listOf(12,11,13,14)[value("$id.font",4)]+if(level85==0)2 else 0
                 v.label=shown
+                if(android.os.Build.VERSION.SDK_INT>=26)v.tooltipText=if(level85==0)titles[ids.indexOf(id)] else null
                 val size=min(font.toFloat(),(w/resources.displayMetrics.density-7f)/(shown.length.coerceAtLeast(1)*.59f)).coerceAtLeast(10f)
                 v.ink.textSize=size*resources.displayMetrics.scaledDensity
                 v.isEnabled= !rolling || id!="Mode"

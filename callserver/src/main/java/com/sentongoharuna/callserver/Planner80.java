@@ -338,7 +338,7 @@ final class Planner80 {
                 p.put("revision",p.optInt("revision")+1);
                 message=sync?"Calendar synced":"One date rescheduled";
             }else if(op.equals("issue")){
-                if(guest.equals(who) || key(guest).isEmpty() || (!guests.has(guest) && guests.length()>=3) ||
+                if(guest.equals(who) || key(guest).isEmpty() || (!guests.has(guest) && guests.length()>=7) ||
                     !accounts.allow("private/"+who,now,18) || !accounts.allow("guest/"+guest,now,12)){
                     error(who,"Choose an enrolled DU account · up to three guests");return;
                 }

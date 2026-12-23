@@ -38,14 +38,18 @@ internal class VideoCamera78(
     private fun forward(frame:VideoFrame,version:Int){
         synchronized(lock){
             if(!open || revision!=version)return
-            leg.input.onFrameCaptured(frame)
-            preview.onFrame(frame)
+            val bright=if(prefs85.getBoolean("lift",false))Shadows85.light(frame)else null
+            try{
+                leg.input.onFrameCaptured(bright?:frame)
+                preview.onFrame(bright?:frame)
+            }finally{bright?.release()}
             if(!firstFrame){
                 firstFrame=true
                 main.post{if(open && firstFrame)first()}
             }
         }
     }
+    private val prefs85=ctx.duSharedPreferences("media85",0)
     private val listener=object:CapturerObserver{
         override fun onCapturerStarted(success:Boolean){
             synchronized(lock){if(open)leg.input.onCapturerStarted(success)}
@@ -71,7 +75,7 @@ internal class VideoCamera78(
             capturer=camera;helper=texture;effect=filter
             camera.initialize(texture,ctx.applicationContext,listener)
             preview.display(true);leg.enable(true)
-            if(filter==0)camera.startCapture(1280,720,24) else camera.startCapture(640,360,15)
+            if(filter==0&&prefs85.getInt("quality",1)==3)camera.startCapture(1920,1080,30) else if(filter==0)camera.startCapture(1280,720,24) else camera.startCapture(640,360,15)
             main.postDelayed({if(open && !firstFrame)fail("No camera frames · sharing stopped")},12500L)
         }catch(ex:Exception){fail("Camera unavailable · close other camera apps")}
     }

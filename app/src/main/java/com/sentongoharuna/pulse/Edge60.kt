@@ -41,7 +41,7 @@ internal class ToolFace60(private val host:View):Drawable(){
                 c.drawRoundRect(box,rad,rad,pen)
             }
             pen.style=Paint.Style.STROKE
-            pen.strokeWidth=d*(if(active)2.2f else 1.44f)
+            pen.strokeWidth=d*(if(active)1.70f else 1.02f)
             pen.color=if(active)0xb0000000.toInt() else 0x73000000
             c.drawRoundRect(box,rad,rad,pen)
             pen.strokeWidth=d*(if(active)1.18f else .64f)
@@ -117,11 +117,19 @@ internal class EdgeTray60(c:Context):LinearLayout(c){
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){
         if(!docked){super.onLayout(changed,l,t,r,b);return}
         val half=(b-t)/2
+        val posture=if(resources.configuration.screenWidthDp>=600)"open." else "cover."
+        val hand=context.duSharedPreferences("du.workflow83",0).getInt(posture+"hand",0)
+        val together=width>=dp(650)&&hand!=0
         for(i in 0 until childCount){
             val v=getChildAt(i)
             if(v.visibility==GONE)continue
             val left=(i<=1)!=mirrored
-            val x=if(left)0 else width-v.measuredWidth
+            val x=when{
+                together&&hand==1->if(left)0 else dp(128)
+                together->width-v.measuredWidth-(if(left)dp(128) else 0)
+                (left xor (hand==1))->0
+                else->width-v.measuredWidth
+            }
             val top=i==0 || i==3
             val peer=getChildAt(when(i){0->1;1->0;2->3;else->2})
             val y=if(peer.visibility==GONE)half-v.measuredHeight/2 else if(top)half-v.measuredHeight-dp(1) else half+dp(1)

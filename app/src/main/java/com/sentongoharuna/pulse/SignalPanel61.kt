@@ -92,7 +92,8 @@ internal object SignalPanel61{
             .filter{it.isNotBlank() && it!=header && (size==0 || it!=detail)}
         val reel=lines.take(if(on("rotate61") && on(pageKey+"rotate") && motion)7 else 1)
         put(R.id.fm58_title,if(expanded && !board && density!=1)"DU   /   "+name else names[n]+"  /  "+name,Field58.white)
-        put(R.id.fm61_state,light.label,light.ink)
+        val live85=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE&&!running&&d.warning==null
+        put(R.id.fm61_state,if(live85){if(IslandAppCallState.muted)"MUTED" else "DU CALL"}else light.label,if(live85)accent else light.ink)
         val timer=running && on("clock60")
         put(R.id.fm58_stamp,d.stamp,grey)
         show(R.id.fm58_stamp,!timer)
@@ -105,7 +106,7 @@ internal object SignalPanel61{
         put(R.id.fm58_kicker,names[n]+"   /   "+(n+1).toString().padStart(2,'0')+"    ·    "+stage.uppercase(Locale.ROOT),accent)
         put(R.id.fm58_value,header,if(d.warning!=null)light.ink else Field58.white)
         put(R.id.fm58_detail,detail,0xffc3d5eb.toInt())
-        put(R.id.fm58_extra,sources[n]+"    ·    Sampled "+d.stamp,grey)
+        put(R.id.fm58_extra,if(live85)"Audio    /    "+IslandAppCallState.audioRoute+"   ·   "+d.stamp else sources[n]+"    ·    Sampled "+d.stamp,grey)
         put(R.id.fm62_more,lines.drop(1).take(if(size==4)4 else if(density==3)2 else 1).joinToString("\n"),0xffd2e5f4.toInt())
         show(R.id.fm62_more,expanded && !board && density!=1 && lines.size>1)
         v.setTextViewTextSize(R.id.fm58_value,android.util.TypedValue.COMPLEX_UNIT_SP,listOf(16f,17f,15f,14f)[density])

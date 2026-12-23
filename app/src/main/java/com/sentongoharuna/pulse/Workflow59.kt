@@ -44,7 +44,23 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
     private val faces83=java.util.IdentityHashMap<TextView,android.graphics.drawable.Drawable>()
     private var step83="home"
     private val prefs83=a.duSharedPreferences("du.workflow83",Context.MODE_PRIVATE)
+    private val posture85 get()=if(resources.configuration.screenWidthDp>=600)"open." else "cover."
     private fun style83(){
+        val layout=a.row76(true).apply{pad76(16,4)}
+        fun choice(label:String,items:List<String>,key:String,default:Int):Spinner{
+            val r=a.row76()
+            r.add76(a.type76(label,14,accent,true),0,46,1f)
+            val picker=Spinner(a)
+            picker.adapter=ArrayAdapter(a,android.R.layout.simple_spinner_dropdown_item,items)
+            picker.setSelection(prefs83.getInt(posture85+key,default).coerceIn(0,items.lastIndex))
+            r.add76(picker,0,48,1.7f);layout.add76(r)
+            return picker
+        }
+        val level=choice("Guidance",listOf("Beginner","Middle","Pro"),"level",1)
+        val hand=choice("Reach",listOf("Both sides","Left hand","Right hand"),"hand",0)
+        val rhythm=choice("Motion",listOf("Quick","Soft","Off"),"rhythm",0)
+        layout.add76(a.type76(if(posture85=="open.")"UNFOLDED    /    Camera layout" else "COVER    /    Camera layout",12,accent,true),h=30)
+
         val keys=listOf("icons","labels","contrast","feedback")
         val names=arrayOf("Illustrated controls","Larger labels","High contrast outlines","Touch feedback")
         val defaults=listOf(true,false,false,true)
@@ -52,6 +68,8 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         fun save(reset:Boolean){
             val edit=prefs83.edit()
             keys.forEachIndexed{i,k->if(reset)edit.remove(step83+k)else edit.putBoolean(step83+k,values[i])}
+            if(reset)listOf("level","hand","rhythm").forEach{edit.remove(posture85+it)}
+            else edit.putInt(posture85+"level",level.selectedItemPosition).putInt(posture85+"hand",hand.selectedItemPosition).putInt(posture85+"rhythm",rhythm.selectedItemPosition)
             edit.apply()
             for(i in 0 until childCount){
                 val r=getChildAt(i) as? LinearLayout ?:continue
@@ -63,6 +81,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             }
         }
         android.app.AlertDialog.Builder(a).setTitle((if(step83=="home")"Home" else Field58.steps[step83.toInt()])+" appearance")
+            .setView(layout)
             .setMultiChoiceItems(names,values){_,i,on->values[i]=on}
             .setPositiveButton("Apply"){_,_->save(false)}.setNeutralButton("Reset"){_,_->save(true)}.setNegativeButton("Back",null).show()
     }
@@ -70,7 +89,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         val icon=when{
             id.startsWith("list") || id=="check"->"tasks"
             id.startsWith("monitor")->"monitor"
-            id=="controls" || id.startsWith("more") || id=="style"->"options63"
+            id.startsWith("view83") || id=="controls" || id.startsWith("more") || id=="style"->"options63"
             id=="open" || id=="studio"->"open"
             id=="widget"->"reports"
             else->""
@@ -79,7 +98,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         if(icon.isNotBlank() && graphics && resources.configuration.screenWidthDp>=360){
             t.setPadding(px(5),0,px(4),0);t.mark82(icon,accent,if(resources.configuration.screenWidthDp>=600)18 else 14)
         }else t.setCompoundDrawablesRelative(null,null,null,null)
-        val bigger=prefs83.getBoolean(step83+"labels",false)
+        val bigger=prefs83.getBoolean(step83+"labels",false)||prefs83.getInt(posture85+"level",1)==0
         if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(10,if(bigger)18 else 14,1,TypedValue.COMPLEX_UNIT_SP)
         else t.textSize=if(bigger)15f else 12f
         if(!faces83.containsKey(t))faces83[t]=t.background
@@ -126,7 +145,15 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             })
         }
         decorate83(t,id)
-        t.setOnClickListener{if(prefs83.getBoolean(step83+"feedback",true))WorkflowTouch.action(it);action()}
+        t.setOnClickListener{
+            if(prefs83.getBoolean(step83+"feedback",true))WorkflowTouch.action(it)
+            val rhythm=prefs83.getInt(posture85+"rhythm",0)
+            if(rhythm!=2&&SignalLights.motion(a)){
+                t.scaleX=.96f;t.scaleY=.96f
+                t.animate().scaleX(1f).scaleY(1f).setDuration(if(rhythm==1)245L else 115L).start()
+            }
+            action()
+        }
         row.addView(t,LayoutParams(0,px(48),weight).apply{if(row.childCount>0)marginStart=px(if(mode==2)2 else 6)})
         return t
     }
@@ -159,7 +186,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             }
         }
         val more=row()
-        var expanded=spec.flow==1
+        var expanded=spec.flow==1||prefs83.getInt(posture85+"level",1)==2
         fun update(){
             val button=findViewWithTag<TextView>("wf59_more")
             hero.visibility=if(expanded)View.VISIBLE else View.GONE
@@ -174,11 +201,12 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         step83=index.toString()
         val p=DevelopUgandaModeProfiles.selected(a).page
         val r=row(0)
-        controls.visibility=View.GONE
+        val pro=prefs83.getInt(posture85+"level",1)==2
+        controls.visibility=if(pro)View.VISIBLE else View.GONE
         val stage=Field58.steps[index]
         key(r,"list"+index,"Checklist"){check()}.contentDescription=stage+" checklist"
         key(r,"monitor"+index,"Monitor"){Field58.show(a,p,index)}.contentDescription=stage+" monitor"
-        key(r,"more"+index,"Options  +"){
+        key(r,"more"+index,if(pro)"Options  −" else "Options  +"){
             val show=controls.visibility!=View.VISIBLE
             controls.visibility=if(show)View.VISIBLE else View.GONE
             findViewWithTag<TextView>("wf59_more"+index).text=if(show)"Options  −" else "Options  +"

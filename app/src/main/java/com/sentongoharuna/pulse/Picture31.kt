@@ -22,7 +22,9 @@ internal enum class Look31(val title:String,val settings:List<Int>){
     STREET("Moving traffic",listOf(74,52,41,57,73,52,26,29)),
     SITE("Construction",listOf(76,64,26,55,82,52,26,42)),
     SKY("Bright skyline",listOf(68,48,34,49,96,44,30,51)),
-    PRO("Professional",listOf(32,20,0,0,0,0,0,0))
+    PRO("Professional",listOf(32,20,0,0,0,0,0,0)),
+    CLEAR85("Clear detail",listOf(68,43,21,49,66,60,39,22)),
+    SOFT85("Natural portrait",listOf(43,34,20,52,64,54,42,9))
 }
 
 internal data class Picture31(

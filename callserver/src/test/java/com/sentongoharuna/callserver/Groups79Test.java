@@ -64,6 +64,11 @@ public class Groups79Test {
         now+=91000;act("b","join","");assertFalse(s.inRoom("b"));join("b");act("b","leave","");
         act("b","join","");assertFalse(s.inRoom("b"));
     }
+    @Test public void eightSeatsAndNoNinth()throws Exception{
+        start();for(String u:new String[]{"b","c","d","e","f","g","h"})join(u);
+        act("a","invite","i");act("i","join","");act("a","admit","i");
+        assertFalse(s.inRoom("i"));assertEquals(8,state().getJSONArray("members").length());
+    }
     @Test public void fourSeatsAndOfflineOnlyByInvitation()throws Exception{
         start();join("b");join("c");join("d");act("a","invite","e");act("e","join","");
         assertFalse(s.inRoom("e"));s.revoke("c");assertFalse(s.inRoom("c"));

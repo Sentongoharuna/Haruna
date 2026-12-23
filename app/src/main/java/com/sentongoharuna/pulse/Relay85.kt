@@ -1,0 +1,90 @@
+package com.sentongoharuna.pulse
+
+import android.content.*
+import com.google.firebase.*
+import com.google.firebase.messaging.*
+import org.json.JSONObject
+import org.webrtc.*
+import java.nio.ByteBuffer
+
+internal object Relay85 {
+    var turns=listOf<PeerConnection.IceServer>()
+    var sms=false
+    var push=false
+    private var expires=0L
+    private var busy=false
+    private var proof:PeerConnection.IceServer?=null
+    fun servers():List<PeerConnection.IceServer>{
+        proof?.let{return listOf(it)}
+        if(System.currentTimeMillis()>expires)turns=emptyList()
+        return turns+PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
+    }
+    fun token(c:Context,t:String){
+        if(!Cloud84.alerts(c)||Cloud84.privateHost(c)||Cloud84.me.isBlank())return
+        Cloud84.api("push",JSONObject().put("token",t),{push=true},{push=false})
+    }
+    fun refresh(c:Context,force:Boolean=false){
+        if(busy|| !force && System.currentTimeMillis()+60000<expires)return
+        val app=c.applicationContext
+        busy=true
+        Cloud84.api("services",JSONObject(),{v->
+            busy=false
+            val list=v.optJSONArray("turn")
+            turns=runCatching{(0 until (list?.length()?:0)).flatMap{index->
+                val item=list!!.getJSONObject(index)
+                val urls=item.getJSONArray("urls")
+                (0 until urls.length()).map{urls.getString(it)}.filter{it.startsWith("turn:")||it.startsWith("turns:")}.map{
+                    PeerConnection.IceServer.builder(it).setUsername(item.getString("username")).setPassword(item.getString("credential")).createIceServer()
+                }
+            }}.getOrDefault(emptyList())
+            expires=System.currentTimeMillis()+240000
+            sms=v.optBoolean("sms")
+            val config=v.optJSONObject("push")
+            if(Cloud84.alerts(app)&&config!=null)runCatching{
+                if(FirebaseApp.getApps(app).isEmpty())FirebaseApp.initializeApp(app,FirebaseOptions.Builder()
+                    .setApplicationId(config.getString("app")).setApiKey(config.getString("key"))
+                    .setGcmSenderId(config.getString("sender")).setProjectId(config.getString("project")).build())
+                FirebaseMessaging.getInstance().token.addOnSuccessListener{token(app,it)}
+            }
+        },{busy=false})
+    }
+}
+class Boot85:BroadcastReceiver(){
+    override fun onReceive(c:Context,i:Intent){
+        if(i.action!=Intent.ACTION_BOOT_COMPLETED||!Cloud84.alerts(c)||Cloud84.privateHost(c))return
+        Cloud84.init(c)
+        if(Cloud84.me.isNotEmpty())Cloud84.listen(true)
+    }
+}
+class Push85:FirebaseMessagingService(){
+    override fun onNewToken(token:String){Cloud84.init(this);Relay85.token(this,token)}
+    override fun onMessageReceived(message:RemoteMessage){
+        if(!Cloud84.alerts(this)||Cloud84.privateHost(this))return
+        Cloud84.init(this)
+        android.os.Handler(mainLooper).post{Cloud84.listen(true);Cloud84.speed()}
+    }
+}
+
+// Render a separate frame. Never change the camera's source or a retained mask buffer.
+internal object Shadows85 {
+    private val lift=ByteArray(256){i->(i+((210-i).coerceIn(0,190)*.12f).toInt()).toByte()}
+    fun light(frame:VideoFrame):VideoFrame?{
+        val input=frame.buffer.toI420()?:return null
+        try{
+            val w=input.width;val h=input.height
+            val out=JavaI420Buffer.allocate(w,h)
+            fun plane(src:ByteBuffer,stride:Int,dest:ByteBuffer,dst:Int,width:Int,height:Int,luma:Boolean){
+                val from=src.duplicate();val to=dest.duplicate();val arr=ByteArray(width)
+                for(row in 0 until height){
+                    from.position(row*stride);from.get(arr)
+                    if(luma)for(x in arr.indices)arr[x]=lift[arr[x].toInt() and 255]
+                    to.position(row*dst);to.put(arr)
+                }
+            }
+            plane(input.dataY,input.strideY,out.dataY,out.strideY,w,h,true)
+            plane(input.dataU,input.strideU,out.dataU,out.strideU,(w+1)/2,(h+1)/2,false)
+            plane(input.dataV,input.strideV,out.dataV,out.strideV,(w+1)/2,(h+1)/2,false)
+            return VideoFrame(out,frame.rotation,frame.timestampNs)
+        }finally{input.release()}
+    }
+}

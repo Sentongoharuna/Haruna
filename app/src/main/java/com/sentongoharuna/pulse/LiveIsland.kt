@@ -307,7 +307,7 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 84"){
+        key(row(),"dial76","Dialler   ·   DU 85"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
         }
@@ -1149,7 +1149,10 @@ internal class LiveIsland private constructor(
             else->observations61[if(cycle61 && meter.motion && !economy && (!rolling || enabled("ticker40")))
                 ((now/pace61)%observations61.size).toInt() else 0]
         }
-        meter.sub61=visible61
+        meter.sub61=if(!rolling&&!hot&&!low&&IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE){
+            val seconds=((System.currentTimeMillis()-IslandAppCallState.startedAt)/1000L).coerceAtLeast(0)
+            (if(IslandAppCallState.muted)"MUTED   " else "DU   ")+(seconds/60)+":"+(seconds%60).toString().padStart(2,'0')+"   "+IslandAppCallState.audioRoute
+        }else visible61
         meter.tint61=when{
             !enabled("tints")->hue30
             rolling && visible61==clock->SignalPanel61.red

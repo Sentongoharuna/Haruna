@@ -124,9 +124,9 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DEVELOP UGANDA    /    SERVER  5.0",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DEVELOP UGANDA    /    SERVER  5.1",12,MINT,true);small.setLetterSpacing(.09f);
         add(body,small,28,3);add(body,text("DU Call Server",29,INK,true),46,4);
-        add(body,text("Private hosting only. For internet calls, open DU calls in Camera 84. Your number is created automatically.",14,INK,false),-2,14);
+        add(body,text("Private host  •  Up to 8 seats (preview)\nFor internet calls, install only Camera 85. Open DU Calls for your automatic number.",14,INK,false),-2,14);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
         health=text("",20,MINT,true);sub=text("",14,INK,false);stats=text("",14,BLUE,false);
@@ -258,7 +258,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 84 account. Keep this service connected.");
+        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 85 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
