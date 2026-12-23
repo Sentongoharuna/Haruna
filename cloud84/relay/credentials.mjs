@@ -11,7 +11,7 @@ const DB={prepare:s=>({bind:(...p)=>{
  return {first:()=>st.get(...p),all:()=>({results:st.all(...p)}),run:()=>({meta:st.run(...p)})}
 }}),batch:a=>a.map(t=>t.run())}
 const host="https://testing.invalid"
-const env={DB,DU_RELAY_HOSTS:'127.0.0.1',DU_ALT_HOST:'localhost',DU_ALT_SECRET:process.env.DU_ALT_SECRET,DU_RELAY_SECRET:process.env.DU_RELAY_SECRET}
+const env={DB,DU_THIRD_HOST:'third.test',DU_THIRD_SECRET:process.env.DU_THIRD_SECRET,DU_RELAY_HOSTS:'127.0.0.1',DU_ALT_HOST:'localhost',DU_ALT_SECRET:process.env.DU_ALT_SECRET,DU_RELAY_SECRET:process.env.DU_RELAY_SECRET}
 const sender=req=>worker.fetch(req,env,{waitUntil:()=>{}})
 const cv=crypto.subtle,hex=b=>Buffer.from(b).toString('hex')
 async function client(){
@@ -42,7 +42,7 @@ const user=await client()
 await user.enrol()
 const get=async()=> (await user.go("plus85",{op:"services"})).turn
 const pair=await Promise.all([get(),get()])
-for (const [r] of pair){
+for (const r of pair.flat()){
   assert.equal(r.urls.length,3)
   assert(r.urls[0].includes("transport=udp"))
   assert(r.urls[1].includes("transport=tcp"))
@@ -51,9 +51,12 @@ for (const [r] of pair){
   assert(left>3500&&left<=3600)
 }
 assert.notEqual(pair[0][0].username,pair[1][0].username)
+assert.equal(new Set(pair[0].map(v=>v.credential)).size,3)
+delete env.DU_THIRD_SECRET
+assert.equal((await get()).length,2)
 delete env.DU_RELAY_SECRET
 assert.equal((await get()).length,1)
-assert.equal(pair[0].length,2)
+assert.equal(pair[0].length,3)
 assert.notEqual(pair[0][0].credential,pair[0][1].credential)
 delete env.DU_ALT_SECRET
 assert.equal((await get()).length,0)

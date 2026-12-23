@@ -5,3 +5,13 @@ Use separate hosts in different regions with public IPs and valid TLS certificat
 For independent Android alerts connect the Firebase project for com.sentongoharuna.pulse.camera87 to the existing Worker configuration FB_PROJECT, FB_EMAIL, FB_PRIVATE_KEY, FB_ANDROID_KEY, FB_SENDER and FB_APP_ID. Use the secure runtime settings. Test notification permission, listener loss, Doze, token rotation, disabling alerts, a restarted handset and overnight ringing. Push data signals the app to check the authenticated mailbox. It carries no call audio or caller ID. The listener is a separate fallback.
 
 The CI relay job runs two disposable processes on one machine. It exercises the credentials and transports independently with the first process stopped before the second test. It does not provision either regional service or test a geographic handover.
+
+## DU 5.4 / Camera 88
+
+Use com.sentongoharuna.pulse.camera88 for an Android push registration.
+Use DU_THIRD_HOST and DU_THIRD_SECRET on the signalling service for the third
+site. Give each site a distinct secret. The three credentials expire after
+an hour. A configured endpoint is not a connectivity test. Inspect the
+candidate route and measure two-way media on real networks before sign-off.
+The workflow stops the first relay and then the second, making fresh calls
+through each fallback on one runner. Record a separate live handover test.

@@ -3,7 +3,7 @@ import asyncio,json,os,ssl,subprocess
 from aioice import Connection
 from aioice.ice import TransportPolicy
 accounts=json.loads(subprocess.check_output(["node","relay/credentials.mjs"]))
-print("Two independent local 5.3 endpoints and ephemeral credentials. Empty with both secrets removed.",flush=True)
+print("Three independent local 5.4 endpoints and ephemeral credentials. Empty with all secrets removed.",flush=True)
 async def exchange(transport,secure,route):
     context=ssl.create_default_context(cafile=os.environ["DU_CERT"]) if secure else False
     peers=[Connection(ice_controlling=(i==0),turn_server=("127.0.0.1",(5349 if secure else 3478)+route),
@@ -28,11 +28,11 @@ async def exchange(transport,secure,route):
     finally:
         await asyncio.gather(*(p.close() for p in peers),return_exceptions=True)
 async def run():
-    for route in (0,1):
+    for route in (0,1,2):
       if route:
-        os.kill(int(os.environ["PRIMARY_PID"]),15)
+        os.kill(int(os.environ["PRIMARY_PID" if route==1 else "SECOND_PID"]),15)
         await asyncio.sleep(1)
-        print("Primary stopped. Exercise secondary alone.",flush=True)
+        print("Stopped route",route,". Testing fallback",route+1,flush=True)
       for transport,secure in (('udp',False),('tcp',False),('tcp',True)):
         await asyncio.wait_for(exchange(transport,secure,route),40)
 asyncio.run(run())

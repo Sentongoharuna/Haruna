@@ -5,11 +5,11 @@ android {
     namespace = "com.sentongoharuna.callserver"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.sentongoharuna.callserver53"
+        applicationId = "com.sentongoharuna.callserver54"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "5.3-independent"
+        versionCode = 18
+        versionName = "5.4-continuity"
         testInstrumentationRunner = "com.sentongoharuna.callserver.Proof77"
     }
     compileOptions {

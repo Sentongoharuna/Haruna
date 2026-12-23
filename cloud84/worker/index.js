@@ -62,7 +62,10 @@ async function signed(d,r){
  }
  need(owner,"Sign in or recover your DU number",403)
  const linked=await d.first("SELECT a.h,a.touch FROM links85 l JOIN accounts a ON l.owner=a.h AND l.parent=a.pub WHERE l.pub=?",a.pub)
- if(linked)owner=linked
+ if(linked){
+  if(owner.touch<now()-30000)await d.run('UPDATE accounts SET touch=? WHERE pub=?',now(),a.pub)
+  owner=linked
+ }
  const h=owner.h
  b.pub85=a.pub;b.linked85=!!linked
  if(linked)need(!['recover','profile'].includes(b.action),"Use the main device",403)
@@ -81,7 +84,7 @@ async function reach(d,u,v){
  if(a.private)need(await d.first("SELECT 1 FROM calls WHERE a=? AND b=? AND accepted=1",v,u),"Incoming calls restricted",403)
  return a
 }
-async function rtc(d,h,m){
+async function rtc(d,h,m,pub){
  const to=m.to,k=m.kind,key=m.id
  need(uuid(key)&&valid(to)&&h!==to&&["offer","answer","ice","bye","restart_offer","restart_answer","recheck","question","reply"].includes(k))
  const e={type:'rtc',from:h,kind:k,id:key,mode:'call',mid:String(m.mid||'').slice(0,48),line:+m.line||0,sdp:String(m.sdp||'').slice(0,32000),body:String(m.body||'').slice(0,180)}
@@ -109,6 +112,11 @@ async function rtc(d,h,m){
  }else if(k==='bye'){
   await d.batch([d.q("DELETE FROM calls WHERE id=?",key),d.q("DELETE FROM inbox WHERE recipient IN (?,?) AND json_extract(body,'$.id')=? AND json_extract(body,'$.type')='rtc'",h,to,key)])
  }else if(k!=="ice"&&k!=="question"&&k!=="reply")need(c.accepted)
+ if((k==='answer'||k==='bye')&&h===c.b&&(!c.accepted||k==='answer')){
+  // Older clients can safely ignore this account-local terminal notice.
+  await d.batch([d.q("DELETE FROM inbox WHERE recipient=? AND json_extract(body,'$.id')=? AND json_extract(body,'$.type')='history84'",h,key),
+   queue(d,h,{type:'settled88',id:key,from:to,at:now(),by:await digest(pub),answered:k==='answer'},7*day)])
+ }
  if(k!=="bye"&&await blocked(d,h,to))return []
  await queue(d,to,e,50000).run()
  return []
@@ -127,7 +135,9 @@ async function cloud(d,h,b,env,ctx){
   if(b.wait85===true)for(let i=0;i<4&&!rows.length;i++){
    await new Promise(done=>setTimeout(done,1300));rows=await read()
   }
-  return {account85:h,events:rows.map(x=>JSON.parse(x.body)),ack:rows.at(-1)?.seq||ack}
+  const events=rows.map(x=>JSON.parse(x.body))
+  const mine=events.some(e=>e.type==='settled88')?await digest(b.pub85):''
+  return {account85:h,events:events.filter(v=>v.type!=='settled88'||v.by!==mine).map(v=>{if(v.type==='settled88')delete v.by;return v}),ack:rows.at(-1)?.seq||ack}
  }
  if(action==='profile'){
   const name=clean(b.name,52,true),photo=b.photo||""
@@ -147,7 +157,7 @@ async function cloud(d,h,b,env,ctx){
  }else if(action==='send'){
   const m=b.event; need(m&&typeof m==='object')
   if (m.type==='rtc'){
-   const events=await rtc(d,h,m)
+   const events=await rtc(d,h,m,b.pub85)
    if(m.kind==='offer'&&fb85(env))ctx.waitUntil(push85(d,env,m.to,"ring87").catch(()=>{}))
    return {events}
   }
@@ -163,15 +173,15 @@ async function cleanDB(d){
    await d.run("DELETE FROM "+t+" WHERE rowid IN (SELECT rowid FROM "+t+" WHERE "+time+"<? LIMIT 100)",now())
 }
 function status(){
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.3</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.3</h1><b>DU Camera 87 &nbsp; / &nbsp; Calls and messages</b><p>Install Camera 87 on each Android phone. If you have Camera 86, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. DU messages and files are encrypted on participating Camera 87 devices. The service keeps encrypted content for up to 30 days along with delivery metadata and public device keys. Meeting files and earlier voice messages use separate storage. Open Chats to compare device keys before sharing sensitive material.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.4</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.4</h1><b>DU Camera 88 &nbsp; / &nbsp; Calls and messages</b><p>Install Camera 87 on each Android phone. If you have Camera 86, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. DU messages and files are encrypted on participating Camera 87 devices. The service keeps encrypted content for up to 30 days along with delivery metadata and public device keys. Meeting files and earlier voice messages use separate storage. Open Chats to compare device keys before sharing sensitive material.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
 }
 export default {async fetch(request,env,ctx){
  try{
   const path=new URL(request.url).pathname
   if(path==='/')return status()
   const d=store(env.DB)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.3,chat86:true,ready:true,maxRoom:8,maxMiB:128,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
-  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 86"},404)
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.4,chat86:true,ready:true,maxRoom:8,maxMiB:128,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 88"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
   return json(await cloud(d,h,b,env,ctx))
@@ -379,8 +389,11 @@ async function planner(d,h,m){
  const changes=[...users.map(u=>d.q('INSERT OR IGNORE INTO access84(h,id) VALUES(?,?)',u,key)),...removed.map(u=>d.q('DELETE FROM access84 WHERE h=? AND id=?',u,key))]
  if(o==='removeFile83')changes.push(d.q('DELETE FROM chunks WHERE file=?',m.item))
  if(p.deleted)for(const f of p.files83)changes.push(d.q('DELETE FROM chunks WHERE file=?',f.key))
- for(const u of [...users,...removed])if(u!==h&&(o!=='receipt'||u===p.owner))
+ for(const u of new Set([...users,...removed]))if(u!==h&&(o!=='receipt'||u===p.owner)){
+   // Collapse superseded notices per recipient and meeting, independently of silent refreshes.
+   changes.push(d.q("DELETE FROM inbox WHERE recipient=? AND json_extract(body,'$.type')='sync84' AND json_extract(body,'$.id')=? AND (json_extract(body,'$.notice')='' OR ?=1)",u,p.id,o==='receipt'?0:1))
    changes.push(queue(d,u,{type:'sync84',id:p.id,notice:o==='receipt'?'':notice},30*day))
+ }
  if(changes.length)await d.batch(changes)
  return o==='receipt'?[]:list(d,h,focus,notice)
 }
@@ -496,7 +509,7 @@ async function group(d,h,m,plan=null){
 }
 
 const profile85=async(d,h)=>await d.first("SELECT nick,company,bio,state,discover,waiting,mobile IS NOT NULL AS verified85 FROM people85 WHERE h=?",h)||{}
-const devices85=(d,h,pub)=>d.rows("SELECT label,born,ref FROM links85 WHERE owner=? AND parent=? ORDER BY born DESC",h,pub)
+const devices85=(d,h,pub)=>d.rows("SELECT l.label,l.born,l.ref,a.touch AS seen88 FROM links85 l JOIN accounts a ON a.pub=l.pub WHERE l.owner=? AND l.parent=? ORDER BY l.born DESC",h,pub)
 const sanitise85=x=>String(x||'').trim().replace(/^@/,'').toLowerCase()
 async function ice85(env){
  if(!env.TURN_KEY_ID||!env.TURN_KEY_API_TOKEN)return []
@@ -584,9 +597,8 @@ async function extras85(d,h,b,env){
   return {devices:await devices85(d,h,pub)}
  }
  if(op==='detach'){
-  if(link)await d.run("DELETE FROM links85 WHERE pub=?",pub)
-  else await d.run("DELETE FROM links85 WHERE owner=? AND parent=? AND ref=?",h,pub,clean(b.ref,36))
-  return {}
+  const changed=link?await d.run("DELETE FROM links85 WHERE pub=?",pub):await d.run("DELETE FROM links85 WHERE owner=? AND parent=? AND ref=?",h,pub,clean(b.ref,36))
+  return {removed88:changed.meta.changes===1}
  }
  if(op==='sms'||op==='verify'){
   primary()
@@ -745,6 +757,8 @@ function hosts87(env){
  const list=env.DU_RELAY_SECRET?relayHosts86(env).map(host=>[host,env.DU_RELAY_SECRET]):[]
  const alt=String(env.DU_ALT_HOST||'').toLowerCase().trim()
  if(env.DU_ALT_SECRET && /^[a-z0-9.-]{3,170}$/.test(alt)&&!list.some(([h])=>h===alt))list.push([alt,env.DU_ALT_SECRET])
+ const third=String(env.DU_THIRD_HOST||'').toLowerCase().trim()
+ if(env.DU_THIRD_SECRET&&/^[a-z0-9.-]{3,170}$/.test(third)&&!list.some(([h])=>h===third))list.push([third,env.DU_THIRD_SECRET])
  return list.filter(([h],i)=>list.findIndex(a=>a[0]===h)===i)
 }
 async function coturn86(env){
