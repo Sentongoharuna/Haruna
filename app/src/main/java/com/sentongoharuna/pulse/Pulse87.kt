@@ -23,6 +23,7 @@ internal class RingWork87(c:Context,p:WorkerParameters):Worker(c,p){
             for(i in 0 until stream.length()){
                 val e=stream.getJSONObject(i)
                 if(e.str("kind")=="offer"&&e.optLong("until")>System.currentTimeMillis()&&IslandAppCallState.stage !in listOf(IslandAppCallState.Stage.RINGING,IslandAppCallState.Stage.ACTIVE))CloudReceiver84.incoming(c,e)
+                if(e.str("type")=="settled88"||e.str("kind")=="bye")CloudReceiver84.incoming(c,e)
                 if(e.str("type")=="sync86")Mail86.ready(c)
             }
             Pulse87.beat(c)

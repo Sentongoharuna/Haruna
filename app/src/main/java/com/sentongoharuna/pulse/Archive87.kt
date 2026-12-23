@@ -82,12 +82,34 @@ internal object Vault87{
         Pulse87.saveFav(c,Pulse87.fav(c)+favourites)
         return count
     }
+    fun check88(c:Context,archive:JSONObject):String{
+        val user=archive.str("owner")
+        require(user.isNotBlank()&&user==Cloud84.me)
+        val saved=Cloud84.saved()
+        val contacts=archive.getJSONObject("saved").keys().asSequence().toList()
+        val calls=Cloud84.history().ids88()
+        val wanted=archive.getJSONArray("history").ids88()
+        val messages=archive.getJSONArray("chats").ids88()
+        val have=Mail86.ids88(user)
+        val settings=groups.flatMap{g->
+            val rows=archive.getJSONObject("settings").getJSONArray(g)
+            val prefs=c.duSharedPreferences(g,0)
+            (0 until rows.length()).map{prefs.contains(rows.getJSONArray(it).getString(0))}
+        }
+        return "Account   "+Cloud84.label(user)+"\nRecords found on this phone / archive\n"+
+            "Messages   "+messages.count{it in have}+" / "+messages.size+
+            "\nContacts   "+contacts.count{saved.has(it)}+" / "+contacts.size+
+            "\nCalls   "+wanted.count{it in calls}+" / "+wanted.size+
+            "\nSettings present   "+settings.count{it}+" / "+settings.size+
+            "\n\nExisting preferences take priority. Only the latest 500 calls are kept. Keep the original phone until you check any differences."
+    }
+    private fun JSONArray.ids88()=(0 until length()).map{getJSONObject(it).str("id")}.toSet()
     fun csv(rows:List<JSONObject>):String=buildString{
-        append("Local time,DU number,Call,Video,Seconds,Media bytes,Route\r\n")
+        append("Local time,DU number,Call,Video,Seconds,Media bytes,Route,Interruptions,Disconnected ms,Network switches\r\n")
         fun safe(x:String)="\""+(if(x.trimStart().firstOrNull() in listOf('=','+','-','@'))"'" else "")+x.replace("\"","\"\"")+"\""
         for(j in rows){
             append(listOf(longTime86(j.optLong("when")),Cloud84.label(j.str("h")),j.str("what"),j.optBoolean("video86").toString(),
-                j.str("seconds87"),j.str("bytes87"),j.str("route87")).joinToString(","){safe(it)}).append("\r\n")
+                j.str("seconds87"),j.str("bytes87"),j.str("route87"),j.str("drops88"),j.str("gap88"),j.str("routes88")).joinToString(","){safe(it)}).append("\r\n")
         }
     }
 }
@@ -104,7 +126,7 @@ internal class Archive87(private val a:Chat86Activity){
         AlertDialog.Builder(a).setTitle("Export "+rows.size+" calls?").setMessage("This readable CSV includes DU numbers, call times, duration and data use. Choose a private folder.")
             .setNegativeButton("Cancel",null).setPositiveButton("Export"){_,_->log=snapshot;pick(8703,"text/csv","DU-calls.csv")}.show()
     }
-    fun export(){pick(8701,"application/octet-stream","DU-87-"+System.currentTimeMillis()+".du87")}
+    fun export(){pick(8701,"application/octet-stream","DU-88-"+System.currentTimeMillis()+".du87")}
     fun restore(){pick(8702,"*/*")}
     private fun job(work:()->(()->Unit)){
         Mail86.async{
@@ -146,12 +168,13 @@ internal class Archive87(private val a:Chat86Activity){
                     val key=input.text.toString().trim();input.text.clear()
                     job{
                         val o=requireNotNull(a.contentResolver.openInputStream(uri)).use{Vault87.open(it,Box86.aes(key))}
-                        val summary="Saved messages and file entries   "+o.getJSONArray("chats").length()+"\nDU contacts   "+o.getJSONObject("saved").length()+"\nCall entries   "+o.getJSONArray("history").length()+"\n\nAdds missing records and preferences. Keeps existing settings and the 500 most recent DU calls. Recheck trusted devices afterwards."
+                        val summary="Settings groups   "+o.getJSONObject("settings").length()+"\nFavourites   "+o.getJSONArray("favourites").length()+"\nSaved messages and file entries   "+o.getJSONArray("chats").length()+"\nDU contacts   "+o.getJSONObject("saved").length()+"\nCall entries   "+o.getJSONArray("history").length()+"\n\nAdds missing records and preferences. Keeps existing settings and the 500 most recent DU calls. Recheck trusted devices afterwards."
                         return@job {
                             secure(AlertDialog.Builder(a).setTitle("Restore to "+Cloud84.number+"?").setMessage(summary).setNegativeButton("Cancel",null)
                                 .setPositiveButton("Merge"){_,_->job{
                                     val n=Vault87.merge(a,o)
-                                    val done:()->Unit={a.info76("Archive merged","Added $n message entries. Check your contacts and call log. Reopen Camera to apply imported preferences.")}
+                                    val report=Vault87.check88(a,o)
+                                    val done:()->Unit={a.info76("Added $n message entries",report)}
                                     done
                                 }})
                         }

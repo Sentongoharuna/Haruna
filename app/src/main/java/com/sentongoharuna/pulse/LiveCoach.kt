@@ -90,6 +90,7 @@ internal object LiveCoach {
             if(Build.VERSION.SDK_INT>=26) tooltipText="Live Coach"
             setPadding(0,0,0,0);isFocusable=true
             setOnClickListener { open(a,root) }
+            setOnLongClickListener{Coach87.open(a,"Camera",true);true}
         }
 
     /** These full-screen dialogs have their own title rows, outside the scrolling controls. */

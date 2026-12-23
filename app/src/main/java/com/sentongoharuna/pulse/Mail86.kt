@@ -232,6 +232,7 @@ internal object Mail86 {
         val pc=(100*n/len).toInt().coerceIn(0,99)
         return pc to when{
             paused87(j)->"Paused"
+            waiting88()&&j.optBoolean("queued")->"Waiting for Wi-Fi"
             n==len->"Confirming"
             seconds>0->if(seconds>=60)"About "+((seconds+59)/60)+" min left" else "About "+seconds+" s left"
             j.optBoolean("queued")->"Queued"
@@ -241,7 +242,25 @@ internal object Mail86 {
     private class Stopped87:Exception()
     private fun action87(j:JSONObject)="transfer."+j.str("file")
     fun paused87(j:JSONObject)=prefs.getString(action87(j),"")=="pause"
+    fun wifi88()=prefs.getBoolean("transfers.wifi."+owner,false)
+    fun setWifi88(on:Boolean){
+        prefs.edit().putBoolean("transfers.wifi."+owner,on).apply()
+        if(on)workWifi88()
+        kick()
+    }
+    private fun workWifi88(){
+        val req=OneTimeWorkRequest.Builder(Retry86::class.java).setConstraints(
+            Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()).build()
+        WorkManager.getInstance(app).enqueueUniqueWork("du.files.wifi."+owner,ExistingWorkPolicy.KEEP,req)
+    }
+    private fun waiting88():Boolean{
+        if(!wifi88())return false
+        val manager=app.getSystemService(android.net.ConnectivityManager::class.java)?:return true
+        val cap=manager.getNetworkCapabilities(manager.activeNetwork)?:return true
+        return !cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+    }
     private fun allow87(j:JSONObject){
+        if(waiting88()){workWifi88();throw Stopped87()}
         if(!prefs.getString(action87(j),"").isNullOrEmpty())throw Stopped87()
     }
     fun transfer87(j:JSONObject,op:String){
@@ -279,6 +298,12 @@ internal object Mail86 {
             }.getOrDefault("Quota unavailable   •   Reconnect to check")
             ui{if(user==owner)done(msg)}
         }
+    }
+    fun ids88(user:String):Set<String>{
+        require(user.isNotBlank()&&user==owner)
+        val ids=mutableSetOf<String>()
+        db.rawQuery("SELECT id FROM notes WHERE owner=? AND visible=1",arrayOf(user)).use{while(it.moveToNext())ids.add(it.getString(0))}
+        return ids
     }
     fun archive87(user:String):JSONArray{
         require(user.isNotBlank()&&owner==user)
@@ -362,23 +387,33 @@ internal object Mail86 {
             apply86(user,j);db.delete("notes","owner=? AND id=?",arrayOf(user,id))
         }
     }
-    fun keyList(people:List<String>,show:(String,()->Unit)->Unit){
+    fun keyList(people:List<String>,show:(String,String,Boolean,()->Unit)->Unit){
         val user=owner
         net.execute{
             runCatching{
                 val reply=api(user,"keys",JSONObject().put("members",JSONArray(people))).getJSONObject("keys")
                 val edit=prefs.edit()
-                val text=people.joinToString("\n\n"){h->
+                var complete=people.distinct().size==2&&user in people
+                var changed=false
+                val text=people.sorted().joinToString("\n\n"){h->
                     val keys=reply.getJSONArray(h)
-                    val list=(0 until keys.length()).map{keys.getJSONObject(it)}
+                    val list=(0 until keys.length()).map{keys.getJSONObject(it)}.sortedBy{it.str("device")}
+                    if(list.isEmpty() || h==user&&list.none{it.str("device")==Device75.public84()&&it.str("box")==Box86.public})complete=false
                     val set=list.map{it.str("device")}.sorted().joinToString()
+                    if(prefs.getString("checked87."+user+"."+h,set)!=set)changed=true
+                    for(dev in list){
+                        val k="pin."+user+"."+h+"."+dev.str("device")
+                        val f=Box86.fingerprint(dev.str("device"),dev.str("box"))
+                        if(prefs.getString(k,f)!=f)changed=true
+                    }
                     if(list.isNotEmpty()){
                         edit.putString("approved."+user+"."+h,set).putString("checked87."+user+"."+h,set)
                         list.forEach{v->edit.putString("pin."+user+"."+h+"."+v.str("device"),Box86.fingerprint(v.str("device"),v.str("box")))}
                     }
                     Cloud84.label(h)+"\n"+list.joinToString("\n\n"){Box86.fingerprint(it.str("device"),it.str("box"))}.ifBlank{"No chat device"}
                 }
-                ui{show(text,{if(owner==user){edit.apply();kick()}})}
+                val code=if(complete)"DU-VERIFY-88/"+Device75.digest(text.toByteArray())else ""
+                ui{if(owner==user)show(text,code,changed,{if(owner==user){edit.apply();kick()}})}
             }.onFailure{state=error(it)}
         }
     }
@@ -404,7 +439,10 @@ internal object Mail86 {
                 prefs.edit().putLong(cursor,row.getLong("seq")).apply()
             }
             for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
-            val pending=read(user,"pending=1 ORDER BY stamp ASC").filterNot{paused87(it)}.take(48)
+            val wait=waiting88()
+            val ready=read(user,"pending=1 ORDER BY stamp ASC").filterNot{paused87(it)}
+            if(wait&&ready.any{it.str("kind")=="file"})workWifi88()
+            val pending=ready.filterNot{wait&&it.str("kind")=="file"}.take(48)
             for(j in pending){
                 try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){err=error(t);if(t is IOException)break}
             }

@@ -31,6 +31,8 @@ internal class VideoLink78(
     private val localIce=mutableListOf<JSONObject>()
     private val remoteIce=mutableListOf<IceCandidate>()
     private val rate=Rate78()
+    private var constrained88=false
+    private var stable88=0
     private fun later(task:()->Unit){main.post{if(!done)task()}}
     private fun emit(m:JSONObject){if(!done && !send(m))later(problem)}
     private fun pipe(receiver:RtpReceiver?){
@@ -68,6 +70,7 @@ internal class VideoLink78(
         override fun onAddTrack(receiver:RtpReceiver?,streams:Array<out MediaStream>?){pipe(receiver)}
     }
     private val pc=requireNotNull(factory.createPeerConnection(PeerConnection.RTCConfiguration(servers).apply{
+        continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
     },observer))
     private val sender=pc.addTrack(track,listOf("du78"))
@@ -131,7 +134,15 @@ internal class VideoLink78(
             val rtt=((pair?.members?.get("currentRoundTripTime") ?: inbound?.members?.get("roundTripTime")) as? Number)?.toDouble() ?:-1.0
             val loss=(inbound?.members?.get("fractionLost") as? Number)?.toDouble() ?:-1.0
             later{
-                adjust(rate.sample(rateBps,rtt,loss))
+                // Protect the independent voice stream first. Restore one tier at a time.
+                val level=rate.sample(rateBps,rtt,loss)
+                if(rateBps in 0.0..300000.0||loss>=.10||rtt>=.50){
+                    constrained88=true;stable88=0
+                }else if(constrained88){
+                    stable88=if(rateBps>=520000&&loss<.04&&rtt in 0.0..0.30)stable88+1 else 0
+                    if(stable88>=3)constrained88=false
+                }
+                adjust(if(constrained88)0 else level)
                 main.postDelayed({if(!done)poll()},3000)
             }
         })

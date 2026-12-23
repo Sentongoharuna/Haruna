@@ -25,6 +25,7 @@ object IslandAppCallState {
     @Volatile var startedAt = 0L
         private set
     @Volatile var diagnostic = ""
+    @Volatile var reconnect88=0L
     private var screen = WeakReference<IslandLanCallActivity>(null)
 
     internal fun current84()=screen.get()
@@ -36,6 +37,7 @@ object IslandAppCallState {
         if(next == Stage.RINGING && stage != Stage.RINGING) ringingAt=System.currentTimeMillis()
         if(next != Stage.RINGING) ringingAt=0L
         stage = next
+        if(next!=Stage.ACTIVE)reconnect88=0L
         peerHandle = peer
         if (next == Stage.ACTIVE && startedAt == 0L) startedAt = System.currentTimeMillis()
         if (next == Stage.IDLE || next == Stage.ENDED || next == Stage.SERVER_PAIRED) {

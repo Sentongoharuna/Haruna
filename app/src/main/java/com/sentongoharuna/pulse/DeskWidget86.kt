@@ -50,7 +50,7 @@ class DeskWidget86:AppWidgetProvider(){
             val names=Pulse87.prefs(c).getBoolean("names",false)
             r.setViewVisibility(R.id.row872,if(size>0)View.VISIBLE else View.GONE)
             r.setViewVisibility(R.id.row873,if(size>0)View.VISIBLE else View.GONE)
-            r.setViewVisibility(R.id.row874,if(size==2)View.VISIBLE else View.GONE)
+            r.setViewVisibility(R.id.row874,if(size==2||fav.isNotEmpty())View.VISIBLE else View.GONE)
             for((i,b)in listOf(R.id.f870,R.id.f871,R.id.f872).withIndex()){
                 val h=fav.getOrNull(i)
                 r.setTextViewText(b,if(h==null)"+ Favourite" else if(names)h.duName86() else "★  "+(i+1))

@@ -180,13 +180,15 @@ internal object Cloud84 {
         }
         prefs.edit().putString("recent",list.toString()).apply();DeskWidget86.refresh(app,true)
     }
-    fun finish85(id:String,seconds:Long,bytes:Long,path:String){
+    fun finish85(id:String,seconds:Long,bytes:Long,path:String,breaks:Int=0,gap:Long=0L,switches:Int=0){
         val list=history()
         for(i in 0 until list.length()){
             val row=list.getJSONObject(i)
             if(row.optString("id")==id){
                 row.put("seconds87",seconds).put("bytes87",bytes).put("route87",path)
-                row.put("details","   ·   "+seconds+" s   ·   "+(bytes/1024)+" KiB media   ·   "+path)
+                row.put("drops88",breaks).put("gap88",gap).put("routes88",switches)
+                row.put("details","   ·   "+seconds+" s   ·   "+(bytes/1024)+" KiB media   ·   "+path+
+                    "\n"+switches+" switches   ·   "+breaks+" interruptions   ·   "+gap+" ms offline")
                 prefs.edit().putString("recent",list.toString()).apply();DeskWidget86.refresh(app,true)
                 break
             }
@@ -272,8 +274,20 @@ internal object Cloud84 {
                 events(r){v->
                     val kind=v.optString("kind")
                     val h=v.optString("from")
-                    if(v.optString("type")=="sync86"){Mail86.ready(app)}else if(v.optString("type")=="history84"){
-                        record(h,v.optString("id"),"Missed",v.optLong("at"),v.optBoolean("video"))
+                    if(v.str("type")=="settled88"){
+                        val id=v.str("id")
+                        if(Pulse87.prefs(app).getString("ring","")==id)CloudReceiver84.dismiss(app)
+                        val old=history()
+                        if((0 until old.length()).none{old.getJSONObject(it).let{row->row.str("id")==id&&row.str("what")!="Missed"}})
+                            record(h,id,if(v.optBoolean("answered"))"Answered elsewhere" else "Declined elsewhere",v.optLong("at"))
+                        callback?.invoke(JSONObject().put("kind","bye").put("type","rtc").put("from",h).put("id",id))
+                    }else if(v.optString("type")=="sync86"){Mail86.ready(app)}else if(v.optString("type")=="history84"){
+                        val key=v.str("id")
+                        val old=history()
+                        if((0 until old.length()).none{old.getJSONObject(it).str("id")==key}){
+                            record(h,key,"Missed",v.optLong("at"),v.optBoolean("video"))
+                            if(callback==null&&alerts(app))CloudReceiver84.incoming(app,v)
+                        }
                     }else if(callback!=null){
                         if(kind!="offer"||v.optLong("until")>System.currentTimeMillis())callback(v)
                     }else{

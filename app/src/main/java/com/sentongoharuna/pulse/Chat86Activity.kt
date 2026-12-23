@@ -346,12 +346,37 @@ class Chat86Activity:Activity(){
     }
     private fun keys(){
         val savedRoom=room
-        Mail86.keyList(peers){value,trust->
-            if(room==savedRoom&&!isDestroyed)AlertDialog.Builder(this).setTitle("Device keys")
-                .setMessage("Compare these fingerprints on the other phone or in person. Approve only recognised devices.\n\n"+value)
-                .setNegativeButton("Close",null).setPositiveButton("Approve devices"){_,_->
-                    confirm("Have you compared all fingerprints using a trusted channel? Only approve devices you recognise."){if(room==savedRoom){trust();note("Device list approved")}}
-                }.show()
+        Mail86.keyList(peers){value,code,changed,trust->
+            if(room!=savedRoom||isDestroyed||isFinishing)return@keyList
+            val pad=row76(true).apply{pad76(16,10);background=shape76(night76,line76,14)}
+            val d=AlertDialog.Builder(this).setTitle(if(changed)"Device identity changed" else "Compare devices")
+                .setView(ScrollView(this).apply{addView(pad)}).setNegativeButton("Close",null).create()
+            d.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if(changed)pad.add76(line("Recheck every phone with this person before approving the new keys.",15,warm76))
+            if(code.isNotEmpty()){
+                pad.add76(line("Open Compare keys on both phones. One person scans the other screen. Check linked devices too.",14,ice76))
+                val n=520
+                val bits=com.google.zxing.qrcode.QRCodeWriter().encode(code,com.google.zxing.BarcodeFormat.QR_CODE,n,n)
+                val img=Bitmap.createBitmap(IntArray(n*n){if(bits[it%n,it/n])Color.BLACK else Color.WHITE},n,n,Bitmap.Config.ARGB_8888)
+                pad.add76(ImageView(this).apply{setImageBitmap(img);contentDescription="Conversation device comparison QR"},202,202,0f,5)
+                pad.add76(btn76("Scan the other phone"){
+                    scan76(false){b->
+                        if(room!=savedRoom||!d.isShowing)return@scan76
+                        if(code!=b.rawValue){info76("Different device lists","Check the conversation, then reopen Compare keys on both phones. No approval was saved.");return@scan76}
+                        confirm("The device lists match. Do you recognise every device shown on both phones?"){
+                            if(room==savedRoom&&d.isShowing){trust();d.dismiss();note("Device list approved")}
+                        }
+                    }
+                },h=48)
+            }
+            pad.add76(line("Compare every fingerprint in person or on a trusted channel.",13,hint76))
+            pad.add76(line(value,13,ice76).apply{maxLines=150;typeface=Typeface.MONOSPACE})
+            pad.add76(btn76("Approve after manual comparison"){
+                confirm("Have you checked all fingerprints and recognised every linked device?"){
+                    if(room==savedRoom&&d.isShowing){trust();d.dismiss();note("Device list approved")}
+                }
+            },h=54)
+            d.show()
         }
     }
     private fun options(){
@@ -568,6 +593,7 @@ class Chat86Activity:Activity(){
             Relay85.push->"registered";Relay85.wakeReady->"available, check alerts";else->"inactive"
         },14,sky76))
         b.add76(check,m=3)
+        b.add76(btn76("Check microphone, camera and alerts"){Check88.open(this)}.apply{mark82("test",mint76)},h=48,m=2)
         pair(b,primary("Check again"){
             Relay85.refresh(this,true);Cloud84.speed()
             note("Checking the DU service")
@@ -593,6 +619,9 @@ class Chat86Activity:Activity(){
         val b=pane(root)
         banner87(b,"files","ENCRYPTED ARCHIVE",Cloud84.number,"Save your number and recovery key separately.")
         b.add76(caption("1    /    BEFORE YOU MOVE"))
+        fun installed(n:Int)=runCatching{packageManager.getApplicationInfo("com.sentongoharuna.pulse.camera"+n,0)}.isSuccess
+        if(installed(87))b.add76(line("Camera 87 detected  ·  Use Move account in 87 to export chats, contacts, call history and selected settings.",14,mint76))
+        if(installed(86))b.add76(line("Camera 86 detected  ·  No archive exporter",14,warm76))
         b.add76(line("Keep the old installation. In DU calls open Account and save your private recovery key. Finish sending any queued messages."))
         b.add76(line("Coming from Camera 86? Save your recovery key there and keep the app installed. Your number can move. Old local chats and settings stay in 86.",14,warm76))
         b.add76(caption("2    /    EXPORT ON YOUR FIRST PHONE"))
@@ -611,6 +640,10 @@ class Chat86Activity:Activity(){
         val quota=line("Checking your allowance…",13,mint76)
         b.add76(quota,m=3)
         Mail86.quota87{quota.text=it}
+        val only=Mail86.wifi88()
+        b.add76(btn76("Wi-Fi only for files   ·   "+if(only)"On" else "Off"){
+            Mail86.setWifi88(!only);draw()
+        }.apply{tag="wifi88";mark82("options63",sky76)},h=48,m=2)
         pair(b,btn76("Storage"){storage()},btn76("Retry queue"){Mail86.kick();draw()})
         b.add76(caption("FILES    /    MOST RECENT FIRST"))
         val body=row76(true);b.add76(body)
@@ -749,7 +782,8 @@ class Chat86Activity:Activity(){
             modes.add76(btn76(name){size87=i;draw()}.apply{textSize=12f;if(size87==i){background=shape76(mint76,0,14);setTextColor(night76)}},0,43,1f,2)
         }
         body.add76(modes)
-        body.add76(DeskWidget86.render(this,size87).apply(this,body),h=listOf(122,209,264)[size87],m=3)
+        val hasFav=Pulse87.fav(this).isNotEmpty()
+        body.add76(DeskWidget86.render(this,size87).apply(this,body),h=listOf(if(hasFav)160 else 122,if(hasFav)249 else 209,264)[size87],m=3)
         val names=Pulse87.prefs(this).getBoolean("names",false)
         pair(body,btn76("Widget favourites"){chooseFav87()},btn76("Show names   ·   "+if(names)"On" else "Off"){
             Pulse87.prefs(this).edit().putBoolean("names",!names).apply();DeskWidget86.refresh(this,true);draw()

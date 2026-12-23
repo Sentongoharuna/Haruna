@@ -28,6 +28,10 @@ internal fun proof86(test:Instrumentation,app:Context){
     check(Coach87.suggestion("","Camera · Main")=="Steady the camera")
     check(Coach87.suggestion("","Chat")=="Verify a chat")
     check(Coach87.suggestion("zzzzzzz")==null)
+    check(Coach87.suggestion("calendar conflict")=="Link a calendar")
+    check(Coach87.suggestion("withdraw consent")=="Take private minutes")
+    check(Coach87.suggestion("agenda timer")=="Time the agenda")
+    check(Coach87.suggestion("xlsx")=="Export a meeting report")
     val peer=File(app.filesDir,"test-peer86").readText().trim()
     fun ui(f:()->Unit){
         var failure:Throwable?=null
@@ -93,6 +97,12 @@ internal fun proof86(test:Instrumentation,app:Context){
     for((page,name) in listOf("network" to "Lab","files" to "Transfer","move" to "Archive")){
         val page87=start(page)
         Thread.sleep(1250)
+        if(page=="files")ui{
+            val toggle=page87.findViewById<View>(android.R.id.content).findViewWithTag<View>("wifi88")
+            check(toggle.performClick())
+            check(Mail86.wifi88())
+            Mail86.setWifi88(false)
+        }
         proofShot86(test,app,page87,name)
         if(page=="network"){
             ui{check(page87.findViewById<View>(android.R.id.content).findViewWithTag<View>("help87").performClick())}
@@ -103,6 +113,12 @@ internal fun proof86(test:Instrumentation,app:Context){
                 v.findViewWithTag<EditText>("ask87").setText("How can I get incoming calls?")
                 check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Fix a quiet phone")
                 check(v.findViewWithTag<android.widget.TextView>("go87").text.toString().contains("Connection lab"))
+                check(v.findViewWithTag<View>("speak88").isEnabled)
+                check(v.findViewWithTag<View>("speed88").performClick())
+                check(v.findViewWithTag<View>("check88").isEnabled)
+                check(Check88.details(page87).contains("Microphone"))
+                v.findViewWithTag<EditText>("ask87").setText("what next")
+                check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Fix a quiet phone")
                 check(v.findViewWithTag<View>("next87").performClick())
             }
             Thread.sleep(700)
@@ -127,6 +143,8 @@ internal fun proof86(test:Instrumentation,app:Context){
     check(backup.getJSONObject("saved").getString(peer)=="Site office")
     check(runCatching{Vault87.open(bytes.inputStream(),Box86.key())}.isFailure)
     check(Vault87.merge(app,backup)==0)
+    check(Vault87.check88(app,backup).contains("Contacts   1 / 1"))
+    check(Vault87.merge(app,backup)==0)
     val originalOwner=backup.getString("owner")
     backup.put("owner","wrong-owner")
     check(runCatching{Vault87.merge(app,backup)}.isFailure)
@@ -135,7 +153,11 @@ internal fun proof86(test:Instrumentation,app:Context){
     val id=java.util.UUID.randomUUID().toString()
     Cloud84.record(peer,id,"Missed")
     check(Pulse87.unseen(app)==1)
+    Cloud84.record(peer,id,"Missed")
+    check(Pulse87.unseen(app)==1)
+    Cloud84.finish85(id,63,4096,"test",2,920L,1)
     val history=Cloud84.history()
+    check(history.getJSONObject(0).getLong("gap88")==920L)
     check(Vault87.csv(listOf(history.getJSONObject(0))).contains(Cloud84.label(peer)))
     Pulse87.mark(app);check(Pulse87.unseen(app)==0)
     Cloud84.remove86(id)

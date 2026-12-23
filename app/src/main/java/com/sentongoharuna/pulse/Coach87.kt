@@ -112,7 +112,7 @@ internal object Coach87{
         topic("Move between networks","wifi data internet switch switching disconnect disconnected reconnect route relay network networks mobile cellular drops dropped handover","Allow mobile data. In DU calls open Checks and select Mobile data and enable Auto retry.","Call a second phone. Change one connection and watch the reconnect timer.","Check speech both ways and send a line of live text. Review the final call route in DU log."),
         topic("Pin your favourites","tools widget widgets shortcuts favourites favorites favourite resize","Save a DU contact. Open Phone tools and select Widget favourites.","Choose contacts you want to reach quickly. The widget can hide their names.","Add DU Phone to Home. Long press and resize for a compact row or the full keypad and favourites."),
         topic("Check missed calls","log missed duration export history csv","Open DU log. Search by DU number or name and choose Missed.","Tap a group to see each time, duration and available usage. Mark reviewed calls as seen.","Choose Export and a private folder. Your file contains the filtered entries and DU numbers."),
-        topic("Verify a chat","thread chat connect keys devices private messages verify compare verified fingerprint fingerprints security encryption","Open the conversation and tap Compare keys. Check each device with the person separately.","Approve only recognised fingerprints. A changed identity needs another check.","Long press a message and select Delivery to see who has opened the conversation."),
+        topic("Verify a chat","thread chat connect keys devices private messages verify compare verified fingerprint fingerprints security encryption","In a direct chat open Compare keys on both phones. Scan the other phone’s QR, then check every device with the person.","Approve only recognised fingerprints. A changed identity needs another check.","Long press a message and select Delivery to see who has opened the conversation."),
         topic("Manage a transfer","media file files transfer transfers upload download large slow pause paused cancel resume progress send attachment attachments","In a conversation press + and choose an original file up to 128 MiB.","Open Transfer centre. Pause a transfer at the next part or resume from the last confirmed part.","Check the recipient has the file before removing local copies. Cloud content expires after 30 days."),
         topic("Keep a Fold session","fold unfold panels documents keyboard","In an active DU call choose Files. Unfold to see the wider panel.","Close the keyboard to give the video space. Fold to return to the compact call.","Reopen to return to the same panel. In saved chat the draft and cursor stay in place."),
         topic("Move your account","move migration migrate backup archive restore recovery import","Save your DU number and recovery key privately. If you have Camera 86, only the number can move. Keep 86 installed for its saved records.","On Camera 87 or 88, open Phone tools and select Move account. Save an encrypted archive and store its key separately. Save original files too.","Restore your DU number first. This signs out the old installation. Open the archive, check the totals and choose Merge. Compare device keys again."),
@@ -326,6 +326,16 @@ internal object Coach87{
             r.add76(a.btn76("Listen"){say()},0,44,1f,2)
             r.add76(a.btn76(if(i==t.steps.lastIndex)"Restart" else "Next"){show(t,(i+1)%t.steps.size)}.apply{tag="next87";background=a.shape76(mint76,0,14);setTextColor(night76)},0,44,1f,2)
             card.add76(r)
+            if(t.name=="Steady the camera"&&screen.startsWith("Camera")){
+                val target=a.window.decorView.findViewWithTag<View>(if(i==0)"cam62_AF" else "cam62_Monitor")
+                if(i<2&&target!=null&&target.isShown){
+                    card.add76(a.btn76(if(i==0)"Show focus control" else "Show Monitor"){
+                        dialog.dismiss();target.post{Walk88.point(target,t.name,i+1)}
+                    }.apply{tag="point88";mark82("inspect62",mint76)},h=48,m=2)
+                }
+                if(IslandAppCallState.stage!=IslandAppCallState.Stage.ACTIVE)
+                    card.add76(a.btn76("Preview lighter or darker"){dialog.dismiss();Walk88.example(a)},h=46,m=2)
+            }
             val dest=t.destination()
             if(dest!=null&&!(a is IslandLanCallActivity&&dest.second in setOf("calls","meetings"))){
                 card.add76(a.btn76("Open "+dest.first+"   ›"){

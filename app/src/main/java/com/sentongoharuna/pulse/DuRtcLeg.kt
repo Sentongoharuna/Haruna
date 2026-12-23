@@ -91,6 +91,7 @@ internal class DuRtcLeg(
     private val pc=requireNotNull(factory.createPeerConnection(PeerConnection.RTCConfiguration(iceServers).apply{
         if(iceServers.isNotEmpty() && iceServers.all{it.urls.all{u->u.startsWith("turn:") || u.startsWith("turns:")}})
             iceTransportsType=PeerConnection.IceTransportsType.RELAY
+        continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
     },observer))
     init{if(mine!=null)pc.addTrack(mine,listOf("du"))}
@@ -165,6 +166,9 @@ internal class DuRtcLeg(
     }
     fun refresh77(servers:List<PeerConnection.IceServer>){
         if(!closed)runCatching{pc.setConfiguration(PeerConnection.RTCConfiguration(servers).apply{
+            continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            if(servers.isNotEmpty()&&servers.all{it.urls.all{u->u.startsWith("turn:")||u.startsWith("turns:")}})
+                iceTransportsType=PeerConnection.IceTransportsType.RELAY
             sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
         })}
     }

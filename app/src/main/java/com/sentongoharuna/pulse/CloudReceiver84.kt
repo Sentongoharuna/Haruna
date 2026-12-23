@@ -37,13 +37,16 @@ class CloudReceiver84:Service(){
             val m=requireNotNull(c.getSystemService(NotificationManager::class.java))
             val h=e.optString("from");val key=e.optString("id")
             val type=e.optString("type")
-            if(e.optString("kind")=="bye"){dismiss(c);return}
+            if(e.optString("kind")=="bye"||type=="settled88"){
+                if(Pulse87.prefs(c).getString("ring","")==key)dismiss(c)
+                return
+            }
             if(!m.areNotificationsEnabled())return
             channels(c)
             val name=Cloud84.label(h)
             if(e.optString("kind")=="offer"){
                 val left=e.optLong("until")-System.currentTimeMillis()
-                if(left<0L)return
+                if(left<=0L)return
                 val person=Person.Builder().setName(name).setImportant(true).build()
                 val b=NotificationCompat.Builder(c,calls).setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(name).setCategory(NotificationCompat.CATEGORY_CALL).setOngoing(true)

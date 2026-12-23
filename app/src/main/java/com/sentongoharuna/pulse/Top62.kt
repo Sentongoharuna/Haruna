@@ -80,7 +80,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             tag="cam62_$keyName";setWillNotDraw(false)
             isFocusable=true;isSoundEffectsEnabled=false
             contentDescription=titles[ids.indexOf(keyName)]
-            setOnClickListener{CameraButtonSetup.feedback(this);reveal();action(keyName)}
+            setOnClickListener{CameraButtonSetup.feedback(this);reveal();Walk88.done(this);action(keyName)}
             setOnLongClickListener{
                 tick63()
                 if(keyName=="Coach")Coach87.open(a,"Camera · "+Field58.names[cam.ordinal],true)

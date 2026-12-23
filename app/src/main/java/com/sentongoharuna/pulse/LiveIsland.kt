@@ -1157,8 +1157,10 @@ internal class LiveIsland private constructor(
                 ((now/pace61)%observations61.size).toInt() else 0]
         }
         meter.sub61=if(!rolling&&!hot&&!low&&IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE){
+            val since88=IslandAppCallState.reconnect88
             val seconds=((System.currentTimeMillis()-IslandAppCallState.startedAt)/1000L).coerceAtLeast(0)
-            (if(IslandAppCallState.muted)"MUTED   " else "DU   ")+(seconds/60)+":"+(seconds%60).toString().padStart(2,'0')+"   "+IslandAppCallState.audioRoute
+            if(since88>0L)"Reconnecting  ·  "+((android.os.SystemClock.elapsedRealtime()-since88)/1000)+" s"
+            else (if(IslandAppCallState.muted)"MUTED   " else "DU   ")+(seconds/60)+":"+(seconds%60).toString().padStart(2,'0')+"   "+IslandAppCallState.audioRoute
         }else if(!rolling&&!hot&&!low&&IslandAppCallState.stage==IslandAppCallState.Stage.RINGING)"DU  •  Incoming call"
         else if(!rolling&&!hot&&!low&&android.os.SystemClock.elapsedRealtime()<Mail86.until)Mail86.preview else visible61
         meter.tint61=when{

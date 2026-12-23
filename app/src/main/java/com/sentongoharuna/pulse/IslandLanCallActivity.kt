@@ -231,7 +231,10 @@ class IslandLanCallActivity : Activity() {
                     {e->gate.valid(id) && send(e,id)},{
                         if(gate.valid(id)){first=true;message="";update()}
                     },{if(gate.valid(id))stop("Video interrupted · voice and text continue")},{level->
-                        if(gate.valid(id) && adaptive && q!=level){q=level;video?.quality(q);update()}
+                        if(gate.valid(id) && adaptive && q!=level){
+                            q=if(level>q)minOf(level,q+1)else level
+                            video?.quality(q);update()
+                        }
                     })
                 video=link78;link78.quality(q)
                 if(caller)link78.offer()
@@ -510,13 +513,26 @@ class IslandLanCallActivity : Activity() {
     private var queued85:JSONObject?=null
     private var prompt85:AlertDialog?=null
     private val ice85=mutableListOf<JSONObject>()
+    private class Gaps88(val startRoutes:Int){
+        var since=0L
+        var count=0
+        var total=0L
+        fun update(ok:Boolean){
+            if(!ok&&since==0L){count++;since=SystemClock.elapsedRealtime()}
+            if(ok&&since>0L){total+=SystemClock.elapsedRealtime()-since;since=0L}
+        }
+    }
+    private val breaks88=mutableMapOf<String,Gaps88>()
     private val started85=mutableMapOf<String,Long>()
     private val bytes85=mutableMapOf<String,Long>()
     private var promote85=emptyList<String>()
     private lateinit var pulse85:TextView
     private fun save85(leg:DuRtcLeg){
         val since=started85.remove(leg.id)?:return
-        Cloud84.finish85(leg.id,(SystemClock.elapsedRealtime()-since)/1000,bytes85.remove(leg.id)?:0L,leg.path77.ifBlank{"WebRTC"})
+        val stat=breaks88.remove(leg.id)?:Gaps88(routeCount83)
+        stat.update(true)
+        Cloud84.finish85(leg.id,(SystemClock.elapsedRealtime()-since)/1000,bytes85.remove(leg.id)?:0L,leg.path77.ifBlank{"WebRTC"},stat.count,stat.total,routeCount83-stat.startRoutes)
+        if(leg===link){waiting87=0L;IslandAppCallState.reconnect88=0L}
     }
     private fun unqueue85(){
         queued85=null;prompt85?.dismiss();prompt85=null;ice85.clear()
@@ -602,9 +618,20 @@ class IslandLanCallActivity : Activity() {
     }
     private fun options85(){
         if(!active())return
+        val key88=if(resources.configuration.screenWidthDp>=620)"open88" else "cover88"
         val choices=mutableListOf(if(held)"Resume" else "Hold","Audio output","Audio preferences","Connection details","Move to a group meeting")
         if(parked85!=null)choices.addAll(listOf("Swap with held call","End held call"))
+        val display88=choices.size
+        choices.add("Call layout  ·  "+if(key88=="open88")"Unfolded" else "Cover")
+        choices.add("Check microphone and alerts")
         pick76("DU  /  "+person84(remote()),choices){i->
+            if(i==display88){
+                pick76("Current screen",listOf("Automatic","Stack controls","Side by side")){value->
+                    profile.edit().putInt(key88,value).apply();arrange()
+                }
+                return@pick76
+            }
+            if(i==display88+1){Check88.open(this);return@pick76}
             if(active())when(i){
                 0->hold(!held)
                 1->route85()
@@ -860,6 +887,7 @@ class IslandLanCallActivity : Activity() {
                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)->3
                     else->4
                 }
+                if(internet84&&changedNetwork77&&active()&&!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))return@post
                 if(transport83!=-1 && transport83!=transport)changedNetwork77=true
                 transport83=transport
                 route77(n,!wifiOnly || transport==1)
@@ -1560,7 +1588,14 @@ class IslandLanCallActivity : Activity() {
         }
         val watching=::video78.isInitialized && video78.accepted
         val small=pip78()
-        val split=wide || (watching && current.screenWidthDp>current.screenHeightDp)
+        val style88=profile.getInt(if(current.screenWidthDp>=620)"open88" else "cover88",0)
+        val split=when{
+            small->false
+            wide&&docs86->true
+            style88==1&&current.screenHeightDp>=550->false
+            style88==2&&current.screenWidthDp>=540->true
+            else->wide || (watching && current.screenWidthDp>current.screenHeightDp)
+        }
         call.orientation=if(split)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         controls.visibility=if(watching || small)View.GONE else View.VISIBLE
         status.visibility=if(small || watching)View.GONE else View.VISIBLE
@@ -2155,6 +2190,8 @@ class IslandLanCallActivity : Activity() {
         if(leg.open && !wasOpen){
             if(internet84){
                 started85.getOrPut(leg.id){SystemClock.elapsedRealtime()}
+                breaks88.getOrPut(leg.id){Gaps88(routeCount83)}.update(true)
+                IslandAppCallState.reconnect88=0L
                 main.removeCallbacks(scan85);main.post(scan85)
             }
             wasOpen=true;trace77="Data channel connected"
@@ -2169,6 +2206,8 @@ class IslandLanCallActivity : Activity() {
             if(start!=null)main.postDelayed({if(leg===link && active() && video78.idle)video78.request(start)},600)
         }else if(!leg.open && wasOpen){
             wasOpen=false;audioReady=false;session75.pause();move.cancel()
+            breaks88[leg.id]?.update(false)
+            if(internet84)IslandAppCallState.reconnect88=SystemClock.elapsedRealtime()
             show("Reconnecting · undelivered messages kept")
             for(delay in listOf(1200L,7600L,16500L))main.postDelayed({recover77(leg)},delay)
             main.postDelayed({if(link===leg && !leg.open)failed(leg)},30000)

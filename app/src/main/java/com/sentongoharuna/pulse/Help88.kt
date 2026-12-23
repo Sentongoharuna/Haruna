@@ -171,3 +171,53 @@ internal class Stage88(private val a:Activity,private val stage:String):View(a){
         c.restore()
     }
 }
+
+/** Walk to an existing touch target. Only its own click handler advances the lesson. */
+internal object Walk88{
+    private var focus=java.lang.ref.WeakReference<View>(null)
+    private var lesson=""
+    private var step=0
+    private var outline:android.graphics.drawable.GradientDrawable?=null
+    fun point(v:View,name:String,next:Int){
+        clear()
+        if(!v.isShown||v.width==0)return
+        lesson=name;step=next;focus=java.lang.ref.WeakReference(v)
+        val edge=android.graphics.drawable.GradientDrawable().apply{
+            setColor(0);cornerRadius=v.context.dp76(10).toFloat()
+            setStroke(v.context.dp76(2),mint76);setBounds(1,1,v.width-1,v.height-1)
+        }
+        outline=edge;v.overlay.add(edge)
+        v.announceForAccessibility(v.contentDescription)
+        v.postDelayed({if(outline===edge)clear()},10000)
+    }
+    private fun clear(){
+        outline?.let{focus.get()?.overlay?.remove(it)}
+        focus.clear();outline=null
+    }
+    fun done(v:View){
+        if(focus.get()!==v)return
+        v.context.duSharedPreferences("coach87",0).edit().putInt(lesson,step).apply()
+        clear()
+        Toast.makeText(v.context,"Step complete  ·  Tap ? to continue",Toast.LENGTH_SHORT).show()
+    }
+    // This overlay changes the apparent brightness only. No capture setting or file is touched.
+    fun example(a:Activity){
+        val root=a.window.decorView as? FrameLayout?:return
+        val layer=FrameLayout(a).apply{isClickable=true;tag="tone88"}
+        val shade=View(a)
+        layer.addView(shade,FrameLayout.LayoutParams(-1,-1))
+        val panel=a.row76(true).apply{pad76(14,12);background=a.shape76(night76,line76,18)}
+        val note=a.type76("Light preview   /   Simulation only",15,ice76,true)
+        panel.add76(note,h=36)
+        val keys=a.row76()
+        for((label,tint)in listOf("Darker" to 0x54000000,"Original" to 0,"Lighter" to 0x42ffffff)){
+            keys.add76(a.btn76(label){shade.setBackgroundColor(tint);note.text=label+"   ·   Preview only"},0,48,1f,2)
+        }
+        panel.add76(keys)
+        panel.add76(a.btn76("Close preview"){root.removeView(layer)},h=46)
+        layer.addView(panel,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(a.dp76(12),0,a.dp76(12),a.dp76(48))})
+        layer.setOnClickListener{root.removeView(layer)}
+        root.addView(layer,FrameLayout.LayoutParams(-1,-1))
+        layer.postDelayed({root.removeView(layer)},18000)
+    }
+}

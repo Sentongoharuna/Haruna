@@ -115,18 +115,24 @@ internal class Hub85(val a:IslandLanCallActivity){
                 return@ensure
             }
             val devices=v.optJSONArray("devices85")?:JSONArray()
-            val rows=(0 until devices.length()).map{"Remove  ·  "+devices.getJSONObject(it).optString("label")}
+            val rows=(0 until devices.length()).map{
+                val device=devices.getJSONObject(it)
+                val seen=device.optLong("seen88")
+                "Remove  ·  "+device.optString("label")+"\n"+if(seen>0L)"Last contact   "+longTime86(seen) else "Last contact unavailable"
+            }
             a.pick76("Linked devices  /  "+devices.length(),listOf("Get code on second phone","Approve a second phone","Refresh this phone")+rows){i->
                 when(i){
                     0->confirm("Use another number here?","Only share the code with your main phone. Once approved, refresh this phone to switch accounts."){
-                        api("prepare",JSONObject().put("label",android.os.Build.MODEL.take(40))){a.info76("Code valid for 3 minutes",it.getString("ticket"))}
+                        a.edit76("Name this device",android.os.Build.MODEL.take(40),"Device name",40){label->
+                            if(label.isNotBlank())api("prepare",JSONObject().put("label",label.trim())){a.info76("Code valid for 3 minutes",it.getString("ticket"))}
+                        }
                     }
                     1->a.edit76("Code from your second phone","","16 characters",16){code->
                         val q=JSONObject().put("ticket",code.trim().lowercase())
                         api("approve",q){res->confirm("Link "+res.optString("label")+"?","It can use your number and access your calls, messages and meetings."){api("approve",q.put("confirm",true)){error("Approved. Refresh the second phone.")}}}
                     }
                     2->a.recreate()
-                    else->confirm("Remove linked phone?","The phone will lose access to this number."){api("detach",JSONObject().put("ref",devices.getJSONObject(i-3).optString("ref"))){error("Access removed")}}
+                    else->confirm("Remove linked phone?","The phone will lose access to this number."){api("detach",JSONObject().put("ref",devices.getJSONObject(i-3).optString("ref"))){error(if(it.optBoolean("removed88"))"Server confirmed removal" else "Already removed or unavailable")}}
                 }
             }
         },::error)
