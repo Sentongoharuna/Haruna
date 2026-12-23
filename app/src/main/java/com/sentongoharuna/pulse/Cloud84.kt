@@ -99,7 +99,7 @@ internal object Cloud84 {
         check(pos==der.size)
         return Device75.hex(raw)
     }
-    private class ServiceError(val description:String):Exception()
+    private class ServiceError(val description:String):Exception(description)
     internal fun chat86(data:JSONObject)=request(data)
     private fun request(data:JSONObject):JSONObject{
         val settings=app.duSharedPreferences("du.private75",0)

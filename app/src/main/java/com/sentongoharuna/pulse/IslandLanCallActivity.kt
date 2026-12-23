@@ -117,7 +117,7 @@ class IslandLanCallActivity : Activity() {
     }
     override fun onStop(){
         visible78=false
-        hub85.stop()
+        hub85.stop();share86.stop()
         if(registered)groupRelay79(JSONObject().put("type","visible80").put("on",false))
         if(planning80())planner80.pause()
         if(inGroup79())meeting79.background()
@@ -172,7 +172,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun request(withCamera:Boolean){
             if(!idle || !ready()){show("Return to your connected call to request video");return}
-            if(remote() !in videoPeers78){show("Video needs Camera 85 online on both phones");return}
+            if(remote() !in videoPeers78){show("Video needs Camera 86 online on both phones");return}
             val id=newDuId()
             if(!gate.request(id,true,SystemClock.elapsedRealtime()))return
             share=withCamera
@@ -251,7 +251,46 @@ class IslandLanCallActivity : Activity() {
             stage.clearPeer("Return to video")
             incoming.display(island && remoteCamera)
         }
+        private var screen86:Share79?=null
+        private var pending86=""
+        private fun ask86(){
+            if(screen86!=null){endScreen86();return}
+            if(!accepted||!ready()||pending86.isNotEmpty())return
+            val session=gate.token
+            AlertDialog.Builder(this@IslandLanCallActivity).setTitle("Share your screen?")
+                .setMessage("The camera pauses. The other person can see what you select, including any visible notifications. Use Stop sharing to finish.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Choose screen"){_,_->
+                    if(accepted&&ready()&&gate.token==session){
+                        pending86=session
+                        runCatching{
+                            startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager::class.java).createScreenCaptureIntent(),8610)
+                        }.onFailure{pending86="";show("Screen capture unavailable")}
+                    }
+                }.show()
+        }
+        fun consent86(data:Intent?){
+            val token=pending86;pending86=""
+            if(data==null||token.isEmpty())return
+            main.post{
+                if(!accepted||gate.token!=token||!ready()||pip78()||screen86!=null)return@post
+                val leg=video?:return@post
+                pauseCamera("Preparing screen…")
+                val sc=Share79(applicationContext,data,leg){endScreen86()}
+                screen86=sc
+                runCatching{
+                    sc.start()
+                    send(JSONObject().put("op","camera").put("on",true))
+                    message="Screen shared · camera paused";update()
+                }.onFailure{endScreen86();show("Unable to start screen sharing")}
+            }
+        }
+        private fun endScreen86(){
+            val old=screen86?:return
+            screen86=null;old.close();video?.quality(q)
+            if(accepted)pauseCamera("Screen share stopped · camera off")
+        }
         private fun startCamera(){
+            if(screen86!=null){show("Stop screen sharing first");return}
             val v=video ?:return
             if(!ready() || !accepted || camera!=null || pip78())return
             if(Call76.warn(this@IslandLanCallActivity)){message="Finish recording before sharing the camera";update();return}
@@ -286,7 +325,7 @@ class IslandLanCallActivity : Activity() {
             pauseCamera("");front=!front;startCamera()
         }
         fun stop(reason:String="",notify:Boolean=true){
-            initial78=null
+            initial78=null;pending86="";screen86?.close();screen86=null
             if(idle)return
             if(notify)op(if(gate.state==VideoGate78.Step.INVITED)"decline" else "stop")
             gate.clear();prompt?.dismiss();prompt=null;island=false;waitingPermission=""
@@ -321,6 +360,7 @@ class IslandLanCallActivity : Activity() {
         fun update(){
             if(!accepted)return
             val label=(if(adaptive)"Auto   ·   " else "Fixed   ·   ")+listOf("180p","360p","720p","1080p cap")[q]
+            stage.sharing86(screen86!=null)
             stage.update(camera!=null,IslandAppCallState.muted,island,scenes[effect],label,
                 message.ifBlank{if(camera==null)"Your camera is off" else ""},session75.requested)
         }
@@ -367,6 +407,8 @@ class IslandLanCallActivity : Activity() {
         private fun action78(key:String){
             if(!accepted)return
             when(key){
+                "share86"->ask86()
+                "file86"->documents86()
                 "cam"->if(camera!=null)pauseCamera("Camera off") else startCamera()
                 "flip"->switchCamera()
                 "mic"->{
@@ -528,6 +570,7 @@ class IslandLanCallActivity : Activity() {
         return true
     }
     private fun park85():Park85{
+        docs86=false;filePeer86="";files86.removeAllViews()
         val leg=requireNotNull(link)
         session75.pause();mic?.setEnabled(false);leg.audible=false
         return Park85(leg,mic,book,muted,textOnly)
@@ -601,7 +644,7 @@ class IslandLanCallActivity : Activity() {
             main.postDelayed(this,1100L)
         }
     }
-    private val people84:People84 by lazy{People84(this,{h->target.setText(Cloud84.label(h));cloudPeer84(h)},{startCall()},{direct78()},{disconnect();recreate()})}
+    internal val people84:People84 by lazy{People84(this,{h->target.setText(Cloud84.label(h));cloudPeer84(h)},{startCall()},{direct78()},{disconnect();recreate()})}
     private val revision84=mutableMapOf<String,Long>()
     private fun person84(h:String)=if(internet84)Cloud84.label(h)else "@"+h
     internal fun cloudPeer84(h:String){
@@ -624,7 +667,7 @@ class IslandLanCallActivity : Activity() {
             invited="network84/"+mine
             Relay85.refresh(this)
             Cloud84.attach(::message84){if(registered&&internet84)change77(!wifiOnly||isWifi())}
-            handle(JSONObject().put("type","registered").put("protocol",75).put("generation",85)
+            handle(JSONObject().put("type","registered").put("protocol",75).put("generation",86)
                 .put("owner",mine).put("number",v.getString("number")).put("questions",true).put("account",mine))
             wake=Cloud84.listener
             Cloud84.saved().keys().forEach{h->cloudPeer84(h)}
@@ -966,7 +1009,7 @@ class IslandLanCallActivity : Activity() {
             if(internet84)accountCard.add76(buttons(join,alerts84))else accountCard.add76(buttons(scan,join))
             first.add76(accountCard,m=4)
             if(!internet84)first.add76(btn76("Return to DU Cloud"){switch84()})
-            if(internet84)first.add76(buttons(btn76("DU people"){people84.open()}.apply{tag="du84_contacts"},btn76("Recent calls"){people84.history()}.apply{tag="du84_recent"}))
+            if(internet84)first.add76(buttons(btn76("DU people"){people84.open()}.apply{tag="du84_contacts"},btn76("Recent calls"){startActivity(Chat86Activity.open(this@IslandLanCallActivity,"log"))}.apply{tag="du84_recent"}))
             networkOptions.add76(head("CONNECTION"),m=2)
             networkOptions.add76(buttons(wifi,auto))
             networkOptions.add76(buttons(btn76("Guided setup"){guide()}.apply{tag="du75_setup"},detail))
@@ -975,7 +1018,7 @@ class IslandLanCallActivity : Activity() {
             if(internet84){
                 dial.add76(buttons(bright(btn76("DU Voice"){startCall()}.apply{tag="du77_call"}),btn76("DU Video"){direct78()}.apply{tag="du78_direct"}))
                 dial.add76(buttons(btn76("Find or save"){people84.resolve(target.text.toString())}.apply{tag="du84_search"},btn76("Group call"){meeting79.start()}.apply{tag="du79_start"}))
-                dial.add76(note("Use a DU number for an internet call. Use the SIM dialler for a telephone number."))
+                dial.add76(buttons(btn76("Messages"){startActivity(Chat86Activity.open(this@IslandLanCallActivity))},btn76("Phone widget"){startActivity(Chat86Activity.open(this@IslandLanCallActivity,"tools"))}))
             }else{
             dial.add76(buttons(btn76("Choose person"){
                 val handles=DuDirectory.available.sorted()
@@ -1047,7 +1090,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.1")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.2")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -1077,7 +1120,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 5.1."
+                else->"Use a one-time invitation from DU Call Server 5.2."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -1117,7 +1160,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 5.1 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 5.2 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -1269,7 +1312,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun button(title:String,fn:()->Unit)=action(title,fn).also{body.addView(it,LinearLayout.LayoutParams(-1,-2))}
         body.addView(TextView(this).apply{
-            text="More call options   ·   DU 85"
+            text="More call options   ·   DU 86"
             setTextColor(skin.ink);textSize=15f
         })
         wifiOnly=profile.getBoolean("wifi77",!internet84)
@@ -1343,6 +1386,9 @@ class IslandLanCallActivity : Activity() {
         }
         controls.add76(pulse85,h=56,m=3)
         controls.addView(tabs76)
+        filesBtn86=btn76("Files   ·   Send or open"){documents86()}
+        filesBtn86.visibility=View.GONE
+        controls.add76(filesBtn86,h=44,m=2)
         prompt76=action(""){screen76()}.apply{maxLines=3;textSize=14f}
         controls.addView(prompt76)
         business=action(""){businessInfo()}.apply{maxLines=3;textSize=14f}
@@ -1377,6 +1423,8 @@ class IslandLanCallActivity : Activity() {
         root.addView(meeting79.stage.root,LinearLayout.LayoutParams(-1,0,1f))
         call.addView(video78.stage.root,0)
         call.addView(live.panel)
+        files86=row76(true)
+        call.addView(files86)
         arrange()
         IslandAppCallState.attach(this)
         body.visibility=View.GONE
@@ -1395,6 +1443,15 @@ class IslandLanCallActivity : Activity() {
     private fun openPage(i:Intent){
         if(internet84){
             val mode=i.getStringExtra("page")
+            if(mode=="pickVideo86"&&link==null){
+                i.removeExtra("page")
+                edit76("DU video call","","DU number or @username",28){value->
+                    if(link==null&&value.isNotBlank()){
+                        target.setText(value)
+                        if(registered)direct78() else nextCall84="video84"
+                    }
+                }
+            }
             if(mode=="answer84"||mode=="ring84"){
                 val rid=i.getStringExtra("ring84").orEmpty()
                 if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true)}
@@ -1420,6 +1477,63 @@ class IslandLanCallActivity : Activity() {
             "privacy"->session75.privacy()
         }
     }
+    private lateinit var files86:LinearLayout
+    private lateinit var filesBtn86:TextView
+    private var docs86=false
+    private var filePeer86=""
+    private val share86 by lazy{Share86(this){j,f->
+        val p=remote()
+        if(!active()||!internet84||filePeer86!=p||p.isBlank()||Cloud84.me.isBlank()){
+            f.delete();show("Call changed · file not sent")
+        }else{
+            Mail86.send(compose86(listOf(Cloud84.me,p),kind="file").put("text",j.str("text")).put("mime",j.str("mime")),f)
+            show("Queued in DU Messages");main.postDelayed({if(docs86&&remote()==p)documents86()},600)
+        }
+    }}
+    private fun documents86(){
+        val person=remote()
+        if(!active()||!internet84||Cloud84.handle(person).isEmpty()||Cloud84.me.isBlank()){
+            show("Use Files in a DU internet call");return
+        }
+        val room=peerRoom86(listOf(Cloud84.me,person))
+        fun pick(){filePeer86=person;share86.pick("file")}
+        Mail86.init(this);Mail86.kick()
+        Mail86.async{
+            val files=Mail86.list(room,500).filter{it.str("kind")=="file"&&!it.optBoolean("deleted")}.reversed()
+            Mail86.ui{
+                if(!active()||remote()!=person||isDestroyed||isFinishing)return@ui
+                if(resources.configuration.screenWidthDp<620){
+                    pick76("Files with "+person.duName86(),listOf("Send a document or media")+files.map{it.str("text")}){n->
+                        if(remote()==person&&active()){if(n==0)pick() else share86.preview(files[n-1])}
+                    }
+                    return@ui
+                }
+                docs86=true;files86.removeAllViews()
+                files86.add76(type76("DU    /    FILES",13,mint76,true),h=36)
+                val toolbar=row76()
+                toolbar.add76(btn76("Send"){pick()},0,46,1f,2)
+                toolbar.add76(btn76("Close"){docs86=false;files86.removeAllViews();arrange()},0,46,1f,2)
+                files86.add76(toolbar)
+                files86.add76(btn76("Refresh files"){documents86()},h=44)
+                val box=row76(true)
+                files86.addView(ScrollView(this).apply{addView(box)},LinearLayout.LayoutParams(-1,0,1f))
+                if(files.isEmpty())box.add76(type76("Send an original file to share it in this chat.",14,ice76))
+                files.forEach{item->
+                    box.add76(btn76(item.str("text")){
+                        Mail86.fetch(item){file->
+                            if(active()&&docs86&&remote()==person&&!isDestroyed){
+                                box.removeAllViews()
+                                box.add76(type76(item.str("text"),13,ice76,true))
+                                box.add76(share86.previewView(item,file))
+                                box.add76(btn76("Open full view"){share86.preview(item)})
+                            }
+                        }
+                    },h=55,m=3)
+                }
+                arrange()
+            }
+        }
+    }
     private fun arrange(current:android.content.res.Configuration=resources.configuration){
         if(planning80()){status.visibility=View.GONE;return}
         val wide=current.screenWidthDp>=620 && current.screenHeightDp>=330
@@ -1434,6 +1548,8 @@ class IslandLanCallActivity : Activity() {
         call.orientation=if(split)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         controls.visibility=if(watching || small)View.GONE else View.VISIBLE
         status.visibility=if(small || watching)View.GONE else View.VISIBLE
+        files86.visibility=if(docs86&&active()&&wide&&!small)View.VISIBLE else View.GONE
+        files86.layoutParams=LinearLayout.LayoutParams(0,-1,.47f)
         live.panel.visibility=if(small)View.GONE else View.VISIBLE
         live.video78(watching,keyboard78 && !split)
         controls.layoutParams=if(split)LinearLayout.LayoutParams(0,-1,0.43f) else LinearLayout.LayoutParams(-1,-2)
@@ -1457,6 +1573,8 @@ class IslandLanCallActivity : Activity() {
     override fun onBackPressed(){if(planning80())planner80.back() else if(video78.accepted && pipAvailable78())floating78() else if(internet84 && link==null && !inGroup79())finish() else if(registered || link!=null)moveTaskToBack(true) else super.onBackPressed()}
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==8610){video78.consent86(if(resultCode==RESULT_OK)data else null);return}
+        if(requestCode==8601||requestCode==8602){if(resultCode==RESULT_OK)share86.result(requestCode,data);return}
         if(requestCode==831 || requestCode==832){
             planner80.desk83.documents.result(requestCode,if(resultCode==RESULT_OK)data?.data else null);return
         }
@@ -1573,7 +1691,7 @@ class IslandLanCallActivity : Activity() {
         if(internet84){account84();return}
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.1");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.2");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -1942,7 +2060,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 85 open on both phones and Server 5.1");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 86 open on both phones and Server 5.2");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)
@@ -2080,6 +2198,8 @@ class IslandLanCallActivity : Activity() {
     private fun refresh(){
         if(!::live.isInitialized || !::session75.isInitialized)return
         incoming85()
+        if(::filesBtn86.isInitialized)filesBtn86.visibility=if(internet84&&active())View.VISIBLE else View.GONE
+        if(internet84)DeskWidget86.refresh(this)
         if(::pulse85.isInitialized)pulse85.visibility=if(internet84&&active())View.VISIBLE else View.GONE
         if(planning80() && (link!=null || inGroup79())){
             if(!inGroup79())meeting79.cancel80("")
@@ -2204,6 +2324,7 @@ class IslandLanCallActivity : Activity() {
         if(internet84&&old!=null)save85(old)
         queued85?.let{bye(it.optString("id"),it.optString("from"))};unqueue85()
         link=null;old?.close();heldIce.clear();pending=null;silenceRingtone()
+        docs86=false;filePeer86="";files86.removeAllViews()
         val other=parked85
         if(other!=null&&!stopped77){
             parked85=null;mic?.dispose();resume85(other);return

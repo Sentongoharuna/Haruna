@@ -115,7 +115,7 @@ internal object Mail86 {
         if(user!=owner||roomOpen==row.str("room"))return
         val show=prefs.getBoolean("show",false)
         preview=if(show)Cloud84.label(row.str("from"))+"  ·  "+row.str("text").take(34) else "DU   •   New message"
-        until=SystemClock.elapsedRealtime()+16000
+        until=android.os.SystemClock.elapsedRealtime()+16000
         if(!Cloud84.alerts(app))return
         runCatching{
             val nm=app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -309,7 +309,7 @@ internal object Mail86 {
         }.getOrElse{state=error(it);false}
     }
     fun typing(members:List<String>,room:String){
-        val now=SystemClock.elapsedRealtime()
+        val now=android.os.SystemClock.elapsedRealtime()
         if(now<nextType)return
         nextType=now+3100
         net.execute{runCatching{api(owner,"typing",JSONObject().put("members",JSONArray(members)).put("room",room))}}

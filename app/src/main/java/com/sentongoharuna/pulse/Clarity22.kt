@@ -40,7 +40,8 @@ internal object Clarity22 {
         "Slide between your most recent original and corrected photo. You can also select another pair."
     )
     val presets=linkedMapOf("Natural" to listOf(15,12,24,18),"Night" to listOf(36,8,10,64),
-        "Architecture" to listOf(13,28,48,10),"Soft light" to listOf(22,35,8,28))
+        "Architecture" to listOf(13,28,48,10),"Soft light" to listOf(22,35,8,28),
+        "Paper & plans" to listOf(9,36,44,9),"Low light portraits" to listOf(23,17,15,46))
     fun recipe(e:Engine20):ClarityPixels22.Recipe {
         fun strength(i:Int)=if(e.on(i))e.num("tone22"+i,presets.getValue("Natural")[i-89]).coerceIn(0,100) else 0
         return ClarityPixels22.Recipe(strength(89),strength(90),strength(91),strength(92))

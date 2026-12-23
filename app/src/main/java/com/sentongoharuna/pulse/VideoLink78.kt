@@ -10,6 +10,7 @@ import org.webrtc.*
 internal interface VideoSender79{
     val input:CapturerObserver
     fun enable(on:Boolean)
+    fun screenFormat(width:Int,height:Int)
 }
 internal class VideoLink78(
     factory:PeerConnectionFactory,servers:List<PeerConnection.IceServer>,
@@ -102,7 +103,13 @@ internal class VideoLink78(
             },SessionDescription(if(caller)SessionDescription.Type.ANSWER else SessionDescription.Type.OFFER,s))
         }
     }
+    private var projecting86=false
+    override fun screenFormat(width:Int,height:Int){
+        projecting86=width!=640||height!=360
+        if(!done)source.adaptOutputFormat(width,height,12)
+    }
     fun quality(level:Int){
+        if(projecting86)return
         if(done)return
         val w=intArrayOf(320,640,1280,1920)[level]
         val fps=intArrayOf(12,20,24,30)[level]

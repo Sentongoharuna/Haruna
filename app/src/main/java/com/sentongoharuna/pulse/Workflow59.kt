@@ -61,16 +61,17 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         val rhythm=choice("Motion",listOf("Quick","Soft","Off"),"rhythm",0)
         layout.add76(a.type76(if(posture85=="open.")"UNFOLDED    /    Camera layout" else "COVER    /    Camera layout",12,accent,true),h=30)
 
-        val keys=listOf("icons","labels","contrast","feedback")
-        val names=arrayOf("Illustrated controls","Larger labels","High contrast outlines","Touch feedback")
-        val defaults=listOf(true,false,false,true)
-        val values=BooleanArray(4){prefs83.getBoolean(step83+keys[it],defaults[it])}
+        val keys=listOf("icons","labels","contrast","feedback","connect86")
+        val names=arrayOf("Illustrated controls","Larger labels","High contrast outlines","Touch feedback","DU shortcuts")
+        val defaults=listOf(true,false,false,true,true)
+        val values=BooleanArray(keys.size){prefs83.getBoolean(step83+keys[it],defaults[it])}
         fun save(reset:Boolean){
             val edit=prefs83.edit()
             keys.forEachIndexed{i,k->if(reset)edit.remove(step83+k)else edit.putBoolean(step83+k,values[i])}
             if(reset)listOf("level","hand","rhythm").forEach{edit.remove(posture85+it)}
             else edit.putInt(posture85+"level",level.selectedItemPosition).putInt(posture85+"hand",hand.selectedItemPosition).putInt(posture85+"rhythm",rhythm.selectedItemPosition)
             edit.apply()
+            findViewWithTag<View>("connectRow86")?.visibility=if(reset||values[4])View.VISIBLE else View.GONE
             for(i in 0 until childCount){
                 val r=getChildAt(i) as? LinearLayout ?:continue
                 for(j in 0 until r.childCount){
@@ -84,6 +85,25 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             .setView(layout)
             .setMultiChoiceItems(names,values){_,i,on->values[i]=on}
             .setPositiveButton("Apply"){_,_->save(false)}.setNeutralButton("Reset"){_,_->save(true)}.setNegativeButton("Back",null).show()
+    }
+    private fun connect86(stage:String){
+        val line=row()
+        line.tag="connectRow86"
+        val name=stage.lowercase()
+        val dest=when(name){
+            "prepare"->"meetings"
+            "shoot"->"tools"
+            "direct"->"calls"
+            "review","deliver"->"original"
+            else->"log"
+        }
+        val label=when(dest){"meetings"->"Schedule";"tools"->"Phone widget";"calls"->"DU call";"original"->"Share original";else->"DU log"}
+        key(line,"chat86_"+step83,"Messages",2){a.startActivity(Chat86Activity.open(a))}
+        key(line,"link86_"+step83,label,2){
+            if(dest=="original")a.startActivity(android.content.Intent(a,GalleryActivity::class.java))
+            else a.startActivity(DeskWidget86.launch(a,dest))
+        }
+        line.visibility=if(prefs83.getBoolean(step83+"connect86",true))View.VISIBLE else View.GONE
     }
     private fun decorate83(t:TextView,id:String){
         val icon=when{
@@ -196,6 +216,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         key(more,"more","All tools",2){expanded=!expanded;update()}
         key(more,"view83","Style",2,false,.65f){style83()}
         update()
+        connect86("home")
     }
     fun stage(index:Int,controls:View,check:()->Unit){
         step83=index.toString()
@@ -212,6 +233,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             findViewWithTag<TextView>("wf59_more"+index).text=if(show)"Options  −" else "Options  +"
         }
         key(r,"view83_"+index,"Style",2,false,.68f){style83()}
+        connect86(stage)
         setPadding(0,px(2),0,px(8))
     }
 }

@@ -130,6 +130,10 @@ class Chat86Activity:Activity(){
             }
         }else draw()
     }
+    override fun onWindowFocusChanged(hasFocus:Boolean){
+        super.onWindowFocusChanged(hasFocus)
+        if(hasFocus&&active&&page=="thread")refresh()
+    }
     override fun onResume(){
         super.onResume();active=true;Mail86.roomOpen=room
         if(user.isNotEmpty()){snapshot=-1;main.removeCallbacks(pulse);main.post(pulse)}

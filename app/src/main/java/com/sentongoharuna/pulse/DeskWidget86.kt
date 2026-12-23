@@ -22,7 +22,7 @@ class DeskWidget86:AppWidgetProvider(){
             "calls","video","meetings"->Intent(c,IslandLanCallActivity::class.java).putExtra("page",if(dest=="video")"pickVideo86" else dest)
             "active"->if(IslandInCallService.active()!=null)Intent(c,IslandInCallActivity::class.java)else Intent(c,IslandLanCallActivity::class.java)
             else->Chat86Activity.open(c,dest)
-        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or (if(dest=="active")Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0))
         internal fun render(c:Context):RemoteViews{
             Cloud84.init(c)
             val r=RemoteViews(c.packageName,R.layout.du_desk86)

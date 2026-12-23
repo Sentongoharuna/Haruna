@@ -60,6 +60,7 @@ internal class VideoStage78(private val a:IslandLanCallActivity,val action:(Stri
     val root=a.row76(true).apply{visibility=View.GONE;tag="du78_stage"}
     private val top=a.row76()
     private val bottom=a.row76()
+    private val projects=a.row76()
     private val extra=a.row76()
     private val stage=FrameLayout(a).apply{setBackgroundColor(0xff050c15.toInt());tag="du78_stage_image"}
     private val remote=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;tag="du78_remote";contentDescription="Incoming video"}
@@ -112,6 +113,9 @@ internal class VideoStage78(private val a:IslandLanCallActivity,val action:(Stri
         for((id,t) in listOf("scene" to "Scene","captions" to "Captions","voice" to "Voice only","options" to "More"))
             extra.add76(chip(id,t),0,45,1f,3)
         root.add76(extra)
+        projects.add76(chip("share86","Share screen"),0,44,1f,3)
+        projects.add76(chip("file86","Files"),0,44,1f,3)
+        root.add76(projects)
         names["pip"]?.visibility=if(a.pipAvailable78())View.VISIBLE else View.GONE
         stage.addOnLayoutChangeListener{_,l,t,r,b,_,_,_,_->
             val height=((b-t)*.40f).toInt().coerceIn(d(48),d(168))
@@ -133,10 +137,11 @@ internal class VideoStage78(private val a:IslandLanCallActivity,val action:(Stri
         remote.setImageDrawable(null);waiting.text=s;waiting.visibility=View.VISIBLE;VideoTile78.clear()
     }
     fun compact(pip:Boolean,typing:Boolean){
-        for(v in listOf(top,extra,help,info))v.visibility=if(pip || typing)View.GONE else View.VISIBLE
+        for(v in listOf(top,extra,projects,help,info))v.visibility=if(pip || typing)View.GONE else View.VISIBLE
         bottom.visibility=if(pip)View.GONE else View.VISIBLE
         if(pip){self.visibility=View.GONE;mine.visibility=View.GONE}
     }
+    fun sharing86(active:Boolean){names["share86"]?.text=if(active)"Stop sharing" else "Share screen"}
     fun update(cam:Boolean,muted:Boolean,island:Boolean,scene:String,quality:String,state:String,cc:Boolean){
         title.text="@"+a.remote()
         info.text=quality

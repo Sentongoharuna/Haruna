@@ -61,6 +61,7 @@ internal class People84(val a:IslandLanCallActivity,val use:(String)->Unit,val v
             val dlg=AlertDialog.Builder(a).setTitle(label).setView(ScrollView(a).apply{addView(box)}).setNegativeButton("Close",null).create()
             fun item(title:String,fn:()->Unit){box.add76(a.btn76(title){dlg.dismiss();use(h);fn()},h=48,m=2)}
             item("DU Voice",voice);item("DU Video",video)
+            item("Message"){a.startActivity(Chat86Activity.direct(a,h))}
             item("Voice message"){a.hub85.record(h)}
             item("Schedule meeting"){a.planner80.schedule85(h)}
             item("Save DU contact"){remember(h,label)}

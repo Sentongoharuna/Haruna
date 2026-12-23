@@ -226,7 +226,7 @@ internal class GroupMesh79(
         }
     }
     init{source.adaptOutputFormat(640,360,18);main.post(poll)}
-    fun screenFormat(width:Int,height:Int){
+    override fun screenFormat(width:Int,height:Int){
         if(!closed)source.adaptOutputFormat(width,height,if(width==640 && height==360)18 else 12)
     }
     fun suspend79(){

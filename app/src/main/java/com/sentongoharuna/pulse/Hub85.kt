@@ -44,7 +44,7 @@ internal class Hub85(val a:IslandLanCallActivity){
         val hero=a.row76().apply{background=a.shape76(0xff10293c.toInt(),line76,20);pad76(10)}
         hero.add76(Orbit85(a),70,70)
         val intro=a.row76(true)
-        intro.add76(a.type76("DU NETWORK     /     5.1",11,mint76,true))
+        intro.add76(a.type76("DU NETWORK     /     5.2",11,mint76,true))
         intro.add76(a.type76("Connect",23,ice76,true),h=35)
         intro.add76(a.type76("Calls   •   Messages   •   Meetings",12,hint76))
         hero.add76(intro,0,-2,1f,6);box.add76(hero,m=4)
@@ -54,19 +54,21 @@ internal class Hub85(val a:IslandLanCallActivity){
             row.add76(a.btn76(two,next),0,49,1f,3)
             box.add76(row)
         }
+        pair("Messages",{a.startActivity(Chat86Activity.open(a))},"Call log",{a.startActivity(Chat86Activity.open(a,"log"))})
+        pair("Widget",{a.startActivity(Chat86Activity.open(a,"tools"))},"History tools",{a.people84.history()})
         pair("Find @name",{a.edit76("Look up a username","","@name",25){a.lookup85(it)}},"My profile",::edit)
         pair("Inbox",::inbox,"My devices",::devices)
         pair("Meetings",{a.planner80.open()},"New group",{a.meeting79.start()})
-        pair("Mobile ID",::mobile,"Audio setup",::audio)
+        pair("Optional mobile ID",::mobile,"Audio setup",::audio)
         pair("Service status",::services,"Call test",::test)
     }
     private fun services(){
-        a.info76("Network services  /  5.1",listOf(
+        a.info76("Network services  /  5.2",listOf(
         "DU number    "+Cloud84.number,
         "Incoming listener    "+if(Cloud84.listener)"Running" else "Off",
         "Android push    "+if(Relay85.push)"Registered" else "Unavailable",
         "Media relay    "+if(Relay85.turns.isEmpty())"Direct only" else "Configured",
-        "SMS provider    "+if(Relay85.sms)"Connected" else "Unavailable",
+        "DU account    No SIM or SMS required",
         "Direct calls need the other person’s DU number. Only meetings use invitations.").joinToString("\n\n"))
         Relay85.refresh(a,true)
     }

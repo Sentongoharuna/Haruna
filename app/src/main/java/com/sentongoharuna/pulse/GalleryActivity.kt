@@ -285,7 +285,11 @@ class GalleryActivity : AppCompatActivity() {
                     clipData = ClipData.newRawUri("Selected media", uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(send, "Share " + if (video) "clip" else "photo"))
+                android.app.AlertDialog.Builder(this).setTitle(if(video)"Share video" else "Share photo")
+                    .setItems(arrayOf("DU Messages  ·  Original quality","Other apps")){_,which->
+                        if(which==0)startActivity(Chat86Activity.open(this).putExtra("media86",uri))
+                        else startActivity(Intent.createChooser(send,"Share original"))
+                    }.setNegativeButton("Cancel",null).show()
             }
         }
     }

@@ -67,6 +67,13 @@ class CloudReceiver84:Service(){
         }
     }
     override fun onBind(intent:Intent?)=null
+    private val callback86=object:android.net.ConnectivityManager.NetworkCallback(){
+        override fun onAvailable(n:android.net.Network){
+            android.os.Handler(android.os.Looper.getMainLooper()).post{
+                if(Cloud84.listener){Cloud84.speed();Mail86.ready(applicationContext)}
+            }
+        }
+    }
     override fun onCreate(){
         super.onCreate();Cloud84.init(this);channels(this)
         val note=NotificationCompat.Builder(this,service).setSmallIcon(android.R.drawable.stat_notify_chat)
@@ -76,10 +83,12 @@ class CloudReceiver84:Service(){
         startForeground(8480,note)
         if(!Cloud84.alerts(this)||Cloud84.privateHost(this)){stopSelf();return}
         Cloud84.listener=true
+        runCatching{getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(callback86)}
+        Mail86.ready(this)
         if(Cloud84.me.isBlank())Cloud84.ensure({Cloud84.speed()},{}) else Cloud84.speed()
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int)=START_STICKY
-    override fun onDestroy(){Cloud84.listener=false;super.onDestroy()}
+    override fun onDestroy(){Cloud84.listener=false;runCatching{getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(callback86)};super.onDestroy()}
 }
 class CloudAction84:BroadcastReceiver(){
     override fun onReceive(c:Context,i:Intent){

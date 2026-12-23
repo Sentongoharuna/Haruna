@@ -307,9 +307,16 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 85"){
+        key(row(),"dial76","Dialler   ·   DU 86"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
+        }
+        key(row(),"chat86","Messages   ·   Connect"){
+            if(canLeave()){fold(false);a.startActivity(Chat86Activity.open(a))}
+            else message("Finish the take before opening messages")
+        }
+        key(row(),"log86","DU log   ·   Return a call"){
+            if(canLeave()){fold(false);a.startActivity(Chat86Activity.open(a,"log"))}
         }
         key(row(),"cloud84","DU calls   ·   Voice & video"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,IslandLanCallActivity::class.java))}
@@ -1152,7 +1159,8 @@ internal class LiveIsland private constructor(
         meter.sub61=if(!rolling&&!hot&&!low&&IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE){
             val seconds=((System.currentTimeMillis()-IslandAppCallState.startedAt)/1000L).coerceAtLeast(0)
             (if(IslandAppCallState.muted)"MUTED   " else "DU   ")+(seconds/60)+":"+(seconds%60).toString().padStart(2,'0')+"   "+IslandAppCallState.audioRoute
-        }else visible61
+        }else if(!rolling&&!hot&&!low&&IslandAppCallState.stage==IslandAppCallState.Stage.RINGING)"DU  •  Incoming call"
+        else if(!rolling&&!hot&&!low&&android.os.SystemClock.elapsedRealtime()<Mail86.until)Mail86.preview else visible61
         meter.tint61=when{
             !enabled("tints")->hue30
             rolling && visible61==clock->SignalPanel61.red

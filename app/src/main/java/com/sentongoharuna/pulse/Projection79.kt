@@ -35,7 +35,7 @@ class Projection79:Service(){
             val channel="du.share79"
             val n=if(Build.VERSION.SDK_INT>=26){
                 getSystemService(NotificationManager::class.java).createNotificationChannel(
-                    NotificationChannel(channel,"Meeting screen share",NotificationManager.IMPORTANCE_LOW))
+                    NotificationChannel(channel,"DU screen share",NotificationManager.IMPORTANCE_LOW))
                 Notification.Builder(this,channel)
             }else Notification.Builder(this)
             val action=PendingIntent.getService(this,790,Intent(this,Projection79::class.java)
@@ -56,7 +56,7 @@ class Projection79:Service(){
     }
 }
 
-internal class Share79(private val ctx:Context,private var grant:Intent?,private val mesh:GroupMesh79,
+internal class Share79(private val ctx:Context,private var grant:Intent?,private val mesh:VideoSender79,
     private val ended:()->Unit){
     val token=newDuId()
     private val main=Handler(Looper.getMainLooper())
