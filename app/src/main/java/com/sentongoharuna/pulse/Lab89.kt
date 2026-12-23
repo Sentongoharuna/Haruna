@@ -49,8 +49,10 @@ internal object Lab89{
     private fun sample():Bitmap{
         val b=Bitmap.createBitmap(420,280,Bitmap.Config.ARGB_8888)
         val c=Canvas(b);val p=Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader=LinearGradient(0f,0f,0f,280f,intArrayOf(0xff22465b.toInt(),0xffc6e3ec.toInt(),0xfff2d4a7.toInt()),null,Shader.TileMode.CLAMP)
-        c.drawPaint(p);p.shader=null;p.color=0xffffcd69.toInt();c.drawCircle(306f,117f,42f,p)
+        p.color=0xff84bed2.toInt()
+        c.drawRect(0f,128f,420f,280f,p)
+        p.color=0xff8fcbdf.toInt()
+        c.drawRect(0f,0f,420f,128f,p);p.color=0xffffcd69.toInt();c.drawCircle(306f,117f,42f,p)
         for(i in 0..2){
             p.color=listOf(0xff528091.toInt(),0xff295665.toInt(),0xff112d40.toInt())[i]
             val hills=Path().apply{moveTo(0f,280f);for(x in 0..420 step 3)lineTo(x.toFloat(),166f+i*37+29f*sin(x*.018f+i*2f));lineTo(420f,280f);close()}
