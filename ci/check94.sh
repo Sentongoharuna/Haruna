@@ -15,7 +15,7 @@ test -n "$runner"
 trap 'adb logcat -d -s AndroidRuntime CameraX |tail -70; adb exec-out run-as "$app" cat files/Error-16.png >proof94/Error.png' EXIT
 timeout 225s adb shell am instrument -w -e duCheck glass16 "$runner" | tee proof94/glass.txt
 grep -F 'OK (1 device tests)' proof94/glass.txt
-for name in Workflow Glass Blur Original Prepare Shoot Direct Review Deliver Advanced Overlay; do
+for name in Workflow Glass Blur Original Prepare Shoot Direct Review Deliver Advanced Settings Lighting Safety RunSheet Overlay; do
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

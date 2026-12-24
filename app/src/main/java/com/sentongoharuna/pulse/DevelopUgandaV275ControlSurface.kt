@@ -448,7 +448,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun profile(page: LinearLayout, name: String) {
         action(page, name, DevelopUgandaV275ControlSurface.profileDescription(name), gold) {
-            AlertDialog.Builder(this)
+            DevelopUgandaDialogStyler.PlatformPageBuilder(this)
                 .setTitle("Apply $name profile?")
                 .setMessage("This will change only the listed existing develop.uganda settings. It does not erase LUTs, projects, media, story data or previous builds.\n\n${DevelopUgandaV275ControlSurface.profileDescription(name)}")
                 .setNegativeButton("CANCEL", null)
@@ -647,6 +647,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
             WorkflowTouchSettings.show(this)
         }
         val preview = LinearLayout(this).apply {
+            tag="appearanceSample16"
             orientation = LinearLayout.VERTICAL
             setPadding(space(10), space(10), space(10), space(10))
             background = rounded(ink, line, 16, 1)

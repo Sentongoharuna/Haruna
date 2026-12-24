@@ -400,6 +400,6 @@ class DevelopUgandaV277LightingExposureActivity : DevelopUgandaV275SettingsBaseA
 
         section(page, "VERIFICATION")
         info(page, "V277 STATUS", DevelopUgandaV277LightingExposure.verificationSummary(this), green)
-        setContentView(scroll)
+        setContentView(LensPane16(this,scroll))
     }
 }

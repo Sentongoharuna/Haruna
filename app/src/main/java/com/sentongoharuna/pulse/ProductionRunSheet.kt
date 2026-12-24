@@ -241,10 +241,11 @@ internal object ProductionRunSheet {
         if (a is ProductionRunSheetActivity) {
             body.addView(WorkflowSetup.title(a,"Production run sheet"),0)
             body.addView(WorkflowSetup.button(a,"Done","run_done") { a.finish() })
-            a.setContentView(ScrollView(a).apply {
+            body.addView(WorkflowSetup.button(a,"Camera glass","sheet_glass16"){LensGlass16.show(a)},1)
+            a.setContentView(LensPane16(a,ScrollView(a).apply {
                 setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
                 addView(body)
-            })
+            }))
         } else WorkflowSetup.sheet(a,"Production run sheet",body)
     }
 }

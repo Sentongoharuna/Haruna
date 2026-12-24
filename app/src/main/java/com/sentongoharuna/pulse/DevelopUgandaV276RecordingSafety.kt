@@ -697,6 +697,6 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
             "WORKING • 15-second independently finalised CLEAN segments + durable manifest\nWORKING • launch recovery reports exact playable duration and preserves raw fragments\nWORKING • measured-bitrate storage pre-flight + configurable battery threshold + thermal block\nWORKING • live battery/storage/thermal warnings\nWORKING • STOP → SAVING… → CameraX Finalize → URI/file/duration verification\nWORKING • control lock keeps STOP available\nPRESERVED • V271–V275 systems and original masters\nBOUND • an abrupt crash can lose only the current unfinalised segment; completed segments remain playable",
             green
         )
-        setContentView(scroll)
+        setContentView(LensPane16(this,scroll))
     }
 }

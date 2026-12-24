@@ -75,6 +75,20 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             shot(name)
             ui{check(LensGlass16.pane(a)?.streaming==true)}
         }
+        val targets=listOf(
+            "Settings" to DevelopUgandaV275WorkflowSettingsActivity::class.java,
+            "Lighting" to DevelopUgandaV277LightingExposureActivity::class.java,
+            "Safety" to DevelopUgandaV276RecoveryCenterActivity::class.java,
+            "RunSheet" to ProductionRunSheetActivity::class.java
+        )
+        for((name,type) in targets){
+            val b=t.startActivitySync(Intent(app,type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            try{
+                waitFor(name){LensGlass16.pane(b)?.streaming==true && LensGlass16.pane(a)?.streaming==false}
+                shot(name)
+            }finally{ui{b.finish()}}
+            waitFor("return from $name"){LensGlass16.pane(a)?.streaming==true}
+        }
         val c=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
         try{
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}

@@ -110,10 +110,10 @@ internal object LensGlass16 {
             if(active)0xff90e3f1.toInt() else if(button)0xa6acc7dc.toInt() else 0x688ba8be)
     }
 
-    internal var editor:Dialog?=null
-        private set
+    private var sheet=java.lang.ref.WeakReference<Dialog>(null)
+    internal val editor:Dialog? get()=sheet.get()
     fun show(a:Activity,after:()->Unit={}){
-        if(a.isFinishing||editor?.isShowing==true)return
+        if(a.isFinishing || a.isDestroyed || editor?.isShowing==true)return
         val d=Dialog(a)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val pane=pane(a)
@@ -227,12 +227,12 @@ internal object LensGlass16 {
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.setContentView(scroll)
         d.setOnDismissListener{
-            editor=null
+            if(editor===d)sheet.clear()
             pane?.notifyStatus=null
             if(initial!=m && !a.isFinishing && !a.isDestroyed)after()
         }
         d.show()
-        editor=d
+        sheet=java.lang.ref.WeakReference(d)
         if(pane!=null){cover(pane,win.decorView);pane.notifyStatus={state()}}
         val width=a.window.decorView.width
         win.setLayout(minOf(px(440),if(width>px(720))width/2 else (width*.94f).toInt()),-2)
@@ -264,9 +264,11 @@ internal object GlassSurface16 {
     fun paint(v:View,m:GlassMix16?){
         if(v is PreviewView||v is SurfaceView||v is TextureView||v is ImageView||
             v is EditText||v is ProgressBar||v is CompoundButton||v is Spinner||
-            v.tag=="cine94.record"||v.tag=="cine94.deck")return
+            v.tag=="appearanceSample16"||v.tag=="cine94.record"||v.tag=="cine94.deck")return
         val previous=v.getTag(R.id.lens_glass_original) as? Saved
-        if(m==null || !m.live)previous?.restore()
+        if(m==null || !m.live){
+            previous?.restore()
+        }
         else if(v is TextView || v is ViewGroup && v.background!=null){
             val s=previous?:Saved(v).also{v.setTag(R.id.lens_glass_original,it)}
             if(v is TextView && previous==null){
@@ -298,7 +300,7 @@ internal object GlassSurface16 {
 
 /** Explicit camera settings hosts only. No microphone, recording use case, snapshot or global unbind. */
 internal class LensPane16(private val a:Activity,private val page:View):FrameLayout(a),LifecycleOwner{
-    private val events=LifecycleRegistry(this)
+    private var events=LifecycleRegistry(this)
     override val lifecycle:Lifecycle get()=events
     private val lens=FrameLayout(a)
     private val tint=View(a)
@@ -334,6 +336,10 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
     }
     override fun onAttachedToWindow(){
         super.onAttachedToWindow()
+        if(events.currentState==Lifecycle.State.DESTROYED){
+            events=LifecycleRegistry(this)
+            events.currentState=Lifecycle.State.CREATED
+        }
         sync()
     }
     override fun onDetachedFromWindow(){
@@ -351,6 +357,7 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         }
     }
     private fun style(m:GlassMix16?){
+        if(applied==m && (m==null || (Glass93.budget(a)==2 || Build.VERSION.SDK_INT<31 || m.blur==0) && radius==0f))return
         if(applied?.clear!=m?.clear && covers==0)GlassSurface16.paint(page,m)
         if(applied!=null && m==null && covers>0)GlassSurface16.paint(page,null)
         applied=m

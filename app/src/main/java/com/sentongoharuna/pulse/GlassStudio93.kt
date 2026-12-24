@@ -101,7 +101,7 @@ class GlassStudio93:Activity(){
         root.add76(top)
         val body=row76(true)
         scroller=ScrollView(this).apply{addView(body)}
-        val preview=row76(true).apply{background=face();pad76(12,10)}
+        val preview=row76(true).apply{tag="appearanceSample16";background=face();pad76(12,10)}
         val head=row76()
         head.add76(GuideArt87(this,"network"),52,52)
         head.add76(word(if(glass)GlassProfile93.names[p.getValue("palette")] else "Camera 92 Classic",20),0,-2,1f)
