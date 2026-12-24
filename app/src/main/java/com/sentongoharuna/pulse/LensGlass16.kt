@@ -20,11 +20,32 @@ import androidx.lifecycle.*
 import java.util.WeakHashMap
 
 internal data class GlassMix16(
-    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=0,
-    val camera:Int=0, val cinema:Boolean=true
+    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=32,
+    val camera:Int=0, val cinema:Boolean=true,
+    val accent:Int=0, val shape:Int=0, val weight:Int=1, val edge:Int=68
 ){
     fun fill()=((100-clear.coerceIn(1,100))*255+50)/100
     fun blurRadius(density:Float)=blur.coerceIn(0,100)*.24f*density
+    fun highlight()=when(accent){
+        1->0xffffd38b.toInt()
+        2->0xff93f4cb.toInt()
+        3->0xffdac1ff.toInt()
+        else->0xff98e6ff.toInt()
+    }
+    fun preset(index:Int)=when(index){
+        0->copy(live=true,clear=100,blur=0,shade=0)
+        1->copy(live=true,clear=100,blur=0,shade=32)
+        2->copy(live=true,clear=100,blur=0,shade=62)
+        3->copy(live=true,clear=100,blur=46,shade=36)
+        else->this
+    }
+    fun look()=listOf(clear,blur,shade,accent,shape,weight,edge).joinToString(",")
+    fun recall(raw:String):GlassMix16{
+        val v=raw.split(",").map{it.toIntOrNull()?:return this}
+        if(v.size!=7 || v[0] !in 1..100 || v[1] !in 0..100 || v[2] !in 0..85 ||
+            v[3] !in 0..3 || v[4] !in 0..2 || v[5] !in 0..2 || v[6] !in 0..100)return this
+        return copy(live=true,clear=v[0],blur=v[1],shade=v[2],accent=v[3],shape=v[4],weight=v[5],edge=v[6])
+    }
     fun shadeAlpha()=shade.coerceIn(0,85)*255/100
 }
 
@@ -37,7 +58,9 @@ internal object LensGlass16 {
         val base=defaults(c)
         return GlassMix16(p.getBoolean("live",base.live),p.getInt("clear",base.clear).coerceIn(1,100),
             p.getInt("blur",base.blur).coerceIn(0,100),p.getInt("shade",base.shade).coerceIn(0,85),
-            p.getInt("camera",base.camera).coerceIn(0,2),p.getBoolean("cinema",base.cinema))
+            p.getInt("camera",base.camera).coerceIn(0,2),p.getBoolean("cinema",base.cinema),
+            p.getInt("accent",base.accent).coerceIn(0,3),p.getInt("shape",base.shape).coerceIn(0,2),
+            p.getInt("weight",base.weight).coerceIn(0,2),p.getInt("edge",base.edge).coerceIn(0,100))
     }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}
     fun front(c:Context,m:GlassMix16)=m.camera==2 || m.camera==0 && prefs(c).getBoolean("lastFront",false)
@@ -76,7 +99,7 @@ internal object LensGlass16 {
         val m=mix(a)
         if(!m.live)return
         val decor=w.decorView
-        w.setBackgroundDrawable(plate(a,m.fill(),false))
+        w.setBackgroundDrawable(plate(a,m.fill(),false,m))
         w.setDimAmount(if(pane!=null)0f else m.shade/100f)
         if(Build.VERSION.SDK_INT>=31){
             w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -114,12 +137,15 @@ internal object LensGlass16 {
         if(decor.isAttachedToWindow)observer.onViewAttachedToWindow(decor)
     }
 
-    fun plate(c:Context,alpha:Int,button:Boolean,active:Boolean=false)=GradientDrawable().apply{
+    fun plate(c:Context,alpha:Int,button:Boolean,m:GlassMix16,active:Boolean=false)=GradientDrawable().apply{
         val d=c.resources.displayMetrics.density
-        cornerRadius=d*if(button)22f else 16f
+        cornerRadius=d*when(m.shape){1->if(button)12f else 14f;2->4f;else->if(button)26f else 20f}
         setColor(if(active)Color.argb(alpha,19,82,103) else Color.argb(alpha,6,16,28))
-        setStroke(if(active)(1.4f*d).toInt() else d.toInt().coerceAtLeast(1),
-            if(active)0xff90e3f1.toInt() else if(button)0xa6acc7dc.toInt() else 0x688ba8be)
+        val width=when(m.weight){0->.52f;2->1.65f;else->.92f}
+        val edgeInk=if(active)m.highlight() else if(m.accent==0)0xffacc7dc.toInt() else m.highlight()
+        val strength=if(active)255 else m.edge*(if(button)255 else 172)/100
+        setStroke(((width+if(active).52f else 0f)*d+.5f).toInt().coerceAtLeast(1),
+            (edgeInk and 0xffffff) or (strength shl 24))
     }
 
     private var sheet=java.lang.ref.WeakReference<Dialog>(null)
@@ -132,85 +158,137 @@ internal object LensGlass16 {
         val win=d.window?:return
         val density=a.resources.displayMetrics.density
         fun px(n:Int)=(n*density+.5f).toInt()
-        val card=LinearLayout(a).apply{tag="lens16.card";orientation=LinearLayout.VERTICAL;setPadding(px(18),px(16),px(18),px(12))}
-        val scroll=ScrollView(a).apply{addView(card)}
+        fun box()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+        val card=box().apply{tag="lens16.card";setPadding(px(14),px(11),px(14),px(9))}
+        val body=box()
+        val scroll=ScrollView(a).apply{addView(body);isVerticalScrollBarEnabled=false}
         fun label(value:String,size:Float=15f)=TextView(a).apply{
             text=value;textSize=size;setTextColor(Color.WHITE)
             background=GlassInk17(this)
             typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
-            gravity=Gravity.CENTER_VERTICAL;setPadding(px(4),px(4),px(4),px(4))
+            gravity=Gravity.CENTER_VERTICAL;setPadding(px(4),px(3),px(4),px(3))
         }
-        fun row()=LinearLayout(a).also{card.addView(it,-1,-2)}
+        fun row(parent:LinearLayout)=LinearLayout(a).also{it.gravity=Gravity.CENTER_VERTICAL;parent.addView(it,-1,-2)}
         var m=mix(a)
         val initial=m
         val refreshers=mutableListOf<()->Unit>()
         val status=label("",13f)
-        val choices=mutableListOf<Pair<View,()->Boolean>>()
+        val choices=mutableListOf<Pair<TextView,()->Boolean>>()
+        var tab=0
+        var comparing=false
         fun state(){
             val hint=when{
-                !m.live->"Off  ·  Original panels"
+                !m.live->"Original panels"
+                comparing->"Clear view  ·  Release to return"
                 pane!=null->pane.status
                 a is Cinema94->"Cinematic  ·  Layout applies on Done"
                 else->"Shooting view stays sharp"
             }
             val limited=when{
-                Build.VERSION.SDK_INT<31->"Blur needs Android 12 or later"
+                Build.VERSION.SDK_INT<31->"Blur needs Android 12"
                 m.blur>0 && Glass93.budget(a)==2->"Blur paused to save power"
                 else->""
             }
             status.text=if(limited.isBlank())hint else "$hint  ·  $limited"
         }
+        var lastPlate:GlassMix16?=null
+        var lastTab=-1
         fun render(){
-            val alpha=if(m.live)m.fill() else 255
-            card.background=plate(a,alpha,false)
+            val look=if(comparing)m.preset(0) else m
+            val alpha=if(look.live)look.fill() else 255
+            val paintChanged=lastPlate?.let{it.live!=look.live || it.clear!=look.clear || it.accent!=look.accent ||
+                it.weight!=look.weight || it.edge!=look.edge || it.shape!=look.shape}?:true
+            if(paintChanged)card.background=plate(a,alpha,false,look)
             for((v,selected) in choices){
-                v.isSelected=selected()
-                v.background=LayerDrawable(arrayOf(plate(a,alpha,true,v.isSelected),GlassInk17(v as TextView)))
-                v.setTextColor(if(v.isSelected)0xff9af2ff.toInt() else Color.WHITE)
+                val active=selected()
+                if(paintChanged || active!=v.isSelected || lastTab!=tab){
+                    v.isSelected=active
+                    val colour=if(v.tag.toString().startsWith("lens16.tone"))look.copy(accent=v.tag.toString().last().digitToInt()) else look
+                    v.background=LayerDrawable(arrayOf(plate(a,alpha,true,colour,active),GlassInk17(v)))
+                    v.setTextColor(if(active || colour!==look)colour.highlight() else Color.WHITE)
+                }
             }
-            win.setDimAmount(if(pane!=null)0f else m.shade/100f)
+            lastPlate=look;lastTab=tab
+            win.setDimAmount(if(pane!=null)0f else look.shade/100f)
+            status.setTextColor(look.highlight())
             refreshers.forEach{it()}
             state()
         }
         fun change(value:GlassMix16,restore:Boolean=false){
+            comparing=false
             m=value
             val e=prefs(a).edit()
-            if(restore)for(k in listOf("live","clear","shade","blur","camera","cinema"))e.remove(k)
+            if(restore)for(k in listOf("live","clear","shade","blur","camera","cinema","accent","shape","weight","edge"))e.remove(k)
             else e.putBoolean("live",m.live).putInt("clear",m.clear).putInt("blur",m.blur)
                 .putInt("shade",m.shade).putInt("camera",m.camera).putBoolean("cinema",m.cinema)
+                .putInt("accent",m.accent).putInt("shape",m.shape).putInt("weight",m.weight).putInt("edge",m.edge)
             e.apply()
             reloadFill(a,m)
             pane?.sync(m)
             render()
         }
-        fun LinearLayout.key(id:String,name:String,selected:()->Boolean={false},fn:()->Unit){
+        fun LinearLayout.key(id:String,name:String,selected:()->Boolean={false},fn:()->Unit):TextView{
             val b=label(name,14f).apply{
                 tag="lens16.$id";gravity=Gravity.CENTER;isFocusable=true;minHeight=px(48)
+                maxLines=2
+                if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                 setOnClickListener{WorkflowTouch.action(it);fn()}
             }
             choices.add(b to selected)
-            addView(b,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px(3),px(4),px(3),px(4))})
+            addView(b,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px(3),px(3),px(3),px(3))})
+            return b
         }
-        card.addView(label("Camera glass",23f))
-        card.addView(status)
-        row().apply{
-            key("on","Live",{m.live}){change(m.copy(live=true))}
-            key("off","Off",{!m.live}){change(m.copy(live=false))}
-            key("reset","Restore"){change(defaults(a),true)}
+        val header=row(card)
+        val heading=box().apply{
+            addView(label("Camera glass",22f))
+            addView(status)
         }
-        fun slider(id:String,name:String,low:Int,high:Int,read:()->Int,write:(Int)->GlassMix16){
-            val t=label("")
-            card.addView(t)
+        header.addView(heading,LinearLayout.LayoutParams(0,-2,1.75f))
+        val power=LinearLayout(a)
+        header.addView(power,LinearLayout.LayoutParams(0,-2,1.15f))
+        power.key("on","Live",{m.live}){change(m.copy(live=true))}
+        power.key("off","Off",{!m.live}){change(m.copy(live=false))}
+
+        val tabs=row(card)
+        val pages=List(3){box().also{body.addView(it,-1,-2)}}
+        val view=pages[0];val style=pages[1];val camera=pages[2]
+        for((i,n) in listOf("View","Style","Camera").withIndex()){
+            tabs.key("tab$i",n,{tab==i}){
+                tab=i
+                render()
+                scroll.scrollTo(0,0)
+            }
+            refreshers.add{pages[i].visibility=if(i==tab)View.VISIBLE else View.GONE}
+        }
+        card.addView(scroll,LinearLayout.LayoutParams(-1,-2,1f))
+        fun section(parent:LinearLayout,name:String){
+            val t=label(name,12f).apply{
+                letterSpacing=.1f
+                setPadding(px(6),px(12),px(4),px(5))
+            }
+            parent.addView(t)
+            refreshers.add{t.setTextColor(m.highlight())}
+        }
+        fun slider(page:LinearLayout,id:String,name:String,low:Int,high:Int,read:()->Int,write:(Int)->GlassMix16){
+            val title=row(page)
+            val t=label("",16f).apply{gravity=Gravity.END or Gravity.CENTER_VERTICAL;typeface=Typeface.MONOSPACE}
+            title.setPadding(0,px(7),0,0)
+            title.addView(label(name),LinearLayout.LayoutParams(0,-2,1f))
+            title.addView(t,-2,-2)
             val bar=SeekBar(a).apply{
                 tag="lens16.$id";contentDescription=name;max=high-low
-                progressTintList=android.content.res.ColorStateList.valueOf(0xff97e6ed.toInt())
-                thumbTintList=progressTintList
+                progressBackgroundTintList=android.content.res.ColorStateList.valueOf(0x92dde9f4.toInt())
             }
-            card.addView(bar,-1,px(48))
+            page.addView(bar,-1,px(48))
             var updating=false
             refreshers.add{
                 updating=true
-                t.text="$name    ${read()}%"
+                t.text="${read()}%"
+                t.setTextColor(m.highlight())
+                if(bar.progressTintList?.defaultColor!=m.highlight()){
+                    bar.progressTintList=android.content.res.ColorStateList.valueOf(m.highlight())
+                    bar.thumbTintList=bar.progressTintList
+                }
                 bar.progress=read()-low
                 bar.isEnabled=id!="blur" || Build.VERSION.SDK_INT>=31
                 updating=false
@@ -223,28 +301,82 @@ internal object LensGlass16 {
                 }
             })
         }
-        slider("clear","Panel transparency",1,100,{m.clear}){m.copy(clear=it)}
-        slider("blur","Workflow blur",0,100,{m.blur}){m.copy(blur=it)}
-        slider("shade","Background dimming",0,85,{m.shade}){m.copy(shade=it)}
-        card.addView(label("Workflow camera",13f))
-        row().apply{
+        section(view,"QUICK LOOKS")
+        row(view).apply{
+            for((i,n) in listOf("Clear","Studio","Sun","Frost").withIndex()){
+                key("look$i",n,{m==m.preset(i)}){change(m.preset(i))}.isEnabled=i!=3||Build.VERSION.SDK_INT>=31
+            }
+        }
+        slider(view,"clear","Panel transparency",1,100,{m.clear}){m.copy(clear=it)}
+        slider(view,"shade","Background dimming",0,85,{m.shade}){m.copy(shade=it)}
+        slider(view,"blur","Workflow blur",0,100,{m.blur}){m.copy(blur=it)}
+        val compare=row(view).key("compare","Hold for clear view",{comparing}){}
+        fun compareNow(on:Boolean){
+            if(!m.live || comparing==on)return
+            comparing=on
+            pane?.sync(if(on)m.preset(0) else m)
+            render()
+        }
+        compare.setOnClickListener{compareNow(!comparing)}
+        compare.setOnTouchListener{v,event->
+            when(event.actionMasked){
+                MotionEvent.ACTION_DOWN->{v.parent.requestDisallowInterceptTouchEvent(true);compareNow(true)}
+                MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_UP->{v.parent.requestDisallowInterceptTouchEvent(false);compareNow(false)}
+            }
+            true
+        }
+        refreshers.add{compare.isEnabled=m.live;compare.alpha=if(m.live)1f else .6f}
+        section(style,"ACCENT")
+        row(style).apply{
+            for((i,n) in listOf("Ice","Gold","Mint","Lilac").withIndex())
+                key("tone$i",n,{m.accent==i}){change(m.copy(live=true,accent=i))}
+        }
+        section(style,"CORNERS")
+        row(style).apply{
+            for((i,n) in listOf("Capsule","Soft","Square").withIndex())
+                key("shape$i",n,{m.shape==i}){change(m.copy(live=true,shape=i))}
+        }
+        section(style,"OUTLINE")
+        row(style).apply{
+            for((i,n) in listOf("Fine","Regular","Bold").withIndex())
+                key("weight$i",n,{m.weight==i}){change(m.copy(live=true,weight=i))}
+        }
+        slider(style,"edge","Outline strength",0,100,{m.edge}){m.copy(edge=it)}
+        var saved=prefs(a).getString("savedLook","").orEmpty()
+        val memory=row(style)
+        memory.key("save","Save look"){
+            saved=m.look()
+            prefs(a).edit().putString("savedLook",saved).apply()
+            Toast.makeText(a,"Look saved on this device",Toast.LENGTH_SHORT).show()
+            render()
+        }
+        val recall=memory.key("recall","Use saved look"){change(m.recall(saved))}
+        refreshers.add{recall.isEnabled=saved.isNotEmpty();recall.alpha=if(recall.isEnabled)1f else .55f}
+        section(camera,"WORKFLOW CAMERA")
+        row(camera).apply{
             for((i,n) in listOf("Follow","Rear","Front").withIndex())
                 key("lens$i",n,{m.camera==i}){change(m.copy(live=true,camera=i))}
         }
-        row().apply{
+        camera.addView(label("Follow uses the last front or rear camera you used.",14f))
+        section(camera,"CINEMATIC LAYOUT")
+        row(camera).apply{
             key("split","Split view",{!m.cinema}){change(m.copy(cinema=false))}
             key("overlay","Overlay",{m.cinema}){change(m.copy(live=true,cinema=true))}
         }
-        card.addView(label("Overlay puts Cinematic controls over the viewfinder. Follow uses the last camera side. No effects are saved to footage.",13f))
-        row().apply{key("done","Done",{true}){d.dismiss()}}
+        camera.addView(label("Overlay puts the controls over the viewfinder. The recorded picture stays clean.",14f))
+        row(card).apply{
+            key("reset","Restore"){change(defaults(a),true)}
+            key("done","Done",{true}){d.dismiss()}
+        }
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        d.setContentView(scroll)
+        d.setContentView(card)
         // Keep the native camera visible while the editor is open. Stacked controls
         // would otherwise be visible behind transparent buttons.
         val cinema=a.window.decorView.findViewWithTag<View>("cine94.overlay")
         val previousAlpha=cinema?.alpha
         d.setOnDismissListener{
             if(editor===d)sheet.clear()
+            if(comparing)pane?.sync(m)
             pane?.notifyStatus=null
             if(cinema!=null && previousAlpha!=null)cinema.alpha=previousAlpha
             if(initial!=m && !a.isFinishing && !a.isDestroyed)after()
@@ -296,7 +428,7 @@ internal object GlassSurface16 {
     private class Saved(val v:View){
         var original=v.background
         var glass:Drawable?=null
-        var opacity=-1
+        var mix:GlassMix16?=null
         val label=v as? TextView
         var recolored=false
         val colors=label?.textColors
@@ -326,20 +458,20 @@ internal object GlassSurface16 {
             }
             val old=v.background
             val trace=v is TextView && v !is StageTab59 && v !is EditText
-            if(v.tag!="cine94.overlay" && (old!=null || trace) && (old!==s.glass || s.opacity!=m.fill())){
+            if(v.tag!="cine94.overlay" && (old!=null || trace) && (old!==s.glass || s.mix!=m)){
                 if(old!==s.glass)s.original=old
-                s.opacity=m.fill()
+                s.mix=m
                 val button=v is TextView || v.isClickable
                 val bg=when{
                     s.original==null->null
                     !button && (s.original is ColorDrawable || v is ScrollView ||
                         v.layoutParams?.height==ViewGroup.LayoutParams.MATCH_PARENT)->ColorDrawable(Color.TRANSPARENT)
-                    !button->LensGlass16.plate(v.context,s.opacity/2,false)
+                    !button->LensGlass16.plate(v.context,m.fill()/2,false,m)
                     else->StateListDrawable().apply{
-                        val active=LensGlass16.plate(v.context,s.opacity,true,true)
+                        val active=LensGlass16.plate(v.context,m.fill(),true,m,true)
                         for(attr in intArrayOf(android.R.attr.state_pressed,android.R.attr.state_selected,android.R.attr.state_focused,android.R.attr.state_activated))
                             addState(intArrayOf(attr),active)
-                        addState(intArrayOf(),LensGlass16.plate(v.context,s.opacity,true))
+                        addState(intArrayOf(),LensGlass16.plate(v.context,m.fill(),true,m))
                     }
                 }
                 val result=if(trace){
@@ -415,7 +547,7 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
     }
     private fun style(m:GlassMix16?){
         if(applied==m && (m==null || (Glass93.budget(a)==2 || Build.VERSION.SDK_INT<31 || m.blur==0) && radius==0f))return
-        if(applied?.clear!=m?.clear && covers==0)GlassSurface16.paint(page,m)
+        if(applied!=m && covers==0)GlassSurface16.paint(page,m)
         if(applied!=null && m==null && covers>0)GlassSurface16.paint(page,null)
         applied=m
         tint.setBackgroundColor(Color.argb(m?.shadeAlpha()?:0,1,9,18))

@@ -22,7 +22,28 @@ class GlassMix16Test{
         assertEquals(100,m.clear)
         assertEquals(0,m.fill())
         assertEquals(0,m.blur)
-        assertEquals(0,m.shadeAlpha())
+        assertEquals(32,m.shade)
+        assertEquals(81,m.shadeAlpha())
+    }
+    @Test fun looksKeepButtonsClearAndPreserveCameraChoice(){
+        val m=GlassMix16(camera=2,cinema=false,shape=1,accent=2,weight=2)
+        for(i in 0..3){
+            val look=m.preset(i)
+            assertEquals(0,look.fill())
+            assertEquals(2,look.camera)
+            assertFalse(look.cinema)
+            assertEquals(2,look.accent)
+        }
+        assertEquals(0,m.preset(0).shadeAlpha())
+        assertTrue(m.preset(2).shadeAlpha()>m.shadeAlpha())
+        assertTrue(m.preset(3).blur>0)
+    }
+    @Test fun recallOnlyChangesTheAppearance(){
+        val m=GlassMix16(camera=1,cinema=false)
+        val look=GlassMix16(clear=83,blur=55,shade=47,shape=2,accent=3,weight=0,edge=90)
+        assertEquals(look.copy(camera=1,cinema=false),m.recall(look.look()))
+        assertEquals(m,m.recall("broken"))
+        assertEquals(m,m.recall("100,0,40,0,0,-1,0"))
     }
     @Test fun effectBounds(){
         assertEquals(0f,GlassMix16().blurRadius(3f),0f)

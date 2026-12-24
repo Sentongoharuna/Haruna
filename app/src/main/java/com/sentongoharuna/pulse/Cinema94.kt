@@ -596,8 +596,8 @@ class Cinema94:ComponentActivity(){
         right.put(action,-1,76)
         val glass=LensGlass16.mix(this)
         if(glass.live && glass.cinema){
-            expand.background=LensGlass16.plate(a,glass.fill(),true)
-            format.background=LensGlass16.plate(a,glass.fill(),true)
+            expand.background=LensGlass16.plate(a,glass.fill(),true,glass)
+            format.background=LensGlass16.plate(a,glass.fill(),true,glass)
             GlassSurface16.paint(fly,glass)
             // One finder and one capture session. Keep the full-screen exit and shutter reachable.
             val layers=FrameLayout(a)

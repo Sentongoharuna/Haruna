@@ -58,7 +58,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         ui{
             val inherited=LensGlass16.mix(a)
             check(inherited.live && inherited.fill()==0 && inherited.clear==100)
-            check(inherited.blur==0 && inherited.shade==0 && inherited.cinema)
+            check(inherited.blur==0 && inherited.shade==32 && inherited.cinema)
         }
         shot("Workflow")
         ui{
@@ -75,9 +75,31 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         shot("Glass")
         ui{
             verifyClear(editor().findViewWithTag<View>("lens16.card"))
-            check(editor().findViewWithTag<SeekBar>("lens16.shade").progress==0)
+            check(editor().findViewWithTag<SeekBar>("lens16.shade").progress==32)
         }
         ui{
+            editor().click("lens16.compare")
+            check(LensGlass16.mix(a).shade==32)
+            editor().click("lens16.compare")
+            editor().click("lens16.look2")
+            check(LensGlass16.mix(a).shade==62)
+            editor().click("lens16.tab1")
+            editor().click("lens16.tone1")
+            editor().click("lens16.weight2")
+            editor().click("lens16.shape1")
+            editor().findViewWithTag<SeekBar>("lens16.edge").progress=84
+            editor().click("lens16.save")
+            editor().click("lens16.reset")
+            editor().click("lens16.recall")
+            val look=LensGlass16.mix(a)
+            check(look.accent==1 && look.weight==2 && look.edge==84 && look.shape==1 && look.shade==62)
+        }
+        shot("Style")
+        ui{editor().click("lens16.tab2")}
+        shot("Layout")
+        ui{
+            editor().click("lens16.tab0")
+            editor().click("lens16.look1")
             editor().findViewWithTag<SeekBar>("lens16.clear").progress=88
             editor().findViewWithTag<SeekBar>("lens16.shade").progress=40
             editor().click("lens16.split")
@@ -129,7 +151,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
             ui{check(c.window.decorView.findViewWithTag<View>("cine94.overlay")?.isShown==true)}
             shot("Overlay")
-            ui{verifyClear(c.window.decorView.findViewWithTag<View>("cine94.overlay"))}
+            ui{verifyClear(c.window.decorView.findViewWithTag<View>("cine94.lens"))}
             ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
         }finally{ui{c.finish()}}
     }catch(e:Throwable){shot("Error");throw e}finally{ui{a.finish()}}
