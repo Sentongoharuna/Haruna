@@ -121,7 +121,12 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
         ui{
             root.click(LiveCoach.badgeTag)
             coach().click("coach95.tab2")
-            coach().click("coach95.task0")
+            // CompoundButton toggles first. Its return value describes an OnClickListener.
+            val first=checkNotNull(coach().findViewWithTag<CheckBox>("coach95.task0"))
+            check(!first.isChecked)
+            first.performClick()
+            coach().click("coach95.tab0")
+            coach().click("coach95.tab2")
             check(coach().findViewWithTag<CheckBox>("coach95.task0").isChecked)
         }
         shot("Tasks")

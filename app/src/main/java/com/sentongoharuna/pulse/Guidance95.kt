@@ -96,6 +96,11 @@ internal object Guidance95 {
     }
     fun camera(a:DevelopUgandaCameraActivity):Advice95?{
         val hint=a.v271CoachSnapshot()
+        if(hint.code=="STORAGE"){
+            val reading=sample(a)
+            return Advice95("Check recording space","Free "+reading.space+". Leave room for the take and an export. Back up existing clips first.",
+                "storage",2,if(a.v271CoachSetting("tap_fix",true))"STORAGE" else "")
+        }
         if(hint.code.isNotBlank() && hint.code!="WB_AUTO"){
             val sound=hint.code.startsWith("AUDIO")||hint.code=="MIC_PERMISSION"
             return Advice95(when{
