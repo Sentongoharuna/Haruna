@@ -25,6 +25,14 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int){
     }
     @androidx.annotation.RequiresApi(33)
     fun effect():RenderEffect {
+        // Evaluate the stock in float before conversion to the display. Fall back to the
+        // sampled table on older shader compilers or when the separate shoulder is enabled.
+        if(Film961.valid(id)&&roll==0){
+            val direct=runCatching{
+                RenderEffect.createRuntimeShaderEffect(RuntimeShader(Film961.previewShader(id,intensity)),"frame")
+            }.getOrNull()
+            if(direct!=null)return direct
+        }
         val s=RuntimeShader("""
             uniform shader frame;
             uniform shader table;

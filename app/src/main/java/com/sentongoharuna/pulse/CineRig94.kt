@@ -61,6 +61,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var modes=listOf<Mode>()
     var mode:Mode?=null
     var fps=0
+    var fractional=false
+    val rateText get()=if(fractional)CineMath94.text(Film961.rate(fps,true),3) else fps.toString()
+    fun shutter961(hz:Int,angle:Int)=Film961.exposure(hz,fractional,angle)
     var rates=listOf<Int>()
     val rack=Rack942(this,alert)
     var suspended=false
@@ -179,16 +182,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     }
     private var pending953:Progress953.Ticket?=null
     fun rateCheck953(){
-        if(ready && fps>0 && project==fps)Progress953.complete(a,Progress953.capture(a,Progress953.Event.Rate))
+        if(ready && !fractional && fps>0 && project==fps)Progress953.complete(a,Progress953.capture(a,Progress953.Event.Rate))
     }
     private fun confirm953(){
         if(!ready)return
         val t=pending953?:return
         pending953=null
-        Progress953.complete(a,t,t.event==Progress953.Event.Lens || fps>0&&fps==project)
+        Progress953.complete(a,t,t.event==Progress953.Event.Lens || !fractional&&fps>0&&fps==project)
     }
     fun reset(commit:Boolean=true){
-        lightingTrim=0;manualGains=null;wbName="Auto";mains=0;iso=0;aeLock=false;wbLock=false;angle=180;tint=0;kelvin=5500;requested=0
+        fractional=false;lightingTrim=0;manualGains=null;wbName="Auto";mains=0;iso=0;aeLock=false;wbLock=false;angle=180;tint=0;kelvin=5500;requested=0
         if(commit)apply()
     }
     fun detach(){
@@ -270,16 +273,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             if(validateSwitch20){
                 validateSwitch20=false
                 val reset=mutableListOf<String>()
-                if(fps!=0&&fps !in rates){fps=0;reset.add("frame rate")}
+                if(fps!=0&&fps !in rates){fps=0;fractional=false;reset.add("frame rate")}
                 if(manualGains!=null&&!wbControl){manualGains=null;wbName="Auto";reset.add("white balance")}
                 settings?.let{c->
                     if(!c.ae)aeLock=false
                     if(!c.wb)wbLock=false
                     val hz=if(fps>0)fps else project
-                    val ns=CineMath94.shutter(hz,angle)*(1000L+lightingTrim)/1000
+                    val ns=shutter961(hz,angle)*(1000L+lightingTrim)/1000
                     if(iso>0){
-                        val plan=SensorSetting.fit(c,iso,ns,(1e9/hz).roundToLong())
-                        if(plan==null||plan.iso!=iso||abs(plan.shutter-ns)>1000){iso=0;reset.add("exposure")}
+                        val plan=SensorSetting.fit(c,iso,ns,Film961.period(hz,fractional))
+                        if(plan==null||plan.iso!=iso||plan.period!=Film961.period(hz,fractional)||abs(plan.shutter-ns)>1000){iso=0;fractional=false;reset.add("exposure")}
                     }
                 }
                 if(reset.isNotEmpty())alert("New lens uses Auto for "+reset.joinToString())
@@ -315,9 +318,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         requested=0
         if(iso>0){
             val hz=if(fps>0)fps else project
-            val ns=(CineMath94.shutter(hz,angle)*(1000L+lightingTrim))/1000
-            val plan=SensorSetting.fit(c,iso,ns,(1e9/hz).roundToLong())
-            if(plan==null||plan.iso!=iso||abs(plan.shutter-ns)>1000){applied=false;alert("Outside this camera's manual range. Reset exposure.");update();return}
+            val ns=(shutter961(hz,angle)*(1000L+lightingTrim))/1000
+            val plan=SensorSetting.fit(c,iso,ns,Film961.period(hz,fractional))
+            if(plan==null||plan.iso!=iso||plan.period!=Film961.period(hz,fractional)||abs(plan.shutter-ns)>1000){applied=false;alert("Outside this camera's manual range. Reset exposure.");update();return}
             requested=ns
             plan.apply(b)
         }else if(c.ae)b.setCaptureRequestOption(R.CONTROL_AE_LOCK,aeLock)
@@ -375,6 +378,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
             .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
             .put("schema","DU.Cine.94.3").put("cameraGains",live.gains?.joinToString())
+        if(fractional)j.put("fractionalFps",Film961.rate(fps,true)).put("framePeriodNs",Film961.period(fps,true))
         if(printFilm)j.put("masterTransform","DU Film 1.0").put("grade",Prism942.names[lookId]+" · "+mix+"% baked SDR")
         if(Film961.valid(lookId))j.put("filmStockId",lookId).put("filmVersion",1)
         j.put("heatAtStart",temp()).put("batteryStart",battery())

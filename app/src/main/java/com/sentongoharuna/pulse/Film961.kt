@@ -51,6 +51,12 @@ internal object Film961 {
     fun valid(id:Int)=id-FIRST in stocks.indices
     fun stock(id:Int)=stocks[id-FIRST]
     fun captureRates(fixed:Collection<Int>)=fixed.filter{it in 12..240}.distinct().sorted()
+    fun rate(nominal:Int,fractional:Boolean):Double {
+        require(nominal in 1..240 && (!fractional || nominal in listOf(24,30,60)))
+        return if(fractional)nominal*1000.0/1001.0 else nominal.toDouble()
+    }
+    fun period(nominal:Int,fractional:Boolean)=(1e9/rate(nominal,fractional)).roundToLong()
+    fun exposure(nominal:Int,fractional:Boolean,angle:Int)=(1e9*angle/360/rate(nominal,fractional)).roundToLong()
     fun nearestShutter(fps:Int,mains:Int):Int {
         require(fps>0)
         if(mains !in listOf(50,60))return fps*2
@@ -77,15 +83,10 @@ internal object Film961 {
             v[i]+=strength*(target.coerceIn(0.0,1.0)-v[i])
         }
     }
-    fun shader(id:Int,mix:Int,tex:String,uv:String):String{
+    private fun develop(id:Int,mix:Int):String{
         val p=stock(id)
         return """
-            #extension GL_OES_EGL_image_external : require
-            precision highp float;
-            uniform samplerExternalOES $tex;
-            varying vec2 $uv;
-            void main() {
-                vec3 v=texture2D($tex, $uv).rgb;
+            vec3 develop(vec3 v){
                 float l=dot(v,vec3(.2126,.7152,.0722));
                 float w=4.*l*(1.-l);
                 float green=clamp((v.g-max(v.r,v.b))*4.,0.,1.);
@@ -96,7 +97,28 @@ internal object Film961 {
                 float b=w*mix(${p.sb},${p.hb},l);
                 vec3 c=v-l;
                 vec3 target=mid+c+(c*(sat-1.)+vec3(r,-.29726*r-.10095*b,b))*(1.-${p.skin}*warm);
-                gl_FragColor=vec4(mix(v,clamp(target,0.,1.),${mix.coerceIn(0,100)*.01}),1.);
+                return mix(v,clamp(target,0.,1.),${mix.coerceIn(0,100)*.01});
+            }
+        """.trimIndent()
+    }
+    fun previewShader(id:Int,mix:Int)="""
+        uniform shader frame;
+        ${develop(id,mix).replace("vec3","float3")}
+        half4 main(float2 pos){
+            half4 raw=frame.eval(pos);
+            return half4(half3(develop(float3(raw.rgb))),raw.a);
+        }
+    """.trimIndent()
+    fun shader(id:Int,mix:Int,tex:String,uv:String):String{
+        return """
+            #extension GL_OES_EGL_image_external : require
+            precision highp float;
+            uniform samplerExternalOES $tex;
+            varying vec2 $uv;
+            ${develop(id,mix)}
+            void main() {
+                vec3 v=texture2D($tex, $uv).rgb;
+                gl_FragColor=vec4(develop(v),1.);
             }
         """.trimIndent()
     }

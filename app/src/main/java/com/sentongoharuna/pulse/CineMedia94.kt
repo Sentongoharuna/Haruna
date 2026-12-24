@@ -88,6 +88,14 @@ internal object CineMedia94 {
             .put("fileGaps",report.cadence.gaps).put("repeatedTimestamps",report.cadence.same)
             .put("irregularSteps",report.cadence.irregular)
             .put("durationSec",report.duration).put("sizeBytes",f.length()).put("state","inspected")
+        if(j.has("fractionalFps")){
+            val target=j.getDouble("fractionalFps")
+            val measured=report.cadence.fps
+            val verified=report.duration>=10 && !report.cadence.warning && abs(target-measured)<target*.00045
+            val line="Sensor request "+CineMath94.text(target,3)+" fps · file "+CineMath94.text(measured,3)+" fps"
+            j.put("measured",line+"\n"+j.optString("measured"))
+            if(!verified)j.put("result","Fractional rate unconfirmed · check 10 s or longer")
+        }
         write(f,j)
         return j
     }

@@ -53,6 +53,13 @@ class Film961Test{
             }
         }
     }
+    @Test fun sensorIntervals(){
+        assertEquals(41708333L,Film961.period(24,true))
+        assertEquals(33366667L,Film961.period(30,true))
+        assertEquals(16683333L,Film961.period(60,true))
+        assertEquals(20854167L,Film961.exposure(24,true,180))
+        assertTrue(runCatching{Film961.rate(25,true)}.isFailure)
+    }
     @Test fun ratesAndLighting(){
         assertEquals(listOf(24,25,30,50,60,120),Film961.captureRates(listOf(25,30,24,50,60,30,120,0,999)))
         for(i in listOf(24,25,30,50,60))assertEquals(i*2,Film961.nearestShutter(i,0))

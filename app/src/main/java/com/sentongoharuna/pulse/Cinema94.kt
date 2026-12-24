@@ -249,12 +249,14 @@ class Cinema94:ComponentActivity(){
         fly.visibility=if(value)View.VISIBLE else View.GONE
     }
     private fun thumbnails(pixels:IntArray,w:Int,h:Int){
-        if(heat>0||tab !in listOf(5,6)||full)return
+        if(heat>0||tab !in 5..6||full)return
         for((id,v) in thumbs){
             if(!v.getLocalVisibleRect(Rect()))continue
             val image=Bitmap.createBitmap(32,24,Bitmap.Config.ARGB_8888)
+            val height=minOf(h,w*3/4)
+            val width=height*4/3
             val data=IntArray(32*24){i->
-                val c=pixels[(i/32*h/24)*w+(i%32)*w/32]
+                val c=pixels[((h-height)/2+i/32*height/24)*w+(w-width)/2+(i%32)*width/32]
                 Prism942.rgb(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0,id,100,0)
             }
             image.setPixels(data,0,32,0,0,32,24)
@@ -369,7 +371,7 @@ class Cinema94:ComponentActivity(){
             CineMath94.text(available/1e9)+" GB free   ·   ≈ "+CineMath94.minutes(available,bits)+" min",
             if(rig.audio&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)"Microphone enabled · check levels" else "Silent / check microphone",
             "ISO "+rig.live.iso+"   ·   "+rig.live.shutter+"   ·   WB "+rig.wbName,
-            (if(rig.fps==0)"Auto · project " else "Requested ")+hz+" fps   ·   180° ≈ 1/"+(hz*2),
+            (if(rig.fps==0)"Auto · project $hz" else "Requested "+rig.rateText)+" fps   ·   180° ≈ 1/"+(hz*2),
             if(rig.aeLock&&!rig.live.locked||rig.wbLock&&!rig.live.balanced)"Lock requested · verify sensor response" else "Check focus and framing",
             if(rig.printFilm)"PERMANENT · "+Prism942.names[rig.lookId]+" ${rig.mix}%" else "Clean master · monitor only",
             if(battery in 0..15)"Low battery · charge before long takes" else "",
@@ -384,7 +386,9 @@ class Cinema94:ComponentActivity(){
         val angle=(360.0*planned/speed).roundToInt()
         if(angle !in 1..360)return note("Set a fixed capture rate or match project speed first.")
         confirm("Set motion shutter?","At $hz fps try 1/$speed s. "+(if(rig.mains==0)"180° target." else "Adjusted for ${rig.mains} Hz where possible.")+" ISO will lock. Auto fps can drift. Check actual exposure and flicker.","Set shutter"){
-            rig.iso=range.clamp(rig.live.iso.coerceAtLeast(range.lower))
+            val live=rig.live
+            val guess=if(live.ns>0&&live.iso>0)(live.iso*live.ns.toDouble()/rig.shutter961(planned,angle)).roundToInt() else live.iso
+            rig.iso=range.clamp(guess.coerceAtLeast(range.lower))
             rig.aeLock=false;rig.lightingTrim=0;rig.angle=angle;rig.apply();refresh()
         }
     }
@@ -544,7 +548,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun sampleFrame(){
         if(heat>=2||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
-        if(tab !in listOf(2,4,5,6)&&!falseColour&&peak==0&&zebra==0&&!magnify)return
+        if(tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
         if(full||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
         try{
@@ -811,10 +815,10 @@ class Cinema94:ComponentActivity(){
         if(pending961)return note("Wait for the look to finish")
         if(rig.printFilm && level()>=2)return note("Let the phone cool or choose Clean master")
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
-        val m=rig.mode?:return
+        if(rig.mode==null)return
         if(ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true){note("Finish the active session first");return}
-        val label=m.label+" · "+m.name+" · "+m.profile+" "+m.codec+
-            "\n"+(if(rig.fps>0)"Request "+rig.fps+" fps" else "Automatic frame rate")+"  /  "+(if(rig.audio)"Microphone on" else "Silent")+
+        val label="Check this take" +
+            (if(rig.fractional)" · manual frame period" else "")+
             "\n\n"+readiness961()
         val limit=if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
         if(recordPrompt!=null)return
@@ -889,7 +893,7 @@ class Cinema94:ComponentActivity(){
                 })
                 pair(option("Lens",m?.label?:"Choose","lens"){lenses()},
                     option("Format",m?.let{it.name+"  "+it.profile}?:"Choose","format"){formats()})
-                pair(option("Capture",if(rig.fps==0)"Auto fps" else "${rig.fps} fps","fps"){speed()},
+                pair(option("Capture",if(rig.fps==0)"Auto fps" else "${rig.rateText} fps","fps"){speed()},
                     option("Project","${rig.project} fps","project"){choose("Timeline reference",listOf("24 fps","25 fps","30 fps")){i->
                         rig.project=listOf(24,25,30)[i];rig.rateCheck953();rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
                     }})
@@ -905,7 +909,7 @@ class Cinema94:ComponentActivity(){
                     key(if(look)"Warm preview" else "Clean view","look",look){previewLook()})
                 budgetControls()
                 guides()
-                body.put(info("Tap the image to focus. For a take without monitor effects use the clean master in Takes."))
+                body.put(info(if(rig.printFilm)"Print is active. Choose Clean master in Film to record without a grade." else "Tap the image to focus. Clean master keeps viewing looks out of the file."))
             }
             1->exposure()
             2->{scopes();meterPanel()}
@@ -955,9 +959,28 @@ class Cinema94:ComponentActivity(){
         clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m,lens)
     }
     private fun speed(){
-        val list=listOf(0)+rig.rates
-        choose("Session frame rates",list.map{if(it==0)"Auto · camera decides" else "$it fps   /   "+CineMath94.text(it.toDouble()/rig.project,2)+"× at ${rig.project} fps"}){
-            rig.fps=list[it];rig.rate=0;rig.reset(false);rig.bind(Progress953.capture(a,Progress953.Event.Rate))
+        val formats=mutableListOf(0 to false)
+        val c=rig.settings
+        for(n in rig.rates){
+            if(n in listOf(24,30,60)&&c?.manual==true&&Film961.period(n,true)<=requireNotNull(c.maxFrame)&&
+                requireNotNull(c.shutter).contains(Film961.exposure(n,true,180)))formats.add(n to true)
+            formats.add(n to false)
+        }
+        choose("Session frame rates",formats.map{(n,f)->
+            when{n==0->"Auto · camera decides"
+                f->CineMath94.text(Film961.rate(n,true),3)+" fps · manual sensor"
+                else->"$n fps   /   "+CineMath94.text(n.toDouble()/rig.project,2)+"× at ${rig.project} fps"}
+        }){index->
+            val (n,f)=formats[index]
+            fun request(){
+                val source=rig.live
+                if(f && (source.iso<=0||source.ns<=0L))return note("Wait for a sensor reading first")
+                rig.reset(false);rig.rate=0;rig.fps=n;rig.fractional=f
+                if(f)rig.iso=requireNotNull(c?.iso).clamp((source.iso*source.ns.toDouble()/Film961.exposure(n,true,180)).roundToInt())
+                rig.bind(Progress953.capture(a,Progress953.Event.Rate))
+            }
+            if(f)confirm("Request fractional capture?","Uses the $n fps camera mode with a longer manual frame period, 180° shutter and fixed ISO. Some cameras round the rate. Check the file report after recording. Auto ISO restores whole fps.","Request"){request()}
+            else request()
         }
     }
     private fun bitrate(){
@@ -987,7 +1010,7 @@ class Cinema94:ComponentActivity(){
     private fun exposure(){
         val c=rig.settings
         val r=rig.live
-        fun auto(){rig.iso=0;rig.aeLock=false;rig.apply();refresh()}
+        fun auto(){rig.fractional=false;rig.iso=0;rig.aeLock=false;rig.apply();refresh()}
         pair(option("Sensitivity",if(rig.iso==0)"Auto ISO" else "ISO "+rig.iso,"iso"){
             val range=c?.iso?:return@option note("Manual sensor unavailable")
             val choices=(listOf(range.lower,50,80,100,125,160,200,250,320,400,500,640,800,1250,1600,3200,6400,range.upper)).filter{range.contains(it)}.distinct().sorted()
@@ -998,7 +1021,7 @@ class Cinema94:ComponentActivity(){
             val range=c?.iso?:return@option note("Manual shutter unavailable")
             val hz=rig.fps.takeIf{it>0}?:rig.project
             val choices=listOf(45,90,120,144,150,172,180,216,270,300,360)
-            choose("Angle at $hz fps · locks ISO",choices.map{val n=CineMath94.shutter(hz,it);"$it°    1/"+CineMath94.text(1e9/n,1)+" s"}){
+            choose("Angle at $hz fps · locks ISO",choices.map{val n=rig.shutter961(hz,it);"$it°    1/"+CineMath94.text(1e9/n,1)+" s"}){
                 rig.iso=range.clamp(if(rig.iso>0)rig.iso else r.iso.coerceAtLeast(range.lower));rig.angle=choices[it];rig.aeLock=false;rig.apply();refresh()
             }
         })
@@ -1174,7 +1197,7 @@ class Cinema94:ComponentActivity(){
         report.setTextColor(if(budget.isNotBlank())gold else dim)
         report.text=rig.issue.ifBlank{budget.ifBlank{
             if(tab==3)"Private masters  /  Save copies before uninstalling"
-            else (m?.codec?:"")+"  ·  "+(if(rig.fps>0)"${rig.fps} fps requested" else "Auto fps")+"  ·  "+(if(rig.audio)"Mic on" else "Silent")+
+            else (m?.codec?:"")+"  ·  "+(if(rig.fps>0)"${rig.rateText} fps requested" else "Auto fps")+"  ·  "+(if(rig.audio)"Mic on" else "Silent")+
                 (if(rolling&&rig.bps>0)"  ·  "+CineMath94.text(rig.bps/1e6)+" Mb/s" else if(rig.printFilm)"  ·  PRINT" else "  ·  Clean master")
         }}
         val bits=if(rolling&&rig.bps>0)rig.bps else if(rig.rate>0)rig.rate*1000000L else (if((m?.short?:0)>=2160)76000000L else 28000000L)
@@ -1322,7 +1345,7 @@ class Cinema94:ComponentActivity(){
                 "Colour Studio 94.3","Film Studio 96.1"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
                     (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 96.1")
                 "File report"->message(f.name,j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
-                    "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+j.optInt("fps").takeIf{it>0}.let{it?:"Auto"}+
+                    "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+(if(j.has("fractionalFps"))CineMath94.text(j.getDouble("fractionalFps"),3) else j.optInt("fps").takeIf{it>0}?:"Auto")+
                     " fps\nTimeline: "+j.optInt("projectFps")+" fps\nISO "+j.optInt("isoObserved")+"   WB "+j.optString("wb")+
                     "\nPart "+j.optInt("part",1)+"  ·  "+j.optString("stopReason")+"  ·  Recorder stalled "+j.optBoolean("stalled")+
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
