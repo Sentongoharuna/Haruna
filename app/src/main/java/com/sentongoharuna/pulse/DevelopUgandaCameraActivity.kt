@@ -819,6 +819,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (previousFrame?.physicalId != physical && previousFrame?.cameraId == session.device.id) {
                     runOnUiThread { releasePreviousPhysicalIris() }
                 }
+                coachAf95=result.get(android.hardware.camera2.CaptureResult.CONTROL_AF_STATE)
                 interviewLensDistance = result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
@@ -9821,6 +9822,30 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (!audioOk) score -= 15
         val wb = v254WhiteBalanceLabel()
         return "READY ${score.coerceIn(0,100)}% • AUDIO ${if (audioOk) "OK" else "CHECK"} • ${v253QualityLabel()} • WB $wb • ${estimatedRecordingTimeText()}"
+    }
+
+    @Volatile private var coachAf95:Int?=null
+    internal fun coachData95():String=buildString{
+        if(freshIrisFrame()!=null){
+            append("ISO "+(f9ActualIso?:"—")+"  /  "+(f9ActualShutterNs?.takeIf{it>0}?.let{"1/"+(1e9/it).roundToInt()+" s"}?:"—")+"   "+f9AwbReadout)
+            append("\n"+v277LightingStatus())
+        }else append("Waiting for a fresh camera reading")
+        append("\n"+v273MotionStatus()+"\n"+v272AudioInputStatus())
+        if(studioRecording())f9AudioPeakDbfs?.takeIf{it.isFinite()}?.let{append("   Peak "+it.roundToInt()+" dBFS")}
+        else append("\n"+v272LastAudioTest())
+    }
+    internal fun coachFraming95():Advice95?{
+        if(freshIrisFrame()==null)return null
+        if(coachAf95==android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED ||
+            coachAf95==android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED)
+            return Advice95("Focus uncertain","Aim at an edge with good contrast and tap to refocus. Check the eyes at full size.","focus",2,target="cam62_AF")
+        if(SystemClock.elapsedRealtime()-v277LastFaceSeenMs<1800L){
+            val y=v277PrimaryFaceY?:return null
+            val x=v277PrimaryFaceX?:return null
+            if(y<.16f||y>.72f||x<.14f||x>.86f)
+                return Advice95("Check headroom","A face is close to the edge. Check space above the head and in the direction of the gaze.","framing")
+        }
+        return null
     }
 
     internal fun v271CoachSnapshot(): DevelopUgandaV271LiveCoach.CoachSnapshot {

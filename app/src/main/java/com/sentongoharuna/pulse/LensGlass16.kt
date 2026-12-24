@@ -310,6 +310,7 @@ internal object LensGlass16 {
             tabs.key("tab$i",n,{tab==i}){
                 positions[tab]=scroll.scrollY
                 tab=i;session.page=i
+                Walk95.advance(a,win.decorView,n)
                 render()
                 scroll.post{scroll.scrollTo(0,positions[tab])}
             }
@@ -506,6 +507,7 @@ internal object LensGlass16 {
         }
         if(!SignalLights.motion(a))win.setWindowAnimations(0)
         d.show()
+        win.decorView.post{if(d.isShowing)LiveCoach.attachWindow(a,win.decorView as android.widget.FrameLayout)}
         cinema?.alpha=0f
         sheet=java.lang.ref.WeakReference(d)
         if(pane!=null){cover(pane,win.decorView);pane.notifyStatus={state()}}

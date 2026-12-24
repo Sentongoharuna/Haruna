@@ -24,13 +24,13 @@ for attempt in 1 2;do
 done
 test "$(grep -Fc 'OK (1 device tests)' proof94/launch.txt)" = 2
 adb exec-out run-as "$app" cat files/launch20.txt |tee proof94/launch20.txt
-for name in Main MainLater; do
+for name in Main MainLater Coach Readings; do
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done
 timeout 225s adb shell am instrument -w -e duCheck glass16 "$runner" | tee proof94/glass.txt
 grep -F 'OK (1 device tests)' proof94/glass.txt
-for name in Workflow Glass Style Cards Personal Spectrum Ring Picture Layout Blur Original Prepare Shoot Direct Review Deliver Advanced Settings Lighting Safety RunSheet Overlay; do
+for name in Workflow Tasks CoachStyle Glass Style Cards Personal Spectrum Ring Picture Layout Blur Original Prepare Shoot Direct Review Deliver Advanced Settings Lighting Safety RunSheet Overlay; do
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

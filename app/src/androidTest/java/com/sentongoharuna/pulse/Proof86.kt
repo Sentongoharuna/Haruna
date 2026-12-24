@@ -137,6 +137,13 @@ internal fun proof86(test:Instrumentation,app:Context){
             ui{check(page87.findViewById<View>(android.R.id.content).findViewWithTag<View>("help87").performClick())}
             Thread.sleep(750)
             ui{
+                val coach=requireNotNull(CoachPanel95.current.get())
+                val panel=requireNotNull(coach.window).decorView
+                check(panel.findViewWithTag<View>("coach95.explain")==null)
+                check(panel.findViewWithTag<View>("coach95.ask").performClick())
+            }
+            Thread.sleep(750)
+            ui{
                 val dialog=requireNotNull(Coach87.current.get())
                 val v=requireNotNull(dialog.window).decorView
                 v.findViewWithTag<EditText>("ask87").setText("How can I get incoming calls?")

@@ -474,6 +474,7 @@ internal object Spectrum18 {
         }
         mode(false)
         dialog.show()
+        win.decorView.post{if(dialog.isShowing)LiveCoach.attachWindow(a,win.decorView as android.widget.FrameLayout)}
         win.setLayout(minOf(px(790),(bounds.width*.96f).roundToInt()),-2)
         if(fromPhoto)body.post{pick()}
     }

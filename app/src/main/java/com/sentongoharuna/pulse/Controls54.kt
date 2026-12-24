@@ -60,7 +60,7 @@ internal fun Finder54.route(id:String){
         "Tools"->show("Tools")
         "Workflow"->launch{press("camera_open_workflow")}
         "Settings"->launch{press("camera_mode_settings")}
-        "Help"->launch{press("du.live.coach")}
+        "Help"->launch{CoachPanel95.open(a,a.window.decorView as FrameLayout,0)}
         "Live Cut Director"->launch{a.startActivity(Intent(a,DevelopUgandaV264LiveCutDirectorActivity::class.java))}
         "Original QMAIN"->launch{press("v287_main_q_button")}
         "Deliver"->launch{a.startActivity(Intent(a,DevelopUgandaDeliveryQueueActivity::class.java))}

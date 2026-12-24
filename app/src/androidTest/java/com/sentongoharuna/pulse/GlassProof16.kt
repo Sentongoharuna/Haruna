@@ -78,6 +78,20 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 }
             }
             shot("MainLater")
+            ui{
+                val button=checkNotNull(camera.window.decorView.findViewWithTag<View>(Beacon95.tag))
+                check(button.isShown && button.performClick())
+            }
+            shot("Coach")
+            ui{
+                val panel=checkNotNull(CoachPanel95.current.get()?.window).decorView
+                panel.click("coach95.tab1")
+            }
+            shot("Readings")
+            ui{
+                checkNotNull(CoachPanel95.current.get()?.window).decorView.click("coach95.close")
+                check(LensGlass16.mix(camera)==GlassMix16())
+            }
         }catch(e:Throwable){shot("Error");throw e}finally{
             t.removeMonitor(monitor)
             ui{launched?.finish()}
@@ -103,6 +117,28 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             check(inherited.blur==0 && inherited.shade==20 && inherited.cinema)
         }
         shot("Workflow")
+        fun coach()=checkNotNull(CoachPanel95.current.get()?.window).decorView
+        ui{
+            root.click(LiveCoach.badgeTag)
+            coach().click("coach95.tab2")
+            coach().click("coach95.task0")
+            check(coach().findViewWithTag<CheckBox>("coach95.task0").isChecked)
+        }
+        shot("Tasks")
+        ui{
+            coach().click("coach95.resetStage")
+            check(!coach().findViewWithTag<CheckBox>("coach95.task0").isChecked)
+            coach().click("coach95.tab3")
+            coach().click("coach95.local")
+            check(Guidance95.level(a,"Workflow")==3)
+            coach().click("coach95.inherit")
+            check(Guidance95.level(a,"Workflow")==2)
+        }
+        shot("CoachStyle")
+        ui{
+            coach().click("coach95.close")
+            check(LensGlass16.mix(a)==GlassMix16())
+        }
         val tip=checkNotNull(root.findViewWithTag<View>("stage88"))
         val slot=checkNotNull(Cards17.slot(tip))
         ui{

@@ -76,7 +76,7 @@ internal object LiveCoach {
         row.addView(help, LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)))
     }
 
-    private fun badge(a: Activity, root: FrameLayout): TextView =
+    private fun badge(a: Activity, root: FrameLayout, bind:Boolean=true): TextView =
         TextView(a).apply {
             WorkflowTouch.bind(this, WorkflowTouch.Group.COACH)
             tag=badgeTag;text="?";contentDescription="Live Coach ready · explain controls or start a guide"
@@ -90,7 +90,7 @@ internal object LiveCoach {
             if(Build.VERSION.SDK_INT>=26) tooltipText="Live Coach"
             setPadding(0,0,0,0);isFocusable=true
             setOnClickListener { open(a,root) }
-            setOnLongClickListener{Coach87.open(a,"Camera",true);true}
+            if(bind)Beacon95.wire(a,root,this,false)
         }
 
     /** These full-screen dialogs have their own title rows, outside the scrolling controls. */
@@ -101,11 +101,12 @@ internal object LiveCoach {
     }
 
     fun attachWindow(a:Activity,root:FrameLayout){
-        if(root.findViewWithTag<View>("guide87")!=null || root.findViewWithTag<View>("hub26_title")!=null || root.findViewWithTag<View>("i27_close")!=null)return
-        if (a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(guideTag) != null) return
-        observeWindow(a, root)
-        if (root.findViewWithTag<View>(badgeTag) != null) return
-        val badge = badge(a, root)
+        if(a is DuRing76 || a.isDestroyed || a.isFinishing)return
+        if(listOf("guide87","coach95.panel",guideTag,Beacon95.tag,badgeTag).any{root.findViewWithTag<View>(it)!=null})return
+        observeWindow(a,root)
+        if(Guidance95.privatePage(a)&&root.findViewWithTag<View>("help87")!=null)return
+        val badge=badge(a,root,false)
+        if(a is DevelopUgandaCameraActivity && root===a.window.decorView)badge.tag=Beacon95.tag
         val camera=CameraPreviewStyle.cameraContext(a) && root===a.window.decorView
         val lp=FrameLayout.LayoutParams(dp(a,48),dp(a,48),(if(camera) Gravity.CENTER_VERTICAL else Gravity.BOTTOM) or Gravity.START)
         val main=root===a.window.decorView
@@ -129,22 +130,7 @@ internal object LiveCoach {
             root.addView(badge,lp)
             root.post{if(badge.parent===root)margins()}
         }
-        var startX=0f;var startY=0f;var tx=0f;var ty=0f;var dragged=false
-        if (titleRow == null) badge.setOnTouchListener {_,e->
-            when(e.actionMasked){
-                MotionEvent.ACTION_DOWN->{badge.isPressed=true;startX=e.rawX;startY=e.rawY;tx=badge.translationX;ty=badge.translationY;dragged=false;true}
-                MotionEvent.ACTION_MOVE->{
-                    val dx=e.rawX-startX;val dy=e.rawY-startY
-                    if(abs(dx)+abs(dy)>ViewConfiguration.get(a).scaledTouchSlop)dragged=true
-                    if(dragged){badge.isPressed=false;badge.translationX=(tx+dx).coerceIn(-badge.left.toFloat(),maxOf(-badge.left.toFloat(),(root.width-badge.right).toFloat()))
-                        badge.translationY=(ty+dy).coerceIn(-badge.top.toFloat(),maxOf(-badge.top.toFloat(),(root.height-badge.bottom).toFloat()))}
-                    true
-                }
-                MotionEvent.ACTION_UP->{if(!dragged)badge.performClick();badge.isPressed=false;true}
-                MotionEvent.ACTION_CANCEL->{badge.isPressed=false;true}
-                else->false
-            }
-        }
+        Beacon95.wire(a,root,badge,titleRow==null)
     }
 
     private fun observeWindow(a: Activity, root: FrameLayout) {
@@ -210,7 +196,7 @@ internal object LiveCoach {
         val list=mutableListOf<Item>()
         val rootXY=IntArray(2);root.getLocationOnScreen(rootXY)
         fun visit(v:View){
-            if(!v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==guideTag)return
+            if(!v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==Beacon95.tag || v.tag==guideTag)return
             val rect=Rect()
             if(!v.getGlobalVisibleRect(rect) || rect.isEmpty)return
             val action=v.isClickable || v.hasOnClickListeners() || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null
@@ -225,6 +211,7 @@ internal object LiveCoach {
         return list.distinctBy {it.title to it.bounds}.sortedWith(compareBy({it.bounds.top},{it.bounds.left}))
     }
     internal fun open(a:Activity,root:ViewGroup){
+        if(Guidance95.privatePage(a))return a.notice20("Use the lessons here to keep personal details private")
         val all=items(root).toMutableList()
         fun web(v:View):WebView?{
             if(v is WebView && v.isShown && v.url?.let{it.startsWith("https://scene.invalid/") || it.startsWith("https://reframe.invalid/")}==true)return v
@@ -265,7 +252,7 @@ internal object LiveCoach {
                 val direction=if(r.top>dp(a,66))-1f else 1f
                 val y=if(direction<0)r.top else r.bottom
                 val x=r.centerX()
-                val move=Island89.motion(a)
+                val move=Island89.motion(a) && !LensGlass16.mix(a).steady
                 val gap=dp(a,9)+(if(move)dp(a,4)*kotlin.math.sin(android.os.SystemClock.uptimeMillis()/190.0).toFloat() else 0f)
                 val tip=y+direction*gap
                 paint.strokeCap=Paint.Cap.ROUND
@@ -376,7 +363,7 @@ internal object LiveCoach {
         heading.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_-> next.text=if(current==null)"Tour" else "Next";guide.text=if(current==null)"Guide" else "Show"}
         dialog.setContentView(host)
         dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)}
-        val launcher = a.window.decorView.findViewWithTag<View>(badgeTag)
+        val launcher = a.window.decorView.findViewWithTag<View>(badgeTag) ?: a.window.decorView.findViewWithTag<View>(Beacon95.tag)
         dialog.setOnDismissListener { launcher?.visibility=View.VISIBLE }
         dialog.show();launcher?.visibility=View.INVISIBLE;dialog.window?.setLayout(-1,-1)
         update(null)

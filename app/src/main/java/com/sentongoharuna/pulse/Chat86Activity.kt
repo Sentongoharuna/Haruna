@@ -60,6 +60,15 @@ class Chat86Activity:Activity(){
     private lateinit var root:LinearLayout
     private val main=Handler(Looper.getMainLooper())
     private var page="home"
+    internal fun coachPage95()=when(page){
+        "network"->"Call readiness"
+        "files"->"Transfers"
+        "move"->"Account transfer"
+        "log"->"Call history"
+        "tools"->"Phone tools"
+        "thread"->"Conversation"
+        else->"Messages"
+    }
     private var epoch=0
     private var snapshot=-1
     private var active=false

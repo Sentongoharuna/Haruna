@@ -119,7 +119,7 @@ object DevelopUgandaV271LiveCoach {
         val ticker = object : Runnable {
             override fun run() {
                 if (activity.isFinishing || activity.isDestroyed || chip.parent == null) return
-                if (activity.quietInterviewCoach() || !bool(activity, "live_coach", true)) {
+                if (activity.window.decorView.findViewWithTag<android.view.View>(Beacon95.tag)!=null || activity.quietInterviewCoach() || !bool(activity, "live_coach", true)) {
                     chip.animate().cancel()
                     chip.visibility = View.GONE
                     handler.postDelayed(this, 2200L)

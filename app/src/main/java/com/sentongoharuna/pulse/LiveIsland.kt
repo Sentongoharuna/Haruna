@@ -737,7 +737,7 @@ internal class LiveIsland private constructor(
             "Monitor"->Field58.show(a,page)
             "LUT"->original("develop_uganda_v235_live_grade_panel")
             "Settings"->original("camera_mode_settings")
-            "Coach"->Coach87.open(a,"Camera · "+mode())
+            "Coach"->CoachPanel95.open(a,a.window.decorView as android.widget.FrameLayout,0)
             "Profile"->RecordingResolution.owner23(a)?.profiles62(mode()) ?: message("Select a video mode first")
             "Format"->RecordingResolution.owner23(a)?.show() ?: message("No active recorder")
             "Level"->CameraLayout21.dialog(a){reveal62()}
@@ -1109,6 +1109,7 @@ internal class LiveIsland private constructor(
         val statusLimit=if(page==Cam19.STATUS && rolling)DevelopUgandaStatusPolicy.segmentDurationMs(a)?.takeIf{it>=1000L} else null
         val meeting80=MeetingReminder80.countdown(a)
         buttons["meet80"]?.let{val value=meeting80 ?: "Meetings   ·   Tasks";if(it.text!=value)it.text=value}
+        val tip95=Guidance95.headline(a)
         val displayed=when{
             modes57.alert!=null->modes57.alert.orEmpty()
             statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"
@@ -1125,6 +1126,7 @@ internal class LiveIsland private constructor(
             meeting80!=null && !rolling && channel=="status" && !expanded->meeting80
             ticker!=null->ticker
             notice!=null->notice
+            !rolling && !expanded && warning==null && channel=="status" && tip95!=null -> "?  ·  "+tip95
             channel=="status" && item!=null && !rolling->item
             channel=="status" && primary19!=null && !rolling->primary19
             else->primary

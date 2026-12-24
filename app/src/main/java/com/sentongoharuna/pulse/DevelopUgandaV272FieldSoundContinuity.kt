@@ -836,15 +836,18 @@ object DevelopUgandaV272FieldSoundContinuity {
                 var peak = 0
                 var sumSq = 0.0
                 var samples = 0L
+                var windows=0;var loud=0
                 while (System.currentTimeMillis() < deadline) {
                     val read = record.read(data, 0, data.size)
                     if (read <= 0) continue
+                    val before=sumSq
                     for (i in 0 until read) {
                         val a = kotlin.math.abs(data[i].toInt())
                         if (a > peak) peak = a
                         val n = data[i] / 32768.0
                         sumSq += n * n
                     }
+                    windows++;if((sumSq-before)/read>.0002512)loud++
                     samples += read
                 }
                 val rms = if (samples > 0) sqrt(sumSq / samples) else 0.0
@@ -857,7 +860,7 @@ object DevelopUgandaV272FieldSoundContinuity {
                     rmsDb < -34.0 -> "LOW"
                     else -> "VOICE OK"
                 }
-                result = String.format(Locale.US, "MIC TEST • %s • RMS %.1fdBFS • PEAK %.1fdBFS", state, rmsDb, peakDb)
+                result = String.format(Locale.US, "MIC TEST • %s • RMS %.1fdBFS • PEAK %.1fdBFS", state, rmsDb, peakDb)+if(windows>=4 && loud*5>=windows*4)" • Persistent sound. Repeat in silence to check background." else ""
             } catch (e: Exception) {
                 result = "MIC TEST • ${e.javaClass.simpleName.uppercase(Locale.US)}"
             } finally {

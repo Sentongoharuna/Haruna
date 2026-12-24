@@ -98,10 +98,12 @@ internal class GuideArt87(c:Context,private val kind:String="coach"):View(c){
         g.restore()
     }
 }
-internal fun Activity.help87(screen:String)=btn76("?"){Coach87.open(this,screen)}.apply{
+internal fun Activity.help87(screen:String)=btn76("?"){CoachPanel95.open(this,window.decorView as android.widget.FrameLayout,0)}.apply{
     tag="help87";textSize=21f;contentDescription="Live Coach for "+screen
     background=shape76(0,line76,24);setTextColor(ice76);pad76(0)
     setOnLongClickListener{Coach87.open(this@help87,screen,true);true}
+    if(this@help87 is Chat86Activity || this@help87 is IslandLanCallActivity)
+        Beacon95.wire(this@help87,this@help87.window.decorView as android.widget.FrameLayout,this,false)
 }
 internal object Coach87{
     var current=java.lang.ref.WeakReference<Dialog>(null)
@@ -165,7 +167,8 @@ internal object Coach87{
             "Review the number of fallbacks and recoveries. Data sent and received are estimates.",
             "Choose PDF for printing or Excel to filter figures. Save to a private folder."),
         topic("Plan a meeting","meetings schedule agenda invite","Open Meetings, choose Schedule and set the time zone and duration.","Add DU participants and check availability. Confirm the agenda and reminders.","Open the meeting at the appointed time and use Check & join.")
-    )+Lessons89.rows.map{topic(it[0],it[1],it[2],it[3],it[4])}
+    )+(Lessons89.rows+Lessons95.rows).map{topic(it[0],it[1],it[2],it[3],it[4])}
+    private val model95 by lazy{Search95(topics.map{it.name+" "+it.match+" "+it.steps.joinToString(" ")})}
     fun count89()=topics.size
     private fun Topic.lang89()=when(match.substringBefore(" ")){"lg"->"lg-UG";"sw"->"sw-KE";else->"en-US"}
     private fun Topic.art()=when(name){
@@ -231,7 +234,7 @@ internal object Coach87{
     }
     internal fun suggestion(query:String,screen:String="Camera")=rank(query,screen).firstOrNull()?.name
     fun open(a:Activity,screen:String,voice:Boolean=false,query:String=""){
-        if(a.isFinishing||a.isDestroyed)return
+        if(Beacon95.blocked(a))return
         Cloud84.init(a)
         val dialog=Dialog(a)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -295,7 +298,8 @@ internal object Coach87{
         var engineLang=""
         bot.active89={listening||speaker?.isSpeaking==true}
         val mic=Ask88(a,search,{listening=it.startsWith("Listening");heard.visibility=View.VISIBLE;heard.text=it},{scroll.smoothScrollTo(0,0)})
-        fun start(){speaker?.stop();mic.begin()}
+        fun start(){if(Guidance95.busy(a))return a.notice20("Type a question during a recording or call")
+            speaker?.stop();mic.begin()}
         fun name()=if(rate<0)"Silent" else speed[rate].toString()+"×"
         val pace=a.btn76(name()){ }.apply{tag="speed88";contentDescription="Read aloud speed or silent"}
         pace.setOnClickListener{
@@ -307,6 +311,7 @@ internal object Coach87{
         voiceRow.add76(a.btn76("Call check"){Check88.open(a)}.apply{tag="check88"},0,46,1.18f,2)
 
         fun say(){
+            if(Guidance95.busy(a))return a.notice20("Read along during a recording or call")
             if(rate<0){heard.visibility=View.VISIBLE;heard.text="Silent mode  ·  Tap Silent to enable speech";return}
             if(engineLang!=reading){speaker?.shutdown();speaker=null;engineLang=reading}
             val engine=speaker
@@ -335,6 +340,14 @@ internal object Coach87{
             label.add76(a.type76(t.name,18,ice76,true).apply{tag="topic87";maxLines=3},h=-2)
             section.add76(label,0,-2,1f,5)
             card.add76(section)
+            val star="saved95/"+t.name
+            fun caption()=if(prefs.getBoolean(star,false))"★   Saved" else "☆   Save lesson"
+            val saveLesson=a.btn76(caption()){ }
+            saveLesson.setOnClickListener{
+                prefs.edit().putBoolean(star,!prefs.getBoolean(star,false)).apply()
+                saveLesson.text=caption()
+            }
+            card.add76(saveLesson,h=48,m=2)
             val progress=a.row76()
             for(j in t.steps.indices)progress.add76(View(a).apply{background=a.shape76(if(j<=i)mint76 else line76,0,3)},0,3,1f,2)
             card.add76(progress)
@@ -396,13 +409,15 @@ internal object Coach87{
             }
             // Clearing a question or typing the first words of a follow-up must retain its subject.
             if(lesson.isNotBlank() && (q.isEmpty() || followUps.any{it.startsWith(q)}))return
-            val sorted=topics.sortedByDescending{prefs.getInt("use89."+it.name,0)}
+            val sorted=topics.sortedByDescending{prefs.getInt("use89."+it.name,0)}.sortedByDescending{prefs.getBoolean("saved95/"+it.name,false)}
+            val smart=if(q.isNotBlank() && Guidance95.prefs(a).getBoolean("model",false))model95.suggest(q)?.let{topics[it]} else null
             val matches=if(s.isBlank()&&language!="en-US")sorted.filter{it.lang89()==language}
                 else rank(s,screen).sortedByDescending{if(it.lang89()==language&&language!="en-US")1 else 0}
-            val results=matches+(sorted-matches.toSet())
+            val exact=topics.find{it.name.equals(q,true)}
+            val results=(listOfNotNull(exact,smart)+matches+sorted).distinct()
             val best=if(s.isBlank()&&language=="en-US")matches.firstOrNull()?:results.first() else results.first()
             rails.removeAllViews()
-            if(s.isBlank()||matches.isNotEmpty())show(best,prefs.getInt(best.name,0))else{
+            if(s.isBlank()||matches.isNotEmpty()||smart!=null||exact!=null)show(best,prefs.getInt(best.name,0))else{
                 speaker?.stop();lesson="";diagnose();heard.visibility=View.GONE
                 panel.removeAllViews();panel.add76(a.type76("Choose a lesson below, or try “ringing”, “move account” or “focus”.",14,warm76).apply{maxLines=4;pad76(4,8)})
             }

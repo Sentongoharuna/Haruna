@@ -129,7 +129,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             val r=slots[id]
             val visible=r!=null && (id=="Coach"||Camera65Layout.top(a,id)) && (!open || r.right<=centre.left || r.left>=centre.right) &&
                 (firstFrame || access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || v.isPressed || v.isFocused)
-            v.visibility=if(visible)VISIBLE else INVISIBLE
+            v.visibility=if(visible && (id!="Coach" || rootView.findViewWithTag<android.view.View>(Beacon95.tag)==null))VISIBLE else INVISIBLE
         }
     }
     fun arrange(left:Int,right:Int,y:Int,bottom:Int,island:Rect,expanded:Boolean,mode:String,focus:String,rolling:Boolean){

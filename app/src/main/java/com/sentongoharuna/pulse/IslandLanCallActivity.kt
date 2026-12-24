@@ -147,6 +147,7 @@ class IslandLanCallActivity : Activity() {
         val accepted get()=gate.state==VideoGate78.Step.ACCEPTED
         val idle get()=gate.state==VideoGate78.Step.IDLE
         private var video:VideoLink78?=null
+        fun coachVideo95()=video?.measurement.orEmpty()
         private var camera:VideoCamera78?=null
         private var island=false
         private var remoteCamera=false
@@ -719,6 +720,12 @@ class IslandLanCallActivity : Activity() {
             }
         }
     }
+    private var reading95=""
+    private var readAt95=0L
+    internal fun coachCall95():String{
+        if(android.os.SystemClock.elapsedRealtime()-readAt95>6000L)return "Waiting for call measurements"
+        return reading95+if(::video78.isInitialized)"\n"+video78.coachVideo95() else ""
+    }
     private fun reportQuality90(label:String){
         if(IslandAppCallState.quality90==label)return
         IslandAppCallState.quality90=label
@@ -750,6 +757,9 @@ class IslandLanCallActivity : Activity() {
                     val strength=((leg.mic90?:level)*18).toInt().coerceIn(0,8)
                     val source90=if(leg.mic90==null)"RX " else "Mic "
                     val loss90=leg.loss90?.let{java.lang.String.format(java.util.Locale.ROOT,"%.1f%%",it*100)}?:"—"
+                    readAt95=android.os.SystemClock.elapsedRealtime()
+                    reading95="$ms ms   /   $loss90 loss   /   "+(leg.jitter91?.let{(it*1000).toInt().toString()}?:"—")+" ms jitter   /   "+leg.voice90+
+                        if(loss>=.03||rtt>=.30||(leg.jitter91?:0.0)>.055)"\nTry voice only and pause large transfers." else ""
                     val meter="▂▃▅▇▆▅▄▂".take(strength).padEnd(8,'·')
                     pulse85.text=(if(held)"ON HOLD" else if(parked85!=null)"2 CALLS" else source90+meter)+"     "+(secs/60)+":"+(secs%60).toString().padStart(2,'0')+"    /    "+leg.path77.ifBlank{"WebRTC"}+"\n"+ms+" ms   "+loss90+" loss   "+(leg.jitter91?.let{(it*1000).toInt().toString()}?:"—")+" ms jitter · "+leg.voice90+(leg.bufferDelay92?.let{" · "+it.toInt()+" ms buffer"}?:"")
                 }

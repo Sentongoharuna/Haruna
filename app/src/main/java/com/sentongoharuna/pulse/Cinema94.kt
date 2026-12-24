@@ -38,6 +38,17 @@ class Cinema94:ComponentActivity(){
     private val main=Handler(Looper.getMainLooper())
     private lateinit var finder:PreviewView
     internal lateinit var rig:CineRig94
+    private var reviewed95:Pair<java.io.File,String>?=null
+    internal fun coachTake95():String?{
+        val file=rig.lastFile?:return null
+        reviewed95?.takeIf{it.first==file}?.let{return it.second}
+        val j=CineMedia94.data(file)
+        if(j.optInt("finalizeError")!=0)return "Interrupted. Inspect the original in Takes."
+        if(j.optString("state")!="inspected")return "Inspection pending"
+        val result=j.optDouble("fileFps",0.0).toInt().toString()+" fps   /   "+j.optInt("fileGaps")+" gaps   /   "+if(j.optBoolean("fileAudio"))"Audio present" else "No audio track"
+        reviewed95=file to result
+        return result
+    }
     private lateinit var body:LinearLayout
     private lateinit var controls:LinearLayout
     private lateinit var scroll:ScrollView
@@ -696,6 +707,7 @@ class Cinema94:ComponentActivity(){
             controls.put(key(name,name,i==tab){
             if(rig.rolling&&i==3){note("Finish the take first");return@key}
             tab=i;scroll.scrollTo(0,0)
+            Walk95.advance(this,window.decorView,name)
             if(tab==3)park("Library") else if(rig.suspended&&level()<3){wake();return@key}
             refresh()
         }.apply{
