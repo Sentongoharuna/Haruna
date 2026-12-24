@@ -724,7 +724,8 @@ class IslandLanCallActivity : Activity() {
     private var readAt95=0L
     internal fun coachCall95():String{
         if(android.os.SystemClock.elapsedRealtime()-readAt95>6000L)return "Waiting for call measurements"
-        return reading95+if(::video78.isInitialized)"\n"+video78.coachVideo95() else ""
+        val video=if(::video78.isInitialized)video78.coachVideo95() else ""
+        return reading95+if(video.isEmpty())"" else "\n"+video+"\n↑ sent • ↓ received. Dimensions show detail, fps measures motion and kb/s measures transmitted data. "+if(Regex("""\b([0-9]|1[0-4]) fps""").containsMatchIn(video))"Below 15 fps. Add light or lower video resolution." else "Compare both directions before changing quality."
     }
     private fun reportQuality90(label:String){
         if(IslandAppCallState.quality90==label)return
@@ -760,6 +761,12 @@ class IslandLanCallActivity : Activity() {
                     readAt95=android.os.SystemClock.elapsedRealtime()
                     reading95="$ms ms   /   $loss90 loss   /   "+(leg.jitter91?.let{(it*1000).toInt().toString()}?:"—")+" ms jitter   /   "+leg.voice90+
                         if(loss>=.03||rtt>=.30||(leg.jitter91?:0.0)>.055)"\nTry voice only and pause large transfers." else ""
+                    reading95+="\n"+when{
+                        leg.mic90==null->"Waiting for microphone data."
+                        (leg.mic90?:0.0)>.92->"High microphone level. Check for distortion."
+                        (leg.mic90?:0.0)<.01->"Little mic signal. If speaking, check mute and input."
+                        else->"Mic signal present."
+                    }
                     val meter="▂▃▅▇▆▅▄▂".take(strength).padEnd(8,'·')
                     pulse85.text=(if(held)"ON HOLD" else if(parked85!=null)"2 CALLS" else source90+meter)+"     "+(secs/60)+":"+(secs%60).toString().padStart(2,'0')+"    /    "+leg.path77.ifBlank{"WebRTC"}+"\n"+ms+" ms   "+loss90+" loss   "+(leg.jitter91?.let{(it*1000).toInt().toString()}?:"—")+" ms jitter · "+leg.voice90+(leg.bufferDelay92?.let{" · "+it.toInt()+" ms buffer"}?:"")
                 }

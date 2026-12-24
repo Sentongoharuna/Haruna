@@ -167,8 +167,15 @@ internal object Coach87{
             "Review the number of fallbacks and recoveries. Data sent and received are estimates.",
             "Choose PDF for printing or Excel to filter figures. Save to a private folder."),
         topic("Plan a meeting","meetings schedule agenda invite","Open Meetings, choose Schedule and set the time zone and duration.","Add DU participants and check availability. Confirm the agenda and reminders.","Open the meeting at the appointed time and use Check & join.")
-    )+(Lessons89.rows+Lessons95.rows).map{topic(it[0],it[1],it[2],it[3],it[4])}
+    )+(Lessons89.rows+Lessons95.rows+Teaching951.rows).map{topic(it[0],it[1],it[2],it[3],it[4])}
     private val model95 by lazy{Search95(topics.map{it.name+" "+it.match+" "+it.steps.joinToString(" ")})}
+    fun saved951(a:Activity)=topics.filter{a.duSharedPreferences("coach87",0).getBoolean("saved95/"+it.name,false)}.map{it.name}
+    fun forget951(a:Activity){
+        val p=a.duSharedPreferences("coach87",0)
+        val e=p.edit().remove("last88")
+        topics.forEach{e.remove(it.name).remove("use89."+it.name)}
+        e.apply()
+    }
     fun count89()=topics.size
     private fun Topic.lang89()=when(match.substringBefore(" ")){"lg"->"lg-UG";"sw"->"sw-KE";else->"en-US"}
     private fun Topic.art()=when(name){
@@ -318,18 +325,26 @@ internal object Coach87{
             if(engine!=null){engine.setSpeechRate(speed[rate]);engine.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87");return}
             speaker=TextToSpeech(a.applicationContext){code->a.runOnUiThread{
                 if(!dialog.isShowing)return@runOnUiThread
-                val voice=speaker?.voices?.firstOrNull{it.locale.language==reading.substringBefore("-")&&!it.isNetworkConnectionRequired}
+                val lang=reading.substringBefore("-")
+                val choices=speaker?.voices.orEmpty().filter{it.locale.language==lang&&!it.isNetworkConnectionRequired}
+                val voice=choices.find{it.name==Guidance95.prefs(a).getString("voice/$lang","")}?:choices.firstOrNull()
                 if(code==TextToSpeech.SUCCESS&&voice!=null){
                     if(rate<0){speaker?.shutdown();speaker=null;return@runOnUiThread};speaker?.voice=voice;speaker?.setSpeechRate(speed[rate]);speaker?.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87")
                 }else{speaker?.shutdown();speaker=null;Toast.makeText(a,"Install an offline voice for this lesson to listen",Toast.LENGTH_LONG).show()}
             }}
         }
+        var currentStep951=0
+        var detail951:Int?=null
         fun show(t:Topic,n:Int){
             speaker?.stop();lesson=t.name;reading=t.lang89();diagnose()
             val i=n.coerceIn(t.steps.indices)
+            currentStep951=i
             val save=prefs.edit().putInt(t.name,i)
             if(search.text.isNotEmpty()||n!=0||resume==null)save.putString("last88",t.name)
-            save.apply()
+            if(Guidance95.prefs(a).getBoolean("remember",true)){
+                save.apply()
+                if(search.text.isNotBlank()||n>0||resume==null)Assist951.history(a,t.name,i)
+            }
             speech=t.name+". "+t.steps[i]
             panel.removeAllViews()
             val card=a.row76(true).apply{background=a.shape76(0xff0e2635.toInt(),0xff265162.toInt(),18);pad76(13,10)}
@@ -351,24 +366,20 @@ internal object Coach87{
             val progress=a.row76()
             for(j in t.steps.indices)progress.add76(View(a).apply{background=a.shape76(if(j<=i)mint76 else line76,0,3)},0,3,1f,2)
             card.add76(progress)
-            val level=a.duSharedPreferences("du.workflow83",0).getInt((if(a.resources.configuration.screenWidthDp>=600)"open." else "cover.")+"level",1)
-            val guidance=when(if(reading=="en-US")level else 1){
-                0->t.steps[i].replace(". ",".\n")
-                2->t.steps[i]+"\n"+when(t.art()){
-                    "network"->"Read the active route and last mailbox check in Call check."
-                    "lens"->"Use Monitor to inspect clipping and focus before rolling."
-                    "lock"->"Review the approved device list after any account change."
-                    "calendar","people","log"->"Confirm the account and date before sharing any details."
-                    "files"->"Keep a local copy until the receiver confirms delivery."
-                    else->"Style stores a separate level for each display width."
-                }
-                else->t.steps[i]
-            }
+            val level=detail951?:Guidance95.prefs(a).getInt("depth",1).coerceIn(0,2)
+            val guidance=if(reading=="en-US")Rules951.explain(t.steps[i],level,t.name) else t.steps[i]
+            speech=t.name+". "+guidance
             card.add76(a.type76(guidance,if(level==0)17 else 15,ice76).apply{maxLines=10;pad76(0,9);setLineSpacing(0f,1.13f)})
             val r=a.row76()
             r.add76(a.btn76("Back"){show(t,i-1)}.apply{isEnabled=i>0;alpha=if(i>0)1f else .45f},0,44,1f,2)
             r.add76(a.btn76("Listen"){say()},0,44,1f,2)
-            r.add76(a.btn76(if(i==t.steps.lastIndex)"Restart" else "Next"){show(t,(i+1)%t.steps.size)}.apply{tag="next87";background=a.shape76(mint76,0,14);setTextColor(night76)},0,44,1f,2)
+            r.add76(a.btn76(if(i==t.steps.lastIndex)"Finish" else "Next"){
+                if(i==t.steps.lastIndex){
+                    if(Guidance95.prefs(a).getBoolean("remember",true))Guidance95.prefs(a).edit().putBoolean("finished/"+t.name,true).apply()
+                    a.notice20("Lesson complete • "+t.name)
+                }
+                show(t,(i+1)%t.steps.size)
+            }.apply{tag="next87";background=a.shape76(mint76,0,14);setTextColor(night76)},0,44,1f,2)
             card.add76(r)
             if(t.name=="Steady the camera"&&screen.startsWith("Camera")){
                 val target=a.window.decorView.findViewWithTag<View>(if(i==0)"cam62_AF" else "cam62_Monitor")
@@ -400,19 +411,23 @@ internal object Coach87{
             panel.add76(card,m=2)
         }
         val followUps=setOf("and then","what should i do next","what do i do next","say it again","repeat that","go on","next","what next","what now","go back","previous","repeat","continue","again")
+        val follow951=followUps+listOf("why","why is that","how come","simpler","what does that mean","explain that","more detail","previous step","next step","how do i fix it")
         fun filter(s:String){
             val q=s.lowercase().trim().trimEnd('?','.')
             val last=topics.firstOrNull{it.name==lesson}?:topics.firstOrNull{it.name==prefs.getString("last88","")}
-            if(last!=null&&q in followUps){
-                val delta=when(q){"repeat","again","say it again","repeat that"->0;"previous","go back"->-1;else->1}
-                show(last,prefs.getInt(last.name,0)+delta);return
+            if(last!=null&&Teaching951.follow(q)!=null){
+                val delta=Teaching951.follow(q)?:0
+                detail951=when(q){"why","why is that","more detail","how come"->2;"simpler","explain","explain that","what does that mean"->0;else->null}
+                show(last,currentStep951+delta);return
             }
             // Clearing a question or typing the first words of a follow-up must retain its subject.
-            if(lesson.isNotBlank() && (q.isEmpty() || followUps.any{it.startsWith(q)}))return
+            if(lesson.isNotBlank() && (q.isEmpty() || follow951.any{it.startsWith(q)}))return
             val sorted=topics.sortedByDescending{prefs.getInt("use89."+it.name,0)}.sortedByDescending{prefs.getBoolean("saved95/"+it.name,false)}
-            val smart=if(q.isNotBlank() && Guidance95.prefs(a).getBoolean("model",false))model95.suggest(q)?.let{topics[it]} else null
+            detail951=null
+            val expanded=Teaching951.expand(q,last?.name?:screen)
+            val smart=if(q.isNotBlank() && Guidance95.prefs(a).getBoolean("model",false))model95.suggest(expanded,Session951.intent(a,screen),saved951(a).toSet())?.let{topics[it]} else null
             val matches=if(s.isBlank()&&language!="en-US")sorted.filter{it.lang89()==language}
-                else rank(s,screen).sortedByDescending{if(it.lang89()==language&&language!="en-US")1 else 0}
+                else rank(expanded,screen).sortedByDescending{if(it.lang89()==language&&language!="en-US")1 else 0}
             val exact=topics.find{it.name.equals(q,true)}
             val results=(listOfNotNull(exact,smart)+matches+sorted).distinct()
             val best=if(s.isBlank()&&language=="en-US")matches.firstOrNull()?:results.first() else results.first()
@@ -427,7 +442,7 @@ internal object Coach87{
             }
             fun more89(first:Int){
             results.drop(first).take(12).forEach{t->
-                rails.add76(a.btn76(t.name+"    ›"){prefs.edit().putInt("use89."+t.name,prefs.getInt("use89."+t.name,0)+1).putString("last88",t.name).apply();search.clearFocus();show(t,prefs.getInt(t.name,0));scroll.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
+                rails.add76(a.btn76(t.name+"    ›"){if(Guidance95.prefs(a).getBoolean("remember",true))prefs.edit().putInt("use89."+t.name,prefs.getInt("use89."+t.name,0)+1).putString("last88",t.name).apply();search.clearFocus();show(t,prefs.getInt(t.name,0));scroll.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
             }
             if(results.size>first+12)rails.add76(a.btn76("More lessons"){rails.removeViewAt(rails.childCount-1);more89(first+12)},h=48)
             }

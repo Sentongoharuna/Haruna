@@ -58,6 +58,16 @@ internal object Mail86 {
     private var nextType=0L
     fun ui(f:()->Unit){main.post(f)}
     fun async(f:()->Unit){io.execute{runCatching(f).onFailure{state=error(it);revision.incrementAndGet()}}}
+    @Volatile private var last951:Triple<Long,String,String>?=null
+    private fun transferFault951(t:Throwable,user:String){
+        last951=Triple(android.os.SystemClock.elapsedRealtime(),user,Rules951.transfer(t))
+    }
+    fun transfer951():String{
+        if(!::db.isInitialized)return "Open DU Messages to connect."
+        if(waiting88())return "Wi-Fi only is enabled. Join an unmetered network or review your transfer preference."
+        val info=last951?.takeIf{it.second==owner&&android.os.SystemClock.elapsedRealtime()-it.first<600000}
+        return info?.let{"Recent transfer error • "+it.third}?: "No recent transfer error observed. Check the file status for paused or queued items."
+    }
     private fun error(t:Throwable)=when(t){
         is IOException->"Offline · will retry"
         else->t.message?.takeIf{it.length<108}?:"Check connection or keys"
@@ -557,9 +567,9 @@ internal object Mail86 {
             if(wait&&ready.any{it.str("kind")=="file"})workWifi88()
             val pending=ready.filterNot{wait&&it.str("kind")=="file"}.sortedBy{if(it.str("kind")!="file")0 else if(priority89(it))1 else 2}.take(48)
             for(j in pending){
-                try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){err=error(t);if(t is IOException)break}
+                try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){if(j.str("kind")=="file")transferFault951(t,user);err=error(t);if(t is IOException)break}
             }
-            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
+            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){transferFault951(e,user);err=error(e)}finally{downloads.remove(v.str("file"))}}
             state=err.ifBlank{"Connected"}
             val more=rows.length()==24||pending.size>=48
             if(more&&err.isBlank())main.postDelayed({kick()},500)
@@ -582,7 +592,7 @@ internal object Mail86 {
             db.execSQL("INSERT OR IGNORE INTO wanted86 VALUES(?,?)",arrayOf<Any>(user,j.str("id")))
             work()
             net.execute{
-                try{download(user,j);ui{if(user==owner)done(f)}}catch(e:Exception){state=error(e);work()}finally{downloads.remove(id)}
+                try{download(user,j);ui{if(user==owner)done(f)}}catch(e:Exception){transferFault951(e,user);state=error(e);work()}finally{downloads.remove(id)}
             }
         }
     }

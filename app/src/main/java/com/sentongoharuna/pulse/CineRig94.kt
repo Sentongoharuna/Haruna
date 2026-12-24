@@ -84,6 +84,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var slow=false
     var rate=0
     var meter:CineMath94.Meter?=null
+    var levels951=Levels951()
     var lastFile:File?=null
     data class Mode(val info:CameraInfo,val lens:String,val label:String,val quality:Quality,val name:String,
                     val short:Int,val hdr:Boolean,val mime:String){
@@ -349,7 +350,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
             lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
+            val sound951=Levels951()
+            levels951=sound951
             active=pending.start(main){e->
+                if(j.optBoolean("audio"))sound951.feed(e.recordingStats.audioStats.audioAmplitude)
                 val duration=e.recordingStats.recordedDurationNanos
                 val bytes=e.recordingStats.numBytesRecorded
                 if(SystemClock.elapsedRealtime()-lastProgress>3500&&started>0)slow=true
@@ -357,6 +361,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 if(duration>0)bps=(e.recordingStats.numBytesRecorded*8e9/duration).toLong()
                 if(e is VideoRecordEvent.Start){started=SystemClock.elapsedRealtime();update()}
                 if(e is VideoRecordEvent.Finalize){
+                    j.put("sound951",if(j.optBoolean("audio"))sound951.summary() else "Sound off")
                     val limit=e.error==VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
                     val again=limit&&segments&&!stopping&&stopReason.isBlank()&&part<60&&limitSeconds>0&&
                         a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&

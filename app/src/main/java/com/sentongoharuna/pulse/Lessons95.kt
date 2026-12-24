@@ -3,20 +3,22 @@ package com.sentongoharuna.pulse
 import kotlin.math.ln
 
 /** Optional on-device intent ranking. No operator questions or camera data are retained. */
-internal class Search95(corpus:List<String>){
+internal class Search95(private val corpus:List<String>){
     private val split=Regex("[^\\p{L}0-9]+")
     private val filler=setOf("this","that","into","when","then","with","what","your","about","from","before","without","after")
     private fun tokens(s:String)=s.lowercase().split(split).filter{it.length>3 && it !in filler}
     private val docs=corpus.map{tokens(it).groupingBy{it}.eachCount()}
     private val sizes=docs.map{it.values.sum()}
     private val vocabulary=docs.flatMap{it.keys}.groupingBy{it}.eachCount()
-    fun suggest(input:String):Int?{
+    fun suggest(input:String,context:String="",saved:Set<String> = emptySet()):Int?{
+        val contextTerms=tokens(context).distinct()
         val keys=tokens(input.take(180)).distinct().filter{it in vocabulary}
         if(keys.size<2)return null
         val scores=docs.indices.map{i->
             val count=docs[i]
             if(keys.count{it in count}<2)return@map Double.NEGATIVE_INFINITY
-            keys.sumOf{k->ln(((count[k]?:0)+0.15)/(sizes[i]+0.15*vocabulary.size))}
+            val contextWeight=.3*contextTerms.count{it in count} + if(saved.any{corpus[i].startsWith(it+" ")}) .45 else 0.0
+            contextWeight+keys.sumOf{k->ln(((count[k]?:0)+0.15)/(sizes[i]+0.15*vocabulary.size))}
         }
         val index=scores.indices.maxByOrNull{scores[it]}?:return null
         return index.takeIf{scores[index].isFinite() && scores.indices.none{it!=index&&scores[it]>scores[index]-.6}}

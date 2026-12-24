@@ -9839,6 +9839,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(coachAf95==android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED ||
             coachAf95==android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED)
             return Advice95("Focus uncertain","Aim at an edge with good contrast and tap to refocus. Check the eyes at full size.","focus",2,target="cam62_AF")
+        if(::directorOverlayView.isInitialized)directorOverlayView.headTop951?.let{(at,top)->
+            if(SystemClock.elapsedRealtime()-at<1500L)Rules951.head(top)?.let{return Advice95("Headroom",it,"framing")}
+        }
         if(SystemClock.elapsedRealtime()-v277LastFaceSeenMs<1800L){
             val y=v277PrimaryFaceY?:return null
             val x=v277PrimaryFaceX?:return null
@@ -9960,6 +9963,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val initial = "MIC TEST • LISTENING 1.4s"
         toast(initial)
         DevelopUgandaV272FieldSoundContinuity.runAudioTest(this) { result ->
+            if(result.contains("RMS") && Guidance95.prefs(this).getBoolean("session",false))
+                Session951.mark(this,0,3,true)
             toast(result)
             DevelopUgandaV270Guidance.showFeature(
                 this,

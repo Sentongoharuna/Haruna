@@ -28,8 +28,10 @@ internal object Walk95 {
     }
     fun running(root:View)=progress.containsKey(root)
     fun toggle(a:Activity,root:View){
-        if(progress.remove(root)!=null){a.notice20("Walkthrough stopped");return}
-        progress[root]=0
+        val saved=if(a is Cinema94&&root===a.window.decorView)"tourStepCinema" else "tourStepGlass"
+        val prefs=Guidance95.prefs(a)
+        if(progress.remove(root)!=null){prefs.edit().remove(saved).apply();a.notice20("Walkthrough stopped");return}
+        progress[root]=if(prefs.getBoolean("remember",true))prefs.getInt(saved,0).coerceIn(0,3) else 0
         advance(a,root)
     }
     fun advance(a:Activity,root:View,chosen:String=""){
@@ -37,9 +39,14 @@ internal object Walk95 {
         if(Guidance95.busy(a)){progress.remove(root);return}
         val camera=a is Cinema94 && root===a.window.decorView
         val list=if(camera)cinema else glass
+        val mistake=chosen.isNotEmpty()&&chosen!=list[n]
         if(chosen==list[n])n++
+        val prefs=Guidance95.prefs(a)
+        if(prefs.getBoolean("remember",true))prefs.edit().putInt(if(camera)"tourStepCinema" else "tourStepGlass",n%list.size).apply()
         if(n==list.size){
             progress.remove(root)
+            val p=Guidance95.prefs(a)
+            if(p.getBoolean("remember",true))p.edit().putBoolean(if(camera)"tourCamera" else "tourGlass",true).apply()
             a.notice20(if(camera)"Ready to compare looks. Check the original first." else "You found Cards. Cancel leaves the original settings intact.")
             return
         }
@@ -49,7 +56,13 @@ internal object Walk95 {
             val target=root.findViewWithTag<View>(if(camera)"cine94."+list[n] else "lens16.tab"+n)
             if(target==null||!target.isShown){progress.remove(root);return@postDelayed}
             point(a,target)
-            a.notice20("${n+1} / 4    Tap "+list[n])
+            a.notice20(if(mistake)"$chosen is out of order. Tap "+list[n]+when(list[n]){
+                "Exposure"->" to set light before metering."
+                "Meter"->" to check clipping before grading."
+                "Camera"->" to check capture settings."
+                "Cards"->" to edit one ring."
+                else->" to continue the walkthrough."
+            } else "${n+1} / 4    Tap "+list[n])
         },300)
     }
 }
@@ -107,7 +120,9 @@ internal object CoachPanel95{
                 .setPositiveButton("Continue"){_,_->if(g.busy(a))a.notice20("Finish the call or recording first") else fn()}.show()
         }
         fun learn(query:String)=exit{Coach87.open(a,key,false,query)}
-        var stage=if(key=="Workflow")g.stage(a) else p.getInt("stage",0).coerceIn(g.stages.indices)
+        var stage=if(p.getBoolean("session",false))Session951.resume(a) else Session951.stage(a,key)
+        val depth=Assist951.depth
+        val fixedPosition=Session951.position(a,root,key)
         var paused=false
         var tab=initial
         var update:Runnable?=null
@@ -150,7 +165,13 @@ internal object CoachPanel95{
             if(first!=null){
                 section(if(first.priority>=2)"Needs attention" else "Next step")
                 line(first.title,21,if(first.priority>=2)warm76 else ice76,true)
-                line(first.text)
+                line(Rules951.explain(first.text,p.getInt("depth",1),first.title))
+                if(p.getBoolean("session",false)){
+                    val next=Session951.resume(a)
+                    row(action("Resume "+Rules951.jobs[Session951.job(a)]+"   ·   "+g.stages[next],"continue"){
+                        stage=next;render(2)
+                    })
+                }
                 val buttons=mutableListOf<View>()
                 if(first.fix.isNotBlank()&&!g.busy(a))buttons.add(action(if(first.fix=="retry")"Retry preview" else "Review fix","fix"){fix(first)})
                 buttons.add(action("Why?","why"){learn(first.lesson)})
@@ -158,6 +179,12 @@ internal object CoachPanel95{
                 if(target!=null && target.isShown)buttons.add(action("Show me","point"){exit{Walk95.point(a,target)}})
                 row(*buttons.toTypedArray())
             }
+            if(first==null)line("Choose a lesson or start a production under Tasks.")
+            val intention=Session951.intent(a,key)
+            line(intention,13,sky76,true)
+            line(Session951.verification(a,key),13,hint76)
+            val issues=Session951.conflicts(a)
+            if(issues.isNotEmpty()&&first?.title!="Settings to check")line(issues.first(),14,warm76)
             section("Ask Live Coach")
             row(action("Ask or search","ask"){learn("")},action(if(g.busy(a))"Call & mic help" else "Hold ? to speak","speak"){
                 if(g.busy(a))learn("microphone") else exit{Coach87.open(a,key,true)}
@@ -169,6 +196,17 @@ internal object CoachPanel95{
                 line("Only connection and device status are checked. Chat text, names and numbers stay out of suggestions.",13,hint76)
                 row(action("Call check","calls"){exit{Check88.open(a)}},action("Locked screen","ring"){learn("ringing")})
             }
+            row(action("Saved & history","history"){Assist951.lessons(a,key)},action("Device report","report"){Assist951.report(a)})
+            if(a is Studio943){
+                section("Selected frame")
+                line(a.scene951(),14)
+                row(action("Read scopes","scopes"){learn("Read the vectorscope")},action("Export","deliver"){stage=4;render(2)})
+            }
+            if(a is Cinema94){
+                row(action("Samsung Log","log"){learn("Record and import Samsung Log")},action("HLG10","hlg"){learn("Choose HLG10")})
+                row(action("Scope guide","scopes"){learn("Read the vectorscope")},action("Export","deliver"){stage=4;render(2)})
+            }
+            if(personal)row(action("Push evidence","firebase"){learn("Understand locked delivery")},action("Video stats","stream"){learn("Interpret video call statistics")})
             val resume=a.duSharedPreferences("coach87",0).getString("last88","").orEmpty()
             if(resume.isNotBlank())row(action("Resume   ·   "+resume,"resume"){learn(resume)})
             if(tips.size>1){
@@ -204,25 +242,82 @@ internal object CoachPanel95{
                     confirm("Check room sound","Stay quiet. DU measures microphone levels for 1.4 seconds and stores only the result."){exit{a.v272RunAudioTest()}}
                 })
             if(!g.busy(a))row(action("Call check","calls"){exit{Check88.open(a)}})
+            if(a is DevelopUgandaCameraActivity && !g.busy(a)){
+                row(action("Check subject detail","subject"){Assist951.target(a)})
+            }
+            if(a is Studio943)line(a.scene951(),14)
+            if(a is Cinema94 || a is DevelopUgandaCameraActivity || personal){
+                section("Audio route")
+                line(Session951.routing(a),14,hint76)
+            }
+            row(action("Device report","report"){Assist951.report(a)},action(if(Assist951.dimmed(a))"Restore screen" else "Dim screen","power"){
+                confirm("Screen brightness","Change only this window’s brightness. Use the same button to restore the previous value."){Assist951.adjust(a);again()}
+            })
             section("Recommendations")
             body.add76(findings)
         }
         fun tasks(){
             val names=g.stages
-            fun set(n:Int){stage=n;p.edit().putInt("stage",n).apply();render(2)}
+            val job=Session951.job(a)
+            val suggested=Session951.infer(a,key)
+            val entries=Session951.tasks(a,stage)
+            fun set(n:Int){
+                stage=n;p.edit().putInt("resume/$job",n).putBoolean("session",true).apply();render(2)
+            }
+            section("Production   /   "+Rules951.jobs[job])
+            row(action("Choose project","project"){
+                AlertDialog.Builder(a).setTitle("Production").setItems(Rules951.jobs.toTypedArray()){_,i->
+                    p.edit().putInt("production",i).putBoolean("session",true).apply()
+                    stage=Session951.resume(a);render(2)
+                }.setNegativeButton("Cancel",null).show()
+            },action(if(p.getBoolean("session",false))"End session" else "Keep session","keep"){
+                val active=p.getBoolean("session",false)
+                p.edit().putBoolean("session",!active).putInt("resume/$job",stage).apply();again()
+            })
+            if(suggested!=0&&suggested!=job)row(action("Use "+Rules951.jobs[suggested]+" checklist","suggested"){
+                p.edit().putInt("production",suggested).putBoolean("session",true).apply()
+                stage=Session951.resume(a);render(2)
+            })
+            if(stage==0){
+                val issues=Session951.conflicts(a)
+                line(g.resources(a),13,hint76)
+                line(if(a.checkSelfPermission(android.Manifest.permission.CAMERA)!=0)"Camera permission missing" else if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0)"Microphone permission missing" else "Camera and microphone permissions granted • verify equipment manually",13,sky76)
+                if(issues.isNotEmpty())line(issues.first(),13,warm76)
+            }
             row(action("‹  Back","prev"){set((stage+names.size-1)%names.size)},action("Next  ›","next"){set((stage+1)%names.size)})
             section(names[stage]+"   /   "+g.remaining(a,stage).size+" left")
-            g.tasks[stage].forEachIndexed{i,item->
-                val id="check/$stage/$i"
+            entries.forEachIndexed{i,item->
+                val id=Rules951.taskKey(job,stage,i)
                 body.add76(CheckBox(a).apply{
                     tag="coach95.task$i";text=item;textSize=16f;setTextColor(ice76);minHeight=a.dp76(49)
                     isChecked=p.getBoolean(id,false)
-                    setOnCheckedChangeListener{_,on->p.edit().putBoolean(id,on).apply();again()}
+                    setOnCheckedChangeListener{_,on->
+                        Session951.mark(a,stage,i,on)
+                        p.edit().putBoolean("session",true).apply()
+                        again()
+                    }
                 })
             }
             row(action("Learn this step","learn"){learn(names[stage])},action("Reset stage","resetStage"){
-                val e=p.edit();g.tasks[stage].indices.forEach{e.remove("check/$stage/$it")};e.apply();again()
+                val e=p.edit();entries.indices.forEach{e.remove(Rules951.taskKey(job,stage,it))};e.apply();again()
             })
+            if(stage==0 && a is DevelopUgandaCameraActivity && !g.busy(a)){
+                row(action("Run microphone test","testTask"){
+                    confirm("Run a 1.4 s mic test","A completed test marks the microphone step in a kept session. No recording is saved."){
+                        p.edit().putBoolean("session",true).apply()
+                        exit{a.v272RunAudioTest()}
+                    }
+                })
+            }
+            if(stage==4){
+                val dest=p.getInt("output",1).coerceIn(0,2)
+                section("Export starting point")
+                row(*Assist951.outputs.mapIndexed{i,s->action(if(i==dest)"✓ $s" else s,"dest$i"){
+                    p.edit().putInt("output",i).apply();again()
+                }}.toTypedArray())
+                line(Assist951.export(a,dest),14)
+                row(action("Delivery guide","delivery"){learn("Choose a delivery profile")})
+            }
             line("Tick each item after you verify it. DU keeps this checklist on your device.",13,hint76)
         }
         fun style(){
@@ -235,18 +330,28 @@ internal object CoachPanel95{
             row(action("Inherit on this screen","inherit"){p.edit().remove(local).apply();again()})
             row(toggle("Tips","tips"),toggle("Island","island"))
             row(toggle("Haptic","haptic"),toggle("Smart search","model",false))
+            section("Learning")
+            val d=p.getInt("depth",1).coerceIn(0,2)
+            row(action(depth[d],"depth"){p.edit().putInt("depth",(d+1)%3).apply();again()},
+                action("Offline voice","voice"){Assist951.voice(a)})
+            row(toggle("History","remember"),action("Clear history","clear"){
+                AlertDialog.Builder(a).setTitle("Clear lesson progress?").setMessage("Favourites and production marks will remain.")
+                    .setPositiveButton("Clear"){_,_->Assist951.clear(a);again()}.setNegativeButton("Cancel",null).show()
+            })
             section("Question mark")
             row(action("Ring colour","colour"){
                 Spectrum18.open(a,"Live Coach",p.getInt("tint",0xffa8e6ff.toInt())){p.edit().putInt("tint",it).apply();again()}
-            },action("Reset position","position"){p.edit().remove("position/$key").apply();again()})
+            },action("Reset position","position"){p.edit().remove("position/$fixedPosition").apply();again()})
             slider("Floating size","size",48,72,48," dp")
             slider("Ring width","line",5,30,10," × 0.1 dp")
             slider("Fill","fill",0,100,0,"%")
             row(action("Restore Coach appearance and tips","reset"){
                 val e=p.edit()
-                p.all.keys.filter{it.startsWith("position/")||it.startsWith("level/")||it in setOf("tint","fill","size","line","level","tips","island","haptic","model")}.forEach{e.remove(it)}
+                p.all.keys.filter{it.startsWith("voice/")||it=="depth"||it.startsWith("position/")||it.startsWith("level/")||it in setOf("tint","fill","size","line","level","tips","island","haptic","model")}.forEach{e.remove(it)}
                 e.apply();again()
             })
+            if(p.getBoolean("tourCamera",false)||p.getBoolean("tourGlass",false))
+                line("Tours completed • "+listOfNotNull(if(p.getBoolean("tourCamera",false))"Cinematic" else null,if(p.getBoolean("tourGlass",false))"Camera glass" else null).joinToString(),13,hint76)
             line("These changes leave the camera and Workflow appearance untouched.",13,hint76)
         }
         render={n->

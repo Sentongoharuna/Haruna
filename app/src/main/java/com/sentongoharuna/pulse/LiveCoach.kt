@@ -36,6 +36,9 @@ internal object LiveCoach {
     fun attach(a:Activity){
         val root=a.window.decorView as? FrameLayout ?:return
         attachWindow(a,root)
+        root.postDelayed({
+            if(root.isAttachedToWindow&&root.hasWindowFocus()&&!a.isFinishing&&!a.isDestroyed)attachWindow(a,root)
+        },750)
     }
     fun attachDialogTitle(window: Window) {
         val root = window.decorView as? FrameLayout ?: return
@@ -102,6 +105,9 @@ internal object LiveCoach {
 
     fun attachWindow(a:Activity,root:FrameLayout){
         if(a is DuRing76 || a.isDestroyed || a.isFinishing)return
+        if(root===a.window.decorView && root.findViewWithTag<View>(Beacon95.tag)==null && a is DevelopUgandaCameraActivity){
+            root.findViewWithTag<View>(badgeTag)?.tag=Beacon95.tag
+        }
         if(listOf("guide87","coach95.panel",guideTag,Beacon95.tag,badgeTag).any{root.findViewWithTag<View>(it)!=null})return
         observeWindow(a,root)
         if(Guidance95.privatePage(a)&&root.findViewWithTag<View>("help87")!=null)return
@@ -172,7 +178,7 @@ internal object LiveCoach {
     private fun helper(v:View,title:String,action:Boolean):String {
         val settingsHelp = generateSequence(v) { it.parent as? View }
             .mapNotNull { it.getTag(R.id.du_coach_help) as? String }.firstOrNull()
-        val authored = settingsHelp ?: LiveCoachCopy.authored(title)
+        val authored = settingsHelp ?: LiveCoachCopy.authored(title) ?: Session951.describe(v,title).ifBlank{null}
         val state=when(v){is CompoundButton->if(v.isChecked)" Currently on." else " Currently off.";is SeekBar->" Current position ${v.progress} of ${v.max}."
             is Spinner->v.selectedItem?.toString()?.let{" Current choice: $it."}.orEmpty();else->""}
         val explanation=authored ?: when(v){
@@ -190,7 +196,16 @@ internal object LiveCoach {
                 else->"Select “$title” on this screen. Close the guide to use the control."
             }
         }
-        return explanation+state+(if(!v.isEnabled)" This control is currently unavailable." else "")
+        val activity=owner(v.context)
+        val blockedRecording=activity is Cinema94 && activity.rig.rolling && v is LinearLayout && (v.tag as? String)?.startsWith("cine94.")==true
+        val reason=if(blockedRecording)" Recording settings are locked until you stop and save the take." else if(v.isEnabled)"" else when{
+            v.tag=="next87"->" Complete the current step first."
+            title.equals("Back",true)->" Already at the first step."
+            title.contains("record",true)->" Check the camera stream, thermal state and microphone permissions under Check."
+            title.contains("tint",true)||title.contains("kelvin",true)->" This setting needs manual gain support and manual white balance."
+            else->" Unavailable. Check the parent switch, permissions and selected format."
+        }
+        return explanation+state+reason
     }
     internal fun items(root:View):List<Item> {
         val list=mutableListOf<Item>()
@@ -199,10 +214,12 @@ internal object LiveCoach {
             if(!v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==Beacon95.tag || v.tag==guideTag)return
             val rect=Rect()
             if(!v.getGlobalVisibleRect(rect) || rect.isEmpty)return
-            val action=v.isClickable || v.hasOnClickListeners() || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null
+            val action=v.isClickable || v.hasOnClickListeners() || v.isLongClickable || v is RadioGroup || v is NumberPicker || v is android.widget.CheckedTextView || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null
             val custom=v !is ViewGroup && v.javaClass.name.startsWith("com.sentongoharuna")
             if(action || custom || v is TextView && v.text.isNotBlank() || v is ProgressBar){
-                val title=label(v)
+                val title=label(v).ifBlank{
+                    if(v is EditText)"Input field" else if(action)idLabel(v).ifBlank{v.javaClass.simpleName} else ""
+                }
                 if(title.isNotBlank()){rect.offset(rootXY[0],rootXY[1]);list.add(Item(title,helper(v,title,action),rect,action || custom,v))}
             }
             if(v is ViewGroup) for(i in 0 until v.childCount)visit(v.getChildAt(i))

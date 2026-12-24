@@ -46,8 +46,10 @@ class Cinema94:ComponentActivity(){
         if(j.optInt("finalizeError")!=0)return "Interrupted. Inspect the original in Takes."
         if(j.optString("state")!="inspected")return "Inspection pending"
         val result=j.optDouble("fileFps",0.0).toInt().toString()+" fps   /   "+j.optInt("fileGaps")+" gaps   /   "+if(j.optBoolean("fileAudio"))"Audio present" else "No audio track"
-        reviewed95=file to result
-        return result
+        val full=result+"\n"+j.optString("sound951","Audio levels unavailable")+
+            (if(j.optBoolean("timingWarning"))"\nCheck uneven frame timing and sync in Takes." else "")
+        reviewed95=file to full
+        return full
     }
     private lateinit var body:LinearLayout
     private lateinit var controls:LinearLayout
@@ -62,6 +64,8 @@ class Cinema94:ComponentActivity(){
     private lateinit var format:TextView
     private lateinit var footer:TextView
     private val tabs=listOf("Camera","Exposure","Meter","Takes","Focus","Grade")
+    internal fun section951()=tabs.getOrElse(tab){"Camera"}
+    internal var scene951:String?=null
     private var tab=0
     private var copying:File?=null
     private var ffv=false
@@ -101,7 +105,7 @@ class Cinema94:ComponentActivity(){
             Cards17.tag(this,Slot17("cinema/key/"+id,name,"Cinematic",true))
         tag="cine94."+id;gravity=Gravity.CENTER;background=plate(if(selected)0xff302719.toInt()else panel,19,if(selected)0xffad8352.toInt()else edge)
         minHeight=unit(48);setPadding(unit(5),unit(4),unit(5),unit(4));isFocusable=true
-        setOnClickListener{lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}
+        setOnClickListener{Session951.action(a,id);lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}
     }
     private fun message(name:String,s:String){DevelopUgandaDialogStyler.PlatformPageBuilder(this).setTitle(name).setMessage(s).setPositiveButton("Close",null).show()}
     private fun choose(name:String,options:List<String>,pick:(Int)->Unit){
@@ -193,7 +197,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun clearSample(){
-        assist=null;zoomPatch=null;feed=null;rig.meter=null;scope?.data=null
+        assist=null;zoomPatch=null;feed=null;rig.meter=null;scene951=null;scope?.data=null
         scope?.invalidate();readSpot?.text="Paused";lab?.setImageDrawable(null)
         overlay.invalidate()
     }
@@ -419,6 +423,7 @@ class Cinema94:ComponentActivity(){
             val post=if((graded||lab!=null)&&!bypass)raw.graded(cube)else raw
             feed=if(graded)post else raw
             rig.meter=CineMath94.meter(pixels,w)
+            scene951=Session951.scene(pixels,Session951.job(this)==1)
             scope?.let{it.data=feed;it.invalidate()}
             readSpot?.text=feed?.spot(spotX,spotY)
             assist=raw.mask(peak,zebra,ceiling,falseColour)
@@ -691,7 +696,7 @@ class Cinema94:ComponentActivity(){
         put(title(value,16,ink,true).apply{maxLines=3})
         minimumHeight=unit(when(Session20.size(a)){1->48;2->72;else->58})
         isFocusable=true;contentDescription="$label, $value"
-        setOnClickListener{if(!rig.rolling){lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}else note("Recording settings are locked")}
+        setOnClickListener{if(!rig.rolling){Session951.action(a,id);lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}else note("Recording settings are locked")}
     }
     private fun info(value:String)=title(value,13,dim).apply{setPadding(unit(8),unit(8),unit(8),unit(8))}
     private fun refresh(){

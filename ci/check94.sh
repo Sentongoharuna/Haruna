@@ -30,7 +30,7 @@ for name in Main MainLater Coach Readings; do
 done
 timeout 225s adb shell am instrument -w -e duCheck glass16 "$runner" | tee proof94/glass.txt
 grep -F 'OK (1 device tests)' proof94/glass.txt
-for name in Workflow Tasks CoachStyle Glass Style Cards Personal Spectrum Ring Picture Layout Blur Original Prepare Shoot Direct Review Deliver Advanced Settings Lighting Safety RunSheet Overlay; do
+for name in Workflow Tasks CoachStyle DeliverCoach Production Glass Style Cards Personal Spectrum Ring Picture Layout Blur Original Prepare Shoot Direct Review Deliver Advanced Settings Lighting Safety RunSheet Overlay; do
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

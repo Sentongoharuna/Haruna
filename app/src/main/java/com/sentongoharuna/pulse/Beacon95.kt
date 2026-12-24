@@ -20,7 +20,8 @@ internal object Beacon95 {
         fun px(n:Int)=(n*d+.5f).toInt()
         val prefs=Guidance95.prefs(a)
         var key=Guidance95.key(a,root)
-        fun position()="position/$key"
+        val positionPage=Session951.position(a,root,key)
+        fun position()="position/"+if(key=="Options")positionPage else key
         var size=48
         var lastAppearance=""
         var dragging=false
@@ -80,7 +81,7 @@ internal object Beacon95 {
             val origin=IntArray(2);root.getLocationOnScreen(origin)
             fun visit(v:View){
                 if(v===b || !v.isShown || v.alpha<.1f || v.width<=0 || v.height<=0)return
-                if((v.isClickable || v is SeekBar || v is EditText || v.tag=="cine94.status") &&
+                if((v.isClickable || (v is TextView && root!==a.window.decorView) || v is SeekBar || v is EditText || v.tag=="cine94.status") &&
                     v.height<px(125) && v.width<root.width*.99f){
                     val xy=IntArray(2);v.getLocationOnScreen(xy)
                     val x=xy[0]-origin[0];val y=xy[1]-origin[1]

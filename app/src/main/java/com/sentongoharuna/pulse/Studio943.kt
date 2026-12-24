@@ -28,6 +28,21 @@ class Studio943:Activity(){
     internal var recipe=Recipe943()
     private var layer=0
     private val l get()=recipe.layers[layer]
+    internal fun section951()=sections.getOrElse(tab){"Studio"}
+    internal fun ready951()=inputReady
+    internal fun blockMatch951()=tab==6&&(matte||scene!=null||recipe.finish.on&&listOf("Noise","Sharp","Grain","Bloom","Halo").any{recipe.finish[it]>0})
+    internal fun source951():String{
+        val j=report?:return "Waiting for file inspection."
+        val label=intent.getStringExtra("profile").orEmpty()
+        return when{
+            !inputReady&&label.contains("Log",true)->"Declared Log. Verify the original camera setting. Select Input and load the exact manufacturer conversion cube once. Ten-bit BT.2020 alone cannot identify Log."
+            !inputReady->"Unknown or conflicting transfer. Inspect the original in Input before choosing a transform."
+            hlg->"HLG selected. The studio maps HLG to Rec.709. Skip a second technical LUT."
+            transform!=null->"A technical transform is already selected. Check the output against a neutral reference."
+            else->"SDR input selected. Check skin tones against bypass before increasing saturation."
+        }+" • "+j.width+" × "+j.height
+    }
+    internal fun scene951()=if(!inputReady)source951() else Session951.preview(ungraded,Session951.job(this)==1)
     private var tab=0
     private var zone=0
     internal var pos=0
@@ -110,7 +125,7 @@ class Studio943:Activity(){
         }.setNegativeButton("Cancel",null).show()
     }
     private fun save(){prefs.edit().putString(id,recipe.encode()).apply()}
-    private fun update(){save();refresh();preview()}
+    private fun update(){Session951.action(this,"grade");save();refresh();preview()}
     private fun bar(label:String,range:IntRange,start:Int,reset:Int,apply:(Int)->Unit){
         val r=row()
         val t=txt("$label   $start",dim,13).apply{setOnLongClickListener{if(!exporting)apply(reset.coerceIn(range));true}}
@@ -770,6 +785,7 @@ class Studio943:Activity(){
     }
     private var pending=""
     private fun inputMenu(){
+        Session951.action(this,"input")
         val r=report?:return
         pick("Source → SDR Rec.709",listOf("SDR · already converted","Verified HLG · BT.2020","Samsung Log · BT.2020 → 709 cube","Other Log · BT.2020 → 709 cube","Other Log · BT.709 → 709 cube")){i->
             if(i==1&&(!r.hlg||r.signal.optString("color_space")!="bt2020nc"||r.signal.optString("color_primaries")!="bt2020"))return@pick note("HLG header and matrix required")
@@ -867,6 +883,7 @@ class Studio943:Activity(){
         else->report?.signal?.optString("color_space").orEmpty()
     }
     private fun exportDialog(){
+        Session951.action(this,"output")
         if(!inputReady||matte)return note("Check Input and turn off Matte")
         if(after==null)return note("Wait for a preview")
         ask("Export full source clip?","New SDR MPEG-4 copy up to 1080p with first audio track if present. Timeline trims and effects are separate. Keep DU open. Tap the progress label to cancel."){

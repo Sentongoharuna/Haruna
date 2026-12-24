@@ -132,6 +132,7 @@ object DevelopUgandaV28012RuntimeGuard {
 
     private fun recordCrash(context: Context, thread: Thread, error: Throwable) {
         val p = prefs(context)
+        runCatching{Session951.recordCrash(context)}
         val route = safeString(p.all["pending_label"], "HOME / UNKNOWN")
         val stack = error.stackTraceToString().take(MAX_STACK)
         p.edit()

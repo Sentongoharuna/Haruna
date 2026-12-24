@@ -141,6 +141,27 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
         }
         shot("CoachStyle")
         ui{
+            coach().click("coach95.depth")
+            check(Guidance95.prefs(a).getInt("depth",-1)==2)
+            coach().click("coach95.depth")
+            coach().click("coach95.depth")
+            check(Guidance95.prefs(a).getInt("depth",-1)==1)
+            check(!Session951.report(a).contains("@"))
+            coach().click("coach95.tab2")
+            repeat(4){coach().click("coach95.next")}
+            coach().click("coach95.dest2")
+            check(Guidance95.prefs(a).getInt("output",-1)==2)
+        }
+        shot("DeliverCoach")
+        ui{
+            coach().click("coach95.close")
+            root.click(LiveCoach.badgeTag)
+            coach().click("coach95.continue")
+            check(coach().findViewWithTag<View>("coach95.dest1")!=null)
+            coach().click("coach95.dest1")
+            coach().click("coach95.keep")
+        }
+        ui{
             coach().click("coach95.close")
             check(LensGlass16.mix(a)==GlassMix16())
         }
@@ -451,6 +472,18 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
             ui{check(c.window.decorView.findViewWithTag<View>("cine94.overlay")?.isShown==true)}
             shot("Overlay")
+            ui{
+                c.window.decorView.click(LiveCoach.badgeTag)
+                coach().click("coach95.tab2")
+                coach().click("coach95.suggested")
+                check(Session951.job(c)==2)
+                check(Session951.tasks(c,0).last().contains("transfer"))
+            }
+            shot("Production")
+            ui{
+                coach().click("coach95.close")
+                Guidance95.prefs(a).edit().putInt("production",0).putBoolean("session",false).apply()
+            }
             ui{verifyFill(c.window.decorView.findViewWithTag<View>("cine94.lens"),0)}
             ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
         }finally{ui{c.finish()}}

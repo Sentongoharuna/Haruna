@@ -80,7 +80,9 @@ class DuRing76:Activity(){
         val top=row76()
         top.add76(Icon76(this,"down",ice76).apply{contentDescription="Close";tap76{finish()}},46,46)
         top.add76(line(if(live)if(du)"DU  /  APP CALL" else "DU  /  PHONE" else "DU  /  CALL PREVIEW",12,tint,true).apply{letterSpacing=.12f},0,44,1f)
-        top.add76(View(this),46,44)
+        top.add76(btn76("?"){
+            notice20(if(active)"Mute controls your microphone. End finishes the call." else "Answer connects the call. Decline ends the invitation. Silence stops the ringtone.")
+        }.apply{contentDescription="Call controls help";background=shape76(0,line76,24)},48,48)
         root.add76(top)
         root.add76(View(this),-1,0,1f)
         val side=if(big)minOf(286,resources.configuration.screenWidthDp-70).coerceAtLeast(120) else 128

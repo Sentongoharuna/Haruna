@@ -53,6 +53,10 @@ internal object Guidance95 {
     private var baseline:Battery?=null
     private var readAt=0L
     private var health:SignalLights.Sample?=null
+    private var baselineTemp:Int?=null
+    private var heatStarted=0L
+    var forecast:String?=null
+        private set
     private var previousHeat:Int?=null
     private var risingUntil=0L
     fun batteryMinutes(start:Int,now:Int,elapsed:Long):Int?{
@@ -64,6 +68,8 @@ internal object Guidance95 {
         val now=SystemClock.elapsedRealtime()
         if(health==null||now-readAt>=4500){
             val r=SignalLights.read(a)
+            forecast=Rules951.heat(r.temp,baselineTemp,now-heatStarted,r.heat)
+            if(baselineTemp==null||now-heatStarted>300000L){heatStarted=now;baselineTemp=r.temp}
             if((previousHeat?:10)<(r.heat?:0))risingUntil=now+45000
             previousHeat=r.heat;readAt=now;health=r
             val battery=baseline
@@ -161,7 +167,7 @@ internal object Guidance95 {
                 output.add(Advice95("Prepare the shot","Tap AF to check focus, then Monitor to examine highlights. Lock white balance when lighting is steady.","focus",target="cam62_AF"))
             }
             key=="Workflow"->{
-                val n=stage(a)
+                val n=if(prefs(a).getBoolean("session",false))Session951.resume(a) else stage(a)
                 val pending=remaining(a,n)
                 output.add(Advice95(stages[n]+"   /   "+pending.size+" left",pending.firstOrNull()?:"Checklist complete. Review your choices before the next stage.",stages[n],target=if(n==0)"wf59_live16" else "stage88"))
             }
@@ -178,6 +184,7 @@ internal object Guidance95 {
             key=="Messages"->output.add(Advice95("Messages and files","Check the delivery symbol before retrying. For a stalled file verify the network and available storage.","transfer"))
             else->output.add(Advice95(key,LiveCoachCopy.page(key),key))
         }
+        output.addAll(0,Session951.advice(a,key))
         return output.sortedByDescending{it.priority}
     }
     fun stage(a:Activity):Int{
@@ -189,15 +196,18 @@ internal object Guidance95 {
         }
         return find(a.window.decorView).coerceAtLeast(0)
     }
-    fun remaining(a:Activity,n:Int)=tasks[n].filterIndexed{i,_->!prefs(a).getBoolean("check/$n/$i",false)}
+    fun remaining(a:Activity,n:Int)=Session951.tasks(a,n).filterIndexed{i,_->!Session951.done(a,n,i)}
     fun metrics(a:Activity,key:String):String=buildString{
         append(resources(a))
+        append("\n"+Session951.load(a))
         when{
             a is Cinema94->{
                 val r=a.rig
                 val l=r.live
                 append("\nCapture  ${l.fps.roundToInt()} fps   /   Project  ${r.project} fps\nISO ${l.iso.takeIf{it>0}?:"—"}    ${l.shutter}    WB ${r.wbName}")
                 val bits=if(r.rolling)r.bps else r.rate*1000000L
+                append("\n"+Rules951.runtime(sample(a).free?.let{recordingMinutes(it,bits)},baseline?.minutes))
+                if(r.rolling&&r.audio)append("\n"+r.levels951.summary())
                 sample(a).free?.let{free->recordingMinutes(free,bits)?.let{append("\nStorage estimate   ~$it min at ${bits/1000000} Mbps")}}
                 if(r.meter!=null && !r.rolling)append("\nLast centre sample   ${r.meter?.grey?.roundToInt()}%")
                 a.coachTake95()?.let{append("\nLast take   $it")}
@@ -205,7 +215,7 @@ internal object Guidance95 {
             a is DevelopUgandaCameraActivity->append("\n"+a.coachData95())
             privatePage(a)->{
                 append("\nInternet   "+Pulse87.route(a)+"\nIncoming   "+Pulse87.readiness(a))
-                append("\nAndroid push   "+if(Relay85.push)"registered, delivery untested" else "unconfirmed")
+                append("\n"+Session951.delivery(a))
                 if(IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE)
                     append("\n"+IslandAppCallState.current84()?.coachCall95().orEmpty())
             }

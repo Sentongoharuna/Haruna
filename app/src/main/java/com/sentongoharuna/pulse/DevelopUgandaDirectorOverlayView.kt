@@ -176,6 +176,7 @@ class DevelopUgandaDirectorOverlayView(
         DevelopUgandaFivemods8Theme.motionInterpolator(context)
 
     @Volatile
+    internal var headTop951:Pair<Long,Float>?=null
     private var primaryFaceListener: ((Float, Float, Float) -> Unit)? =
         null
 
@@ -933,6 +934,7 @@ class DevelopUgandaDirectorOverlayView(
                             primary.trackingId, centerX, centerY, areaRatio,
                             primary.headEulerAngleY, primary.headEulerAngleX,
                         )
+                        headTop951=android.os.SystemClock.elapsedRealtime() to (box.top.toFloat()/inputHeight)
                         primaryFaceListener?.invoke(
                             centerX.coerceIn(0f, 1f),
                             centerY.coerceIn(0f, 1f),
