@@ -531,7 +531,7 @@ class Cinema94:ComponentActivity(){
     override fun onDestroy(){main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
     override fun onBackPressed(){if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
-    private fun restyle20(){
+    internal fun restyle20(){
         val pos=scroll.scrollY
         layout()
         scroll.post{scroll.scrollTo(0,pos)}

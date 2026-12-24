@@ -125,9 +125,8 @@ internal object Cards17 {
         }
     }
     fun drawable(v:View,s:Slot17,p:CardPaint17,m:GlassMix16)=StateListDrawable().apply{
-        val active=surface(v.context,s,p,m,true)
-        for(attr in intArrayOf(android.R.attr.state_pressed,android.R.attr.state_focused,android.R.attr.state_selected,android.R.attr.state_activated))
-            addState(intArrayOf(attr),active)
+        addState(intArrayOf(android.R.attr.state_pressed),surface(v.context,s,p,m,true))
+        addState(intArrayOf(android.R.attr.state_focused),surface(v.context,s,p.copy(pressed=0),m,true))
         addState(intArrayOf(),surface(v.context,s,p,m))
     }
 }
@@ -140,12 +139,13 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
     private var target=focus?:Cards17.all
     private val fields=mutableListOf<()->Unit>()
     private var changing=false
-    private fun current()=Cards17.stock(target,mix())
+    private fun current()=Cards17.custom(target.id)?:Cards17.custom(target.base)?:Cards17.stock(target,mix())
     private fun save(p:CardPaint17?){
         Cards17.save(a,target.id,p)
         enable()
     }
     fun refresh(){
+        Session20.current?.selected=target
         changing=true
         try{fields.forEach{it()}}finally{changing=false}
     }

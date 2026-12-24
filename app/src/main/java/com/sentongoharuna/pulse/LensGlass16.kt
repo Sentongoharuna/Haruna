@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.view.*
 import android.widget.*
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -168,7 +169,30 @@ internal object LensGlass16 {
 
     private var sheet=java.lang.ref.WeakReference<Dialog>(null)
     internal val editor:Dialog? get()=sheet.get()
-    fun show(a:Activity,focus:Slot17?=null,after:()->Unit={}){
+    // Keep the draft in this process only. No view, bitmap or callback crosses a recreated Activity.
+    private var pending:Pair<String,Session20>?=null
+    fun destroying(a:Activity){
+        val s=Session20.currentOwner(a)?:return
+        if(a.isChangingConfigurations){
+            val saved=a.javaClass.name to s
+            pending=saved
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({if(pending===saved)pending=null},30000)
+        }
+        Spectrum18.editor?.dismiss()
+        editor?.dismiss()
+    }
+    fun restored(a:Activity){
+        val record=pending?:return
+        if(record.first!=a.javaClass.name)return
+        pending=null
+        a.window.decorView.post{
+            if(!a.isDestroyed && !a.isFinishing)openEditor(a,record.second.selected,record.second){
+                if(a is Cinema94)a.restyle20() else a.window.decorView.invalidate()
+            }
+        }
+    }
+    fun show(a:Activity,focus:Slot17?=null,after:()->Unit={})=openEditor(a,focus,null,after)
+    private fun openEditor(a:Activity,focus:Slot17?,resume:Session20?,after:()->Unit){
         if(a.isFinishing || a.isDestroyed || editor?.isShowing==true)return
         val d=Dialog(a)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -194,12 +218,15 @@ internal object LensGlass16 {
         val choices=mutableListOf<Pair<TextView,()->Boolean>>()
         val session=Session20.open(a,readCustom(a),m.steady,prefs(a).getString("savedLook","").orEmpty())
         val baseline=session.look
+        if(resume!=null){session.resume(resume);m=session.look.active}
+        scroll.setOnScrollChangeListener{_,_,y,_,_->session.position=y}
         val home=a.window.decorView.findViewWithTag<ScrollView>("du20.workflowScroll")
         val homeScroll=home?.scrollY?:0
         var accepted=false
         val positions=IntArray(4)
         var resize:()->Unit={}
-        var tab=if(focus==null)0 else 3
+        var tab=resume?.page?:if(focus==null)0 else 3
+        session.page=tab
         var comparing=false
         fun state(){
             val hint=when{
@@ -282,7 +309,7 @@ internal object LensGlass16 {
         for((i,n) in listOf("View","Style","Camera","Cards").withIndex()){
             tabs.key("tab$i",n,{tab==i}){
                 positions[tab]=scroll.scrollY
-                tab=i
+                tab=i;session.page=i
                 render()
                 scroll.post{scroll.scrollTo(0,positions[tab])}
             }
@@ -483,7 +510,10 @@ internal object LensGlass16 {
         sheet=java.lang.ref.WeakReference(d)
         if(pane!=null){cover(pane,win.decorView);pane.notifyStatus={state()}}
         resize()
-        render()
+        if(resume!=null){
+            display()
+            scroll.post{scroll.scrollTo(0,resume.position)}
+        }else render()
     }
 }
 
@@ -594,6 +624,8 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
     private val lens=FrameLayout(a)
     private val tint=View(a)
     private var provider:ProcessCameraProvider?=null
+    private var deviceState:LiveData<CameraState>?=null
+    private var held=false
     private var use:Preview?=null
     private var viewer:PreviewView?=null
     private var direction:Boolean?=null
@@ -682,6 +714,8 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
     }
     private fun stop(reason:String){
         ticket++
+        deviceState?.removeObservers(this)
+        deviceState=null;held=false
         viewer?.previewStreamState?.removeObservers(this)
         viewer=null
         use?.let{provider?.unbind(it)}
@@ -745,10 +779,21 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
                 view.previewStreamState.observe(this){state->
                     if(id==ticket){
                         streaming=state==PreviewView.StreamState.STREAMING
-                        status=if(streaming) (if(front)"Front" else "Rear")+"  ·  Preview only" else "Waiting for camera  ·  Check other apps"
+                        if(streaming)status=(if(front)"Front" else "Rear")+"  ·  Preview only"
+                        else if(!held)status="Waiting for camera"
                     }
                 }
-                p.bindToLifecycle(this,selector,feed)
+                val camera=p.bindToLifecycle(this,selector,feed)
+                deviceState=camera.cameraInfo.cameraState
+                deviceState?.observe(this){state->
+                    if(id==ticket){
+                        val error=state.error?.code
+                        if(error==CameraState.ERROR_CAMERA_IN_USE || error==CameraState.ERROR_MAX_CAMERAS_IN_USE){
+                            held=true
+                            status="Camera busy  ·  Close the other camera, then retry"
+                        }else if(state.type==CameraState.Type.OPEN)held=false
+                    }
+                }
             }catch(e:Exception){
                 stop("Camera unavailable  ·  Choose another lens")
                 direction=front // Retry on a new selection or resume, never in a tight loop.

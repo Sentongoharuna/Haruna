@@ -51,6 +51,16 @@ internal data class Look20(val raw:GlassMix16,val steady:Boolean,val layout:Int,
 internal data class Draft20(val look:Look20,val quick:String,val library:Map<String,String>,val palette:Map<String,String>)
 internal class Session20(a:Activity,initial:Draft20){
     val host=WeakReference(a)
+    var selected:Slot17?=null
+    var page=0
+    var position=0
+    fun resume(previous:Session20){
+        value=previous.value
+        selected=previous.selected
+        page=previous.page;position=previous.position
+        past.addAll(previous.past);future.addAll(previous.future)
+        Cards17.invalidate()
+    }
     var value=initial
         private set
     val look get()=value.look
@@ -84,6 +94,7 @@ internal class Session20(a:Activity,initial:Draft20){
     }
     companion object{
         private var owner:Session20?=null
+        fun currentOwner(a:Activity)=owner?.takeIf{it.host.get()===a}
         val current get()=owner?.takeIf{it.host.get()?.isDestroyed==false}
         fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.looks20",0)
         fun open(a:Activity,raw:GlassMix16,steady:Boolean,quick:String):Session20{
@@ -235,6 +246,8 @@ internal fun locate20(a:Activity,target:Slot17){
     val win=dialog.window?:return
     val amount=win.attributes.dimAmount
     val decor=win.decorView
+    val shield=View(a).apply{isClickable=true}
+    (decor as? ViewGroup)?.addView(shield,-1,-1)
     decor.alpha=0f;win.setDimAmount(0f);page?.alpha=1f
     GlassSurface16.paint(item,LensGlass16.mix(a))
     item.requestRectangleOnScreen(Rect(0,0,item.width,item.height),true)
@@ -247,6 +260,7 @@ internal fun locate20(a:Activity,target:Slot17){
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
         item.overlay.remove(border)
         original.forEach{(view,position)->view.scrollTo(position.x,position.y)}
+        (shield.parent as? ViewGroup)?.removeView(shield)
         if(dialog.isShowing){
             decor.alpha=1f;win.setDimAmount(amount)
             if(previous!=null)page.alpha=previous
