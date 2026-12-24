@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - name: Reassemble local test build and verify artifacts
         run: |
-          cat parts/camera-* > files/DU-Camera-94.3-V299.14.apk
+          cat parts/camera-* > files/DU-Camera-94.3-V299.15.apk
           cd files
           sha256sum -c SHA256SUMS.txt
           for apk in *.apk; do
@@ -26,5 +26,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/495847625 | jq -e '.draft and .tag_name=="du-94-29914" and .target_commitish=="ce07414e992824e75d5433c6f92199ba41502866"'
-          gh release upload du-94-29914 files/* --repo Sentongoharuna/Haruna --clobber
+          gh api repos/Sentongoharuna/Haruna/releases/495884477 | jq -e '.draft and .tag_name=="du-94-29915" and .target_commitish=="3b843382bc4d054dac5dcbe22300caae98a0c45e"'
+          gh release upload du-94-29915 files/* --repo Sentongoharuna/Haruna --clobber
