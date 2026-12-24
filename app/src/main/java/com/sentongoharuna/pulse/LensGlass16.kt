@@ -20,8 +20,8 @@ import androidx.lifecycle.*
 import java.util.WeakHashMap
 
 internal data class GlassMix16(
-    val live:Boolean=true, val clear:Int=76, val blur:Int=0, val shade:Int=46,
-    val camera:Int=0, val cinema:Boolean=false
+    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=32,
+    val camera:Int=0, val cinema:Boolean=true
 ){
     fun fill()=((100-clear.coerceIn(1,100))*255+50)/100
     fun blurRadius(density:Float)=blur.coerceIn(0,100)*.24f*density
@@ -30,14 +30,14 @@ internal data class GlassMix16(
 
 internal object LensGlass16 {
     private fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.workflow.glass16",0)
-    private fun defaults(c:Context)=GlassMix16(live=Glass93.on(c)&&Glass93.get(c,"opacity")!=2 &&
+    private fun defaults(c:Context)=GlassMix16(live=Glass93.get(c,"opacity")!=2 &&
         Glass93.get(c,"contrast")==0 && Glass93.get(c,"power")!=2)
     fun mix(c:Context):GlassMix16 {
         val p=prefs(c)
         val base=defaults(c)
         return GlassMix16(p.getBoolean("live",base.live),p.getInt("clear",base.clear).coerceIn(1,100),
-            p.getInt("blur",0).coerceIn(0,100),p.getInt("shade",base.shade).coerceIn(0,85),
-            p.getInt("camera",0).coerceIn(0,2),p.getBoolean("cinema",false))
+            p.getInt("blur",base.blur).coerceIn(0,100),p.getInt("shade",base.shade).coerceIn(0,85),
+            p.getInt("camera",base.camera).coerceIn(0,2),p.getBoolean("cinema",base.cinema))
     }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}
     fun front(c:Context,m:GlassMix16)=m.camera==2 || m.camera==0 && prefs(c).getBoolean("lastFront",false)

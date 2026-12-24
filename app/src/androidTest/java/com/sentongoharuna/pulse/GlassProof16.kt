@@ -43,16 +43,26 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
     val root=a.window.decorView
     try{
         waitFor("Workflow camera"){LensGlass16.pane(a)?.streaming==true}
+        ui{
+            val inherited=LensGlass16.mix(a)
+            check(inherited.live && inherited.fill()==0 && inherited.clear==100)
+            check(inherited.blur==0 && inherited.shade==32 && inherited.cinema)
+        }
         shot("Workflow")
         ui{root.click("wf59_live16")}
         Thread.sleep(450)
         ui{
             check(LensGlass16.pane(a)?.controlsVisible==false)
-            editor().findViewWithTag<SeekBar>("lens16.clear").progress=88
-            editor().findViewWithTag<SeekBar>("lens16.shade").progress=32
-            check(LensGlass16.mix(a).clear==89)
+            check(editor().findViewWithTag<SeekBar>("lens16.clear").progress==99)
+            check(editor().findViewWithTag<View>("lens16.overlay").isSelected)
         }
         shot("Glass")
+        ui{
+            editor().findViewWithTag<SeekBar>("lens16.clear").progress=88
+            editor().findViewWithTag<SeekBar>("lens16.shade").progress=40
+            editor().click("lens16.split")
+            check(LensGlass16.mix(a).clear==89 && !LensGlass16.mix(a).cinema)
+        }
         ui{editor().findViewWithTag<SeekBar>("lens16.blur").progress=48}
         shot("Blur")
         ui{
@@ -64,11 +74,12 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         ui{root.click("wf59_live16");editor().click("lens16.on");editor().click("lens16.done")}
         waitFor("restart"){LensGlass16.pane(a)?.streaming==true}
         ui{
-            check(LensGlass16.mix(a).blur==48)
+            val saved=LensGlass16.mix(a)
+            check(saved.blur==48 && saved.clear==89 && saved.shade==40 && !saved.cinema)
             root.click("wf59_live16")
             editor().click("lens16.reset")
             check(LensGlass16.mix(a)==GlassMix16())
-            editor().click("lens16.overlay")
+            check(editor().findViewWithTag<View>("lens16.overlay").isSelected)
             editor().click("lens16.done")
         }
         for(name in listOf("Prepare","Shoot","Direct","Review","Deliver","Advanced")){
@@ -96,6 +107,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         val c=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
         try{
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
+            ui{check(c.window.decorView.findViewWithTag<View>("cine94.overlay")?.isShown==true)}
             shot("Overlay")
             ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
         }finally{ui{c.finish()}}

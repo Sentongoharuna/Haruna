@@ -16,6 +16,14 @@ class GlassMix16Test{
         assertEquals(0,m.copy(clear=100).fill())
         assertEquals(252,m.copy(clear=1).fill())
     }
+    @Test fun transparentOverlayIsTheDefault(){
+        val m=GlassMix16()
+        assertTrue(m.live && m.cinema)
+        assertEquals(100,m.clear)
+        assertEquals(0,m.fill())
+        assertEquals(0,m.blur)
+        assertEquals(32,m.shade)
+    }
     @Test fun effectBounds(){
         assertEquals(0f,GlassMix16().blurRadius(3f),0f)
         assertEquals(72f,GlassMix16(blur=105).blurRadius(3f),.001f)
