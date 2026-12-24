@@ -45,7 +45,19 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         Log.i("Cinema94","Capabilities "+r.survey)
         shot("Camera")
         tab("Exposure");shot("Exposure")
-        tab("Meter");Thread.sleep(1200);shot("Meter")
+        tab("Focus");shot("Focus")
+        tab("Meter")
+        waitFor(12,"scope sample"){a.scopeReady}
+        shot("Meter")
+        tab("scope1");Thread.sleep(900);shot("Parade")
+        tab("scope2");Thread.sleep(900);shot("Vector")
+        tab("Grade")
+        tab("Lut3")
+        waitFor(10,"DU look"){r.lookId==3}
+        Log.i("Cinema94","Live shader="+a.shaderActive)
+        shot("Grade")
+        tab("bypass");shot("Bypass");tab("bypass")
+        check(r.lookId==3)
         tab("Camera")
         tab("record")
         waitFor(6,"confirm"){a.recordPrompt?.isShowing==true}
@@ -66,6 +78,22 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         check(j.optDouble("fileFps")>0 && !j.optBoolean("fileAudio") && j.optInt("timestamps")>1)
         Thread.sleep(3400)
         tab("Takes");shot("Takes")
+        check(r.suspended&&!r.ready)
+        check(j.optString("monitorLut")=="Blockbuster"&&j.optString("masterTransform")=="none")
+        val report=j.put("previewShader",a.shaderActive)
+        ui{a.sourceScopes(CineMedia94.uri(app,file))}
+        Thread.sleep(3800)
+        shot("Source")
+        val readable=a.sourceDialog!=null
+        report.put("sourceScope",readable)
+        Log.i("Cinema94","File scope opened="+readable)
+        if(readable){
+            ui{a.sourceDialog?.dismiss()}
+            tab("resume")
+            waitFor(20,"restart"){r.ready}
+            tab("cool");shot("Cooling")
+            check(r.suspended&&!r.ready)
+        }else shot("Cooling")
         File(app.filesDir,"take94.json").writeText(j.toString(2))
     }finally{ui{a.finish()}}
 }

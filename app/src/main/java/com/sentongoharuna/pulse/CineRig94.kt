@@ -62,6 +62,19 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var mode:Mode?=null
     var fps=0
     var rates=listOf<Int>()
+    val rack=Rack942(this,alert)
+    var suspended=false
+    var previewWidth=1280
+    var recordedLens:String?=null
+    @Volatile var lensChanged=false
+    var lightingTrim=0
+    var squeeze=1f
+    var lookId=0
+    var mix=100
+    var shoulder=0
+    var guideRatio=0f
+    var stopReason=""
+    var limitMinutes=0
     var rate=0
     var meter:CineMath94.Meter?=null
     var lastFile:File?=null
@@ -73,7 +86,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val key get()="$lens/$name/$profile/$codec"
     }
     data class Sample(val iso:Int=0,val ns:Long=0,val fps:Double=0.0,val gains:FloatArray?=null,
-        val locked:Boolean=false,val balanced:Boolean=false,val physical:String?=null){
+        val locked:Boolean=false,val balanced:Boolean=false,val physical:String?=null,val distance:Float?=null,val skew:Long=0,
+        val stabilizer:Int?=null,val optical:Int?=null,val focal:Float?=null){
         val shutter get()=if(ns==0L)"—" else "1/"+(1e9/ns).roundToInt()
     }
     @Volatile var live=Sample()
@@ -81,7 +95,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Volatile private var gaps=0
     @Volatile private var lastNs=0L
     private var applied=true
-    val ready get()=video!=null&&frames>1&&applied&&issue.isBlank()&&!rolling
+    val ready get()=!suspended&&video!=null&&frames>1&&applied&&issue.isBlank()&&!rolling
     val expected get()=fps.takeIf{it>0}?:live.fps.roundToInt().coerceIn(1,120)
     fun start(){
         if(a.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){issue="Allow camera to begin";update();return}
@@ -128,23 +142,40 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     }
     fun select(m:Mode){
         if(rolling)return
+        if(mode?.lens!=m.lens){rack.requestedPhysical=null;rack.stabilization="Auto"}
         mode=m
         rate=0;fps=0
         reset(false)
         bind()
     }
     fun reset(commit:Boolean=true){
-        manualGains=null;wbName="Auto";mains=0;iso=0;aeLock=false;wbLock=false;angle=180;tint=0;kelvin=5500;requested=0
+        lightingTrim=0;manualGains=null;wbName="Auto";mains=0;iso=0;aeLock=false;wbLock=false;angle=180;tint=0;kelvin=5500;requested=0
         if(commit)apply()
     }
     fun detach(){
+        rack.cancel();rack.request=null
         generation++
         preview?.let{owner?.unbind(it)}
         video?.let{owner?.unbind(it)}
         preview=null;video=null;camera=null;frames=0;live=Sample();meter=null
     }
+    fun zoom(value:Float){
+        val device=camera?:return
+        val range=device.cameraInfo.zoomState.value?:return
+        device.cameraControl.setZoomRatio(value.coerceIn(range.minZoomRatio,range.maxZoomRatio))
+    }
+    fun tapFocus(x:Float,y:Float)=rack.subject(camera,view,x,y)
+    fun autoFocus(){camera?.cameraControl?.cancelFocusAndMetering();rack.focus(null)}
+    fun park(){
+        suspended=true
+        if(!rolling)detach()
+    }
+    fun resumeLens(){
+        suspended=false
+        if(mode!=null&&owner!=null)bind() else start()
+    }
     fun bind(){
-        if(rolling)return
+        if(rolling||suspended)return
         val p=owner?:return
         val m=mode?:return
         detach()
@@ -152,14 +183,21 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         issue="Opening "+m.name
         val info=Camera2CameraInfo.from(m.info)
         runCatching{
+            rack.configure(info)
             settings=ExposureCapabilities.read(info)
             wbControl=info.getCameraCharacteristic(C.REQUEST_AVAILABLE_CAPABILITIES)?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING)==true &&
                 info.getCameraCharacteristic(C.CONTROL_AWB_AVAILABLE_MODES)?.contains(R.CONTROL_AWB_MODE_OFF)==true
-            val selector=CameraSelector.Builder().addCameraFilter{list->list.filter{Camera2CameraInfo.from(it).cameraId==m.lens}}.build()
+            val selector=CameraSelector.Builder().addCameraFilter{list->list.filter{Camera2CameraInfo.from(it).cameraId==m.lens}}.apply {
+                if(Build.VERSION.SDK_INT>=28)rack.requestedPhysical?.let{setPhysicalCameraId(it)}
+            }.build()
             val rec=Recorder.Builder().setVideoMimeType(m.mime).setQualitySelector(QualitySelector.from(m.quality))
                 .setRequiredFreeStorageBytes(192_000_000L)
             if(rate>0)rec.setTargetVideoEncodingBitRate(rate*1000000)
             val b=Preview.Builder()
+            // Cap only the monitoring stream. The recorder has its own QualitySelector.
+            val strategy=androidx.camera.core.resolutionselector.ResolutionStrategy(android.util.Size(previewWidth,previewWidth*9/16),
+                androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+            b.setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(strategy).build())
             Camera2Interop.Extender(b).setSessionCaptureCallback(object:CameraCaptureSession.CaptureCallback(){
                 var stamp=0L;var count=0;var hz=0.0
                 override fun onCaptureCompleted(session:CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,result:TotalCaptureResult){
@@ -172,7 +210,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     val g=result[F.COLOR_CORRECTION_GAINS]
                     live=Sample(result[F.SENSOR_SENSITIVITY]?:0,result[F.SENSOR_EXPOSURE_TIME]?:0,hz,
                         g?.let{floatArrayOf(it.red,it.greenEven,it.greenOdd,it.blue)},result[F.CONTROL_AE_LOCK]==true,
-                        result[F.CONTROL_AWB_LOCK]==true,if(Build.VERSION.SDK_INT>=28)result[F.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID]else null)
+                        result[F.CONTROL_AWB_LOCK]==true,if(Build.VERSION.SDK_INT>=28)result[F.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID]else null,
+                        result[F.LENS_FOCUS_DISTANCE],result[F.SENSOR_ROLLING_SHUTTER_SKEW]?:0L,
+                        result[F.CONTROL_VIDEO_STABILIZATION_MODE],result[F.LENS_OPTICAL_STABILIZATION_MODE],result[F.LENS_FOCAL_LENGTH])
+                    if(rolling&&recordedLens!=null&&live.physical!=null&&recordedLens!=live.physical)lensChanged=true
                     if(++frames==2)main.execute{if(ticket==generation)update()}
                 }
             })
@@ -180,6 +221,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val pv=b.build();preview=pv
             pv.setSurfaceProvider(view.surfaceProvider)
             val builder=VideoCapture.Builder(rec.build()).setDynamicRange(m.range)
+            if(rack.stabilization!="Auto")builder.setVideoStabilizationEnabled(rack.stabilization=="Walk")
             val probe=builder.build()
             val ranges=runCatching{m.info.getSupportedFrameRateRanges(SessionConfig.Builder(pv,probe).build())}.getOrDefault(emptySet())
             rates=ranges.filter{it.lower==it.upper&&it.upper in listOf(24,25,30,50,60)}.map{it.upper}.distinct().sorted()
@@ -193,15 +235,15 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         }.onFailure{detach();issue="Unavailable combination. Choose format or auto fps.";alert(it.message?.take(115)?:"Cannot start camera")}
         update()
     }
-    fun apply(){
+    fun apply(focusOnly:Boolean=false){
         val device=camera?:return
-        if(rolling)return
+        if(rolling&&!focusOnly)return
         val c=settings?:return
         val b=CaptureRequestOptions.Builder()
         requested=0
         if(iso>0){
             val hz=if(fps>0)fps else project
-            val ns=CineMath94.shutter(hz,angle)
+            val ns=(CineMath94.shutter(hz,angle)*(1000L+lightingTrim))/1000
             val plan=SensorSetting.fit(c,iso,ns,(1e9/hz).roundToLong())
             if(plan==null||plan.iso!=iso||abs(plan.shutter-ns)>1000){applied=false;alert("Outside this camera's manual range. Reset exposure.");update();return}
             requested=ns
@@ -210,19 +252,25 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val anti=when(mains){50->R.CONTROL_AE_ANTIBANDING_MODE_50HZ;60->R.CONTROL_AE_ANTIBANDING_MODE_60HZ;else->null}
         if(iso==0&&anti!=null)b.setCaptureRequestOption(R.CONTROL_AE_ANTIBANDING_MODE,anti)
         val gains=manualGains
-        if(gains!=null&&wbControl){
+        rack.options(b)
+        if(Build.VERSION.SDK_INT>=36 && gains!=null && wbName.endsWith(" K") && rack.kelvinRange?.contains(kelvin)==true){
+            b.setCaptureRequestOption(R.CONTROL_AWB_MODE,R.CONTROL_AWB_MODE_OFF)
+            b.setCaptureRequestOption(R.COLOR_CORRECTION_MODE,R.COLOR_CORRECTION_MODE_CCT)
+            b.setCaptureRequestOption(R.COLOR_CORRECTION_COLOR_TEMPERATURE,kelvin)
+            b.setCaptureRequestOption(R.COLOR_CORRECTION_COLOR_TINT,tint)
+        }else if(gains!=null&&wbControl){
             b.setCaptureRequestOption(R.CONTROL_AWB_MODE,R.CONTROL_AWB_MODE_OFF)
             b.setCaptureRequestOption(R.COLOR_CORRECTION_MODE,R.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX)
             b.setCaptureRequestOption(R.COLOR_CORRECTION_GAINS,RggbChannelVector(gains[0],gains[1],gains[2],gains[3]))
         }else if(c.wb)b.setCaptureRequestOption(R.CONTROL_AWB_LOCK,wbLock)
         val ticket=++requestIndex
-        applied=false
+        if(!focusOnly)applied=false
         val result=Camera2CameraControl.from(device.cameraControl).setCaptureRequestOptions(b.build())
         result.addListener({
             if(camera===device&&ticket==requestIndex){
                 applied=runCatching{result.get()}.isSuccess
                 if(!applied)alert("Camera rejected settings. Reset to Auto.")
-                update()
+                if(!rack.pulling)update()
             }
         },main)
     }
@@ -233,6 +281,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val vc=video?:return
         val m=mode?:return
         if(!ready)return
+        if(Build.VERSION.SDK_INT>=29&&a.getSystemService(PowerManager::class.java).currentThermalStatus>=3){
+            alert("Let the phone cool before recording");return
+        }
+        recordedLens=live.physical;lensChanged=false;stopReason=""
         val dir=CineMedia94.dir(a)
         if(dir.usableSpace<300000000){alert("Free storage before recording");return}
         val f=File(dir,"DU_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(java.util.Date())+".mp4")
@@ -242,10 +294,18 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("isoRequested",iso).put("shutterRequestedNs",requested).put("isoObserved",live.iso).put("shutterObservedNs",live.ns)
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
             .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
-            .put("schema","DU.Cine.94.1").put("cameraGains",live.gains?.joinToString())
+            .put("schema","DU.Cine.94.2").put("cameraGains",live.gains?.joinToString())
+        j.put("transformVersion",Prism942.version).put("monitorLut",Prism942.names[lookId])
+            .put("monitorMix",mix).put("shoulder",shoulder).put("squeeze",squeeze.toDouble())
+            .put("frameGuide",guideRatio.toDouble()).put("skewNs",live.skew).put("stabilization",rack.stabilization)
+            .put("lensLock",rack.requestedPhysical).put("focus",live.distance).put("previewWidth",previewWidth)
+            .put("stabilizerObserved",live.stabilizer).put("opticalObserved",live.optical).put("focalLength",live.focal)
+            .put("temperatureK",kelvin.takeIf{wbName.endsWith(" K")}).put("tint",tint)
         runCatching{
             CineMedia94.write(f,j)
-            val output=FileOutputOptions.Builder(f).build()
+            val output=FileOutputOptions.Builder(f).apply{
+                if(limitMinutes>0)setDurationLimitMillis(limitMinutes*60000L)
+            }.build()
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
             started=0;gaps=0;bps=0;rolling=true;stopping=false
@@ -255,6 +315,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 if(e is VideoRecordEvent.Start){started=SystemClock.elapsedRealtime();update()}
                 if(e is VideoRecordEvent.Finalize){
                     rolling=false;active=null;stopping=false;started=0
+                    j.put("lensChanged",lensChanged).put("stopReason",stopReason)
                     j.put("gaps",gaps).put("finalizeError",e.error).put("state",if(e.hasError())"interrupted" else "saved")
                     lastFile=f
                     val app=ctx

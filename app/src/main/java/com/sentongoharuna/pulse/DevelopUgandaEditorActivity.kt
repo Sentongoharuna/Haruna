@@ -1283,7 +1283,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             trimStartMs = start,
             trimEndMs = end,
             markCount = marks.size,
-            style = TimelineStyle(photo = photo),
+            style = if (intent.getStringExtra("develop_uganda_edit_uri")==uri.toString() && intent.hasExtra("du942look"))
+                TimelineStyle(photo=photo,speed=intent.getFloatExtra("du942speed",1f).coerceIn(.25f,4f),
+                    grade=Grade(duLook=intent.getIntExtra("du942look",0).coerceIn(Prism942.names.indices),
+                        duMix=intent.getIntExtra("du942mix",100).coerceIn(0,100),shoulder=intent.getIntExtra("du942roll",0).coerceIn(0,100),
+                        squeeze=intent.getFloatExtra("du942squeeze",1f).coerceIn(1f,2f)))
+                else TimelineStyle(photo = photo),
             hasAudio = hasAudio,
         )
         assemblySelectedIndex = assemblyClips.lastIndex

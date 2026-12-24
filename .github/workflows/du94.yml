@@ -1,7 +1,7 @@
-name: DU Camera 94.1 · cinematic recording and screenshots
+name: DU Camera 94.2 · cinematic recording and screenshots
 on:
   push:
-    branches: ['codex/du-camera94-cinema']
+    branches: ['codex/du-camera94-2-studio']
   workflow_dispatch:
 
 permissions:
@@ -25,8 +25,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29912' app/build.gradle.kts
-          grep -F 'versionName = "299.12-cinema94.1"' app/build.gradle.kts
+          grep -F 'versionCode = 29913' app/build.gradle.kts
+          grep -F 'versionName = "299.13-cinema94.2"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5

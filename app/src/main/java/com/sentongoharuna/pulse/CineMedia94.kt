@@ -25,9 +25,9 @@ internal object CineMedia94 {
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
     fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
-                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String){
+                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject){
         val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
-            CineMath94.text(duration)+" s  ·  "+if(audio)"Audio track present" else "No audio track"
+            CineMath94.text(duration)+" s  ·  "+(if(audio)"Audio track present" else "No audio track")+"\n"+Signal942.text(signal)
         val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
         fun compare(m:JSONObject):String {
             val problems=mutableListOf<String>()
@@ -66,13 +66,13 @@ internal object CineMedia94 {
                     MediaFormat.COLOR_RANGE_FULL->"Full range"
                     MediaFormat.COLOR_RANGE_LIMITED->"Limited range"
                     else->"Range unknown"
-                })
+                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()))
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{
         val j=data(f)
         val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"))
-        j.put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
+        j.put("signal",report.signal).put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
             .put("fileFormat",report.format).put("fileRange",report.range).put("fileAudio",report.audio)
             .put("fileCodec",report.codec).put("fileWidth",report.width).put("fileHeight",report.height)
             .put("fileFps",report.cadence.fps).put("trackFps",report.trackFps).put("fileMbps",report.mbps)

@@ -50,19 +50,19 @@ class Cinema94:ComponentActivity(){
     private lateinit var overlay:Marks
     private lateinit var format:TextView
     private lateinit var footer:TextView
-    private val tabs=listOf("Camera","Exposure","Meter","Takes")
+    private val tabs=listOf("Camera","Exposure","Meter","Takes","Focus","Grade")
     private var tab=0
     private var copying:File?=null
     private var ffv=false
-    private var pendingImport:Uri?=null
-    private var measuredAt=0L
+
+
     private var ndRef=0L to 0
     private var table=mutableListOf<String>()
-    private var comparison=false
+
     private var guide=true
     private var card=false
     private var look=false
-    private var lastMeter=0L
+
     private var bindAgain=false
     private fun unit(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun note(s:String){if(!isFinishing&&!isDestroyed)Toast.makeText(this,s,Toast.LENGTH_LONG).show()}
@@ -95,11 +95,335 @@ class Cinema94:ComponentActivity(){
     private fun confirm(title:String,s:String,ok:String,run:()->Unit){
         AlertDialog.Builder(a).setTitle(title).setMessage(s).setNegativeButton("Cancel",null).setPositiveButton(ok){_,_->run()}.show()
     }
+    private var frozen:Bitmap?=null
+    private var zoomPatch:Bitmap?=null
+    private var assist:Bitmap?=null
+    private var scope:Scope942?=null
+    private var feed:Frame942?=null
+    private var readSpot:TextView?=null
+    private var spotX=.5f
+    private var spotY=.5f
+    private var peak=0
+    private var zebra=0
+    private var ceiling=95
+    private var falseColour=false
+    private var magnify=false
+    private var gain=1
+    private var skin=false
+    private var kind=0
+    private var graded=false
+    private var mixTicket=0
+    private var cube:MonitorCube942?=null
+    private var bypass=false
+    internal var shaderActive=false;private set
+    internal val scopeReady get()=feed!=null
+    private var lastSample=0L
+    private var lastUse=SystemClock.elapsedRealtime()
+    private var heatSince=0L
+    private var idleSeconds=90
+    private var parked=""
+    private var heat=0
+
+    private var lab:ImageView?=null
+    private var multi=false
+
+    private val rack get()=rig.rack
+    private fun level()=if(Build.VERSION.SDK_INT>=29)getSystemService(PowerManager::class.java).currentThermalStatus else 0
+    override fun onUserInteraction(){super.onUserInteraction();lastUse=SystemClock.elapsedRealtime()}
+    private fun park(reason:String){
+        if(rig.rolling)return
+        parked=reason
+        if(!rig.suspended)rig.park()
+        finder.visibility=View.INVISIBLE
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        clearSample()
+    }
+    private fun wake(){
+        if(level()>=3){note("Camera paused. Let the phone cool.");return}
+        if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941);return
+        }
+        if(tab==3)tab=0
+        lastUse=SystemClock.elapsedRealtime();parked="";heat=level()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        finder.visibility=View.VISIBLE
+        rig.resumeLens();applyLook()
+        refresh()
+    }
+    private fun thermal(){
+        val now=SystemClock.elapsedRealtime()
+        val before=heat
+        heat=level()
+        if(heat<3)heatSince=0L else if(heatSince==0L)heatSince=now
+        if(rig.rolling)lastUse=now
+        val action=Heat942.action(heat,rig.rolling,idleSeconds>0&&now-lastUse>idleSeconds*1000L,tab==3)
+        when{
+            action==Heat942.Action.FINISH||rig.rolling&&heat>=3&&now-heatSince>=15000->{
+                if(!rig.stopping){rig.stopReason="Thermal protection";rig.stop();note("Saving take to cool the phone")}
+            }
+            action==Heat942.Action.PAUSE&&!rig.suspended->{
+                park(if(heat>=3)"Cooling" else if(tab==3)"Library" else "Idle")
+                refresh()
+            }
+            before!=heat->{
+                if(heat>=2)clearSample()
+                applyLook();refresh()
+            }
+        }
+    }
+    private fun clearSample(){
+        assist=null;zoomPatch=null;feed=null;rig.meter=null;scope?.data=null
+        scope?.invalidate();readSpot?.text="Paused";lab?.setImageDrawable(null)
+        overlay.invalidate()
+    }
+    private fun clearGrade(){
+        mixTicket++;cube=null;rig.lookId=0;rig.shoulder=0;rig.mix=100;bypass=false;applyLook()
+    }
+    private fun grade(id:Int){
+        if(rig.mode?.hdr!=false){note("Choose SDR for live looks. Review saved HLG in Takes.");return}
+        if(heat>=2||rig.suspended){note("Live effects paused to cool the phone");return}
+        if(look)setLook(false)
+        bypass=false
+        val ticket=++mixTicket
+        val amount=rig.mix;val roll=rig.shoulder
+        if(id==0&&roll==0){clearGrade();refresh();return}
+        CineMedia94.worker.execute{
+            val result=MonitorCube942(id,amount,roll)
+            main.post{
+                if(!isDestroyed&&ticket==mixTicket){
+                    cube=result;rig.lookId=id
+                    applyLook();refresh()
+                }
+            }
+        }
+    }
+    private fun applyLook(){
+        shaderActive=false
+        if(Build.VERSION.SDK_INT>=31)finder.setRenderEffect(null)
+        if(bypass||heat>=2||rig.mode?.hdr!=false)return
+        if(look){setLook(true);return}
+        val active=cube?:return
+        if(Build.VERSION.SDK_INT>=33)shaderActive=runCatching{finder.setRenderEffect(active.effect());true}.getOrDefault(false)
+    }
+    private fun gradePanel(){
+        val selected=Prism942.names[rig.lookId]
+        val state=when{
+            rig.mode?.hdr==true->"HDR capture · use the saved HLG viewer"
+            heat>=2->"Paused for cooling"
+            bypass->"Original · bypass"
+            shaderActive->"Live view · clean recording"
+            cube!=null->"Sample view only · clean recording"
+            else->"SDR · choose a creative look"
+        }
+        pair(key(if(bypass)"Show look" else "Bypass","bypass",bypass){bypass=!bypass;applyLook();refresh()},
+            key("Reset grade","resetLook"){if(look)setLook(false);clearGrade();refresh()})
+        body.put(info("$state   /   $selected"))
+        pair(option("Mix","${rig.mix}%","mix"){
+            choose("Creative intensity",(0..100 step 10).map{"$it%"}){rig.mix=it*10;grade(rig.lookId)}
+        },option("Highlights","${rig.shoulder}%","shoulder"){
+            choose("Soft shoulder",listOf("Off","25%","50%","75%","100%")){rig.shoulder=it*25;grade(rig.lookId)}
+        })
+        for(i in 1..12 step 2){
+            fun swatch(n:Int)=key(Prism942.names[n],"Lut$n",rig.lookId==n){grade(n)}.apply{
+                val col=Prism942.rgb(.66,.52,.39,n,100,0)
+                val lo=Prism942.rgb(.21,.29,.385,n,100,0)
+                val drawable=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(lo,col)).apply{
+                    cornerRadius=unit(5).toFloat();setBounds(0,0,unit(22),unit(24))
+                }
+                setCompoundDrawables(drawable,null,null,null);compoundDrawablePadding=unit(4)
+                setPadding(unit(10),unit(4),unit(8),unit(4));textSize=13f
+            }
+            pair(swatch(i),swatch(i+1))
+        }
+        if(Build.VERSION.SDK_INT<33||cube!=null&&!shaderActive){
+            lab=ImageView(this).also{body.put(it,-1,112)}
+        }
+        body.put(info("Rec.709 input → linear BT.2020 → highlight and gamut mapping → DU look → SDR. For a Log source, load the correct input LUT once in the editor."))
+    }
+    private fun guides(){
+        pair(option("Frame",if(rig.guideRatio==0f)"Full" else CineMath94.text(rig.guideRatio.toDouble(),2),"ratio"){
+            choose("Composition and 90% action safe",listOf("Full","1.85:1","2.39:1","16:9","9:16")){
+                rig.guideRatio=listOf(0f,1.85f,2.39f,16f/9,9f/16)[it];refresh()
+            }
+        },option("Anamorphic","${rig.squeeze}×","squeeze"){
+            choose("De-squeeze · original stays squeezed",listOf("Off","1.33×","1.5×","2×")){
+                rig.squeeze=listOf(1f,1.33f,1.5f,2f)[it];resizePreview();refresh()
+            }
+        })
+    }
+    private fun resizePreview(){
+        val stretch=rig.squeeze
+        if(finder.width<=0)return
+        val box=contentRect()
+        finder.scaleX=min(stretch,finder.width/box.width().coerceAtLeast(1f))
+        finder.scaleY=finder.scaleX/stretch
+        overlay.invalidate()
+    }
+    private fun contentRect():RectF{
+        val w=finder.width.toFloat();val h=finder.height.toFloat()
+        val ratio=if(resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE)16f/9 else 9f/16
+        val rw=min(w,h*ratio);val rh=min(h,w/ratio)
+        return RectF((w-rw)/2,(h-rh)/2,(w+rw)/2,(h+rh)/2)
+    }
+    private fun picture():RectF{
+        val b=contentRect();val x=b.width()*finder.scaleX/2;val y=b.height()*finder.scaleY/2
+        return RectF(b.centerX()-x,b.centerY()-y,b.centerX()+x,b.centerY()+y)
+    }
+    private fun motionPanel(){
+        val ss=rig.live
+        val value=rack.request?:ss.distance
+        pair(option("Lens focus",if(rack.closest>0)rack.label(value) else "Tap AF","manual"){
+            if(rack.closest<=0)return@option note("No manual range reported")
+            val list=(0..40).map{it*rack.closest/40}
+            choose("Position · near to far",list.reversed().map{rack.label(it)}){rack.focus(list.reversed()[it])}
+        },key("Return to AF","autofocus"){rig.autoFocus()})
+        if(rack.closest>0f){
+            body.put(SeekBar(this).apply{
+                max=200;progress=((value?:0f)/rack.closest*200).roundToInt().coerceIn(0,200);contentDescription="Lens focus position"
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onProgressChanged(b:SeekBar?,p:Int,user:Boolean){}
+                    override fun onStartTrackingTouch(b:SeekBar?){}
+                    override fun onStopTrackingTouch(b:SeekBar){rack.focus(b.progress*rack.closest/200f)}
+                })
+            },-1,42)
+        }
+        if(!rig.rolling){
+            pair(key("Save A · "+rack.label(rack.mark("A")),"a"){rack.remember("A");refresh()},
+                key("Save B · "+rack.label(rack.mark("B")),"b"){rack.remember("B");refresh()})
+        }
+        pulls()
+        body.put(info("Tap a subject in the viewfinder to hold focus. Reported position   "+rack.label(ss.distance)))
+        pair(key("Peaking","peaking",peak!=0){
+            choose("SDR edge colour",listOf("Off","Mint","Gold","Red")){peak=listOf(0,mint,gold,coral)[it];refresh()}
+        },key("Punch in","zoom",magnify){magnify=!magnify;refresh()})
+        pair(option("Pull length","${rack.time} seconds","duration"){
+            val values=listOf(1,2,3,4,6,8,12,20);choose("Focus pull",values.map{"$it seconds"}){rack.time=values[it];refresh()}
+        },key(if(rack.smooth)"Ease in / out" else "Linear","smooth"){rack.smooth=!rack.smooth;refresh()})
+        pair(option("Physical ID",rack.requestedPhysical?:"Auto","physical"){
+            if(rack.physical.isEmpty())return@option note("No grouped physical IDs")
+            choose("Request physical lens · may restrict formats",listOf("Automatic")+rack.physical.map{"Physical ID $it"}){
+                rack.requestedPhysical=rack.physical.getOrNull(it-1);rack.calibrate(0);rig.bind()
+            }
+        },option("Stabilisation",rack.stabilization,"stab"){
+            val values=mutableListOf("Auto","Tripod","Gimbal")
+            if(rack.ois)values.add("Handheld")
+            if(rack.eis)values.add("Walk")
+            choose("Auto • static off • optical • electronic",values){rack.stabilization=values[it];rig.bind()}
+        })
+        pair(option("Breathing","${rack.compensation}%","breath"){
+            val values=(-10..10).toList()
+            choose("Match A to B framing · + crops B, − crops A",values.map{"$it%  ·  "+CineMath94.text(100.0/(1+abs(it)/100.0))+"% width retained"}){
+                rack.calibrate(values[it]);refresh()
+            }
+        },key("Pan guide","pan"){
+            if(ss.skew<=0)return@key note("Rolling shutter time unavailable")
+            message("Pan across one frame","Sensor skew "+CineMath94.text(ss.skew/1e6,2)+" ms\nAllow at least "+CineMath94.text(Prism942.panSeconds(ss.skew),2)+" seconds per frame width for about 1% lean. Estimate for a static subject.")
+        })
+        body.put(info("Observed ID ${ss.physical?:"—"}  ·  EIS ${ss.stabilizer?:"—"}  ·  OIS ${ss.optical?:"—"}\n0 off, 1 on. Tripod and gimbal request both off. Walk can crop. Breathing trim changes recorded zoom."))
+        guides()
+    }
+    private fun pulls(){
+        pair(key("Pull A → B","ab"){rack.pull(false)},key("Pull B → A","ba"){rack.pull(true)})
+    }
+    private fun scopes(){
+        scope=Scope942(this).also{it.kind=kind;it.gain=gain;it.skin=skin;body.put(it,-1,if(multi)186 else 125,0f,3)}
+        val selectors=row()
+        Scope942.kinds.forEachIndexed{i,name->selectors.put(key(name,"scope$i",kind==i){kind=i;refresh()}.apply{textSize=11f},0,46,1f,2)}
+        body.put(selectors)
+        readSpot=info("Tap picture to read a spot").also{body.put(it)}
+        if(kind==2)pair(key("Gain ×$gain","gain"){gain=if(gain==4)1 else gain*2;refresh()},
+            key("Skin guide","skin",skin){skin=!skin;refresh()})
+        pair(key(if(graded)"After LUT" else "SDR preview","scopeGrade",graded){graded=!graded;refresh()},
+            key(if(frozen==null)"Pin reference" else "Clear still","freeze",frozen!=null){
+                if(frozen==null)frozen=feed?.image() else frozen=null
+                refresh()
+            })
+        frozen?.let{f->body.put(ImageView(this).apply{setImageBitmap(f)},-1,112)}
+        pair(key("Dual zebras","zebra",zebra>0){
+            val choices=listOf(0,41,55,65,70,75,80)
+            choose("Gold ±2.5 IRE",choices.map{if(it==0)"Off" else "$it IRE"}){i->
+                if(i==0){zebra=0;zebraPrefs()}else choose("Red highlights",listOf("90","95","98","100")){zebra=choices[i];ceiling=listOf(90,95,98,100)[it];zebraPrefs()}
+            }
+        },key("False colour","false",falseColour){falseColour=!falseColour;refresh()})
+        if(falseColour)body.put(info("Purple <5 · blue <20 · green ≈41 · amber ≥80 · red ≥97 IRE. SDR preview only."))
+        if(zebra>0)body.put(info("Gold $zebra ±2.5 · red ≥$ceiling IRE"))
+    }
+    private fun zebraPrefs(){
+        rig.prefs.edit().putInt("sdr.zebra",zebra).putInt("sdr.high",ceiling).apply()
+        assist=null;refresh()
+    }
+    private fun sampleFrame(){
+        if(heat>=2||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
+        if(tab !in listOf(2,4,5)&&!falseColour&&peak==0&&zebra==0&&!magnify)return
+        if(tab==5&&lab==null&&peak==0&&!falseColour&&zebra==0&&!magnify)return
+        val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
+        try{
+            val rect=contentRect()
+            if(rect.width()<4||rect.height()<4)return
+            val w=if(rect.width()>rect.height())144 else 81
+            val h=if(w==144)81 else 144
+            val small=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            val src=Rect(rect.left.toInt(),rect.top.toInt(),rect.right.toInt(),rect.bottom.toInt())
+            Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
+            val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
+            val raw=Frame942(pixels,w,h,"Preview · SDR")
+            val post=if((graded||lab!=null)&&!bypass)raw.graded(cube)else raw
+            feed=if(graded)post else raw
+            rig.meter=CineMath94.meter(pixels,w)
+            scope?.let{it.data=feed;it.invalidate()}
+            readSpot?.text=feed?.spot(spotX,spotY)
+            assist=raw.mask(peak,zebra,ceiling,falseColour)
+            lab?.setImageBitmap(post.image())
+            if(magnify){
+                val size=min(src.width(),src.height())/3
+                val x=(src.left+spotX*(src.width()-size)).toInt()
+                val y=(src.top+spotY*(src.height()-size)).toInt()
+                zoomPatch=Bitmap.createBitmap(bitmap,x,y,size,size)
+            }
+            overlay.invalidate()
+        }finally{bitmap.recycle()}
+    }
+
+
     private inner class Marks:View(a){
         val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=unit(1).toFloat();style=Paint.Style.STROKE}
         override fun onDraw(c:Canvas){
-            val w=width.toFloat();val h=height.toFloat()
-            val x=w*.5f;val y=h*.5f
+            if(rig.suspended){
+                c.drawColor(0xff0b151f.toInt())
+                val x=width/2f;val y=height/2f
+                pen.strokeWidth=unit(1).toFloat()
+                pen.color=0xff263d4b.toInt();c.drawCircle(x,y-unit(13),unit(44).toFloat(),pen)
+                pen.color=if(heat>=3)gold else mint
+                c.drawCircle(x,y-unit(13),unit(32).toFloat(),pen)
+                pen.strokeWidth=unit(6).toFloat()
+                for(i in listOf(-1,1))c.drawLine(x+i*unit(7),y-unit(24),x+i*unit(7),y-unit(2),pen)
+                pen.style=Paint.Style.FILL;pen.textAlign=Paint.Align.CENTER;pen.textSize=unit(13).toFloat()
+                c.drawText(if(heat>=3)"LET PHONE COOL" else "PREVIEW PAUSED",x,y+unit(61),pen)
+                pen.style=Paint.Style.STROKE;pen.strokeWidth=unit(1).toFloat()
+                return
+            }
+            val box=picture()
+            val w=box.width();val h=box.height()
+            if(w<2||h<2)return
+            c.save()
+            c.translate(box.left,box.top)
+            c.clipRect(0f,0f,w,h)
+            if(!rig.rolling&&heat<2){
+                assist?.let{c.drawBitmap(it,null,RectF(0f,0f,w,h),null)}
+                if(magnify)zoomPatch?.let{
+                    val edge=min(w,h)*.42f
+                    c.drawBitmap(it,null,RectF(w-edge,0f,w,edge),null)
+                }
+            }
+            if(rig.guideRatio>0){
+                val bw=min(w,h*rig.guideRatio)
+                val bh=bw/rig.guideRatio
+                val safe=RectF((w-bw)/2,(h-bh)/2,(w+bw)/2,(h+bh)/2)
+                pen.color=gold;c.drawRect(safe,pen)
+                safe.inset(bw*.05f,bh*.05f)
+                pen.color=0x77ffffff;c.drawRect(safe,pen)
+            }
+            val x=w*spotX;val y=h*spotY
             pen.color=0xaaffffff.toInt()
             val r=unit(if(card)24 else 10).toFloat()
             if(guide){
@@ -115,11 +439,28 @@ class Cinema94:ComponentActivity(){
             if(guide){
                 pen.color=0xaaffffff.toInt()
                 for(i in -12..12){
-                    val tick=x+i*w/34
+                    val tick=w/2+i*w/34
                     c.drawLine(tick,h-unit(10),tick,h-unit(if(i%4==0)18 else 14),pen)
                 }
             }
+            c.restore()
         }
+        override fun onTouchEvent(e:MotionEvent):Boolean{
+            if(rig.suspended)return false
+            if(e.actionMasked==MotionEvent.ACTION_UP){
+                performClick()
+                val r=picture()
+                if(!r.contains(e.x,e.y))return true
+                spotX=(e.x-r.left)/r.width();spotY=(e.y-r.top)/r.height()
+                if(tab!=2){
+                    val raw=contentRect()
+                    rig.tapFocus(raw.left+spotX*raw.width(),raw.top+spotY*raw.height())
+                }
+                invalidate()
+            }
+            return true
+        }
+        override fun performClick():Boolean{super.performClick();return true}
     }
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
@@ -128,28 +469,34 @@ class Cinema94:ComponentActivity(){
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         state?.getString("destination")?.let{copying=File(it)}
         ffv=state?.getBoolean("ffv")==true
+        zebra=rig.prefs.getInt("sdr.zebra",0);ceiling=rig.prefs.getInt("sdr.high",95)
+        idleSeconds=rig.prefs.getInt("idle",90)
+        rig.previewWidth=rig.prefs.getInt("previewWidth",1280)
+        heat=level()
         layout()
+        if(heat>=3){park("Cooling");refresh();return}
         if(checkSelfPermission(android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)rig.start()
         else requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941)
     }
     override fun onSaveInstanceState(out:Bundle){out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);super.onSaveInstanceState(out)}
     override fun onRequestPermissionsResult(code:Int,permissions:Array<String>,res:IntArray){
         super.onRequestPermissionsResult(code,permissions,res)
-        if(code==941)rig.start()
+        if(code==941){if(rig.suspended&&res.firstOrNull()==PackageManager.PERMISSION_GRANTED)wake()else if(!rig.suspended)rig.start()}
         if(code==942){rig.audio=res.firstOrNull()==PackageManager.PERMISSION_GRANTED;refresh()}
     }
     override fun onConfigurationChanged(newConfig:Configuration){
         super.onConfigurationChanged(newConfig)
         if(!rig.rolling)layout() else bindAgain=true
     }
-    override fun onResume(){super.onResume();main.post(tick)}
-    override fun onPause(){main.removeCallbacks(tick);rig.stop();super.onPause()}
+    override fun onResume(){super.onResume();lastUse=SystemClock.elapsedRealtime();main.post(tick)}
+    override fun onPause(){main.removeCallbacks(tick);rack.cancel();rig.stop();super.onPause()}
     override fun onDestroy(){main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
     override fun onBackPressed(){if(rig.rolling)rig.stop() else finish()}
     private fun layout(){
         val cfg=resources.configuration
         val wide=cfg.screenWidthDp>=620||cfg.screenWidthDp>cfg.screenHeightDp
+        multi=wide
         val root=row(true).apply{setBackgroundColor(base)}
         ViewCompat.setOnApplyWindowInsetsListener(root){v,win->
             val p=win.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -158,12 +505,12 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   94.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   94.2",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",21,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
             background=plate(0xff0b181c.toInt(),30,0xff36555d.toInt());gravity=Gravity.CENTER;tag="cine94.status"
-            setOnClickListener{if(!rig.rolling){tab=3;refresh()}};isFocusable=true
+            setOnClickListener{if(!rig.rolling){if(rig.suspended)wake()else{tab=3;park("Library");refresh()}}};isFocusable=true
         }
         top.put(status,118,42)
         root.put(top,-1,58)
@@ -174,6 +521,7 @@ class Cinema94:ComponentActivity(){
         deck.addView(finder,-1,-1)
         overlay=Marks()
         deck.addView(overlay,-1,-1)
+        deck.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->resizePreview()}
         format=title("",12,ink,true).apply{background=plate(0xcc090e16.toInt(),9,0x55597485);setPadding(unit(9),unit(4),unit(9),unit(4))}
         deck.addView(format,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.START).apply{leftMargin=unit(10);topMargin=unit(10)})
         monitor.put(deck,-1,0,1f)
@@ -192,7 +540,7 @@ class Cinema94:ComponentActivity(){
         action.put(footer,0,-2,1f)
         rec=FrameLayout(a).apply{
             background=plate(0xff19191e.toInt(),50,ink);tag="cine94.record";isFocusable=true
-            setOnClickListener{WorkflowTouch.action(it);if(rig.rolling)rig.stop() else begin()}
+            setOnClickListener{WorkflowTouch.action(it);if(rig.rolling)rig.stop() else if(rig.suspended)wake() else begin()}
         }
         dot=View(a)
         rec.addView(dot,FrameLayout.LayoutParams(unit(50),unit(50),Gravity.CENTER))
@@ -212,6 +560,7 @@ class Cinema94:ComponentActivity(){
     internal var recordPrompt:AlertDialog?=null
         private set
     private fun begin(){
+        if(level()>=3)return note("Let the phone cool first")
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
         val m=rig.mode?:return
         if(ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true){note("Finish the active session first");return}
@@ -238,16 +587,36 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||!::body.isInitialized)return
         if(bindAgain&&!rig.rolling){bindAgain=false;layout();return}
         controls.removeAllViews()
-        tabs.forEachIndexed{i,name->controls.put(key(name,name,i==tab){
+        listOf(0,1,4,2,5,3).forEach{i->
+            val name=tabs[i]
+            controls.put(key(name,name,i==tab){
             if(rig.rolling&&i==3){note("Finish the take first");return@key}
-            tab=i;scroll.scrollTo(0,0);refresh()
-        }.apply{textSize=13f},0,-2,1f,2)}
+            tab=i;scroll.scrollTo(0,0)
+            if(tab==3)park("Library") else if(rig.suspended&&level()<3){wake();return@key}
+            refresh()
+        }.apply{
+            textSize=if(resources.configuration.screenWidthDp>=820)13f else 11f
+            setPadding(0,0,0,0)
+            if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            maxLines=1
+        },0,46,if(i==1)1.26f else 1f,1)}
         body.removeAllViews()
+        scope=null;lab=null;readSpot=null;lastSample=0
+        if(rig.suspended){
+            body.put(key(if(level()>=3)"Cooling · camera off" else "Resume camera","resume",true){wake()},m=3)
+            overlay.invalidate()
+            if(tab==3)library() else {
+                body.put(info("Camera paused. Choose a lower preview load after cooling. The original recording format is preserved."))
+                budgetControls()
+            }
+            indicators();return
+        }
         card=tab==2
         overlay.invalidate()
         val m=rig.mode
         if(rig.rolling){
             body.put(info("Clean master   /   Tap the red square to finish."))
+            if(tab==4||rack.mark("A")!=null)pulls()
             meterPanel()
         }else when(tab){
             0->{
@@ -271,12 +640,36 @@ class Cinema94:ComponentActivity(){
                     key("Log profiles","profiles"){profiles()})
                 pair(key(if(guide)"Grid on" else "Grid off","grid",guide){guide=!guide;refresh()},
                     key(if(look)"Warm preview" else "Clean view","look",look){previewLook()})
+                budgetControls()
+                guides()
+                body.put(info("Tap the image to focus. For a take without monitor effects use the clean master in Takes."))
             }
             1->exposure()
-            2->meterPanel()
+            2->{scopes();meterPanel()}
+            4->motionPanel()
+            5->gradePanel()
             3->library()
         }
         indicators()
+    }
+    private fun budgetControls(){
+        pair(option("Preview",if(rig.previewWidth==640)"Eco 360p" else "Up to 720p","eco"){
+            choose("Preview only · capture unchanged",listOf("Eco · request 640 × 360","Balanced · request 1280 × 720")){i->
+                rig.previewWidth=if(i==0)640 else 1280
+                rig.prefs.edit().putInt("previewWidth",rig.previewWidth).apply()
+                if(!rig.suspended)rig.bind() else refresh()
+            }
+        },option("Idle pause",if(idleSeconds>0)"$idleSeconds sec" else "Off","idle"){
+            val values=listOf(30,60,90,180,0)
+            choose("Pause when idle · never during a take",values.map{if(it==0)"Off" else "$it seconds"}){
+                idleSeconds=values[it];rig.prefs.edit().putInt("idle",idleSeconds).apply();refresh()
+            }
+        })
+        pair(key("Cool now","cool"){park("Paused");refresh()},
+            option("Take limit",if(rig.limitMinutes==0)"Off" else "${rig.limitMinutes} min","limit"){
+                val v=listOf(0,1,3,5,10,20,30)
+                choose("End and save after · manual restart",v.map{if(it==0)"Off" else "$it minutes"}){rig.limitMinutes=v[it];refresh()}
+            })
     }
     private fun lenses(){
         val options=rig.modes.distinctBy{it.lens}
@@ -292,7 +685,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun select(m:CineRig94.Mode){
         if(look)setLook(false)
-        ndRef=0L to 0;table.clear();rig.select(m)
+        clearGrade();clearSample();ndRef=0L to 0;table.clear();rig.select(m)
     }
     private fun speed(){
         val list=listOf(0)+rig.rates
@@ -320,7 +713,8 @@ class Cinema94:ComponentActivity(){
     }
     private fun previewLook(){
         if(Build.VERSION.SDK_INT<31||rig.mode?.hdr!=false)return note("Warm monitoring requires Android 12+ with SDR")
-        setLook(!look);refresh()
+        if(heat>=2)return note("Preview effects paused for cooling")
+        clearGrade();setLook(!look);refresh()
     }
     private fun exposure(){
         val c=rig.settings
@@ -355,12 +749,19 @@ class Cinema94:ComponentActivity(){
         },option("Metering",if(rig.iso!=0)"Manual" else if(rig.aeLock)"AE lock" else "Auto","lock"){
             if(rig.iso!=0)auto() else if(c?.ae==true){rig.aeLock=!rig.aeLock;rig.apply();refresh()}else note("AE lock unavailable")
         })
+        pair(option("LED trim","${rig.lightingTrim/10.0}%","trim"){
+            if(rig.iso==0)return@option note("Set manual shutter first")
+            val v=(-20..20).toList()
+            choose("Fine shutter adjustment · percent",v.map{"${it/10.0}%"}){rig.lightingTrim=v[it];rig.apply();refresh()}
+        },key("Sensor range","analog"){
+            message("Sensor reference","Manual ISO ${rig.settings?.iso?:"Unavailable"}\nAnalog ceiling ${rack.analog.takeIf{it>0}?:"Unknown"}\nKelvin range ${rack.kelvinRange?:"Estimated gains"}\nUse ISO samples and a chart to check noise and detail.")
+        })
         pair(key("Grey card","card"){grey()},key("Reset auto","reset"){rig.reset();refresh()})
         body.put(info("Shutter angle uses fixed fps or the project rate in Auto. Confirm the actual exposure above. Anti-banding applies to automatic exposure only."))
     }
     private fun setWB(k:Int,t:Int){
         runCatching{CineMath94.wb(k,t)}.onSuccess{
-            rig.kelvin=k;rig.tint=t;rig.wbName="≈ $k K";rig.manualGains=it;rig.wbLock=false;rig.apply();refresh()
+            rig.kelvin=k;rig.tint=t;rig.wbName=if(rack.kelvinRange?.contains(k)==true)"$k K" else "≈ $k K";rig.manualGains=it;rig.wbLock=false;rig.apply();refresh()
         }.onFailure{note("Requested gains outside range")}
     }
     private fun balance(){
@@ -419,7 +820,7 @@ class Cinema94:ComponentActivity(){
             "\nNominal scene-linear 18% through the BT.709 OETF: about 41%. Actual camera tone mapping may differ. HLG and vendor Log have different reference levels. No Log profile is certified here.")
     }
     private fun sample():CineMath94.Meter?{
-        if(rig.mode?.hdr!=false||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return null
+        if(heat>=2||rig.suspended||rig.mode?.hdr!=false||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return null
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return null
         return try{
             val scaled=Bitmap.createScaledBitmap(bitmap,96,72,true)
@@ -445,12 +846,18 @@ class Cinema94:ComponentActivity(){
         val power=if(Build.VERSION.SDK_INT>=29)getSystemService(PowerManager::class.java)?.currentThermalStatus?:0 else 0
         val available=CineMedia94.dir(a).usableSpace
         val budget=when{
-            power>=3->"High temperature"
+            power>=3&&rolling->"Heat · saving in "+max(0,15-(t-heatSince)/1000)+" s"
+            power>=3->"High temperature · cool before restarting"
+            rig.suspended->"$parked · camera released"
+            rolling&&rig.lensChanged->"Physical lens changed"
+            rack.requestedPhysical!=null&&r.physical!=null&&r.physical!=rack.requestedPhysical->"Physical ID differs from request"
+            power>=2->"Warm · scopes and effects paused"
             available<512000000->"Storage low"
             warning.isNotBlank()->warning
             else->""
         }
         status.text=when{
+            rig.suspended->if(power>=3)"COOLING" else "●   PAUSED"
             rig.stopping->"SAVING"
             rolling->"●  REC  "+String.format(Locale.US,"%02d:%02d",elapsed/60,elapsed%60)
             rig.ready->"●   READY"
@@ -458,7 +865,9 @@ class Cinema94:ComponentActivity(){
         }
         status.setTextColor(if(rolling)coral else if(rig.ready)mint else gold)
         format.text=(m?.let{it.label+"   /   "+it.name+" "+it.profile}?: "No active lens")+(if(look)"  ·  Warm view" else "")
-        readout.text="ISO "+r.iso.takeIf{it>0}.let{it?:"—"}+"    "+r.shutter+"    "+liveAngle+"    "+(if(r.fps>0)CineMath94.text(r.fps)+" fps" else "— fps")+"    WB "+rig.wbName
+        if(rig.suspended)format.text="$parked   /   camera off"
+        else if(shaderActive)format.text=format.text.toString()+"  ·  "+Prism942.names[rig.lookId]
+        readout.text=if(rig.suspended)"No live capture" else "ISO "+r.iso.takeIf{it>0}.let{it?:"—"}+"    "+r.shutter+"    "+liveAngle+"    "+(if(r.fps>0)CineMath94.text(r.fps)+" fps" else "— fps")+"    WB "+rig.wbName
         report.setTextColor(if(budget.isNotBlank())gold else dim)
         report.text=rig.issue.ifBlank{budget.ifBlank{
             if(tab==3)"Private masters  /  Save copies before uninstalling"
@@ -467,13 +876,13 @@ class Cinema94:ComponentActivity(){
         }}
         val bits=if(rolling&&rig.bps>0)rig.bps else if(rig.rate>0)rig.rate*1000000L else (if((m?.short?:0)>=2160)76000000L else 28000000L)
         footer.text=CineMath94.text(available/1e9)+" GB free\n≈ "+CineMath94.minutes(available,bits)+" min"
-        rec.contentDescription=if(rolling)"Stop recording" else "Start clean recording"
-        rec.isEnabled=(rig.ready||rolling)&&!rig.stopping
+        rec.contentDescription=if(rig.suspended)"Resume camera" else if(rolling)"Stop recording" else "Start clean recording"
+        rec.isEnabled=(rig.ready||rolling||rig.suspended&&power<3)&&!rig.stopping
         rec.alpha=if(rec.isEnabled)1f else .45f
-        dot.background=plate(coral,if(rolling)6 else 44,coral)
+        dot.background=if(rig.suspended)plate(0xff23423e.toInt(),44,mint) else plate(coral,if(rolling)6 else 44,coral)
         dot.scaleX=if(rolling).60f else 1f;dot.scaleY=dot.scaleX
-        if((tab==2||rolling)&&::meterLine.isInitialized){
-            if(tab==2&&!rolling&&t-lastMeter>1000){rig.meter=sample();lastMeter=t;measuredAt=t}
+        if(!rig.suspended&&(tab==2||rolling)&&::meterLine.isInitialized){
+
             val s=rig.meter
             meterLine.text=when{
                 rolling->"Sensor   /   "+CineMath94.text(r.fps)+" fps    "+rig.wbName+" WB\nMeter sampling paused during recording"
@@ -483,7 +892,13 @@ class Cinema94:ComponentActivity(){
         }
     }
     private val tick=object:Runnable{
-        override fun run(){if(!isDestroyed&&!isFinishing){indicators();main.postDelayed(this,500)}}
+        override fun run(){if(!isDestroyed&&!isFinishing){thermal()
+            val now=SystemClock.elapsedRealtime()
+            if(now-lastSample>=(if(rig.previewWidth==640)1400L else 700L)){
+                lastSample=now
+                if(!rig.rolling&&!rig.suspended)runCatching{sampleFrame()}
+            }
+            indicators();main.postDelayed(this,if(rig.suspended)1500 else 500)}}
     }
     private fun library(){
         val takes=CineMedia94.takes(a)
@@ -502,18 +917,60 @@ class Cinema94:ComponentActivity(){
         val imports=rig.prefs.getStringSet("uris",emptySet()).orEmpty().toList()
         for(u in imports)body.put(option("Linked original",rig.prefs.getString("name.$u",null)?:"Imported video","link"){
             val uri=Uri.parse(u)
-            choose("Imported video",listOf("Inspect and grade","Remove from list")){n->
-                if(n==0)inspectImport(uri) else{
+            choose("Imported video",listOf("Inspect and grade","Source scopes","Remove from list")){n->
+                if(n==0)inspectImport(uri) else if(n==1)sourceScopes(uri) else{
                     rig.prefs.edit().putStringSet("uris",imports.toSet()-u).remove("name.$u").apply()
                     refresh()
                 }
             }
         },m=3)
     }
+    internal var sourceDialog:AlertDialog?=null
+    private var sourceBusy=false
+    internal fun sourceScopes(u:Uri,peakNits:Int=1000){
+        if(level()>=3)return note("Let the phone cool first")
+        if(sourceBusy)return
+        sourceBusy=true
+        val app=applicationContext
+        CineMedia94.worker.execute{
+            val result=runCatching{Signal942.inspect(app,u,peakNits)}
+            main.post{
+                sourceBusy=false
+                if(isDestroyed||isFinishing||tab!=3)return@post
+                val sample=result.getOrNull()?:return@post message("Source unavailable",result.exceptionOrNull()?.message?.take(140)?:"No decoded frame. Check the source tags.")
+                val panel=row(true).apply{setBackgroundColor(base);setPadding(unit(12),unit(12),unit(12),unit(12))}
+                val sc=Scope942(a)
+                val frame=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER}
+                val details=info("")
+                fun draw(f:Frame942){
+                    sc.data=f;sc.invalidate()
+                    frame.setImageBitmap(f.image())
+                    details.text=f.spot(.5f,.5f)+"\\n"+sample.detail
+                }
+                panel.put(title("First frame   /   tap the scope to cycle",14,mint,true))
+                panel.put(sc,-1,166,0f,3)
+                sc.setOnClickListener{sc.kind=(sc.kind+1)%3;sc.invalidate()}
+                panel.put(frame,-1,120)
+                panel.put(details)
+                draw(sample.raw)
+                sample.mapped?.let{mapped->
+                    panel.put(key("HLG signal / SDR simulation","hdr"){draw(if(sc.data===mapped)sample.raw else mapped)},m=2)
+                    panel.put(key("Target · $peakNits nits","nits"){
+                        choose("HLG reference display",listOf("600","1000","1500")){i->
+                            sourceDialog?.dismiss();sourceScopes(u,listOf(600,1000,1500)[i])
+                        }
+                    })
+                }
+                panel.put(info("Sampled in encoded orientation. RGB preview is for reference. Check display mode, brightness and eye comfort settings before grading."))
+                sourceDialog=AlertDialog.Builder(a).setView(ScrollView(a).apply{addView(panel)}).setPositiveButton("Close",null).show()
+            }
+        }
+    }
     private fun take(f:File){
         val j=CineMedia94.data(f)
-        val actions=mutableListOf("File report","Grade in editor","Save master copy","Save metadata","Recheck or recover")
+        val actions=mutableListOf("File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
         if(j.optBoolean("verifiedHlg"))actions.add("10-bit FFV1 intermediate")
+        if(j.optInt("finalizeError")!=0||j.optString("state")!="inspected")actions.add("Rescue readable streams")
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
@@ -522,7 +979,24 @@ class Cinema94:ComponentActivity(){
                     " fps\nTimeline: "+j.optInt("projectFps")+" fps\nISO "+j.optInt("isoObserved")+"   WB "+j.optString("wb")+
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
                     "\nTiming flags gaps, repeated timestamps or over 10% uneven steps in up to 18,000 samples. Variable frame rate can cause these.")
+                "Source scopes"->sourceScopes(CineMedia94.uri(a,f))
+                "Rescue readable streams"->confirm("Try a new copy?","Only readable streams can be recovered. The original stays in Takes. An MP4 without a usable index may be unreadable.","Try recovery"){
+                    if(level()>=3)return@confirm note("Wait for the phone to cool")
+                    val app=applicationContext
+                    CineMedia94.worker.execute{
+                        val ok=runCatching{Signal942.rescue(app,f)}.isSuccess
+                        main.post{if(!isDestroyed){refresh();note(if(ok)"New copy ready. Check sound and timing." else "Could not recover streams. Keep the original.")}}
+                    }
+                }
                 "Grade in editor"->edit(CineMedia94.uri(a,f))
+                "Apply monitor grade","Conform to project fps"->{
+                    if(j.optString("profile")!="SDR")return@choose note("Use an SDR master for the SDR look recipe")
+                    val speed=if(actions[i].startsWith("Conform"))j.optInt("projectFps")/j.optDouble("fileFps").toFloat() else 1f
+                    if(!speed.isFinite()||speed !in .25f..4f)return@choose note("Check this file's frame rate first")
+                    confirm("Open in editor","DU "+j.optString("monitorLut","Off")+" · "+CineMath94.text(speed.toDouble(),3)+"× speed. Applied to newly added clips. Existing edits are preserved. Check the grade before export.","Open"){
+                        edit(CineMedia94.uri(a,f),j,speed)
+                    }
+                }
                 "Save master copy"->export(f,"video/mp4")
                 "Save metadata"->export(CineMedia94.meta(f),"application/json")
                 "Recheck or recover"->{
@@ -533,6 +1007,7 @@ class Cinema94:ComponentActivity(){
                     }
                 }
                 "10-bit FFV1 intermediate"->{
+                    if(level()>=2)return@choose note("Wait for the phone to cool before conversion")
                     val est=j.optDouble("durationSec",0.0)*j.optInt("shortEdge").toDouble().pow(2)*16/9*
                         max(60,j.optInt("fps"))*3/1e9
                     confirm("10-bit editing copy","FFV1 in MKV for compatible desktop editors. This may take several minutes. Uncompressed reference at 60 fps: "+CineMath94.text(est)+" GB. Actual size varies. Keep DU open and check the destination space.","Choose file"){export(f,"video/x-matroska",true)}
@@ -544,11 +1019,18 @@ class Cinema94:ComponentActivity(){
             }
         }
     }
-    private fun edit(uri:Uri){
+    private fun edit(uri:Uri,j:org.json.JSONObject?=null,speed:Float=1f){
         if(!rig.rolling)startActivity(Intent(this,DevelopUgandaEditorActivity::class.java)
-            .putExtra("develop_uganda_edit_uri",uri.toString()))
+            .putExtra("develop_uganda_edit_uri",uri.toString()).apply{
+                if(j!=null){
+                    putExtra("du942look",Prism942.names.indexOf(j.optString("monitorLut")).coerceAtLeast(0))
+                    putExtra("du942mix",j.optInt("monitorMix",100));putExtra("du942roll",j.optInt("shoulder"))
+                    putExtra("du942squeeze",j.optDouble("squeeze",1.0).toFloat());putExtra("du942speed",speed)
+                }
+            })
     }
     private fun importVideo(){
+        tab=3;park("Library");refresh()
         runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*")
             .addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),943)}
             .onFailure{note("No video picker installed")}
@@ -564,11 +1046,13 @@ class Cinema94:ComponentActivity(){
             runOnUiThread{
                 if(isDestroyed||isFinishing||rig.rolling)return@runOnUiThread
                 if(result==null){note("Cannot read this video. Import it again from Files.");return@runOnUiThread}
-                val opts=listOf("Samsung Log · declared","Other Log · declared","HLG · declared","SDR · declared","Unknown")
+                val opts=listOf("Samsung Log · BT.2020","Other Log · BT.2020","Other Log · BT.709","Other Log · unknown gamut","HLG · BT.2020","SDR · BT.709","Unknown")
                 AlertDialog.Builder(a).setTitle("Source profile").setMessage(result.summary+
                     "\n\nLog requires the exact manufacturer transform. A profile label is a note only. No automatic Log conversion is applied.")
                     .setPositiveButton("Identify"){_,_->choose("Source provided by operator",opts){i->
-                        val note=opts[i]+" · "+result.width+"×"+result.height
+                        val note=opts[i]+" · declared · "+result.width+"×"+result.height
+                        val conflict=result.hlg&&i!=4||result.format.contains("BT.2020")&&i in listOf(2,5)||result.format.contains("BT.709")&&!result.format.contains("BT.2020")&&i in listOf(0,1,4)
+                        if(conflict&&i!=6){message("Check source","File tags conflict with this choice. Verify the original or select Unknown.");return@choose}
                         val links=rig.prefs.getStringSet("uris",emptySet()).orEmpty()+u.toString()
                         rig.prefs.edit().putStringSet("uris",links).putString("name.$u",note).apply()
                         tab=3;refresh()

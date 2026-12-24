@@ -23,10 +23,11 @@ internal data class Grade(
     val film: Int = 0, val filmAmount: Int = 100, val warmth: Int = 0, val tint: Int = 0,
     val bands: List<List<Int>> = List(6) { listOf(0,0,0) },
     val curves: List<List<Int>> = List(4) { neutralCurve },
-    val lut: String = "", val lutName: String = "", val lutAmount: Int = 100, val studioRecipe: String = ""
+    val lut: String = "", val lutName: String = "", val lutAmount: Int = 100, val studioRecipe: String = "",
+    val duLook:Int=0,val duMix:Int=100,val shoulder:Int=0,val squeeze:Float=1f
 ) {
     fun json() = JSONObject().put("film",film).put("amount",filmAmount).put("warmth",warmth).put("tint",tint)
-        .put("bands",JSONArray(bands)).put("curves",JSONArray(curves)).put("lut",lut).put("name",lutName).put("mix",lutAmount).put("studio",studioRecipe)
+        .put("bands",JSONArray(bands)).put("curves",JSONArray(curves)).put("lut",lut).put("name",lutName).put("mix",lutAmount).put("studio",studioRecipe).put("duLook",duLook).put("duMix",duMix).put("shoulder",shoulder).put("squeeze",squeeze.toDouble())
 
     companion object {
         fun read(o: JSONObject?): Grade {
@@ -35,7 +36,9 @@ internal data class Grade(
                 row.mapIndexed { j, v -> o.optJSONArray(k)?.optJSONArray(i)?.optInt(j,v) ?: v }
             }
             return Grade(o.optInt("film").coerceIn(filmLooks.indices),o.optInt("amount",100),o.optInt("warmth"),o.optInt("tint"),
-                rows("bands",Grade().bands),rows("curves",Grade().curves),o.optString("lut"),o.optString("name"),o.optInt("mix",100),o.optString("studio"))
+                rows("bands",Grade().bands),rows("curves",Grade().curves),o.optString("lut"),o.optString("name"),o.optInt("mix",100),o.optString("studio"),
+                o.optInt("duLook").coerceIn(Prism942.names.indices),o.optInt("duMix",100).coerceIn(0,100),
+                o.optInt("shoulder").coerceIn(0,100),o.optDouble("squeeze",1.0).toFloat().coerceIn(1f,2f))
         }
     }
 
@@ -78,7 +81,11 @@ internal data class Grade(
                 hsl[2]=(hsl[2]+adjustment(2)*chroma*.005f).coerceIn(0f,1f)
                 val c=ColorUtils.HSLToColor(hsl);r=Color.red(c)/255f;g=Color.green(c)/255f;b=Color.blue(c)/255f
             }
-            Color.rgb(byte(curve(curves[1],curve(curves[0],r))),byte(curve(curves[2],curve(curves[0],g))),byte(curve(curves[3],curve(curves[0],b))))
+            r=curve(curves[1],curve(curves[0],r))
+            g=curve(curves[2],curve(curves[0],g))
+            b=curve(curves[3],curve(curves[0],b))
+            if(duLook!=0||shoulder>0)Prism942.rgb(r.toDouble(),g.toDouble(),b.toDouble(),duLook,duMix,shoulder)
+            else Color.rgb(byte(r),byte(g),byte(b))
         } } }
         return SingleColorLut.createFromCube(cube)
     }

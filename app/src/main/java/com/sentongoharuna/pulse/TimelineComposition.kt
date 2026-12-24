@@ -139,6 +139,7 @@ internal data class TimelineStyle(
             "Monochrome" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(-100f * mix).build())
             "Vivid" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(38f * mix).build())
         }
+        if (grade.squeeze>1f) add(ScaleAndRotateTransformation.Builder().setScale(grade.squeeze,1f).build())
         if (grade != Grade()) add(grade.effect())
         if (keys.isNotEmpty()) add(object : androidx.media3.effect.MatrixTransformation {
             private var aspect = 1f

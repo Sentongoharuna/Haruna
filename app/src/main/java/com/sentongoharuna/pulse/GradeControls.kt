@@ -41,7 +41,7 @@ internal class GradeControls(private val context: Context, private val style: Ti
     }
 
     fun open() = menu("Filters and colour grading", listOf("Film looks","Filters","Brightness and contrast","Colour balance",
-        "Individual colours · HSL","Colour curves","3D LUT","Reset grade")) { choice ->
+        "Individual colours · HSL","Colour curves","3D LUT","Reset grade","DU Cinema · 12 LUTs","Anamorphic correction")) { choice ->
         when(choice) {
             0 -> menu("Film look",filmLooks) { n ->
                 if(n==0) save(grade.copy(film=0)) else sliders(filmLooks[n],listOf("Intensity %"),listOf(grade.filmAmount),listOf(0..100)) { save(grade.copy(film=n,filmAmount=it[0])) }
@@ -76,6 +76,13 @@ internal class GradeControls(private val context: Context, private val style: Ti
                     else -> save(grade.copy(lut="",lutName="",lutAmount=100,studioRecipe=""))
                 }
             }
+            8 -> menu("Creative look after input conversion",Prism942.names){id->
+                if(id==0)save(grade.copy(duLook=0,shoulder=0))
+                else sliders("DU "+Prism942.names[id],listOf("Mix %","Highlight roll-off"),listOf(grade.duMix,grade.shoulder),listOf(0..100,0..100)){
+                    save(grade.copy(duLook=id,duMix=it[0],shoulder=it[1]))
+                }
+            }
+            9 -> menu("Anamorphic lens",listOf("Off","1.33×","1.5×","2×")){i->save(grade.copy(squeeze=listOf(1f,1.33f,1.5f,2f)[i]))}
             7 -> apply(style.copy(grade=Grade(),filter="Original",strength=100,brightness=0f,contrast=0f))
         }
     }
