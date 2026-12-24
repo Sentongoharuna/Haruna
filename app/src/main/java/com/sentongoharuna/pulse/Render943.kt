@@ -157,7 +157,8 @@ internal object Render943 {
                     for(i in a.indices)a[i]=z*(if(k=="Bloom")a[i] else if(i==0)1.0 else if(i==1).22 else .05)
                 }
                 val radius=if(k=="Bloom")10 else 4
-                g.append(",split=2[a$k][b$k];[b$k]$f,format=${plane},gblur=sigma=$radius[c$k];[a$k][c$k]blend=all_mode=screen:all_opacity=${v*.01}")
+                g.append(",split=2[a$k][b$k];[b$k]$f,format=${plane},gblur=sigma=$radius[c$k];[a$k][c$k]")
+                g.append(if(plane=="gbrp16le")Optics963.screen(v) else "blend=all_mode=screen:all_opacity=${v*.01}")
             }
             if(end["Sharp"]>0){
                 val guard=end["Guard"]

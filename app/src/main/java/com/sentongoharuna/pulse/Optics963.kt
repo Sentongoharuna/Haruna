@@ -96,6 +96,9 @@ internal object Optics963 {
         val phase=if(!moving)"0" else frame?.toString()?:"N"
         return "format=gray16le,geq=lum='st(0,sin(X*12.9898+Y*78.233+$phase*37.719+0.73)*43758.5453);32768+${strength*164}*(ld(0)-floor(ld(0))-0.5)'"
     }
+    // Some FFmpeg versions overflow signed 32-bit intermediates for 16-bit
+    // screen and multiply. Use floating point products for both effects.
+    fun screen(amount:Int)="blend=all_expr='A+${amount*.01}*B*(65535-A)/65535'"
     fun optics(g:StringBuilder,f:Layer943,frame:Int?,cube:(String,(DoubleArray)->Unit)->String){
         if(f["Defocus"]>0||f["Vignette"]>0){
             val x="((X+0.5)/W-${f["Centre X"]*.01})"
@@ -112,15 +115,14 @@ internal object Optics963 {
                 g.append(if(both)"[focal]maskedmerge[lens];" else "[radial]maskedmerge")
             }
             if(f["Vignette"]>0){
-                g.append(if(both)"[shade]" else "[radial]")
-                g.append("negate[inv];").append(if(both)"[lens]" else "[scene]")
-                g.append("[inv]blend=all_mode=multiply:all_opacity=${f["Vignette"]*.01}")
+                g.append(if(both)"[lens][shade]" else "[scene][radial]")
+                g.append("blend=all_expr='A-${f["Vignette"]*.01}*A*B/65535'")
             }
         }
         if(f["Halation"]>0){
             val lut=cube("halation"){spill(it,f)}
             g.append(",split[baseH][hotH];[hotH]$lut,split[spillH][coreH];[spillH]gblur=sigma=${.5+f["Spread"]*.23}:steps=2[softH];")
-            g.append("[softH][coreH]blend=all_mode=subtract:all_opacity=${f["Edge"]*.01}[rimH];[baseH][rimH]blend=all_mode=screen:all_opacity=${f["Halation"]*.01}")
+            g.append("[softH][coreH]blend=all_mode=subtract:all_opacity=${f["Edge"]*.01}[rimH];[baseH][rimH]").append(screen(f["Halation"]))
         }
         if(f["Emulsion"]>0){
             val step=listOf(4.0,2.5,1.5,1.0)[f["Gauge"]]
