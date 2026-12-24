@@ -4,6 +4,7 @@ mkdir -p proof94
 app=com.sentongoharuna.pulse.camera90
 if [ "$1" = fold ];then adb shell wm size 1768x2208;else adb shell wm size 1080x1920;fi
 adb shell wm density 400
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 sleep 22
@@ -13,8 +14,16 @@ test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 trap 'adb logcat -d -s AndroidRuntime CameraX |tail -70; adb exec-out run-as "$app" cat files/Error-16.png >proof94/Error.png' EXIT
-timeout 120s adb shell am instrument -w -e duCheck launch19 "$runner" | tee proof94/launch.txt
-grep -F 'OK (1 device tests)' proof94/launch.txt
+adb shell pm revoke "$app" android.permission.CAMERA
+timeout 90s adb shell am instrument -w -e duCheck deny20 "$runner" | tee proof94/denied.txt
+grep -F 'OK (1 device tests)' proof94/denied.txt
+adb shell pm grant "$app" android.permission.CAMERA
+for attempt in 1 2;do
+  adb shell am force-stop "$app"
+  timeout 120s adb shell am instrument -w -e duCheck launch19 "$runner" | tee -a proof94/launch.txt
+done
+test "$(grep -Fc 'OK (1 device tests)' proof94/launch.txt)" = 2
+adb exec-out run-as "$app" cat files/launch20.txt |tee proof94/launch20.txt
 for name in Main MainLater; do
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"

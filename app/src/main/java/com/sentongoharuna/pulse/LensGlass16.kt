@@ -57,6 +57,7 @@ internal object LensGlass16 {
     private fun defaults(c:Context)=GlassMix16(live=Glass93.get(c,"opacity")!=2 &&
         Glass93.get(c,"contrast")==0 && Glass93.get(c,"power")!=2)
     fun mix(c:Context):GlassMix16 {
+        Session20.current?.let{return it.look.active}
         val p=prefs(c)
         return if(p.getBoolean("steady19",true))readCustom(c).fixed() else readCustom(c)
     }
@@ -69,13 +70,23 @@ internal object LensGlass16 {
             p.getInt("accent",base.accent).takeIf{it in 0..3 || Rgb18.valid(it)}?:base.accent,p.getInt("shape",base.shape).coerceIn(0,2),
             p.getInt("weight",base.weight).coerceIn(0,2),p.getInt("edge",base.edge).coerceIn(0,100),steady=false)
     }
+    fun persist(c:Context,m:GlassMix16,steady:Boolean,quick:String){
+        prefs(c).edit().putBoolean("steady19",steady).putBoolean("live",m.live)
+            .putInt("camera",m.camera).putBoolean("cinema",m.cinema).putString("savedLook",quick)
+            .putInt("clear",m.clear).putInt("blur",m.blur).putInt("shade",m.shade)
+            .putInt("accent",m.accent).putInt("shape",m.shape).putInt("weight",m.weight).putInt("edge",m.edge).apply()
+    }
+    fun recover(c:Context){
+        prefs(c).edit().putBoolean("steady19",true).putBoolean("live",true).putBoolean("cinema",true).putInt("camera",0).apply()
+        Session20.prefs(c).edit().remove("size").remove("left").remove("pause").apply()
+    }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}
     fun front(c:Context,m:GlassMix16)=m.camera==2 || m.camera==0 && prefs(c).getBoolean("lastFront",false)
     // Read once on resume or edit, never from disk during a viewfinder draw.
     var controlFill=0
         private set
     private fun reloadFill(c:Context,m:GlassMix16){
-        controlFill=if(m.live && prefs(c).contains("clear"))m.fill() else 0
+        controlFill=if(m.live)m.fill() else 0
     }
     private val resumed=WeakHashMap<Activity,Boolean>()
     fun active(a:Activity)=resumed[a]==true && !a.isFinishing && !a.isDestroyed
@@ -107,7 +118,7 @@ internal object LensGlass16 {
         if(!m.live)return
         val decor=w.decorView
         w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        w.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && m.steady)0f else m.shade/100f)
+        w.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && a.part10CameraPage()==DevelopUgandaCameraPage.MAIN)0f else m.shade/100f)
         if(Build.VERSION.SDK_INT>=31){
             w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             if(pane==null && m.blur>0 && Glass93.budget(a)!=2 &&
@@ -181,7 +192,13 @@ internal object LensGlass16 {
         val refreshers=mutableListOf<()->Unit>()
         val status=label("",13f)
         val choices=mutableListOf<Pair<TextView,()->Boolean>>()
-        val initialCards=Cards17.version
+        val session=Session20.open(a,readCustom(a),m.steady,prefs(a).getString("savedLook","").orEmpty())
+        val baseline=session.look
+        val home=a.window.decorView.findViewWithTag<ScrollView>("du20.workflowScroll")
+        val homeScroll=home?.scrollY?:0
+        var accepted=false
+        val positions=IntArray(4)
+        var resize:()->Unit={}
         var tab=if(focus==null)0 else 3
         var comparing=false
         fun state(){
@@ -189,7 +206,7 @@ internal object LensGlass16 {
                 !m.live->"Original panels"
                 comparing->"Clear view  ·  Release to return"
                 pane!=null->pane.status
-                a is Cinema94->"Cinematic  ·  Layout applies on Done"
+                a is Cinema94->"Cinematic  ·  Layout applies on Apply"
                 else->"Shooting view stays sharp"
             }
             val limited=when{
@@ -217,24 +234,25 @@ internal object LensGlass16 {
                 }
             }
             lastPlate=look;lastTab=tab
-            win.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && look.steady)0f else look.shade/100f)
+            win.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && a.part10CameraPage()==DevelopUgandaCameraPage.MAIN)0f else look.shade/100f)
             status.setTextColor(look.highlight())
             refreshers.forEach{it()}
             state()
         }
-        fun change(value:GlassMix16,steady:Boolean=false){
+        fun display(){
             comparing=false
-            m=if(steady)value.fixed() else value.copy(steady=false)
-            val e=prefs(a).edit().putBoolean("steady19",m.steady)
-                .putBoolean("live",m.live).putInt("camera",m.camera).putBoolean("cinema",m.cinema)
-            // Choosing Default must never overwrite the operator's custom appearance.
-            if(!steady)e.putInt("clear",m.clear).putInt("blur",m.blur).putInt("shade",m.shade)
-                .putInt("accent",m.accent).putInt("shape",m.shape).putInt("weight",m.weight).putInt("edge",m.edge)
-            e.apply()
+            m=session.look.active
+            resize()
             reloadFill(a,m)
             pane?.sync(m)
             (a as? DevelopUgandaCameraActivity)?.applyFinderShade19()
             render()
+        }
+        fun change(value:GlassMix16,steady:Boolean=false){
+            val raw=if(steady)session.look.raw.copy(live=value.live,camera=value.camera,cinema=value.cinema)
+                else value.copy(steady=false)
+            session.update(session.look.copy(raw=raw,steady=steady))
+            display()
         }
         fun LinearLayout.key(id:String,name:String,selected:()->Boolean={false},fn:()->Unit):TextView{
             val b=label(name,14f).apply{
@@ -263,9 +281,10 @@ internal object LensGlass16 {
         val view=pages[0];val style=pages[1];val camera=pages[2]
         for((i,n) in listOf("View","Style","Camera","Cards").withIndex()){
             tabs.key("tab$i",n,{tab==i}){
+                positions[tab]=scroll.scrollY
                 tab=i
                 render()
-                scroll.scrollTo(0,0)
+                scroll.post{scroll.scrollTo(0,positions[tab])}
             }
             refreshers.add{pages[i].visibility=if(i==tab)View.VISIBLE else View.GONE}
         }
@@ -293,6 +312,7 @@ internal object LensGlass16 {
             refreshers.add{
                 updating=true
                 t.text="${read()}%"
+                bar.contentDescription="$name, ${read()} percent"
                 t.setTextColor(m.highlight())
                 if(bar.progressTintList?.defaultColor!=m.highlight()){
                     bar.progressTintList=android.content.res.ColorStateList.valueOf(m.highlight())
@@ -303,8 +323,8 @@ internal object LensGlass16 {
                 updating=false
             }
             bar.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
-                override fun onStartTrackingTouch(s:SeekBar){}
-                override fun onStopTrackingTouch(s:SeekBar){}
+                override fun onStartTrackingTouch(s:SeekBar){session.begin()}
+                override fun onStopTrackingTouch(s:SeekBar){session.dragging=false}
                 override fun onProgressChanged(s:SeekBar,p:Int,user:Boolean){
                     if(!updating)change(write(p+low).copy(live=true))
                 }
@@ -313,7 +333,7 @@ internal object LensGlass16 {
         section(view,"APPEARANCE")
         row(view).apply{
             key("default19","Default",{m.steady}){change(m.copy(live=true),true)}
-            key("custom19","Custom",{!m.steady}){change(readCustom(a).copy(live=true))}
+            key("custom19","Custom",{!m.steady}){change(session.look.raw.copy(live=true))}
         }
         view.addView(label("Default keeps clear rings and 20% dimming. Custom restores your colours.",13f))
         section(view,"QUICK LOOKS")
@@ -360,16 +380,30 @@ internal object LensGlass16 {
                 key("weight$i",n,{m.weight==i}){change(m.copy(live=true,weight=i))}
         }
         slider(style,"edge","Outline strength",0,100,{m.edge}){m.copy(edge=it)}
-        var saved=prefs(a).getString("savedLook","").orEmpty()
         val memory=row(style)
         memory.key("save","Save look"){
-            saved=m.look()
-            prefs(a).edit().putString("savedLook",saved).apply()
-            Toast.makeText(a,"Look saved on this device",Toast.LENGTH_SHORT).show()
+            session.set(session.value.copy(quick=m.look()))
+            a.notice20("Quick look ready · tap Apply to keep")
             render()
         }
-        val recall=memory.key("recall","Use saved look"){change(m.recall(saved))}
-        refreshers.add{recall.isEnabled=saved.isNotEmpty();recall.alpha=if(recall.isEnabled)1f else .55f}
+        val recall=memory.key("recall","Use saved look"){change(m.recall(session.value.quick))}
+        refreshers.add{recall.isEnabled=session.value.quick.isNotEmpty();recall.alpha=if(recall.isEnabled)1f else .55f}
+        row(view).key("library","My looks   ·   Save, import or export"){library20(a,session,::display)}
+        row(style).key("library2","My looks   ·   Save, import or export"){library20(a,session,::display)}
+        section(camera,"WORKFLOW CONTROLS")
+        row(camera).apply{
+            listOf("Auto","Compact","Large").forEachIndexed{i,name->
+                key("size$i",name,{session.look.layout==i}){session.update(session.look.copy(layout=i));display()}
+            }
+        }
+        row(camera).apply{
+            key("left","Left hand",{session.look.left}){session.update(session.look.copy(left=true));display()}
+            key("right","Right hand",{!session.look.left}){session.update(session.look.copy(left=false));display()}
+        }
+        row(camera).apply{
+            key("pause","Pause readings",{session.look.pause}){session.update(session.look.copy(pause=!session.look.pause));display()}
+            if(pane!=null)key("retry","Retry camera"){pane.retry()}
+        }
         section(camera,"WORKFLOW CAMERA")
         row(camera).apply{
             for((i,n) in listOf("Follow","Rear","Front").withIndex())
@@ -382,11 +416,24 @@ internal object LensGlass16 {
             key("overlay","Overlay",{m.cinema}){change(m.copy(live=true,cinema=true),m.steady)}
         }
         camera.addView(label("Overlay puts the controls over the viewfinder. The recorded picture stays clean.",14f))
-        val cards=CardEditor17(a,pages[3],focus,{m}){change(readCustom(a).copy(live=true))}
+        val cards=CardEditor17(a,pages[3],focus,{m}){display()}
         refreshers.add{if(tab==3)cards.refresh()}
         row(card).apply{
-            key("reset","Restore"){change(defaults(a),true)}
-            key("done","Done",{true}){d.dismiss()}
+            val undo=key("undo","Undo"){session.travel(true);display()}
+            val redo=key("redo","Redo"){session.travel(false);display()}
+            refreshers.add{
+                undo.isEnabled=session.undo;redo.isEnabled=session.redo
+                undo.alpha=if(session.undo)1f else .56f;redo.alpha=if(session.redo)1f else .56f
+            }
+            key("reset","Restore"){
+                session.update(session.look.copy(layout=0,left=false,pause=false,steady=true,
+                    raw=session.look.raw.copy(live=true,camera=0,cinema=true)))
+                display()
+            }
+        }
+        row(card).apply{
+            key("cancel","Cancel"){d.dismiss()}
+            key("done","Apply",{true}){accepted=true;d.dismiss()}
         }
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.setContentView(card)
@@ -394,20 +441,48 @@ internal object LensGlass16 {
         // would otherwise be visible behind transparent buttons.
         val cinema=a.window.decorView.findViewWithTag<View>("cine94.overlay")
         val previousAlpha=cinema?.alpha
+        val bounds=a.window.decorView
+        resize={
+            val st=DevelopUgandaResponsiveDeviceLayout.state(a)
+            val vertical=st.foldAxis==DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL
+            val hinge=st.foldBounds
+            val width=bounds.width.takeIf{it>0}?:a.resources.displayMetrics.widthPixels
+            val left=session.look.left
+            val divide=width>px(680) || vertical && hinge!=null
+            val room=if(hinge!=null&&vertical) (if(left)hinge.left else width-hinge.right)-px(8)
+                else if(divide)width/2 else (width*.96f).toInt()
+            val low=hinge!=null&&!vertical&&bounds.height-hinge.bottom>px(310)
+            win.setGravity((if(low)Gravity.BOTTOM else Gravity.CENTER_VERTICAL) or
+                (if(left)Gravity.LEFT else Gravity.RIGHT))
+            win.setLayout(minOf(px(440),room.coerceAtLeast(minOf(width,px(260)))),if(low)bounds.height-hinge!!.bottom-px(6) else -2)
+        }
+        val resizeListener=View.OnLayoutChangeListener{_,_,_,r,b,_,_,oldR,oldB->if(r!=oldR||b!=oldB)resize()}
+        val observer=DevelopUgandaResponsiveDeviceLayout.observe(a){resize()}
+        bounds.addOnLayoutChangeListener(resizeListener)
         d.setOnDismissListener{
             if(editor===d)sheet.clear()
-            if(comparing)pane?.sync(m)
+            observer.close()
+            bounds.removeOnLayoutChangeListener(resizeListener)
+            Session20.close(a,session,accepted)
+            m=if(accepted)session.look.active else initial
+            reloadFill(a,m)
+            pane?.sync(m)
+            (a as? DevelopUgandaCameraActivity)?.applyFinderShade19()
+            if(accepted && baseline.layout!=session.look.layout)pane?.resizeKeys20()
             pane?.notifyStatus=null
             if(cinema!=null && previousAlpha!=null)cinema.alpha=previousAlpha
-            if((initial!=m || initialCards!=Cards17.version) && !a.isFinishing && !a.isDestroyed)after()
+            home?.post{home.scrollTo(0,homeScroll)}
+            if(accepted && baseline!=session.look && !a.isFinishing && !a.isDestroyed)after()
         }
+        if(Build.VERSION.SDK_INT>=28)win.attributes=win.attributes.apply{
+            layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+        }
+        if(!SignalLights.motion(a))win.setWindowAnimations(0)
         d.show()
         cinema?.alpha=0f
         sheet=java.lang.ref.WeakReference(d)
         if(pane!=null){cover(pane,win.decorView);pane.notifyStatus={state()}}
-        val width=a.window.decorView.width
-        win.setLayout(minOf(px(440),if(width>px(720))width/2 else (width*.94f).toInt()),-2)
-        if(width>px(720))win.setGravity(Gravity.CENTER_VERTICAL or Gravity.END)
+        resize()
         render()
     }
 }
@@ -545,6 +620,17 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         page.alpha=if(covers>0)0f else 1f
         if(covers==0){dirty=true;GlassSurface16.paint(page,applied)}
     }
+    fun resizeKeys20(){
+        val mode=Session20.size(a)
+        fun visit(v:View){
+            if(v.tag?.toString()?.startsWith("wf59_")==true && v is TextView)sizeKey20(v,mode)
+            if(v is ViewGroup)for(i in 0 until v.childCount)visit(v.getChildAt(i))
+        }
+        visit(page)
+    }
+    fun retry(){direction=null;sync()}
+    internal var callBusy:()->Boolean={ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true}
+    private var coolUntil=0L
     private val watch=object:Runnable{
         override fun run(){
             if(isAttachedToWindow && LensGlass16.active(a))sync(config)
@@ -620,10 +706,13 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         }
         postDelayed(watch,4000)
         if(Build.VERSION.SDK_INT>=29 && (power?.currentThermalStatus?:0)>=PowerManager.THERMAL_STATUS_SEVERE){
-            stop("Cooling  ·  Camera paused")
+            coolUntil=android.os.SystemClock.elapsedRealtime()+30000
+        }
+        if(android.os.SystemClock.elapsedRealtime()<coolUntil){
+            if(direction!=null || !status.startsWith("Cooling"))stop("Cooling  ·  Camera paused")
             return
         }
-        if(ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true){
+        if(callBusy()){
             stop("Camera paused during a call or recording")
             return
         }
@@ -656,7 +745,7 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
                 view.previewStreamState.observe(this){state->
                     if(id==ticket){
                         streaming=state==PreviewView.StreamState.STREAMING
-                        status=if(streaming) (if(front)"Front" else "Rear")+"  ·  Preview only" else "Waiting for camera"
+                        status=if(streaming) (if(front)"Front" else "Rear")+"  ·  Preview only" else "Waiting for camera  ·  Check other apps"
                     }
                 }
                 p.bindToLifecycle(this,selector,feed)

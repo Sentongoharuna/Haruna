@@ -271,6 +271,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
             if(grid55=="lock91")listOf<Pair<String,()->Unit>>(Pair("lock91",{proofLocked91(this,app)}))
+            else if(grid55=="deny20")listOf<Pair<String,()->Unit>>(Pair("deny20",{proveGlass16(this,app,denied=true)}))
             else if(grid55=="launch19")listOf<Pair<String,()->Unit>>(Pair("launch19",{proveGlass16(this,app,true)}))
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
             else if(grid55=="cinema94")listOf<Pair<String,()->Unit>>(Pair("cinema94",{proveCinema94(this,app)}))
@@ -437,6 +438,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun grantRuntimePermissions() {
+        if(grid55=="deny20")return
         for (permission in arrayOf(
             Manifest.permission.CAMERA,
             Manifest.permission.RECORD_AUDIO,

@@ -198,7 +198,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             if (isFinishing || isDestroyed || !homeActive) return
             // A modal editor owns focus. Avoid refreshing the covered cards
             // while someone is adjusting a setting in that editor.
-            if (!hasWindowFocus()) {
+            if (!hasWindowFocus() || Session20.paused(this@DevelopUgandaGeneralHubActivity)) {
                 handler.postDelayed(this, 800L)
                 return
             }
@@ -247,8 +247,38 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 }
 
+    private var recovery20=false
+    private fun addRecovery20(){
+        if(Build.VERSION.SDK_INT<25)return
+        val app=applicationContext
+        kotlin.concurrent.thread(name="DU shortcut"){
+            runCatching{
+                val service=app.getSystemService(android.content.pm.ShortcutManager::class.java)
+                if(service.dynamicShortcuts.none{it.id=="clear20"}){
+                    val shortcut=android.content.pm.ShortcutInfo.Builder(app,"clear20")
+                        .setShortLabel("Restore clear rings")
+                        .setIntent(Intent(app,DevelopUgandaGeneralHubActivity::class.java).setAction("du.camera.RESTORE20"))
+                        .build()
+                    service.addDynamicShortcuts(listOf(shortcut))
+                }
+            }
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if(intent.action=="du.camera.RESTORE20"){
+            recovery20=true
+            AlertDialog.Builder(this).setTitle("Restore clear rings?")
+                .setMessage("Restore the live camera, 20% dimming and automatic layout. Keep your saved looks, photos and videos.")
+                .setNegativeButton("Cancel"){_,_->finish()}.setOnCancelListener{finish()}
+                .setPositiveButton("Restore"){_,_->
+                    LensGlass16.recover(this)
+                    startActivity(Intent(this,DevelopUgandaAllProCameraActivity::class.java))
+                    finish()
+                }.show()
+            return
+        }
+        if(intent.action==Intent.ACTION_MAIN)addRecovery20()
         if(intent.action==Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
             checkSelfPermission(android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED &&
             Studio41.on(this,Cam19.MAIN,98)){
@@ -326,6 +356,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (recovery20)return
         if (isFinishing) return
         if(glassLaunch93!=null && glassLaunch93!=Glass93.config(this)){recreate();return}
         if(shown59!=null && shown59!=choice59()){recreate();return}
@@ -464,6 +495,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val compact=choice.second.sections
         val header59=Workflow59(this)
         val scroll = ScrollView(this).apply {
+            tag="du20.workflowScroll"
             setBackgroundColor(ink)
             isFillViewport = true
             clipToPadding = false

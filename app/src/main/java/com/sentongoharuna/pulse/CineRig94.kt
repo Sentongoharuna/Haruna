@@ -147,12 +147,22 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             }.onFailure{issue="Camera access failed. Retry";update()}
         },main)
     }
+    private var validateSwitch20=false
     fun select(m:Mode){
+        validateSwitch20=false
         if(rolling)return
-        if(mode?.lens!=m.lens){rack.requestedPhysical=null;rack.stabilization="Auto"}
+        val before=mode
+        val switch=before!=null && before.lens!=m.lens
+        if(switch){rack.requestedPhysical=null;rack.stabilization="Auto"}
         mode=m
-        rate=0;fps=0
-        reset(false)
+        if(!switch || before?.name!=m.name || before.mime!=m.mime || before.hdr!=m.hdr){
+            rate=0;fps=0
+            reset(false)
+        }else{
+            // Keep requests on compatible lenses. Never carry a physical focus lock across sensors.
+            rack.cancel()
+            validateSwitch20=true
+        }
         bind()
     }
     fun reset(commit:Boolean=true){
@@ -232,6 +242,23 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val probe=builder.build()
             val ranges=runCatching{m.info.getSupportedFrameRateRanges(SessionConfig.Builder(pv,probe).build())}.getOrDefault(emptySet())
             rates=ranges.filter{it.lower==it.upper&&it.upper in listOf(24,25,30,50,60)}.map{it.upper}.distinct().sorted()
+            if(validateSwitch20){
+                validateSwitch20=false
+                val reset=mutableListOf<String>()
+                if(fps!=0&&fps !in rates){fps=0;reset.add("frame rate")}
+                if(manualGains!=null&&!wbControl){manualGains=null;wbName="Auto";reset.add("white balance")}
+                settings?.let{c->
+                    if(!c.ae)aeLock=false
+                    if(!c.wb)wbLock=false
+                    val hz=if(fps>0)fps else project
+                    val ns=CineMath94.shutter(hz,angle)*(1000L+lightingTrim)/1000
+                    if(iso>0){
+                        val plan=SensorSetting.fit(c,iso,ns,(1e9/hz).roundToLong())
+                        if(plan==null||plan.iso!=iso||abs(plan.shutter-ns)>1000){iso=0;reset.add("exposure")}
+                    }
+                }
+                if(reset.isNotEmpty())alert("New lens uses Auto for "+reset.joinToString())
+            }
             require(fps==0||fps in rates){"Frame rate unavailable"}
             val vc=if(fps==0)probe else builder.setTargetFrameRate(Range(fps,fps)).build()
             video=vc

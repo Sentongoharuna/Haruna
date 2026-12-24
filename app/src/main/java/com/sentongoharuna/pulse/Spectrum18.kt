@@ -58,7 +58,7 @@ internal fun readColourPhoto18(c:Context,uri:Uri):Bitmap {
     fun stream()=requireNotNull(c.contentResolver.openInputStream(uri))
     val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
     stream().use{BitmapFactory.decodeStream(it,null,opt)}
-    opt.inSampleSize=Compose91.sample(opt.outWidth,opt.outHeight,2048)
+    opt.inSampleSize=Compose91.sample(opt.outWidth,opt.outHeight,1536)
     opt.inJustDecodeBounds=false
     opt.inPreferredConfig=Bitmap.Config.ARGB_8888
     val exif=runCatching{stream().use{ExifInterface(it)}}.getOrNull()
@@ -78,7 +78,26 @@ internal class ColourField18(c:Context):View(c){
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val hsv=FloatArray(3)
     private var photo:Bitmap?=null
-    private var marker:PointF?=null
+    var marker:PointF?=null
+        private set
+    var pan=false
+    var radius=0
+    var zoom=1f
+        private set
+    private var offsetX=0f
+    private var offsetY=0f
+    private var touchX=0f
+    private var touchY=0f
+    fun zoomTo(n:Float){
+        val x=(width*.5f-field.left)/field.width().coerceAtLeast(1f)
+        val y=(height*.5f-field.top)/field.height().coerceAtLeast(1f)
+        zoom=n.coerceIn(1f,12f)
+        offsetX=0f;offsetY=0f;fit()
+        offsetX=(.5f-(marker?.x?:x))*field.width()
+        offsetY=(.5f-(marker?.y?:y))*field.height()
+        fit()
+    }
+    fun exact(n:Int){Color.colorToHSV(n,hsv);changed(n);invalidate()}
     private var spectrum:Shader?=null
     private var white:Shader?=null
     var changed:(Int)->Unit={}
@@ -96,6 +115,7 @@ internal class ColourField18(c:Context):View(c){
     }
     fun show(photo:Bitmap?){
         this.photo=photo
+        pan=false;zoom=1f;offsetX=0f;offsetY=0f
         marker=null
         contentDescription=if(photo==null)"Drag to choose hue and saturation" else "Drag on the picture to sample a colour"
         fit()
@@ -105,9 +125,14 @@ internal class ColourField18(c:Context):View(c){
         if(width<=0 || height<=0)return
         field.set(0f,0f,width.toFloat(),height.toFloat())
         photo?.let{
-            val ratio=minOf(field.width()/it.width,field.height()/it.height)
+            val ratio=zoom*minOf(field.width()/it.width,field.height()/it.height)
             field.inset((field.width()-ratio*it.width)/2,(field.height()-ratio*it.height)/2)
         }
+        val dx=maxOf(0f,(field.width()-width)/2f)
+        val dy=maxOf(0f,(field.height()-height)/2f)
+        offsetX=offsetX.coerceIn(-dx,dx);offsetY=offsetY.coerceIn(-dy,dy)
+        field.offset(offsetX,offsetY)
+        if(photo!=null){invalidate();return}
         path.reset()
         val r=if(photo==null)16f*scale else 0f
         path.addRoundRect(field,r,r,Path.Direction.CW)
@@ -132,6 +157,21 @@ internal class ColourField18(c:Context):View(c){
         }else canvas.drawBitmap(image,null,field,paint)
         val x=field.left+field.width()*(if(image==null)hsv[0]/360f else marker?.x?:return)
         val y=field.top+field.height()*(if(image==null)1f-hsv[1] else marker?.y?:return)
+        if(image!=null && !pan){
+            val point=marker?:return
+            val u=Rgb18.pixel(point.x,image.width);val v=Rgb18.pixel(point.y,image.height)
+            val size=minOf(92*scale,width*.31f,height*.48f)
+            val left=if(x<width/2)width-size-5*scale else 5*scale
+            val to=RectF(left,4*scale,left+size,4*scale+size)
+            val src=Rect(maxOf(0,u-6),maxOf(0,v-6),minOf(image.width,u+7),minOf(image.height,v+7))
+            paint.isFilterBitmap=false
+            canvas.drawBitmap(image,src,to,paint)
+            paint.isFilterBitmap=true;paint.style=Paint.Style.STROKE;paint.strokeWidth=scale*2;paint.color=Color.WHITE
+            canvas.drawRect(to,paint)
+            val dx=size/src.width();val dy=size/src.height()
+            val cx=left+(u-src.left)*dx;val cy=to.top+(v-src.top)*dy
+            canvas.drawRect(cx,cy,cx+dx,cy+dy,paint)
+        }
         paint.style=Paint.Style.STROKE
         paint.strokeWidth=4*scale;paint.color=0x99000000.toInt()
         canvas.drawCircle(x,y,10*scale,paint)
@@ -142,6 +182,7 @@ internal class ColourField18(c:Context):View(c){
     override fun onTouchEvent(event:MotionEvent):Boolean{
         when(event.actionMasked){
             MotionEvent.ACTION_DOWN->{
+                touchX=event.x;touchY=event.y
                 if(!field.contains(event.x,event.y))return false
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
@@ -150,11 +191,16 @@ internal class ColourField18(c:Context):View(c){
             MotionEvent.ACTION_MOVE->Unit
             else->return true
         }
+        if(pan && photo!=null){
+            offsetX+=event.x-touchX;offsetY+=event.y-touchY
+            touchX=event.x;touchY=event.y;fit()
+            return true
+        }
         val u=((event.x-field.left)/field.width()).coerceIn(0f,1f)
         val v=((event.y-field.top)/field.height()).coerceIn(0f,1f)
         val image=photo
         if(image!=null){
-            val rgb=image.getPixel(Rgb18.pixel(u,image.width),Rgb18.pixel(v,image.height))
+            val rgb=sample20(image,Rgb18.pixel(u,image.width),Rgb18.pixel(v,image.height),radius)?:return true
             if(Color.alpha(rgb)==0)return true
             marker=PointF(u,v)
             Color.colorToHSV(rgb,hsv)
@@ -205,10 +251,14 @@ internal object Spectrum18 {
         var showingPhoto=false
         var request:ColourPhoto18?=null
         var generation=0
+        var source:Uri?=null
+        var requestId=0
+        var palette=listOf<Int>()
         val head=row()
         head.addView(text(title,20f),LinearLayout.LayoutParams(0,-2,1f))
         val sample=View(a)
-        head.addView(sample,px(74),px(40))
+        head.addView(View(a).apply{background=pill(initial,14);contentDescription="Original "+Rgb18.hex(initial)},px(44),px(40))
+        head.addView(sample,px(44),px(40))
         val help=text("")
         help.setTextColor(0xffbdd2e4.toInt())
         body.addView(help)
@@ -234,14 +284,38 @@ internal object Spectrum18 {
             layoutDirection=View.LAYOUT_DIRECTION_LTR
         }
         body.addView(level,-1,px(48))
-        val actions=row()
+        val photoTools=row()
+        val zoomTools=row()
+        val dominant=LinearLayout(a)
+        val strip=HorizontalScrollView(a).apply{addView(dominant)}
+        body.addView(strip,-1,-2)
+        val numeric=row()
+        val utility=row()
+        val bg=row()
+        fun chip(colour:Int,label:String)=text(label).apply{
+            gravity=Gravity.CENTER;setBackgroundColor(colour);minHeight=px(48)
+            bg.addView(this,LinearLayout.LayoutParams(0,-2,1f))
+        }
+        val dark=chip(Color.BLACK,"Dark")
+        val light=chip(Color.WHITE,"Light")
+        val hint=text("",13f)
+        body.addView(hint)
+        val recent=LinearLayout(a)
+        body.addView(HorizontalScrollView(a).apply{addView(recent)},-1,-2)
+        val actions=LinearLayout(a).apply{setPadding(px(8),0,px(8),px(8))}
         actions.action("cancel","Cancel"){dialog.dismiss()}
         val apply=actions.action("apply","Use colour"){
-            Rgb18.parse(code.text.toString())?.let{commit(it);dialog.dismiss()}
+            Rgb18.parse(code.text.toString())?.let{Swatches20.remember(it);commit(it);dialog.dismiss()}
         }.apply{background=pill(cyan);setTextColor(ink)}
         fun update(rgb:Int,typing:Boolean=false){
             syncing=true
+            requestId++
             selected=rgb
+            dark.setTextColor(rgb);light.setTextColor(rgb)
+            val low=listOf(Color.BLACK to "dark",Color.WHITE to "bright").filter{
+                androidx.core.graphics.ColorUtils.calculateContrast(rgb,it.first)<3.0
+            }.joinToString{it.second}
+            hint.text=if(low.isEmpty())"Good ring contrast  ·  Recent and pinned" else "Low contrast on $low backgrounds  ·  Colour unchanged"
             sample.background=pill(rgb,14)
             sample.contentDescription="Selected "+Rgb18.hex(rgb)
             if(!typing)code.setText(Rgb18.hex(rgb))
@@ -252,6 +326,54 @@ internal object Spectrum18 {
             apply.isEnabled=true;apply.alpha=1f
             syncing=false
         }
+        fun use(rgb:Int){field.setColour(rgb);update(rgb)}
+        fun swatches(){Swatches20.show(a,recent,::use)}
+        numeric.action("rgb","RGB"){numeric20(a,selected,false,::use)}
+        numeric.action("hsv","HSV"){numeric20(a,selected,true,::use)}
+        numeric.action("pin","Pin colour"){Swatches20.pin(a,selected,::swatches)}
+        utility.action("copy","Copy hex"){
+            a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
+                android.content.ClipData.newPlainText("DU colour",Rgb18.hex(selected)))
+        }
+        utility.action("paste","Paste hex"){
+            val raw=a.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                ?.takeIf{it.itemCount>0}?.getItemAt(0)?.text?.toString()
+            Rgb18.parse(raw.orEmpty())?.let(::use)?:a.notice20("Use six hex digits, e.g. #24EAC8")
+        }
+        swatches()
+        val pan=photoTools.action("pan","Pan"){}
+        pan.setOnClickListener{
+            field.pan=!field.pan;field.invalidate()
+            pan.text=if(field.pan)"Sample" else "Pan"
+            help.text=if(field.pan)"Drag to move. Tap Sample to pick." else "Drag on the picture to sample a colour."
+        }
+        val area=photoTools.action("area","1 pixel"){}
+        area.setOnClickListener{
+            field.radius=if(field.radius==0)2 else 0
+            area.text=if(field.radius==0)"1 pixel" else "5 × 5"
+            requestId++
+            field.marker?.let{p->photo?.let{b->sample20(b,Rgb18.pixel(p.x,b.width),Rgb18.pixel(p.y,b.height),field.radius)?.let(field::exact)}}
+        }
+        photoTools.action("exact","Original"){
+            val m=field.marker
+            val uri=source
+            if(m==null||uri==null){a.notice20("Touch a point first");return@action}
+            val id=++requestId
+            val r=field.radius
+            help.text="Reading original pixels…"
+            kotlin.concurrent.thread(name="DU region"){
+                val colour=runCatching{exact20(a.applicationContext,uri,m.x,m.y,r)}.getOrNull()
+                a.runOnUiThread{
+                    if(dialog.isShowing && id==requestId && !a.isDestroyed){
+                        colour?.let(field::exact)
+                        help.text=if(colour==null)"Original unavailable · colour kept" else "Original pixels  ·  "+Rgb18.hex(colour)
+                    }
+                }
+            }
+        }
+        zoomTools.action("out","− Zoom"){field.zoomTo(field.zoom/2f)}
+        zoomTools.action("fit","Fit"){field.zoomTo(1f)}
+        zoomTools.action("in","+ Zoom"){field.zoomTo(field.zoom*2f)}
         field.changed={update(it)}
         code.addTextChangedListener(object:TextWatcher{
             override fun beforeTextChanged(s:CharSequence?,i:Int,n:Int,k:Int){}
@@ -270,6 +392,15 @@ internal object Spectrum18 {
         })
         fun mode(image:Boolean){
             showingPhoto=image
+            pan.text="Pan"
+            for(v in listOf(photoTools,zoomTools,strip))v.visibility=if(image)View.VISIBLE else View.GONE
+            dominant.removeAllViews()
+            if(image)palette.forEach{colour->
+                dominant.addView(View(a).apply{
+                    contentDescription="From picture "+Rgb18.hex(colour);background=pill(colour)
+                    setOnClickListener{use(colour)}
+                },px(52),px(48))
+            }
             field.show(if(image)photo else null)
             help.text=if(image)"Touch or drag on the picture to sample a colour." else "Drag for hue and saturation, or enter a hex code."
             update(selected)
@@ -280,12 +411,14 @@ internal object Spectrum18 {
             val app=a.applicationContext
             kotlin.concurrent.thread(name="DU colour sample"){
                 val bitmap=runCatching{readColourPhoto18(app,uri)}.getOrNull()
+                val extracted=bitmap?.let{palette20(it)}.orEmpty()
                 a.runOnUiThread{
                     if(ticket!=generation || !dialog.isShowing || a.isDestroyed || a.isFinishing){
                         bitmap?.recycle()
                     }else if(bitmap==null){
                         help.text="Couldn’t read this picture. Choose another image."
                     }else{
+                        source=uri;palette=extracted
                         photo=bitmap
                         mode(true)
                     }
@@ -294,9 +427,16 @@ internal object Spectrum18 {
         }
         fun pick(){
             if(request!=null || !dialog.isShowing || a.isFinishing || a.isDestroyed)return
+            val originalY=(body.parent as? ScrollView)?.scrollY?:0
             val fragment=ColourPhoto18()
             request=fragment
-            fragment.result={uri->request=null;if(uri!=null && dialog.isShowing)load(uri)}
+            fragment.result={uri->
+                request=null
+                if(dialog.isShowing){
+                    if(uri!=null)load(uri)
+                    body.post{(body.parent as? ScrollView)?.scrollTo(0,originalY)}
+                }
+            }
             try{
                 a.fragmentManager.beginTransaction().add(fragment,"du.photo18").commitNow()
                 fragment.choose()
@@ -307,17 +447,26 @@ internal object Spectrum18 {
         }
         tools.action("spectrum","Spectrum"){generation++;mode(false)}
         tools.action("photo","Picture"){if(photo!=null && !showingPhoto)mode(true) else pick()}
-        dialog.setContentView(ScrollView(a).apply{
-            background=pill(0xfc0a1724.toInt(),26);addView(body)
+        dialog.setContentView(LinearLayout(a).apply{
+            orientation=LinearLayout.VERTICAL
+            background=pill(0xfc0a1724.toInt(),26)
+            addView(ScrollView(a).apply{addView(body)},LinearLayout.LayoutParams(-1,-2,1f))
+            addView(actions,-1,-2)
         })
         val win=requireNotNull(dialog.window)
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        if(!SignalLights.motion(a))win.setWindowAnimations(0)
         win.setDimAmount(.66f)
         win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        val resize=View.OnLayoutChangeListener{_,_,_,r,b,_,_,oldR,oldB->
+            if(r!=oldR||b!=oldB)win.setLayout(minOf(px(790),(bounds.width*.96f).roundToInt()),-2)
+        }
+        bounds.addOnLayoutChangeListener(resize)
         current=java.lang.ref.WeakReference(dialog)
         dialog.setOnDismissListener{
             generation++
+            bounds.removeOnLayoutChangeListener(resize)
             request?.result=null
             if(editor===dialog)current.clear()
             field.show(null)

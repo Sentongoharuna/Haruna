@@ -8,7 +8,7 @@ import android.view.*
 import android.widget.*
 import java.io.File
 
-internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false){
+internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false,denied:Boolean=false){
     fun ui(fn:()->Unit){
         var fault:Throwable?=null
         t.runOnMainSync{try{fn()}catch(x:Throwable){fault=x}}
@@ -57,6 +57,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
         try{
             val intent=requireNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
             check(intent.hasCategory(Intent.CATEGORY_LAUNCHER))
+            val start=SystemClock.elapsedRealtime()
             app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             val camera=t.waitForMonitorWithTimeout(monitor,25000) as DevelopUgandaAllProCameraActivity
             launched=camera
@@ -64,6 +65,8 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 camera.window.decorView.findViewWithTag<View>("camera_open_workflow")?.isShown==true &&
                     camera.studioPreview().previewStreamState.value==androidx.camera.view.PreviewView.StreamState.STREAMING
             }
+            val delay=SystemClock.elapsedRealtime()-start
+            File(app.filesDir,"launch20.txt").appendText("launcher to streaming $delay ms\n")
             shot("Main")
             repeat(18){
                 Thread.sleep(350)
@@ -85,6 +88,14 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
         .setAction(DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaGeneralHubActivity
     val root=a.window.decorView
     try{
+        if(denied){
+            waitFor("no permission"){LensGlass16.pane(a)?.status?.startsWith("Allow Camera")==true}
+            ui{
+                check(LensGlass16.pane(a)?.streaming==false)
+                check(LensGlass16.mix(a).steady)
+            }
+            return
+        }
         waitFor("Workflow camera"){LensGlass16.pane(a)?.streaming==true}
         ui{
             val inherited=LensGlass16.mix(a)
@@ -107,9 +118,21 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             check(Cards17.slot(group)==null && group.background.alpha==0)
             root.findViewWithTag<View>("studio_home_card")?.let{check(Cards17.slot(it)==null)}
         }
+        fun ringPixels(view:View):Int{
+            val b=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+            return try{
+                view.background.draw(android.graphics.Canvas(b))
+                // Exclude all text and camera pixels from the stability metric.
+                var hash=1
+                for(x in 0 until b.width)for(y in 0..2)hash=31*hash+b.getPixel(x,y)
+                hash
+            }finally{b.recycle()}
+        }
+        var baseline=0
+        ui{baseline=ringPixels(tip)}
         repeat(12){
             Thread.sleep(370)
-            ui{verifyFill(tip);verifyFill(root.findViewWithTag<View>("wf59_live16"))}
+            ui{verifyFill(tip);check(baseline==ringPixels(tip));verifyFill(root.findViewWithTag<View>("wf59_live16"))}
         }
         ui{
             // Pause the preview owner without taking down the controls.
@@ -120,7 +143,37 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             verifyFill(tip)
         }
         waitFor("steady after interruption"){LensGlass16.pane(a)?.streaming==true}
+        ui{
+            val pane=checkNotNull(LensGlass16.pane(a))
+            val previous=pane.callBusy
+            pane.callBusy={true};pane.sync()
+            check(!pane.streaming&&pane.status.contains("call"))
+            verifyFill(tip)
+            pane.callBusy=previous;pane.retry()
+        }
+        waitFor("call release"){LensGlass16.pane(a)?.streaming==true}
         ui{LensGlass16.show(a,slot)}
+        Thread.sleep(550)
+        ui{
+            editor().findViewWithTag<SeekBar>("cards17.width").progress=73
+            editor().findViewWithTag<SeekBar>("cards17.radius").progress=19
+            check(Cards17.custom(slot.id)?.radius==19)
+            editor().click("lens16.undo")
+            check(Cards17.custom(slot.id)?.line==73 && Cards17.custom(slot.id)?.radius==-1)
+            editor().click("lens16.redo")
+            check(Cards17.custom(slot.id)?.radius==19)
+            val draft=checkNotNull(Session20.current).look
+            val data=draft.encode()
+            check(!data.contains(slot.id) && Look20.parse(data).rings.values.single().radius==19)
+            check(runCatching{Look20.parse(data.dropLast(1)+",\"extra\":1}")}.isFailure)
+            check(runCatching{Look20.parse(data.replace(draft.raw.look(),"0,120,85,0,0,0,100"))}.isFailure)
+            editor().click("lens16.cancel")
+        }
+        Thread.sleep(500)
+        ui{
+            check(LensGlass16.mix(a).steady && Cards17.custom(slot.id)==null)
+            LensGlass16.show(a,slot)
+        }
         Thread.sleep(550)
         ui{
             check(editor().findViewWithTag<View>("cards17.outline").isSelected)
@@ -207,9 +260,15 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
         file.outputStream().use{check(chart.compress(Bitmap.CompressFormat.PNG,100,it))}
         chart.recycle()
         val uri=androidx.core.content.FileProvider.getUriForFile(app,app.packageName+".camera.report",file)
+        val cancel=java.util.concurrent.atomic.AtomicBoolean(false)
+        val cancelled=java.util.concurrent.atomic.AtomicBoolean(false)
         val mock=object:Instrumentation.ActivityMonitor(){
             override fun onStartActivity(intent:Intent):Instrumentation.ActivityResult?{
                 if(intent.type!="image/*" && intent.action?.contains("PICK_IMAGES")!=true)return null
+                if(cancel.get()){
+                    cancelled.set(true)
+                    return Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null)
+                }
                 return Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(uri))
             }
         }
@@ -229,7 +288,21 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 touchColour(.75f,.5f)
                 check(picker().findViewWithTag<EditText>("spectrum18.hex").text.toString()=="#FB9952")
             }
+            check(exact20(app,uri,.75f,.5f,2)==Rgb18.parse("FB9952"))
+            ui{picker().click("spectrum18.exact")}
+            Thread.sleep(500)
             shot("Picture")
+            cancel.set(true)
+            ui{picker().click("spectrum18.photo")}
+            waitFor("cancel picker"){cancelled.get()}
+            Thread.sleep(600)
+            ui{
+                check(picker().findViewWithTag<EditText>("spectrum18.hex").text.toString()=="#FB9952")
+                picker().click("spectrum18.in")
+                picker().click("spectrum18.pan")
+                touchColour(.5f,.5f)
+                check(picker().findViewWithTag<EditText>("spectrum18.hex").text.toString()=="#FB9952")
+            }
             ui{
                 picker().click("spectrum18.apply")
                 val p=checkNotNull(Cards17.custom(slot.id))
@@ -276,6 +349,13 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
         shot("Style")
         ui{editor().click("lens16.tab2")}
         shot("Layout")
+        ui{
+            editor().click("lens16.size2")
+            editor().click("lens16.left")
+            editor().click("lens16.pause")
+            check(Session20.left(a)&&Session20.paused(a)&&Session20.size(a)==2)
+            editor().click("lens16.right");editor().click("lens16.size0");editor().click("lens16.pause")
+        }
         ui{
             editor().click("lens16.tab0")
             editor().click("lens16.look1")

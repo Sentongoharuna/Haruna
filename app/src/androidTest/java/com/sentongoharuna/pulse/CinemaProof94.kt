@@ -64,13 +64,32 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         shot("Confirm")
         ui{checkNotNull(a.recordPrompt).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()}
         waitFor(18,"started"){r.started>0L}
-        Thread.sleep(1900)
+        // Cover the UI only, for the middle of the recorded interval.
+        lateinit var marker:View
+        val parent=a.window.decorView as android.view.ViewGroup
+        ui{marker=View(a).apply{setBackgroundColor(Color.MAGENTA)};parent.addView(marker,-1,-1)}
+        Thread.sleep(2300)
+        ui{parent.removeView(marker)}
         shot("Recording")
         tab("record")
         waitFor(28,"finalized"){!r.rolling&&r.lastFile!=null}
         val file=checkNotNull(r.lastFile)
         waitFor(18,"inspection"){CineMedia94.data(file).optString("state")=="inspected"}
         val j=CineMedia94.data(file)
+        val decoder=android.media.MediaMetadataRetriever()
+        try{
+            decoder.setDataSource(file.absolutePath)
+            val frame=checkNotNull(decoder.getFrameAtTime(1250000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+            var total=0;var pink=0
+            for(y in 0 until frame.height step 12)for(x in 0 until frame.width step 12){
+                val c=frame.getPixel(x,y)
+                if(Color.red(c)>220&&Color.green(c)<48&&Color.blue(c)>220)pink++
+                total++
+            }
+            frame.recycle()
+            check(pink<total/10)
+            j.put("uiMarkerHits",pink).put("testedPixels",total)
+        }finally{decoder.release()}
         Log.i("Cinema94","Verified take "+j.toString())
         check(file.length()>1000 && j.optDouble("durationSec")>1 && !j.optBoolean("audio"))
         check(j.optInt("finalizeError")==0)

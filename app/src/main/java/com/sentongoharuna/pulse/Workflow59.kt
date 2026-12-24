@@ -220,6 +220,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             action()
         }
         row.addView(t,LayoutParams(0,if(t.maxLines==2)-2 else px(48),weight).apply{if(row.childCount>0)marginStart=px(if(mode==2)2 else 6)})
+        sizeKey20(t,Session20.size(a))
         return t
     }
     fun home(hero:View,choose:(Cam19)->Unit,open:()->Unit,options:()->Unit,check:()->Unit,studio:()->Unit){

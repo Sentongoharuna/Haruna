@@ -531,9 +531,16 @@ class Cinema94:ComponentActivity(){
     override fun onDestroy(){main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
     override fun onBackPressed(){if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
+    private fun restyle20(){
+        val pos=scroll.scrollY
+        layout()
+        scroll.post{scroll.scrollTo(0,pos)}
+    }
     private fun layout(){
         val cfg=resources.configuration
         val wide=cfg.screenWidthDp>=620||cfg.screenWidthDp>cfg.screenHeightDp
+        val left20=Session20.left(this)
+        val large20=Session20.size(this)==2 || cfg.fontScale>1.12f
         multi=wide
         val root=row(true).apply{setBackgroundColor(base)}
         ViewCompat.setOnApplyWindowInsetsListener(root){v,win->
@@ -548,12 +555,14 @@ class Cinema94:ComponentActivity(){
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
             background=plate(0xff0b181c.toInt(),30,0xff36555d.toInt());gravity=Gravity.CENTER;tag="cine94.status"
+            typeface=Typeface.MONOSPACE;isSingleLine=true
+            if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
             setOnClickListener{if(!rig.rolling){if(rig.suspended)wake()else{tab=3;park("Library");refresh()}}};isFocusable=true
         }
         top.put(key("Glass","glass16"){
-            if(!rig.rolling)LensGlass16.show(a){layout()} else note("Finish the take first")
-        },68,42,0f,3)
-        top.put(status,if(wide)118 else 92,42)
+            if(!rig.rolling)LensGlass16.show(a){restyle20()} else note("Finish the take first")
+        },68,48,0f,3)
+        top.put(status,if(wide)122 else 106,48)
         root.put(top,-1,58)
         val stage=row(!wide)
         val monitor=row(true)
@@ -568,7 +577,9 @@ class Cinema94:ComponentActivity(){
         val expand=key("⛶  Full","expand"){immersive(!full)}
         deck.addView(expand,FrameLayout.LayoutParams(unit(74),unit(42),Gravity.TOP or Gravity.END).apply{rightMargin=unit(8);topMargin=unit(6)})
         monitor.put(deck,-1,0,1f)
-        readout=title("",13,ink,true).apply{gravity=Gravity.CENTER;tag="cine94.readout"}
+        readout=title("",13,ink,true).apply{gravity=Gravity.CENTER;tag="cine94.readout"
+            typeface=Typeface.MONOSPACE;maxLines=2
+            if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
         monitor.put(readout,-1,36)
         fly=row().apply{background=plate(0xcd0b141e.toInt(),34,0xbb465b6f.toInt())}
         fly.put(key("Controls","collapse"){immersive(false)},102,46,0f,4)
@@ -580,6 +591,7 @@ class Cinema94:ComponentActivity(){
         controls=row()
         right.put(controls)
         report=title("",12,dim).apply{setPadding(unit(5),unit(5),unit(5),unit(5));maxLines=3}
+        report.minLines=if(large20)2 else 1
         right.put(report)
         body=row(true)
         scroll=ScrollView(a).apply{addView(body);isFillViewport=false}
@@ -609,9 +621,10 @@ class Cinema94:ComponentActivity(){
             }
             val spacer=Space(a)
             if(wide){
+                if(left20)holder.put(right,0,-1,1f)
                 holder.put(spacer,0,-1,1.1f)
-                holder.put(right,0,-1,1f)
-                (expand.layoutParams as FrameLayout.LayoutParams).gravity=Gravity.START or Gravity.TOP
+                if(!left20)holder.put(right,0,-1,1f)
+                (expand.layoutParams as FrameLayout.LayoutParams).gravity=(if(left20)Gravity.END else Gravity.START) or Gravity.TOP
                 (expand.layoutParams as FrameLayout.LayoutParams).topMargin=unit(46)
             }else{
                 holder.put(spacer,-1,0,.87f)
@@ -623,7 +636,9 @@ class Cinema94:ComponentActivity(){
             right.setBackgroundColor(Color.argb(glass.shadeAlpha(),3,9,17))
             stage.put(layers,-1,-1)
         }else if(wide){
-            stage.put(monitor,0,-1,1.12f);stage.put(right,0,-1,1f,3)
+            if(left20)stage.put(right,0,-1,1f,3)
+            stage.put(monitor,0,-1,1.12f)
+            if(!left20)stage.put(right,0,-1,1f,3)
         }else{
             stage.put(monitor,-1,0,if(cfg.screenHeightDp>=840)1.04f else .76f)
             stage.put(right,-1,0,1f)
@@ -658,12 +673,12 @@ class Cinema94:ComponentActivity(){
         val slot=Slot17("cinema/"+id,label,"Cinematic")
         Cards17.tag(this,slot)
         setOnLongClickListener{
-            if(!rig.rolling)LensGlass16.show(a,slot){layout()}
+            if(!rig.rolling)LensGlass16.show(a,slot){restyle20()}
             true
         }
         put(title(label.uppercase(Locale.US),10,dim,true).apply{letterSpacing=.08f})
         put(title(value,16,ink,true).apply{maxLines=3})
-        minimumHeight=unit(58)
+        minimumHeight=unit(when(Session20.size(a)){1->48;2->72;else->58})
         isFocusable=true;contentDescription="$label, $value"
         setOnClickListener{if(!rig.rolling){lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}else note("Recording settings are locked")}
     }
@@ -688,7 +703,7 @@ class Cinema94:ComponentActivity(){
             setPadding(0,0,0,0)
             if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
             maxLines=1
-        },0,46,if(i==1)1.26f else 1f,1)}
+        },0,if(Session20.size(a)==2)58 else 48,if(i==1)1.26f else 1f,1)}
         body.removeAllViews()
         thumbs.clear();scope=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
@@ -983,7 +998,12 @@ class Cinema94:ComponentActivity(){
         format.text=(m?.let{it.label+"   /   "+it.name+" "+it.profile}?: "No active lens")+(if(look)"  ·  Warm view" else "")
         if(rig.suspended)format.text="$parked   /   camera off"
         else if(shaderActive)format.text=format.text.toString()+"  ·  "+Prism942.names[rig.lookId]
-        readout.text=if(rig.suspended)"No live capture" else "ISO "+r.iso.takeIf{it>0}.let{it?:"—"}+"    "+r.shutter+"    "+liveAngle+"    "+(if(r.fps>0)CineMath94.text(r.fps)+" fps" else "— fps")+"    WB "+rig.wbName
+        readout.text=when{
+            rig.suspended->"No live capture"
+            Session20.paused(this)->"Readings paused"
+            else->"ISO "+(r.iso.takeIf{it>0}?.toString()?:"—").padStart(5)+" "+r.shutter.padStart(7)+" "+
+                liveAngle.padStart(4)+" "+(if(r.fps>0)CineMath94.text(r.fps) else "—").padStart(5)+" fps  WB "+rig.wbName
+        }
         report.setTextColor(if(budget.isNotBlank())gold else dim)
         report.text=rig.issue.ifBlank{budget.ifBlank{
             if(tab==3)"Private masters  /  Save copies before uninstalling"
@@ -1013,7 +1033,10 @@ class Cinema94:ComponentActivity(){
     private val tick=object:Runnable{
         override fun run(){if(!isDestroyed&&!isFinishing){thermal()
             val now=SystemClock.elapsedRealtime()
-            if(now-lastSample>=(if(heat>0)2500L else if(rig.previewWidth==640||tab==5)1400L else 700L)){
+            if(!rig.rolling && !hasWindowFocus()){
+                main.postDelayed(this,800);return
+            }
+            if(!Session20.paused(a) && now-lastSample>=(if(heat>0)2500L else if(rig.previewWidth==640||tab==5)1400L else 700L)){
                 lastSample=now
                 if(!rig.rolling&&!rig.suspended)runCatching{sampleFrame()}
             }

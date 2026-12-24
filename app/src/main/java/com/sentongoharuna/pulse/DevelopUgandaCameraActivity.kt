@@ -15852,7 +15852,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun applyFinderShade19(){
         if(!::previewView.isInitialized || currentCameraPage()!=DevelopUgandaCameraPage.MAIN)return
         val mix=LensGlass16.mix(this)
-        val shade=if(mix.live && mix.steady)mix.shadeAlpha() else 0
+        val shade=if(mix.live)mix.shadeAlpha() else 0
         val color=Color.argb(shade,0,0,0)
         if((previewView.foreground as? ColorDrawable)?.color!=color)
             previewView.foreground=ColorDrawable(color)
