@@ -412,7 +412,7 @@ class DevelopUgandaStoryPackagesActivity : AppCompatActivity() {
                 }
             }
 
-            transcribe.isEnabled = Build.VERSION.SDK_INT >= 33
+            transcribe.requires953("Transcription needs Android 13 or later.").isEnabled = Build.VERSION.SDK_INT >= 33
 
             card.addView(
                 transcribe,

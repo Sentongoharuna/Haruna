@@ -82,10 +82,10 @@ internal fun IslandHub26.media26(){
         status.text=if(duration>0)time(position)+"   /   "+time(duration) else if(playing)"Playing" else ""
         bar.progress=if(duration>0)(position*1000L/duration).coerceIn(0,1000).toInt() else 0
         val actions=state?.actions ?:0L
-        prev.isEnabled=actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L
-        next.isEnabled=actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L
+        prev.requires953("The active media player must support skipping in this direction.").isEnabled=actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS!=0L
+        next.requires953("The active media player must support skipping in this direction.").isEnabled=actions and PlaybackState.ACTION_SKIP_TO_NEXT!=0L
         play.text=if(playing)"Pause" else "Play"
-        play.isEnabled=c!=null
+        play.requires953("Connect an active media player to control playback.").isEnabled=c!=null
         source.visibility=if(sessions.size>1)View.VISIBLE else View.GONE
         for(b in listOf(prev,play,next))b.alpha=if(b.isEnabled)1f else .47f
     }

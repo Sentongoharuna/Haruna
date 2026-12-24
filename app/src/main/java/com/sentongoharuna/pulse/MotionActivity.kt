@@ -70,13 +70,13 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         shutter=WorkflowSetup.button(this,"Record","m4_record"){
             val instance=capture ?:return@button
             if(!stopping){
-                stopping=true;shutter.isEnabled=false
+                stopping=true;shutter.requires953("Wait for the camera to be ready or the previous take to finish saving.").isEnabled=false
                 val stop=taking
                 if(stop)IslandFeed.forHost(this).saving()
                 worker.post{if(stop)instance.stop() else instance.start()}
             }
         }
-        shutter.setTextColor(0xffff987d.toInt());shutter.isEnabled=false
+        shutter.setTextColor(0xffff987d.toInt());shutter.requires953("Wait for the camera to be ready or the previous take to finish saving.").isEnabled=false
         review=WorkflowSetup.button(this,"Review","m4_motion_review"){VideoReport.show(this,page)}
         for(button in listOf(close,shutter,review))keys.addView(button,LinearLayout.LayoutParams(0,dp(58),1f))
         bar.addView(keys,LinearLayout.LayoutParams(-1,-2))
@@ -101,7 +101,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         val old=capture;capture=null
         if(old!=null)worker.post {old.close()}
         if(taking)recording(false)
-        taking=false;stopping=false;shutter.isEnabled=false
+        taking=false;stopping=false;shutter.requires953("Wait for the camera to be ready or the previous take to finish saving.").isEnabled=false
     }
     private fun restart(){release();open()}
     override fun onSurfaceTextureAvailable(t:SurfaceTexture,w:Int,h:Int){open()}
@@ -167,9 +167,9 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
                     if(taking!=active)recording(active)
                     taking=active
                     stopping=false;label.text=msg
-                    shutter.isEnabled=isReady
+                    shutter.requires953("Wait for the camera to be ready or the previous take to finish saving.").isEnabled=isReady
                     shutter.text=if(active)"Stop" else "Record"
-                    review.isEnabled=!active
+                    review.requires953("Finish recording before reviewing motion.").isEnabled=!active
                     rootStatus57(isReady && !active,!isReady && f==null && !active && !msg.contains("Opening",true))
                     if(isReady && !active)ModeManager.accepted(this,page,mode)
                 }

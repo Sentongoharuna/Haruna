@@ -259,7 +259,7 @@ internal object SpotColour {
             val m = reading()
             val ref = if (prefs.contains(refKey())) prefs.getInt(refKey(),0) else null
             sizeButton.text = "Sample · $side × $side"; slotButton.text = "Reference · $slot"
-            pin.isEnabled = m != null; clear.isEnabled = ref != null
+            pin.requires953("Wait for a colour reading before pinning a sample.").isEnabled = m != null; clear.requires953("Pin a reference before clearing it.").isEnabled = ref != null
             swatch.setBackgroundColor(m?.rgb ?: Color.TRANSPARENT); reference.setBackgroundColor(ref ?: Color.TRANSPARENT)
             values.text = if (m == null) message else buildList {
                 if (flag("rgb",true)) add("RGB  ${Color.red(m.rgb)}  ${Color.green(m.rgb)}  ${Color.blue(m.rgb)}")

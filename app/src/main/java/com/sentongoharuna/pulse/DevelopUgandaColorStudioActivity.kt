@@ -378,7 +378,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         }
         val button = window.decorView.findViewWithTag<Button>("lut_apply_to_clip")
         applying = true
-        button.isEnabled = false
+        button.requires953("Wait for the clip grade to finish saving.").isEnabled = false
         button.text = "Applying…"
         val cube = requireNotNull(engine.studioCube(this,scope,selection))
         val recipe = StudioLutRecipes.snapshot(this,scope,hint).toString()
@@ -387,7 +387,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
             runOnUiThread {
                 if (!isDestroyed && !isFinishing) saved.onSuccess {
                     setResult(RESULT_OK,output.putExtra(RESULT_FILE,it.name).putExtra(RECIPE,recipe)); finish()
-                }.onFailure { applying = false; say("Could not save the clip grade"); button.isEnabled = true; button.text = "Apply to clip" }
+                }.onFailure { applying = false; say("Could not save the clip grade"); button.requires953("Wait for the clip grade to finish saving.").isEnabled = true; button.text = "Apply to clip" }
             }
         }
     }
@@ -482,7 +482,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         picture.source = source
         picture.split = split && s.enabled
         picture.fraction = splitAt
-        splitButton.isEnabled = s.enabled
+        splitButton.requires953("Enable colour processing before comparing the grade.").isEnabled = s.enabled
         splitButton.isSelected = picture.split
         splitButton.text = if (picture.split) "End split" else "Split"
         wipeBar.visibility = if (picture.split) View.VISIBLE else View.GONE

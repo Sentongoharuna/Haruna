@@ -93,7 +93,7 @@ class ImagingLabActivity : AppCompatActivity() {
         generation++;job?.cancel(true);job=null;transformer?.cancel();transformer=null
         if(::movie.isInitialized) movie.stopPlayback()
         output?.delete();output=null;building?.delete();building=null
-        if(::saveButton.isInitialized){saveButton.isEnabled=false;renderButton.isEnabled=true}
+        if(::saveButton.isInitialized){saveButton.requires953("Render a preview before saving a copy.").isEnabled=false;renderButton.requires953("Load the image and wait for the current render to finish.").isEnabled=true}
     }
     private fun draw() {
         looks?.close(); looks = null
@@ -163,7 +163,7 @@ class ImagingLabActivity : AppCompatActivity() {
                 showFrame = { bitmap ->
                     photo.setImageBitmap(bitmap)
                     photo.contentDescription = selectedLook.title + " comparison frame"
-                    renderButton.isEnabled = bitmap != null && building == null
+                    renderButton.requires953("Load the image and wait for the current render to finish.").isEnabled = bitmap != null && building == null
                 })
             page.addView(looks)
         }
@@ -184,7 +184,7 @@ class ImagingLabActivity : AppCompatActivity() {
             }
         }
         if (mode == ImagingMode.LOOKS) {
-            renderButton.isEnabled = false
+            renderButton.requires953("Load the image and wait for the current render to finish.").isEnabled = false
             looks?.load()
             if (output != null) showOutput(output!!)
         } else if(output!=null) showOutput(output!!) else loadSource()
@@ -242,7 +242,7 @@ class ImagingLabActivity : AppCompatActivity() {
         if(mode==ImagingMode.HOLOGRAM && (wave==null || sample==null || wave<=0 || sample<=0)){status.text="Enter positive calibration values";return}
         invalidateResult();val ticket=generation;val selected=mode;val look=selectedLook;val amount=strength;val x=cx;val y=cy
         val tmp=runCatching {File.createTempFile("du-imaging-",if(mode.video) ".mp4" else ".png",cacheDir)}.getOrElse {status.text="Free some storage and try again";return}
-        building=tmp;renderButton.isEnabled=false;status.text="Rendering preview…"
+        building=tmp;renderButton.requires953("Load the image and wait for the current render to finish.").isEnabled=false;status.text="Rendering preview…"
         job=work.submit {
             try{
                 if(selected.video){
@@ -288,13 +288,13 @@ class ImagingLabActivity : AppCompatActivity() {
             }catch(e:Exception){runOnUiThread{failed(tmp,ticket,e)}}
         }
     }
-    private fun failed(tmp:File,ticket:Int,e:Exception){tmp.delete();if(generation==ticket && !isDestroyed){transformer=null;building=null;renderButton.isEnabled=true;status.text=e.localizedMessage ?: "Could not render these inputs"}}
+    private fun failed(tmp:File,ticket:Int,e:Exception){tmp.delete();if(generation==ticket && !isDestroyed){transformer=null;building=null;renderButton.requires953("Load the image and wait for the current render to finish.").isEnabled=true;status.text=e.localizedMessage ?: "Could not render these inputs"}}
     private fun complete(tmp:File,ticket:Int){
         if(generation!=ticket || isDestroyed){tmp.delete();return}
         transformer=null;building=null;output=tmp;showOutput(tmp)
     }
     private fun showOutput(tmp:File){
-        renderButton.isEnabled=true;saveButton.isEnabled=true;status.text="Preview ready. Save a copy to keep it."
+        renderButton.requires953("Load the image and wait for the current render to finish.").isEnabled=true;saveButton.requires953("Render a preview before saving a copy.").isEnabled=true;status.text="Preview ready. Save a copy to keep it."
         if(mode.video){
             photo.visibility=View.GONE;movie.visibility=View.VISIBLE
             movie.setMediaController(MediaController(this).apply {setAnchorView(movie)})
@@ -308,12 +308,12 @@ class ImagingLabActivity : AppCompatActivity() {
     private fun saveTo(uri:Uri?){
         val from=output ?: return
         if(uri==null)return
-        saving=true;page.isEnabled=false
+        saving=true;page.requires953("Wait while the copy is being written.").isEnabled=false
         val block=androidx.appcompat.app.AlertDialog.Builder(this).setMessage("Saving copy…").setCancelable(false).show()
         work.submit {
             val success=runCatching {requireNotNull(contentResolver.openOutputStream(uri,"wt")).use { out->from.inputStream().use { it.copyTo(out) } }}.isSuccess
             if(!success)runCatching {contentResolver.delete(uri,null,null)}
-            runOnUiThread {saving=false;if(isDestroyed){from.delete()}else{block.dismiss();page.isEnabled=true;status.text=if(success)"Copy saved" else "Save failed. Choose another destination."}}
+            runOnUiThread {saving=false;if(isDestroyed){from.delete()}else{block.dismiss();page.requires953("Wait while the copy is being written.").isEnabled=true;status.text=if(success)"Copy saved" else "Save failed. Choose another destination."}}
         }
     }
     override fun onDestroy(){

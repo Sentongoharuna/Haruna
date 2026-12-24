@@ -126,14 +126,14 @@ internal object DetailPanel {
                 info.replaceReading(e.readings()+"\n"+NaturalDetail.exposure(f?.iso,f?.shutter))
                 if(lights!=null && shoulder!=null){
                     val n=shoulder.look.shoulder
-                    lights.isEnabled=e.steadyAvailable && shoulder.available
+                    lights.requires953("Use a lens with steady preview and highlight control available.").isEnabled=e.steadyAvailable && shoulder.available
                     lights.isSelected=n==4
                     val label="Streetlights   ·   "+when(n){0->"Off";4->"On";else->"Custom $n/4"}
                     if(lights.text.toString()!=label)lights.text=label
                 }
                 for((m,b) in keys){
                     val selected=m==e.motion
-                    b.isEnabled=e.motionReady
+                    b.requires953("Wait for the motion analyser to be ready.").isEnabled=e.motionReady
                     b.isSelected=selected
                     val tint=if(selected)skin.accent else skin.ink
                     if(b.currentTextColor!=tint)b.setTextColor(tint)
@@ -141,15 +141,15 @@ internal object DetailPanel {
                 }
                 val now=SystemClock.elapsedRealtime()
                 if(measured==0L || now-measured>2200)light.replaceReading("Waiting for a fresh preview")
-                reduce.isEnabled=e.canSetEv && ev!=null && e.ev>ev.lower && e.held
-                restore.isEnabled=e.canSetEv && original!=null && e.ev==last
+                reduce.requires953("Hold the measurement and select a lens that can still lower exposure.").isEnabled=e.canSetEv && ev!=null && e.ev>ev.lower && e.held
+                restore.requires953("Only the previous adjustment can be restored. Changing exposure separately clears the match.").isEnabled=e.canSetEv && original!=null && e.ev==last
                 val evText=if(!e.canSetEv)"" else String.format(Locale.US,"   ·   %+.2f EV",e.ev*caps.step)
                 reduce.replaceReading("Protect highlights"+evText)
                 val t=e.detail
                 val editable=e.canEditDetail
-                sharpen.isEnabled=editable && t?.canTuneEdge==true
-                fine.isEnabled=editable && t?.canTuneTexture==true && e.mixed?.look?.clean!=true
-                reset.isEnabled=editable
+                sharpen.requires953("Choose an editable profile with edge controls.").isEnabled=editable && t?.canTuneEdge==true
+                fine.requires953("Choose an editable texture profile with Clean turned off.").isEnabled=editable && t?.canTuneTexture==true && e.mixed?.look?.clean!=true
+                reset.requires953("Select an editable profile first.").isEnabled=editable
                 fun refresh(button:Button,name:String,on:Boolean){
                     button.isSelected=button.isEnabled && on
                     val state=if(!button.isEnabled)"Unavailable" else if(on)"On" else "Off"

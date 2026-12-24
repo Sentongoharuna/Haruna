@@ -290,7 +290,7 @@ internal class RecordingResolution(
                         }
                     }
                 }
-                b.isEnabled=writeSlot || saved
+                b.requires953("Save a preset in this slot before recalling it.").isEnabled=writeSlot || saved
                 line.addView(b,android.widget.LinearLayout.LayoutParams(0,-2,1f))
             }
             body.addView(line)

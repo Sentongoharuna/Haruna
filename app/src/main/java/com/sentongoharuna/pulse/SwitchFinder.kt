@@ -40,8 +40,8 @@ internal class SwitchFinder(private val a:Activity,private val bank:CameraSwitch
         val end=((hits.size-1)/size).coerceAtLeast(0)
         page=page.coerceIn(0,end)
         count.text=if(hits.isEmpty())"No matches" else "${page*size+1}–${minOf(hits.size,(page+1)*size)} of ${hits.size}"
-        pages.getChildAt(0).isEnabled=page>0
-        pages.getChildAt(2).isEnabled=page<end
+        pages.getChildAt(0).requires953("This is the first page. Move forward to enable Back.").isEnabled=page>0
+        pages.getChildAt(2).requires953("This is the last page. Go back to review earlier pages.").isEnabled=page<end
         for(i in labels.indices)filters.getChildAt(i).isSelected=filter==i
         list.removeAllViews()
         for((g,o) in hits.drop(page*size).take(size)) {

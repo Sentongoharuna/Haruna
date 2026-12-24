@@ -160,7 +160,7 @@ internal class FieldMonitor(private val a:Activity):LinearLayout(a) {
         val item=list.getOrNull(index)
         face.contentDescription=if(item!=null) WidgetStudio.fields[item.key]+" "+item.figure+". Open details" else "No readings. Refresh"
         play.contentDescription=if(canRotate)"Pause rotation" else "Play readings"
-        play.isEnabled=list.size>1
+        play.requires953("Select at least two shots to play a sequence.").isEnabled=list.size>1
         play.alpha=if(play.isEnabled)1f else .48f
         play.invalidate()
         face.invalidate()

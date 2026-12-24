@@ -359,7 +359,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         }
         last.addView(tags2,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{topMargin=dp(4)})
         noteInput=input("Take note",DevelopUgandaV269StoryDeskStore.lastNote(this))
-        noteInput.isEnabled=hasTake
+        noteInput.requires953("Select a take before writing a note.").isEnabled=hasTake
         noteInput.alpha=if(hasTake)1f else 0.45f
         last.addView(noteInput,fieldLp())
         val saveNote=action("SAVE TAKE NOTE",cyan){DevelopUgandaV269StoryDeskStore.saveLastNote(this,noteInput.text.toString());toast("NOTE SAVED");refresh()}

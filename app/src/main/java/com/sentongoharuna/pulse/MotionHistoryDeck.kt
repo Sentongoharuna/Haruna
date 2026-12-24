@@ -263,7 +263,7 @@ internal class MotionHistoryDeck(private val camera: DevelopUgandaCameraActivity
             else -> "${sens.lowercase().replaceFirstChar { it.uppercase() }} sensitivity · ${filter.lowercase()} polarity"
         }
         liveButton.text=if(sens=="OFF")"Enable live" else "Live"
-        liveButton.isEnabled=sens=="OFF" || currentPass!=null
+        liveButton.requires953("Complete a pass or turn motion sensitivity off.").isEnabled=sens=="OFF" || currentPass!=null
         demo.text=if(currentPass==null)"Play example" else "End example"
         graph.bind(h,now,filter)
     }

@@ -214,7 +214,7 @@ internal class NightViewDeck(
         state.show(active + if (signals.metering) "  ·  Live" else "  ·  Waiting for camera")
         readout.show(night.details)
         modeButtons.forEach { (key,button) ->
-            button.isEnabled = supported
+            button.requires953("Select a lens that supports this night mode.").isEnabled = supported
             if (button.isSelected != (key == mode)) {
                 button.isSelected = key == mode
                 button.background = plate(if (button.isSelected) 0xFF3B572A.toInt() else card,if (button.isSelected) mint else line)
@@ -222,7 +222,7 @@ internal class NightViewDeck(
             val title = button.text.toString()
             button.contentDescription = if (button.isSelected) "$title, selected" else title
         }
-        compare.isEnabled = supported && mode != "OFF"
+        compare.requires953("Turn on a supported night mode before comparing.").isEnabled = supported && mode != "OFF"
         compare.show(if (comparing) "Return to night view" else "Compare original")
         legend.show(if (mode == "SHADOW MAP" && !comparing)
             "Violet  Very dark   ·   Mint  Shadows   ·   Amber  Near white. Viewfinder only."
@@ -251,9 +251,9 @@ internal class NightViewDeck(
         } else {
             "Collecting light samples. Keep the camera on the scene."
         })
-        reviewButton.isEnabled = review != null || ready
+        reviewButton.requires953("Wait for a measurement or load a saved review.").isEnabled = review != null || ready
         reviewButton.show(if (review == null) "Review lighting" else "Start new reading")
-        snapshot.isEnabled = review != null || signals.metering || signals.lux != null
+        snapshot.requires953("Wait for a light reading, metering or an existing review.").isEnabled = review != null || signals.metering || signals.lux != null
         snapshot.show(if (review == null) "Copy readings" else "Copy lighting review")
         horizon.bind(review?.result?.readings ?: assessment.liveReadings(), review?.at ?: now, review != null)
     }

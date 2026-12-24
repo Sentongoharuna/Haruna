@@ -1430,7 +1430,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         contextTools.removeAllViews()
         val index = assemblySelectedIndex
         val clip = assemblyClips.getOrNull(index)
-        if (::clipGradeButton.isInitialized) clipGradeButton.isEnabled = clip != null && !audioSelected
+        if (::clipGradeButton.isInitialized) clipGradeButton.requires953("Select a video clip to open the grade controls.").isEnabled = clip != null && !audioSelected
         val visible = clip != null && editorPage == 0
         contextTools.visibility = if (visible) View.VISIBLE else View.GONE
         frameControls.visibility = if (visible) View.VISIBLE else View.GONE
@@ -1485,7 +1485,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         if (frames == null) frameReadout.text = "Reading frames…"
         else updateFramePosition(clip, player?.currentPosition ?: clip.trimStartMs)
-        for (i in 0 until frameControls.childCount) frameControls.getChildAt(i).isEnabled = frames != null
+        for (i in 0 until frameControls.childCount) frameControls.getChildAt(i).requires953("Load a clip with decoded frames before adjusting the frame.").isEnabled = frames != null
     }
 
     private fun refreshProjectMedia() {
@@ -1543,7 +1543,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             music?.let { append("     Audio  ·  ${displayName(it)}") }
         }
         persistTimeline()
-        sequenceSeek.isEnabled = assemblySelectedIndex in assemblyClips.indices
+        sequenceSeek.requires953("Select a clip in the assembly timeline first.").isEnabled = assemblySelectedIndex in assemblyClips.indices
         clipStrip.removeAllViews()
         assemblyClips.forEachIndexed { index, item ->
             val selected = index == assemblySelectedIndex
@@ -3331,8 +3331,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val audio = picker("Audio bitrate target", audioRates.map { "$it kbps" }, audioRates.indexOf(selected.audioKbps))
         val framing = picker("Picture fit", listOf("Fit whole picture", "Fill frame (crop edges)"), if (selected.fillFrame) 1 else 0)
         val includeAudio = option("Keep original audio", selected.includeAudio)
-        audio.isEnabled = includeAudio.isChecked
-        includeAudio.setOnCheckedChangeListener { _, checked -> audio.isEnabled = checked }
+        audio.requires953("Enable Include audio to change this option.").isEnabled = includeAudio.isChecked
+        includeAudio.setOnCheckedChangeListener { _, checked -> audio.requires953("Enable Include audio to change this option.").isEnabled = checked }
         val title = field("On-screen title (optional)", selected.title)
         val credit = field("On-screen credit (optional)", selected.credit)
         val date = option("Show export date on video", selected.showExportDate)

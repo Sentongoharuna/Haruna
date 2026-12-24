@@ -49,7 +49,7 @@ assert 'LiveCoach.attach(activity)' in sources['DevelopUgandaFivemods8Theme.kt']
 for key in ['Incoming91','DuRing76']: assert 'Call controls help' in sources[key+'.kt']
 for name in ['icon','roundIcon']: assert tree.find('application').get(ns+name)=='@mipmap/du_camera'
 print(len(guide),'activities mapped,',len(sources),'Kotlin files scanned')
-for label,pattern in [('Disabled states',r'\.isEnabled\s*='),('Window dimming',r'setDimAmount\(|\.dimAmount\s*='),('Brightness overrides',r'\.screenBrightness\s*='),('Custom touch handlers',r'override fun onTouchEvent'),('Blocking sleep candidates',r'Thread\.sleep\(')]:
+for label,pattern in [('Availability assignments',r'\.isEnabled\s*=(?!=)'),('Window dimming',r'setDimAmount\(|\.dimAmount\s*='),('Brightness overrides',r'\.screenBrightness\s*='),('Custom touch handlers',r'override fun onTouchEvent'),('Blocking sleep candidates',r'Thread\.sleep\(')]:
     hits=[(p,i) for p,s in sources.items() for i,line in enumerate(s.splitlines(),1) if re.search(pattern,line)]
     print(label,len(hits))
     if '--detail' in sys.argv: print(' '.join('%s#L%d'%h for h in hits))

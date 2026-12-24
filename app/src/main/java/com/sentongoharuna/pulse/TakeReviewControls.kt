@@ -219,7 +219,7 @@ internal class TakeReviewControls(private val host: Activity, private val player
         })
         draw={
             val total=duration
-            seek.isEnabled=total>0
+            seek.requires953("Open playable media with a known duration.").isEnabled=total>0
             if(!dragging) {
                 val now=player.currentPosition.coerceAtLeast(0)
                 clock.text=time(now)+" / "+time(total)

@@ -103,7 +103,7 @@ internal class TakeReplayDesk(
             panel.post(::placePanes)
         }
         time.text = "Opening recording…"
-        seek.isEnabled = false
+        seek.requires953("Wait for replay to be ready.").isEnabled = false
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, position: Int, fromUser: Boolean) {
                 generation++
@@ -131,7 +131,7 @@ internal class TakeReplayDesk(
                 }
                 data = saved
                 seek.max = (duration - 1L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-                seek.isEnabled = true
+                seek.requires953("Wait for replay to be ready.").isEnabled = true
                 val decisions = saved?.decisions().orEmpty()
                 val observed=RecognitionEventArchive.read(context,uri)
                 if(saved?.recognition?.isNotEmpty()==true)markers.addView(action("Annotation preview · ${if(annotationPreview)"ON" else "OFF"}"){
@@ -183,7 +183,7 @@ internal class TakeReplayDesk(
                         seek.progress = mark.elapsedMs.coerceIn(0L, seek.max.toLong()).toInt()
                     })
                 }
-                send.isEnabled = !saved?.edits.isNullOrEmpty()
+                send.requires953("Save a take with edits before sending changes.").isEnabled = !saved?.edits.isNullOrEmpty()
                 loadFrame(0L)
             }
         }
@@ -451,7 +451,7 @@ internal class TakeReplayDesk(
 
     private fun persist(changed: TakeReplayData) {
         saving = true
-        send.isEnabled = false
+        send.requires953("Save a take with edits before sending changes.").isEnabled = false
         worker.execute {
             val result = runCatching { TakeReplayArchive.save(context, uri, changed) }
             camera.runOnUiThread {
@@ -461,20 +461,20 @@ internal class TakeReplayDesk(
                     data = changed
                     renderDetails()
                 } else time.text = "Could not save this correction."
-                send.isEnabled = !data?.edits.isNullOrEmpty()
+                send.requires953("Save a take with edits before sending changes.").isEnabled = !data?.edits.isNullOrEmpty()
             }
         }
     }
 
     private fun exportCopy() {
         val saved = data?.takeIf { it.edits.isNotEmpty() } ?: return
-        send.isEnabled = false
+        send.requires953("Save a take with edits before sending changes.").isEnabled = false
         exporting = true
         time.text = "Rendering corrected copy…"
         export(saved) { output, status ->
             if (!closed) {
                 exporting = false
-                send.isEnabled = true
+                send.requires953("Save a take with edits before sending changes.").isEnabled = true
                 time.text = status
                 if (output != null) {
                     val open = AlertDialog.Builder(camera).setTitle("Corrected copy saved")

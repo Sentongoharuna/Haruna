@@ -163,7 +163,7 @@ internal object OperatorWorkflow {
             val enabled=rows.filter { it.optBoolean("enabled",true) }
             summary.text="${enabled.count { it.optBoolean("done") }} of ${enabled.size} enabled steps complete"
             val todo=enabled.firstOrNull { !it.optBoolean("done") && it.optString("action") in byId }
-            next.isEnabled=todo!=null; next.text=todo?.let { "Next · ${name(it)}" } ?: "No pending step"
+            next.requires953("Next becomes available when there is an unfinished task.").isEnabled=todo!=null; next.text=todo?.let { "Next · ${name(it)}" } ?: "No pending step"
             list.removeAllViews()
             for ((index,s) in rows.withIndex()) {
                 val on=s.optBoolean("enabled",true); val done=s.optBoolean("done"); val id=s.getString("id")

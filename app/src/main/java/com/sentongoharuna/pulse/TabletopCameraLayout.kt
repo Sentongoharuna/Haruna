@@ -207,12 +207,12 @@ internal class TabletopCameraLayout(
 
     fun beforeRecording() {
         meter.stopCheck()
-        if (active) { meter.show("Starting", null); last.isEnabled = false }
+        if (active) { meter.show("Starting", null); last.requires953("Stop recording and wait for a saved clip.").isEnabled = false }
     }
 
     fun levels(stats: AudioStats) {
         if (!active) return
-        last.isEnabled = false
+        last.requires953("Stop recording and wait for a saved clip.").isEnabled = false
         when (stats.audioState) {
             AudioStats.AUDIO_STATE_ACTIVE -> meter.show("REC", stats.audioAmplitude.takeIf { it.isFinite() && it >= 0.0 })
             AudioStats.AUDIO_STATE_MUTED -> meter.show("Muted", null)
@@ -225,7 +225,7 @@ internal class TabletopCameraLayout(
         if (active) {
             updateIdle()
             if (uri != null) loadLast(uri)
-            else last.isEnabled = clip != null
+            else last.requires953("Stop recording and wait for a saved clip.").isEnabled = clip != null
         }
     }
 
@@ -239,7 +239,7 @@ internal class TabletopCameraLayout(
         val ticket = ++generation
         clipJob?.cancel(true)
         clip = null
-        last.isEnabled = false
+        last.requires953("Stop recording and wait for a saved clip.").isEnabled = false
         lastFrame.setImageDrawable(null)
         lastTitle.text = "Last clip"
         clipJob = work.submit {
@@ -252,7 +252,7 @@ internal class TabletopCameraLayout(
                 lastFrame.visibility = if (bitmap == null) View.GONE else View.VISIBLE
                 lastTitle.text = if (uri == null) "No clips yet" else "Last clip"
                 last.contentDescription = if (uri == null) "No clips yet" else "Open last recorded clip"
-                last.isEnabled = uri != null && !recording()
+                last.requires953("Stop recording and wait for a saved clip.").isEnabled = uri != null && !recording()
             }
         }
     }

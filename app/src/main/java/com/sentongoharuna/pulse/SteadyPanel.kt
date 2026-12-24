@@ -133,13 +133,13 @@ internal object SteadyPanel {
                 val moving=move.visibility==View.VISIBLE
                 tabMove.mark(moving);tabLight.mark(!moving)
                 readout.read(e.badge()+"\n"+NaturalDetail.exposure(f?.iso,f?.shutter))
-                for((m,k) in controls){k.isEnabled=e.motionReady;k.mark(m==e.motion)}
+                for((m,k) in controls){k.requires953("Wait for motion analysis to initialise.").isEnabled=e.motionReady;k.mark(m==e.motion)}
                 val setting=e.planned
                 plan.read(when {
                     !caps.manual->"Manual shutter unavailable on this lens"
                     else->e.motionReading()+(if(setting==null)"" else "\nRequested   "+NaturalDetail.exposure(setting.iso,setting.shutter))
                 })
-                pin.isEnabled=e.pinned || e.canPin
+                pin.requires953("Wait until the current reading can be pinned.").isEnabled=e.pinned || e.canPin
                 pin.mark(e.pinned)
                 pin.read(if(e.pinned)"Release focus" else "Hold current focus")
                 focus.read(when{
@@ -151,7 +151,7 @@ internal object SteadyPanel {
                     else->"Tap the subject in the viewfinder first. Wait for three stable focus readings."
                 })
                 if(!moving){
-                    for((g,k) in budgets){k.isEnabled=e.motionReady;k.mark(e.gain==g)}
+                    for((g,k) in budgets){k.requires953("Wait for motion analysis to initialise.").isEnabled=e.motionReady;k.mark(e.gain==g)}
                     gainNote.read(when {
                         !e.motionReady->"Manual exposure or sensor limits take priority."
                         e.gain==GainBudget.FULL->"The camera can use its full ISO range."
@@ -159,7 +159,7 @@ internal object SteadyPanel {
                         else->"Aim for ISO "+(e.budgetLimit?.toString() ?: "—")+" or below. A slower shutter may be needed. Frame rate and exposure take priority."
                     })
                     val d=e.detail
-                    filter.isEnabled=d?.fastAvailable==true
+                    filter.requires953("Choose a device mode supporting the fast filter.").isEnabled=d?.fastAvailable==true
                     filter.mark(d?.fastFilter==true)
                     filter.read(if(!filter.isEnabled)"Fast filter unavailable" else if(d?.fastFilter==true)"Fast noise reduction   ·   On" else "Fast noise reduction   ·   Off")
                     noise.read("Requested   "+(d?.noiseLabel ?: "Device")+"    /    Reported   "+(f?.noise?.let{NaturalDetail.nrName(it)} ?: "—"))
@@ -169,9 +169,9 @@ internal object SteadyPanel {
                         "Near white   "+read.percent(read.bright)+level+"\nRGB near limit   "+read.percent(read.channel)+
                             (before?.let{"   ·   Before   "+it} ?: ""))
                     val steps=suggestion()
-                    protect.isEnabled=steps>0
+                    protect.requires953("This adjustment needs at least one remaining exposure step.").isEnabled=steps>0
                     protect.read(if(steps>0)String.format(Locale.US,"Reduce %.2f EV",steps*caps.step) else if(!e.canSetEv)"EV locked" else "No reduction")
-                    undo.isEnabled=e.canSetEv && first!=null && e.ev==last
+                    undo.requires953("Undo requires an unchanged previous exposure correction.").isEnabled=e.canSetEv && first!=null && e.ev==last
                     if(now>=next && !processing && preview!=null && preview.isShown &&
                         preview.previewStreamState.value==PreviewView.StreamState.STREAMING) {
                         next=now+900

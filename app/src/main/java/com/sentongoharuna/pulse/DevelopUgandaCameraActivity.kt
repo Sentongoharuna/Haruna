@@ -15998,7 +15998,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 DevelopUgandaV276RecordingSafety.addEvent(this, "INTERRUPTION • APP BACKGROUND/LOCK • FINALISE CLEAN")
                 statusView.text = "INTERRUPTED • FINALISING CLEAN"
                 recordButton.text = "SAVING…"
-                recordButton.isEnabled = false
+                recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = false
                 recording?.stop()
             }
         } else {
@@ -16833,7 +16833,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             statusView.text = "REC PROTECTED • $kind"
             statusView.setTextColor(DevelopUgandaFivemods8Theme.accent)
             recordButton.text = "SAVING…"
-            recordButton.isEnabled = false
+            recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = false
             toast("Recorder protected • $kind")
         }
         // Do not clear `recording` here. CameraX needs that owner alive until
@@ -16856,7 +16856,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             crashSafeSegmentContinuation = true
             statusView.text = "STATUS SEGMENT • SAVING"
             recordButton.text = "SAVING…"
-            recordButton.isEnabled = false
+            recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = false
             toast("Status limit reached • saving next segment")
             runCatching { recording?.stop() }
         }
@@ -16914,7 +16914,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             cancelStatusSegmentation()
             statusView.text = "SAVING…"
             recordButton.text = "SAVING…"
-            recordButton.isEnabled = false
+            recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = false
             IslandFeed.forHost(this).saving()
             runCatching { recording?.stop() }
             return
@@ -17133,7 +17133,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
                             recordButton.text = "■ STOP"
                             DevelopUgandaCaptureFeedback.recordingStarted(recordButton)
-                            recordButton.isEnabled = true
+                            recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = true
                             reportRecordState.setRecordingState(true)
                             if (isStatusCamera()) {
                                 scheduleStatusSegmentIfNeeded()
@@ -17205,7 +17205,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 statusSegmentRestartPending = isStatusCamera()
                                 statusView.text = "SEGMENT SAFEPOINT • FINALISING CLEAN"
                                 recordButton.text = "SAVING…"
-                                recordButton.isEnabled = false
+                                recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = false
                                 runCatching { recording?.stop() }
                             }
 
@@ -17317,7 +17317,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 releaseIdleCameraOwnership(clearProvider = true)
                             }
                             recordButton.text = "● RECORD"
-                            recordButton.isEnabled = true
+                            recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = true
                             reportRecordState.setRecordingState(false)
 
                             val interviewRecordingSummary =
@@ -17469,7 +17469,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             exposureControl.end()
             recorderCoreFailure("START", failure)
             recordButton.text = "● RECORD"
-            recordButton.isEnabled = true
+            recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = true
             if (::reportRecordState.isInitialized) reportRecordState.setRecordingState(false)
         }
     }
@@ -22402,7 +22402,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val e: ExposureState =
             cam.cameraInfo.exposureState
 
-        exposureSeek.isEnabled =
+        exposureSeek.requires953("Exposure compensation requires support from the selected camera.").isEnabled =
             e.isExposureCompensationSupported
 
         if (

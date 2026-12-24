@@ -561,7 +561,7 @@ class MainActivity : AppCompatActivity() {
             zoomSeek.progress = p.coerceIn(0,100)
         }
         val e: ExposureState = cam.cameraInfo.exposureState
-        exposureSeek.isEnabled = e.isExposureCompensationSupported
+        exposureSeek.requires953("Exposure compensation requires support from the selected camera.").isEnabled = e.isExposureCompensationSupported
         if (e.isExposureCompensationSupported) exposureSeek.progress = (e.exposureCompensationIndex+6).coerceIn(0,12)
     }
 

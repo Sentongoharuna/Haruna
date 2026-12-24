@@ -13,7 +13,7 @@ internal object Steps952{
     fun register(root:View){
         val source=Throwable().stackTrace.firstOrNull{it.className.startsWith("com.sentongoharuna.")&&
             !it.className.contains("LiveCoach")&&!it.className.contains("DialogStyler")&&!it.className.contains("Steps952")}
-        if(source!=null)sites[root]=source.className+"."+source.methodName
+        if(source!=null)sites[root]=source.className+"."+source.methodName+source.lineNumber
     }
     fun name(a:Activity,root:View,page:String):String{
         if(page=="Options"){
@@ -52,7 +52,7 @@ internal object Steps952{
     fun stable(a:Activity,root:View,page:String):String{
         val size=a.resources.configuration
         val lane=when(page){
-            "Options"->sites[root].orEmpty()+"/"+name(a,root,page)
+            "Options"->sites[root].orEmpty().trimEnd{it.isDigit()}+"/"+name(a,root,page)
             "Camera glass"->Session20.currentOwner(a)?.page.toString()
             else->name(a,root,page)
         }

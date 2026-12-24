@@ -108,7 +108,7 @@ internal class TakePlayback40(private val host: Activity, private val original: 
         val duration = p.duration.coerceAtLeast(0L)
         val t = if (scrubbing) position() else p.currentPosition.coerceAtLeast(0L)
         if (!scrubbing && duration > 0) progress.progress = (t * progress.max / duration).toInt()
-        progress.isEnabled = duration > 0L && !failed && ready
+        progress.requires953("Open playable media with a known duration.").isEnabled = duration > 0L && !failed && ready
         val title = if (copy) "B   Enhanced" else "A   Original"
         clock.text = when {
             failed -> "Cannot play this file. Try the other version."

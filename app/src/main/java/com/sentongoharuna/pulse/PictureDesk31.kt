@@ -327,7 +327,7 @@ internal class PictureDesk31(private val engine:Engine20){
                 val value=text(x.values[i].toString(),15,ink,true).apply{gravity=Gravity.CENTER}
                 val dial=PictureDial23(a,label,100,x.values[i],ink,{it.toString()},false,
                     {n->value.text=n.toString()},{v->save(x.set(i,v),false);true})
-                dial.tag="p31_dial"+i;dial.isEnabled=x.has(i) && x.on
+                dial.tag="p31_dial"+i;dial.requires953("Enable this look and select a supported adjustment.").isEnabled=x.has(i) && x.on
                 val holder=col()
                 holder.addView(dial,-1,dp(114));holder.addView(value,-1,-2)
                 cell(r,holder)

@@ -70,7 +70,7 @@ internal object ResolutionReceipt {
             val metrics=if(file!=null) Footage.measure(a.applicationContext,uri) else ""
             a.runOnUiThread {
                 if(dialog.isShowing && !a.isDestroyed) {
-                    share.isEnabled=file!=null
+                    share.requires953("Select a saved file before sharing its report.").isEnabled=file!=null
                     primary.text=if(file==null) "File dimensions unavailable" else buildString {
                         append("Saved · "+RecordingResolution.dimensions(file.display))
                         append("\nEncoded · "+RecordingResolution.dimensions(file.encoded)+"  ·  ${file.rotation}°")

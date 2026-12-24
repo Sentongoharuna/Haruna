@@ -50,6 +50,7 @@ internal object Atlas953 {
     }
     fun blocker(v:View,a:Activity?):String?{
         if(v.isEnabled)return null
+        (v.getTag(R.id.du_requirement953) as? String)?.let{return it}
         val id=v.tag as? String
         return when{
             id=="lens16.compare"->"Turn Live on at the top of Camera glass before comparing."
@@ -115,4 +116,10 @@ internal object Atlas953 {
         d.window?.decorView?.tag="du.coach.guide"
         d.show()
     }
+}
+
+/** Alongside the real availability rule. Keep the framework state and click handler intact. */
+internal fun <T:View> T.requires953(condition:String):T{
+    if(getTag(R.id.du_requirement953)!=condition)setTag(R.id.du_requirement953,condition)
+    return this
 }

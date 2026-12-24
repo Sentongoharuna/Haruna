@@ -832,14 +832,14 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     private fun setControls(active: Boolean) {
-        setupButton.isEnabled = !active
+        setupButton.requires953("End the current broadcast before starting again or editing setup.").isEnabled = !active
         setupButton.alpha = if (active) 0.45f else 1f
-        startButton.isEnabled = !active
+        startButton.requires953("End the current broadcast before starting again or editing setup.").isEnabled = !active
         startButton.alpha = if (active) 0.45f else 1f
         startButton.text = if (active) "LIVE ACTIVE" else "START LIVE"
-        stopButton.isEnabled = active
+        stopButton.requires953("A broadcast must be running to stop it or insert a marker.").isEnabled = active
         stopButton.alpha = if (active) 1f else 0.45f
-        markButton.isEnabled = active
+        markButton.requires953("A broadcast must be running to stop it or insert a marker.").isEnabled = active
         markButton.alpha = if (active) 1f else 0.45f
         markButton.text = if (active) "MARK" else "MARK • LIVE REQUIRED"
     }

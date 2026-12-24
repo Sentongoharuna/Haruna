@@ -89,9 +89,9 @@ internal object SkinDesk30 {
             flag(wings,"Dials",meters);flag(island,"Island tint",match)
             val target=now
             apply.text=if(target!=null)"Apply "+target.title else "Choose a skin"
-            apply.isEnabled=target!=null;apply.alpha=if(target!=null)1f else .56f
+            apply.requires953("Choose a target before applying a correction.").isEnabled=target!=null;apply.alpha=if(target!=null)1f else .56f
             apply.background=a.plate15(target?.accent ?: pale,0xff708496.toInt(),11);apply.setTextColor(page)
-            restore.isEnabled=start.instrument30!=null;restore.alpha=if(restore.isEnabled)1f else .47f
+            restore.requires953("Capture an initial measurement before restoring it.").isEnabled=start.instrument30!=null;restore.alpha=if(restore.isEnabled)1f else .47f
             note.text="Tap a dial for precise settings or slide to adjust. Hold a dial to return here. The picture and recording settings stay unchanged."
         }
         fun commit(s:InterfaceSkin){

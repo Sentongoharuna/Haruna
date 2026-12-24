@@ -503,8 +503,14 @@ internal object Coach87{
         content.addView(additional,content.indexOfChild(languages)+1)
         if(query.isNotBlank())search.setText(query)
         filter(query)
+        val delayed953=Runnable{if(dialog.isShowing)filter(search.text.toString())}
         search.addTextChangedListener(object:TextWatcher{
-            override fun afterTextChanged(s:Editable?){filter(s.toString())}
+            override fun afterTextChanged(s:Editable?){
+                ask953?.cancel()
+                search.removeCallbacks(delayed953)
+                if(search.hasFocus() && !s.isNullOrEmpty())search.postDelayed(delayed953,180)
+                else filter(s.toString())
+            }
             override fun beforeTextChanged(s:CharSequence?,st:Int,count:Int,after:Int){}
             override fun onTextChanged(s:CharSequence?,st:Int,before:Int,count:Int){}
         })
@@ -531,7 +537,7 @@ internal object Coach87{
         }
         val resize=View.OnLayoutChangeListener{_,l,t,r,b,ol,ot,oright,ob->if(r-l!=oright-ol||b-t!=ob-ot)fit()}
         a.window.decorView.addOnLayoutChangeListener(resize)
-        dialog.setOnDismissListener{tasks953.cancel();a.window.decorView.removeOnLayoutChangeListener(resize);mic.release();status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
+        dialog.setOnDismissListener{search.removeCallbacks(delayed953);tasks953.cancel();a.window.decorView.removeOnLayoutChangeListener(resize);mic.release();status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
         fit()
         refresh.run()
         if(voice)content.post{if(dialog.isShowing)start()}

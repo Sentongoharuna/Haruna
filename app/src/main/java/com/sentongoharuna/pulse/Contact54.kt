@@ -55,7 +55,7 @@ internal object Contact54 {
                 a.runOnUiThread{
                     val tile=tiles[i]
                     if(!strip.isAttachedToWindow){sample?.image?.recycle();return@runOnUiThread}
-                    tile.isEnabled=sample!=null
+                    tile.requires953("Choose a photo with a readable sample.").isEnabled=sample!=null
                     tile.contentDescription="Photo "+(i+1)+"    "+(sample?.info?:"File unavailable")
                     if(sample!=null)tile.setImageBitmap(sample.image)
                     else {tile.visibility=android.view.View.GONE}

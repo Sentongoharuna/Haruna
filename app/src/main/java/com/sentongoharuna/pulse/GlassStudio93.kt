@@ -138,7 +138,7 @@ class GlassStudio93:Activity(){
                         draft[k]=j;d.dismiss();draw()
                     }.setNegativeButton("Cancel",null).show()
                 }
-                b.tag="glass93.$k";b.isEnabled=glass;b.gravity=Gravity.CENTER_VERTICAL;b.pad76(16,8)
+                b.tag="glass93.$k";b.requires953("Enable the glass interface to change this appearance option.").isEnabled=glass;b.gravity=Gravity.CENTER_VERTICAL;b.pad76(16,8)
                 body.add76(b,m=4)
                 notes[k]?.let{body.add76(word(it,13,secondary),m=2)}
             }

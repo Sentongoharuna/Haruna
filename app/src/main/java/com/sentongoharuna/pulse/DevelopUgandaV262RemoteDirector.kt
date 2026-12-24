@@ -452,8 +452,8 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
     private fun updateConnection(connected: Boolean, recording: Boolean = false) {
         linked = connected
         StudioLive19.linked=connected
-        startButton.isEnabled = connected && !recording
-        stopButton.isEnabled = connected && recording
+        startButton.requires953("Connect the remote camera and make sure it is idle.").isEnabled = connected && !recording
+        stopButton.requires953("Connect a camera that is currently recording.").isEnabled = connected && recording
         tally.text = if (!connected) "No remote tally" else if (recording) "Recording" else "Standby"
         tally.setTextColor(if (connected && recording) red else white)
         if (!connected) {

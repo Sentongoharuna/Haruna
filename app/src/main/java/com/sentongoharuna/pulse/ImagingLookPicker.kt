@@ -94,7 +94,7 @@ internal class ImagingLookPicker(
         seek.max = 1000
         seek.progress = position
         seek.minimumHeight = dp(48)
-        seek.isEnabled = false
+        seek.requires953("A playable clip with a known duration is required.").isEnabled = false
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             var dragging = false
             override fun onStartTrackingTouch(bar: SeekBar) { dragging = true }
@@ -115,7 +115,7 @@ internal class ImagingLookPicker(
         for ((look, card) in cards) {
             val active = look == selected
             card.isSelected = active
-            card.isEnabled = frames.containsKey(look)
+            card.requires953("Wait for the sample frame for this look.").isEnabled = frames.containsKey(look)
             card.contentDescription = look.title + if (active) ", selected" else ""
             card.background = GradientDrawable().apply {
                 cornerRadius = dp(8).toFloat(); setColor(theme.surfaceRaised)
@@ -174,7 +174,7 @@ internal class ImagingLookPicker(
                         frames = comparison
                         durationMs = metadata.first
                         for ((look, bitmap) in comparison) images.getValue(look).setImageBitmap(bitmap)
-                        seek.isEnabled = durationMs > 1
+                        seek.requires953("A playable clip with a known duration is required.").isEnabled = durationMs > 1
                         time.text = "Comparison frame  " + stamp(frame.presentationTimeMs.coerceAtLeast(0)) + " / " + stamp(durationMs)
                         refreshSelection()
                         showFrame(frames.getValue(selected))

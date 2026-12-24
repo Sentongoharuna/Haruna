@@ -138,7 +138,10 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 val ask=checkNotNull(Coach87.current.get())
                 val pane=ask.window!!.decorView
                 pane.findViewWithTag<EditText>("ask87").setText("And 60 fps?")
-                check(pane.findViewWithTag<TextView>("reply953").text.contains("1/120"))
+            }
+            waitFor("Follow-up answer"){Coach87.current.get()?.window?.decorView?.findViewWithTag<TextView>("reply953")?.text?.contains("1/120")==true}
+            ui{
+                val ask=checkNotNull(Coach87.current.get())
                 ask.dismiss()
             }
             ui{

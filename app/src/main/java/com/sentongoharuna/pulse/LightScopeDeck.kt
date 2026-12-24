@@ -400,7 +400,7 @@ internal class LightScopeDeck(
             scopeMode == ScopeMode.FIELD -> if (trackAreas) "Cross lights" else "Move light"
             else -> "Light sweep"
         })
-        sweepButton.isEnabled = preview != null || (sample != null && measured > 0 && sample.histogram.isNotEmpty())
+        sweepButton.requires953("Wait for the current measurement and histogram or a saved sweep.").isEnabled = preview != null || (sample != null && measured > 0 && sample.histogram.isNotEmpty())
         val displayed = preview?.history ?: history
         if (preview != null) {
             val elapsed = now - preview.started
@@ -457,7 +457,7 @@ internal class LightScopeDeck(
             val waiting = moving == null && (source.last == null || sample == null || System.currentTimeMillis() - sample.timestampMs > 2200L)
             val showRelief = fieldMode == FieldMode.RELIEF
             if (showRelief) relief.bind(source, waiting) else fieldView.bind(source, waiting, trackAreas)
-            sweepButton.isEnabled = moving != null || (!waiting && fieldHistory.last != null)
+            sweepButton.requires953("Wait for the current measurement and histogram or a saved sweep.").isEnabled = moving != null || (!waiting && fieldHistory.last != null)
             val sourceName = when {
                 showRelief -> if (moving == null) "Live relief" else "Relief preview"
                 moving == null -> if (trackAreas) "Live tracks" else "Live field"
@@ -511,10 +511,10 @@ internal class LightScopeDeck(
             delta.show("Previewing −2 to +2 EV. Camera settings stay fixed.")
             phases.show("Light sweep  ·  ${((now - preview.started) / 1000L) + 1} / 10 s")
         }
-        hold.isEnabled = preview == null && moving == null && sample != null && measured >= 3
+        hold.requires953("Collect three readings and stop any moving preview before holding.").isEnabled = preview == null && moving == null && sample != null && measured >= 3
         hold.show(if (held == null) "Hold as reference A" else "Replace reference A")
-        clear.isEnabled = preview == null && moving == null && held != null
-        copy.isEnabled = preview == null && moving == null && (sample != null || baseline != null)
+        clear.requires953("Stop preview and select the held sample before clearing it.").isEnabled = preview == null && moving == null && held != null
+        copy.requires953("Stop preview and wait for a measurement or baseline.").isEnabled = preview == null && moving == null && (sample != null || baseline != null)
     }
 
     private fun column() = LinearLayout(context).apply { orientation = VERTICAL }

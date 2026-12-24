@@ -209,7 +209,8 @@ internal object LiveCoach {
             title.contains("tint",true)||title.contains("kelvin",true)->" This setting needs manual gain support and manual white balance."
             else->" Unavailable. Check the parent switch, permissions and selected format."
         }
-        return explanation+state+Atlas953.state(v)+reason
+        val usage=if(v.isEnabled)(v.getTag(R.id.du_requirement953) as? String)?.let{" Availability • "+it}.orEmpty() else ""
+        return explanation+state+Atlas953.state(v)+reason+usage
     }
     internal fun items(root:View):List<Item> {
         val list=mutableListOf<Item>()

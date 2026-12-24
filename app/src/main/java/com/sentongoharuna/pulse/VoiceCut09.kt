@@ -166,8 +166,8 @@ internal object VoiceCut09 {
             if(p.isPlaying)p.pause()
             val left=start.progress;val right=end.progress
             if(left==0&&right==length){d.dismiss();send(source);return@setOnClickListener}
-            button.isEnabled=false;start.isEnabled=false;end.isEnabled=false
-            for(row in listOf(controls,tools,fine))for(i in 0 until row.childCount)row.getChildAt(i).isEnabled=false
+            button.requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=false;start.requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=false;end.requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=false
+            for(row in listOf(controls,tools,fine))for(i in 0 until row.childCount)row.getChildAt(i).requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=false
             Thread({
                 var tmp:File?=null
                 val out=runCatching{
@@ -178,8 +178,8 @@ internal object VoiceCut09 {
                     if(!d.isShowing || a.isDestroyed || a.isFinishing)tmp?.delete()
                     else if(out!=null){d.dismiss();send(out)}
                     else{
-                        tmp?.delete();button.isEnabled=true;start.isEnabled=true;end.isEnabled=true
-                        for(row in listOf(controls,tools,fine))for(i in 0 until row.childCount)row.getChildAt(i).isEnabled=true
+                        tmp?.delete();button.requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=true;start.requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=true;end.requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=true
+                        for(row in listOf(controls,tools,fine))for(i in 0 until row.childCount)row.getChildAt(i).requires953("Wait for the current audio edit to complete before adjusting or saving again.").isEnabled=true
                         Toast.makeText(a,"Cannot trim this note. Reset to keep the original.",Toast.LENGTH_LONG).show()
                     }
                 }

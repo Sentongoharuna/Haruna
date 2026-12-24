@@ -66,8 +66,8 @@ internal object DevelopUgandaCornerReplay {
         DevelopUgandaDialogStyler.show(dialog)
         val play = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
         val restart = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        play.isEnabled = false
-        restart.isEnabled = false
+        play.requires953("Wait for a playable take and its duration.").isEnabled = false
+        restart.requires953("Wait for a playable take and its duration.").isEnabled = false
         play.setOnClickListener {
             if (video.isPlaying) video.pause() else video.start()
             play.text = if (video.isPlaying) "Pause" else "Play"
@@ -89,18 +89,18 @@ internal object DevelopUgandaCornerReplay {
         })
         video.setOnPreparedListener { media: MediaPlayer ->
             scrub.max = media.duration.coerceAtLeast(1)
-            play.isEnabled = true
-            restart.isEnabled = true
-            scrub.isEnabled = true
+            play.requires953("Wait for a playable take and its duration.").isEnabled = true
+            restart.requires953("Wait for a playable take and its duration.").isEnabled = true
+            scrub.requires953("Wait for a playable take and its duration.").isEnabled = true
             ready = true
             handler.post(update)
         }
         video.setOnCompletionListener { play.text = "Play" }
         video.setOnErrorListener { _, _, _ ->
             status.text = "The recorded replay could not be played."
-            play.isEnabled = false
-            restart.isEnabled = false
-            scrub.isEnabled = false
+            play.requires953("Wait for a playable take and its duration.").isEnabled = false
+            restart.requires953("Wait for a playable take and its duration.").isEnabled = false
+            scrub.requires953("Wait for a playable take and its duration.").isEnabled = false
             ready = false
             true
         }

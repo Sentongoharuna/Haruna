@@ -175,8 +175,8 @@ internal class HighlightProtect(
             pending != null -> "Highlight Protect · Adjusting EV…"
             else -> "Highlight Protect · " + String.format(Locale.getDefault(), "%+.2f EV", d.index * d.step)
         }
-        lower.isEnabled = fresh && pending == null && d != null && d.index > d.indices.first
-        restore.isEnabled = fresh && pending == null && d != null && baseline != null && lastSet == d.index && baseline != d.index
+        lower.requires953("Wait for a fresh reading. The lens must allow a lower exposure.").isEnabled = fresh && pending == null && d != null && d.index > d.indices.first
+        restore.requires953("Wait for a reading that matches the last correction before restoring.").isEnabled = fresh && pending == null && d != null && baseline != null && lastSet == d.index && baseline != d.index
         for (b in listOf(lower, restore)) b.alpha = if (b.isEnabled) 1f else .45f
     }
 }

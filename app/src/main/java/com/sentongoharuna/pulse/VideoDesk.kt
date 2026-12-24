@@ -59,7 +59,7 @@ internal object VideoDesk {
                 for(i in labels.indices){
                     val dial=PhotoDial(a,labels[i],lists[i]) {change(i,it)}
                     dial.tag="v3_dial_"+i;dial.display(current[i])
-                    dial.isEnabled=lists[i].size>1
+                    dial.requires953("Choose a mode with multiple available values.").isEnabled=lists[i].size>1
                     row.addView(dial,if(stacked)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))
                 }
                 options.addView(row)

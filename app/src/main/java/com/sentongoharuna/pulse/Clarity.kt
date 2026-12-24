@@ -87,7 +87,7 @@ internal object Clarity {
                 val current=task ?: return
                 if(!alive()) return
                 report.text=if(current.publishing) "Verifying the saved copy…" else current.progress()?.let { "Rendering · $it%" } ?: "Preparing video…"
-                saveButton.isEnabled=!current.publishing
+                saveButton.requires953("Select an image and a visible adjustment. Wait if a copy is being published.").isEnabled=!current.publishing
                 report.postDelayed(this,600L)
             }
         }
@@ -126,7 +126,7 @@ internal object Clarity {
         }
         fun buttonState() {
             saveButton.text=if(task==null) "Save clarity copy" else "Cancel export"
-            saveButton.isEnabled=task?.let { !it.publishing } ?: (style.applies && loupe.source!=null)
+            saveButton.requires953("Select an image and a visible adjustment. Wait if a copy is being published.").isEnabled=task?.let { !it.publishing } ?: (style.applies && loupe.source!=null)
         }
         fun update(next:ClarityStyle,reset:Boolean=false) {
             style=next

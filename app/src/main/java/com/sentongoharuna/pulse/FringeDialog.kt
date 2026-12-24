@@ -80,13 +80,13 @@ class FringeDialog : DialogFragment() {
         val r=(red.progress-24)*.25;val b=(blue.progress-24)*.25
         values.text="Red shift "+r+" px   ·   Blue shift "+b+" px"
         val correct53=suppress53
-        val n=revision.incrementAndGet();output=null;saveButton.isEnabled=false
+        val n=revision.incrementAndGet();output=null;saveButton.requires953("Wait for a corrected preview before saving.").isEnabled=false
         autoBusy=false
         worker.execute {
             if(revision.get()!=n)return@execute
             val result=s.render(r,b,correct53)
             activity?.runOnUiThread { if(isAdded && revision.get()==n){
-                output=result;saveButton.isEnabled=true;showPreview();status.text=note+" · "+s.w+" × "+s.h
+                output=result;saveButton.requires953("Wait for a corrected preview before saving.").isEnabled=true;showPreview();status.text=note+" · "+s.w+" × "+s.h
             } }
         }
     }

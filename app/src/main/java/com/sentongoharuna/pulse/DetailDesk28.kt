@@ -265,7 +265,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
             status.post(object:Runnable{override fun run(){
                 if(!dialog.isShowing || running!==work)return
                 status.text=if(running.publishing)"Checking file…" else "Finishing    "+(running.progress()?.let{"$it %"} ?: "…")
-                cancel.isEnabled=!running.publishing
+                cancel.requires953("The final publishing step cannot be interrupted.").isEnabled=!running.publishing
                 status.postDelayed(this,450)
             }})
             return
