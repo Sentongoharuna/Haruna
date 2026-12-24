@@ -1689,6 +1689,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         cameraProviderRequestGeneration = cameraOwnershipGeneration
         cameraBindRequested = false
         cameraPreviewStreaming = false
+        uiHandler.removeCallbacks(delayedIdleMessage19)
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
 
         hdrSurfaceGeneration++
@@ -1736,6 +1737,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var baseName = ""
 
     private val uiHandler = Handler(Looper.getMainLooper())
+    private val delayedIdleMessage19=Runnable {
+        if(cameraUiReady && cameraActivityResumed && !cameraPreviewStreaming &&
+            recording==null && !isDestroyed && !isFinishing && cameraRecoveryView?.isClickable!=true &&
+            ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+            showCameraRecoveryState("Opening camera…",actionable=false)
+        }
+    }
+
     private val cameraPreviewWatchdogRunnable =
         Runnable { handleCameraPreviewTimeout() }
 
@@ -1948,7 +1957,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 63   /   V298.73\nOPENING CAMERA • CHECKING DEVICE"
+            text = "Opening camera…"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -4566,6 +4575,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
         )
 
+        applyFinderShade19()
         if (isTikTokCam()) updateFlowerPreview()
         if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
             nightPreviewModeApplied = "OFF"
@@ -11752,6 +11762,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             v262EnsureRemoteServerState()
             return
         }
+        if(requestCode!=173 || !cameraUiReady || isFinishing || isDestroyed)return
         startEverything()
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
@@ -12367,7 +12378,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun startEverything() {
-        if (
+        if (camera==null && !cameraProviderRequestInFlight && !cameraBindInProgress &&
             ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.CAMERA
@@ -13093,7 +13104,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun attachCameraPreviewRecovery() {
         val stateView = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "STARTING CAMERA"
+            text = "Opening camera…"
             contentDescription = "Camera preview is starting"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -13118,6 +13129,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 PreviewView.StreamState.STREAMING -> {
                     cameraPreviewStreaming = true
                     cameraPreviewRecoveryAttempts = 0
+                    uiHandler.removeCallbacks(delayedIdleMessage19)
                     uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
                     stateView.visibility = View.GONE
                     stateView.isClickable = false
@@ -13126,12 +13138,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 PreviewView.StreamState.IDLE -> {
                     cameraPreviewStreaming = false
                     if (cameraUiReady && cameraActivityResumed) {
-                        val message = if (recording != null) {
-                            "PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED"
-                        } else {
-                            "STARTING CAMERA"
+                        uiHandler.removeCallbacks(delayedIdleMessage19)
+                        if(recording!=null){
+                            showCameraRecoveryState("PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED",false)
+                        }else if(stateView.visibility!=View.VISIBLE){
+                            uiHandler.postDelayed(delayedIdleMessage19,650L)
                         }
-                        showCameraRecoveryState(message, actionable = false)
                         scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
                     }
                 }
@@ -15836,7 +15848,18 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         resumeCameraRuntime()
     }
 
+    // Presentation layer only. CameraX frames for recording and metering stay untouched.
+    internal fun applyFinderShade19(){
+        if(!::previewView.isInitialized || currentCameraPage()!=DevelopUgandaCameraPage.MAIN)return
+        val mix=LensGlass16.mix(this)
+        val shade=if(mix.live && mix.steady)mix.shadeAlpha() else 0
+        val color=Color.argb(shade,0,0,0)
+        if((previewView.foreground as? ColorDrawable)?.color!=color)
+            previewView.foreground=ColorDrawable(color)
+    }
+
     private fun resumeCameraRuntime() {
+        applyFinderShade19()
         startDirectorLoop()
         DevelopUgandaV272FieldSoundContinuity.setActiveProject(
             this,
@@ -15893,9 +15916,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
                 PackageManager.PERMISSION_GRANTED &&
-            !cameraPreviewStreaming
+            !cameraPreviewStreaming && camera==null && !cameraProviderRequestInFlight && !cameraBindInProgress
         ) {
-            if (provider == null) startCamera() else bindCamera()
+            startCamera()
         }
         if (!cameraPreviewStreaming) {
             scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
@@ -15925,6 +15948,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         motionEventsView?.reset()
         uiHandler.removeCallbacks(directorRunnable)
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
+        uiHandler.removeCallbacks(delayedIdleMessage19)
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
         if (!cameraUiReady) {
             super.onPause()

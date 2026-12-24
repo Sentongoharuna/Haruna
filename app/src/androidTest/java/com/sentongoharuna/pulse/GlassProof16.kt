@@ -8,7 +8,7 @@ import android.view.*
 import android.widget.*
 import java.io.File
 
-internal fun proveGlass16(t:Instrumentation,app:Context){
+internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false){
     fun ui(fn:()->Unit){
         var fault:Throwable?=null
         t.runOnMainSync{try{fn()}catch(x:Throwable){fault=x}}
@@ -51,6 +51,36 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         if(v is ViewGroup)for(i in 0 until v.childCount)if(stage(v.getChildAt(i),label))return true
         return false
     }
+    if(launchOnly){
+        val monitor=t.addMonitor(DevelopUgandaAllProCameraActivity::class.java.name,null,false)
+        var launched:Activity?=null
+        try{
+            val intent=requireNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
+            check(intent.hasCategory(Intent.CATEGORY_LAUNCHER))
+            app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            val camera=t.waitForMonitorWithTimeout(monitor,25000) as DevelopUgandaAllProCameraActivity
+            launched=camera
+            waitFor("Main preview through launcher"){
+                camera.window.decorView.findViewWithTag<View>("camera_open_workflow")?.isShown==true &&
+                    camera.studioPreview().previewStreamState.value==androidx.camera.view.PreviewView.StreamState.STREAMING
+            }
+            shot("Main")
+            repeat(18){
+                Thread.sleep(350)
+                ui{
+                    val tint=camera.studioPreview().foreground as android.graphics.drawable.ColorDrawable
+                    check(tint.alpha==51){"Main shade changed"}
+                    check(LensGlass16.mix(camera)==GlassMix16())
+                    check(camera.window.decorView.findViewWithTag<View>("camera_open_workflow")?.isShown==true)
+                }
+            }
+            shot("MainLater")
+        }catch(e:Throwable){shot("Error");throw e}finally{
+            t.removeMonitor(monitor)
+            ui{launched?.finish()}
+        }
+        return
+    }
     val a=t.startActivitySync(Intent(app,DevelopUgandaGeneralHubActivity::class.java)
         .setAction(DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaGeneralHubActivity
     val root=a.window.decorView
@@ -59,14 +89,14 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         ui{
             val inherited=LensGlass16.mix(a)
             check(inherited.live && inherited.fill()==0 && inherited.clear==100)
-            check(inherited.blur==0 && inherited.shade==32 && inherited.cinema)
+            check(inherited.blur==0 && inherited.shade==20 && inherited.cinema)
         }
         shot("Workflow")
         val tip=checkNotNull(root.findViewWithTag<View>("stage88"))
         val slot=checkNotNull(Cards17.slot(tip))
         ui{
             verifyFill(root.findViewWithTag<View>("wf59_live16"))
-            verifyFill(root.findViewWithTag<View>("stage88"),61)
+            verifyFill(root.findViewWithTag<View>("stage88"),0)
             val group=LinearLayout(a).apply{
                 setBackgroundColor(android.graphics.Color.RED)
                 isClickable=true
@@ -77,6 +107,19 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             check(Cards17.slot(group)==null && group.background.alpha==0)
             root.findViewWithTag<View>("studio_home_card")?.let{check(Cards17.slot(it)==null)}
         }
+        repeat(12){
+            Thread.sleep(370)
+            ui{verifyFill(tip);verifyFill(root.findViewWithTag<View>("wf59_live16"))}
+        }
+        ui{
+            // Pause the preview owner without taking down the controls.
+            LensGlass16.resume(a,false)
+            check(!checkNotNull(LensGlass16.pane(a)).streaming)
+            verifyFill(tip)
+            LensGlass16.resume(a,true)
+            verifyFill(tip)
+        }
+        waitFor("steady after interruption"){LensGlass16.pane(a)?.streaming==true}
         ui{LensGlass16.show(a,slot)}
         Thread.sleep(550)
         ui{
@@ -97,6 +140,22 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         shot("Cards")
         ui{editor().click("lens16.done")}
         shot("Personal")
+        ui{
+            verifyFill(tip,91)
+            root.click("wf59_live16")
+            editor().click("lens16.default19")
+            editor().click("lens16.done")
+        }
+        Thread.sleep(550)
+        ui{
+            check(LensGlass16.mix(a).steady)
+            verifyFill(tip)
+            check(Cards17.custom(slot.id)?.tone==6)
+            root.click("wf59_live16")
+            editor().click("lens16.custom19")
+            editor().click("lens16.done")
+        }
+        Thread.sleep(550)
         fun picker()=checkNotNull(Spectrum18.editor?.window?.decorView)
         fun touchColour(u:Float,v:Float){
             val field=picker().findViewWithTag<ColourField18>("spectrum18.field")
@@ -191,14 +250,15 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             check(editor().findViewWithTag<SeekBar>("lens16.clear").progress==99)
             check(editor().findViewWithTag<View>("lens16.overlay").isSelected)
         }
+        ui{editor().click("lens16.default19")}
         shot("Glass")
         ui{
             verifyFill(editor().findViewWithTag<View>("lens16.card"))
-            check(editor().findViewWithTag<SeekBar>("lens16.shade").progress==32)
+            check(editor().findViewWithTag<SeekBar>("lens16.shade").progress==20)
         }
         ui{
             editor().click("lens16.compare")
-            check(LensGlass16.mix(a).shade==32)
+            check(LensGlass16.mix(a).shade==20)
             editor().click("lens16.compare")
             editor().click("lens16.look2")
             check(LensGlass16.mix(a).shade==62)
@@ -270,7 +330,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
             ui{check(c.window.decorView.findViewWithTag<View>("cine94.overlay")?.isShown==true)}
             shot("Overlay")
-            ui{verifyFill(c.window.decorView.findViewWithTag<View>("cine94.lens"),61)}
+            ui{verifyFill(c.window.decorView.findViewWithTag<View>("cine94.lens"),0)}
             ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
         }finally{ui{c.finish()}}
     }catch(e:Throwable){shot("Error");throw e}finally{ui{a.finish()}}

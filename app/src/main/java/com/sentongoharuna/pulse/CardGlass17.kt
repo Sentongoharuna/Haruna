@@ -83,6 +83,7 @@ internal object Cards17 {
     }
     fun custom(id:String)=choices[id]
     fun pick(s:Slot17,m:GlassMix16):CardPaint17?{
+        if(m.steady)return null
         val own=choices[s.id]?:choices[s.base]
         if(own!=null)return own
         if(s.key)return null
@@ -122,7 +123,7 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
     private var changing=false
     private fun current()=Cards17.stock(target,mix())
     private fun save(p:CardPaint17?){
-        if(!mix().live)enable()
+        if(!mix().live || mix().steady)enable()
         Cards17.save(a,target.id,p)
         refresh()
     }
@@ -225,7 +226,7 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
             preview.text=target.title+"    ▾"
             val p=current()
             preview.background=android.graphics.drawable.LayerDrawable(arrayOf(Cards17.surface(a,target,p,mix()),GlassInk17(preview)))
-            hint.text=if(target.id==target.base)"A card is the ring around one item. Tap above to choose it. Groups stay clear."
+            hint.text=if(mix().steady)"Clear rings · Editing switches to your custom colours." else if(target.id==target.base)"A card is the ring around one item. Tap above to choose it. Groups stay clear."
                 else target.group+"    ·    "+if(Cards17.custom(target.id)!=null)"Custom style" else "Using defaults"
         }
         val lane=row()

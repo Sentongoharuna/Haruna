@@ -20,10 +20,12 @@ import androidx.lifecycle.*
 import java.util.WeakHashMap
 
 internal data class GlassMix16(
-    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=32,
+    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=20,
     val camera:Int=0, val cinema:Boolean=true,
-    val accent:Int=0, val shape:Int=0, val weight:Int=1, val edge:Int=68
+    val accent:Int=0, val shape:Int=0, val weight:Int=1, val edge:Int=68, val steady:Boolean=true
 ){
+    // Default keeps the camera side and layout. Custom values are stored separately.
+    fun fixed()=GlassMix16(live=live,camera=camera,cinema=cinema)
     fun fill()=((100-clear.coerceIn(1,100))*255+50)/100
     fun blurRadius(density:Float)=blur.coerceIn(0,100)*.24f*density
     fun highlight()=when(accent){
@@ -56,12 +58,16 @@ internal object LensGlass16 {
         Glass93.get(c,"contrast")==0 && Glass93.get(c,"power")!=2)
     fun mix(c:Context):GlassMix16 {
         val p=prefs(c)
+        return if(p.getBoolean("steady19",true))readCustom(c).fixed() else readCustom(c)
+    }
+    private fun readCustom(c:Context):GlassMix16 {
+        val p=prefs(c)
         val base=defaults(c)
         return GlassMix16(p.getBoolean("live",base.live),p.getInt("clear",base.clear).coerceIn(1,100),
             p.getInt("blur",base.blur).coerceIn(0,100),p.getInt("shade",base.shade).coerceIn(0,85),
             p.getInt("camera",base.camera).coerceIn(0,2),p.getBoolean("cinema",base.cinema),
             p.getInt("accent",base.accent).takeIf{it in 0..3 || Rgb18.valid(it)}?:base.accent,p.getInt("shape",base.shape).coerceIn(0,2),
-            p.getInt("weight",base.weight).coerceIn(0,2),p.getInt("edge",base.edge).coerceIn(0,100))
+            p.getInt("weight",base.weight).coerceIn(0,2),p.getInt("edge",base.edge).coerceIn(0,100),steady=false)
     }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}
     fun front(c:Context,m:GlassMix16)=m.camera==2 || m.camera==0 && prefs(c).getBoolean("lastFront",false)
@@ -101,7 +107,7 @@ internal object LensGlass16 {
         if(!m.live)return
         val decor=w.decorView
         w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        w.setDimAmount(if(pane!=null)0f else m.shade/100f)
+        w.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && m.steady)0f else m.shade/100f)
         if(Build.VERSION.SDK_INT>=31){
             w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             if(pane==null && m.blur>0 && Glass93.budget(a)!=2 &&
@@ -211,22 +217,23 @@ internal object LensGlass16 {
                 }
             }
             lastPlate=look;lastTab=tab
-            win.setDimAmount(if(pane!=null)0f else look.shade/100f)
+            win.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && look.steady)0f else look.shade/100f)
             status.setTextColor(look.highlight())
             refreshers.forEach{it()}
             state()
         }
-        fun change(value:GlassMix16,restore:Boolean=false){
+        fun change(value:GlassMix16,steady:Boolean=false){
             comparing=false
-            m=value
-            val e=prefs(a).edit()
-            if(restore)for(k in listOf("live","clear","shade","blur","camera","cinema","accent","shape","weight","edge"))e.remove(k)
-            else e.putBoolean("live",m.live).putInt("clear",m.clear).putInt("blur",m.blur)
-                .putInt("shade",m.shade).putInt("camera",m.camera).putBoolean("cinema",m.cinema)
+            m=if(steady)value.fixed() else value.copy(steady=false)
+            val e=prefs(a).edit().putBoolean("steady19",m.steady)
+                .putBoolean("live",m.live).putInt("camera",m.camera).putBoolean("cinema",m.cinema)
+            // Choosing Default must never overwrite the operator's custom appearance.
+            if(!steady)e.putInt("clear",m.clear).putInt("blur",m.blur).putInt("shade",m.shade)
                 .putInt("accent",m.accent).putInt("shape",m.shape).putInt("weight",m.weight).putInt("edge",m.edge)
             e.apply()
             reloadFill(a,m)
             pane?.sync(m)
+            (a as? DevelopUgandaCameraActivity)?.applyFinderShade19()
             render()
         }
         fun LinearLayout.key(id:String,name:String,selected:()->Boolean={false},fn:()->Unit):TextView{
@@ -248,8 +255,8 @@ internal object LensGlass16 {
         header.addView(heading,LinearLayout.LayoutParams(0,-2,1.75f))
         val power=LinearLayout(a)
         header.addView(power,LinearLayout.LayoutParams(0,-2,1.15f))
-        power.key("on","Live",{m.live}){change(m.copy(live=true))}
-        power.key("off","Off",{!m.live}){change(m.copy(live=false))}
+        power.key("on","Live",{m.live}){change(m.copy(live=true),m.steady)}
+        power.key("off","Off",{!m.live}){change(m.copy(live=false),m.steady)}
 
         val tabs=row(card)
         val pages=List(4){box().also{body.addView(it,-1,-2)}}
@@ -303,10 +310,16 @@ internal object LensGlass16 {
                 }
             })
         }
+        section(view,"APPEARANCE")
+        row(view).apply{
+            key("default19","Default",{m.steady}){change(m.copy(live=true),true)}
+            key("custom19","Custom",{!m.steady}){change(readCustom(a).copy(live=true))}
+        }
+        view.addView(label("Default keeps clear rings and 20% dimming. Custom restores your colours.",13f))
         section(view,"QUICK LOOKS")
         row(view).apply{
             for((i,n) in listOf("Clear","Studio","Sun","Frost").withIndex()){
-                key("look$i",n,{m==m.preset(i)}){change(m.preset(i))}.isEnabled=i!=3||Build.VERSION.SDK_INT>=31
+                key("look$i",n,{!m.steady && m==m.preset(i)}){change(m.preset(i))}.isEnabled=i!=3||Build.VERSION.SDK_INT>=31
             }
         }
         slider(view,"clear","Panel transparency",1,100,{m.clear}){m.copy(clear=it)}
@@ -360,16 +373,16 @@ internal object LensGlass16 {
         section(camera,"WORKFLOW CAMERA")
         row(camera).apply{
             for((i,n) in listOf("Follow","Rear","Front").withIndex())
-                key("lens$i",n,{m.camera==i}){change(m.copy(live=true,camera=i))}
+                key("lens$i",n,{m.camera==i}){change(m.copy(live=true,camera=i),m.steady)}
         }
         camera.addView(label("Follow uses the last front or rear camera you used.",14f))
         section(camera,"CINEMATIC LAYOUT")
         row(camera).apply{
-            key("split","Split view",{!m.cinema}){change(m.copy(cinema=false))}
-            key("overlay","Overlay",{m.cinema}){change(m.copy(live=true,cinema=true))}
+            key("split","Split view",{!m.cinema}){change(m.copy(cinema=false),m.steady)}
+            key("overlay","Overlay",{m.cinema}){change(m.copy(live=true,cinema=true),m.steady)}
         }
         camera.addView(label("Overlay puts the controls over the viewfinder. The recorded picture stays clean.",14f))
-        val cards=CardEditor17(a,pages[3],focus,{m}){change(m.copy(live=true))}
+        val cards=CardEditor17(a,pages[3],focus,{m}){change(readCustom(a).copy(live=true))}
         refreshers.add{if(tab==3)cards.refresh()}
         row(card).apply{
             key("reset","Restore"){change(defaults(a),true)}
@@ -474,6 +487,7 @@ internal object GlassSurface16 {
                 s.version=Cards17.version
                 val local=slot?.let{Cards17.read(v.context);Cards17.pick(it,m)}
                 val bg=when{
+                    slot!=null && m.steady->LensGlass16.plate(v.context,0,true,m,v.isSelected)
                     local!=null && slot!=null->Cards17.drawable(v,slot,local,m)
                     s.original==null->null
                     // A group, scroll container or section is never a card.
@@ -524,19 +538,31 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         addView(lens,-1,-1);addView(tint,-1,-1);addView(page,-1,-1)
         events.currentState=Lifecycle.State.CREATED
     }
+    val usesGlass get()=applied!=null
     val controlsVisible get()=covers==0 && page.isShown && page.alpha==1f
     fun cover(delta:Int){
         covers=(covers+delta).coerceAtLeast(0)
         page.alpha=if(covers>0)0f else 1f
-        if(covers==0)GlassSurface16.paint(page,applied)
+        if(covers==0){dirty=true;GlassSurface16.paint(page,applied)}
     }
     private val watch=object:Runnable{
         override fun run(){
             if(isAttachedToWindow && LensGlass16.active(a))sync(config)
         }
     }
+    // Resolve live text and button updates before drawing. Posting a frame later
+    // lets Android display the original opaque controls in between.
+    private var dirty=true
+    private val beforeDraw=ViewTreeObserver.OnPreDrawListener{
+        if(dirty && covers==0 && applied!=null){
+            dirty=false
+            GlassSurface16.paint(page,applied)
+        }
+        true
+    }
     override fun onAttachedToWindow(){
         super.onAttachedToWindow()
+        viewTreeObserver.addOnPreDrawListener(beforeDraw)
         if(events.currentState==Lifecycle.State.DESTROYED){
             events=LifecycleRegistry(this)
             events.currentState=Lifecycle.State.CREATED
@@ -544,18 +570,15 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         sync()
     }
     override fun onDetachedFromWindow(){
+        if(viewTreeObserver.isAlive)viewTreeObserver.removeOnPreDrawListener(beforeDraw)
         removeCallbacks(watch)
         stop("Camera paused")
         events.currentState=Lifecycle.State.DESTROYED
         super.onDetachedFromWindow()
     }
-    private var pending=false
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){
         super.onLayout(changed,l,t,r,b)
-        if(applied!=null && !pending){
-            pending=true
-            postOnAnimation{pending=false;if(isAttachedToWindow && applied!=null)GlassSurface16.paint(page,applied)}
-        }
+        dirty=true
     }
     private fun style(m:GlassMix16?){
         if(applied==m && (m==null || (Glass93.budget(a)==2 || Build.VERSION.SDK_INT<31 || m.blur==0) && radius==0f))return
@@ -579,11 +602,13 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         use=null;direction=null;streaming=false
         if(events.currentState.isAtLeast(Lifecycle.State.STARTED))events.currentState=Lifecycle.State.CREATED
         lens.removeAllViews()
-        style(null)
         status=reason
     }
     fun sync(m:GlassMix16=LensGlass16.mix(a)){
         config=m
+        // Only an explicit Off changes the visual theme. CameraX IDLE, pause,
+        // permission loss and thermal events release hardware independently.
+        style(m.takeIf{it.live})
         removeCallbacks(watch)
         if(!isAttachedToWindow || !LensGlass16.active(a) || !m.live){
             stop(if(!m.live)"Off" else "Camera paused")
@@ -603,10 +628,7 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
             return
         }
         val front=LensGlass16.front(a,m)
-        if(direction==front){
-            if(streaming)style(m)
-            return
-        }
+        if(direction==front)return
         stop("Opening camera…")
         direction=front
         val id=ticket
@@ -634,7 +656,6 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
                 view.previewStreamState.observe(this){state->
                     if(id==ticket){
                         streaming=state==PreviewView.StreamState.STREAMING
-                        style(if(streaming)config else null)
                         status=if(streaming) (if(front)"Front" else "Rear")+"  ·  Preview only" else "Waiting for camera"
                     }
                 }

@@ -59,6 +59,7 @@ internal class LiveIsland private constructor(
     private val meter=IslandMeter(a,feed)
     private val strip61=IslandSignals61.Strip(a)
     private var detailed61=true
+    private var steady19=true
     private var cycle61=true
     private var pace61=4000L
     private val bubble=Chip59(a)
@@ -478,6 +479,7 @@ internal class LiveIsland private constructor(
         }
     }
     private fun style(){
+        steady19=LensGlass16.mix(a).let{it.live && it.steady}
         val skin=InterfaceSkin.active(a)
         val instrument=skin.instrument30
         tint30=if(instrument!=null && skin.flag("match30"))skin.accent else null
@@ -485,9 +487,9 @@ internal class LiveIsland private constructor(
         Pro59.attach(a,page)
         meter.scale58=Field58.on(a,page,"marks")
         detailed61=Field58.on(a,page,"island61")
-        cycle61=Field58.on(a,page,"scan61")
+        cycle61=!steady19 && Field58.on(a,page,"scan61")
         pace61=longArrayOf(4000,2000,8000)[Field58.index(a,page,"pace61",3)]
-        meter.beacon61=detailed61 && Field58.on(a,page,"beacon61")
+        meter.beacon61=!steady19 && detailed61 && Field58.on(a,page,"beacon61")
         host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
         host.findViewWithTag<View>("du_live_shutter")?.invalidate()
         val dock=host.findViewWithTag<View>("field58_dock")
@@ -1093,7 +1095,7 @@ internal class LiveIsland private constructor(
         }
         val notice=if(!enabled("notices62") || rolling || expanded || channel!="status" || warning!=null || hot || low || !hasWindowFocus())null else headline
         val primary19=reading19(studio.pin(0))
-        val ticker=if(rolling && channel=="status" && enabled("ticker40") && motion() &&
+        val ticker=if(!steady19 && rolling && channel=="status" && enabled("ticker40") && motion() &&
             !expanded && warning==null && !hot && !low && studio.pin(0).isBlank()){
             when((time/3L)%6L){
                 1L -> if(enabled("quality"))feed.fps?.let{String.format(Locale.US,"%.1f fps",it)} else null
@@ -1130,10 +1132,10 @@ internal class LiveIsland private constructor(
         meter.marquee=notice!=null && displayed==notice && motion() && IslandAlerts.on(a,"motion")
         meter.line=displayed
         val timeout=longArrayOf(8000,4000,15000,30000)[flags.index("timeout",4)]
-        val tiny=modes57.task==null && modes57.alert==null && enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
+        val tiny=!steady19 && modes57.task==null && modes57.alert==null && enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
             !flashed && !voice.listening && tracking==null && now-lastUse>timeout
         meter.alpha=if(tiny && !top62.isPressed).86f else 1f
-        meter.liquid=enabled("liquid") && motion()
+        meter.liquid=!steady19 && enabled("liquid") && motion()
         val description=displayed+when{
             expanded->" · Collapse controls"
             event?.saved!=null && enabled("review") && canLeave()->" · Review take"
@@ -1141,7 +1143,7 @@ internal class LiveIsland private constructor(
         }
         if(meter.contentDescription!=description)meter.contentDescription=description
         meter.rolling=rolling
-        meter.pulse=enabled("pulse")
+        meter.pulse=!steady19 && enabled("pulse")
         meter.motion=motion()
         meter.wave=peak!=null && (displayed==clock || channel=="audio" || enabled("wave40") && !expanded)
         meter.loading=if(event==null)modes57.fraction!=null else event.saved==null && !event.failed
@@ -1149,6 +1151,7 @@ internal class LiveIsland private constructor(
         meter.hue=when{
             !enabled("tints")->hue30
             modes57.alert!=null || event?.failed==true || hot || low || (warning!=null && warning==displayed) -> 0xffffa351.toInt()
+            steady19 && !rolling->hue30
             event?.saved!=null->SignalLights.MINT
             meter.loading->0xff55dbee.toInt()
             rolling->SignalLights.RED

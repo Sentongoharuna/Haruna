@@ -78,6 +78,8 @@ internal object CameraLayout21 {
     }
     // Keep meters, images, the viewfinder, shutter, text input and Android's own controls untouched.
     private fun sync(v:View,s:InterfaceSkin,changed:Boolean=false){
+        // Live glass owns this subtree, including any freshly populated children.
+        if(v is LensPane16 && v.usesGlass || v.getTag(R.id.lens_glass_original)!=null)return
         if(v.tag=="power58" || v.tag=="monitor58" || v.tag=="field58_dock" || v.tag=="status57_handle" || v.tag=="mode57_handle" || v.tag=="mode57_hint")return
         if(v is Workflow59 || v is StageTab59 || v is Finder54 || v is LiveIsland || v is Wing30 || v is EditText || v is CompoundButton || v is androidx.camera.view.PreviewView || v is androidx.media3.ui.PlayerView)return
         val bg=v.background

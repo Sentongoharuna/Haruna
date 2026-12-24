@@ -22,8 +22,8 @@ class GlassMix16Test{
         assertEquals(100,m.clear)
         assertEquals(0,m.fill())
         assertEquals(0,m.blur)
-        assertEquals(32,m.shade)
-        assertEquals(81,m.shadeAlpha())
+        assertEquals(20,m.shade)
+        assertEquals(51,m.shadeAlpha())
     }
     @Test fun looksKeepButtonsClearAndPreserveCameraChoice(){
         val m=GlassMix16(camera=2,cinema=false,shape=1,accent=2,weight=2)
@@ -58,7 +58,8 @@ class GlassMix16Test{
         val mix=GlassMix16()
         val card=Slot17("aaa","Tip","Prepare")
         val button=Slot17("bbb","Choose","Prepare",true)
-        assertEquals(24,Cards17.stock(card,mix).amount)
+        assertEquals(0,Cards17.stock(card,mix).amount)
+        assertEquals(24,Cards17.stock(card,mix.copy(steady=false)).amount)
         assertEquals(0,Cards17.stock(button,mix).amount)
         assertNotEquals(card.colour,card.copy(group="Shoot").colour)
     }

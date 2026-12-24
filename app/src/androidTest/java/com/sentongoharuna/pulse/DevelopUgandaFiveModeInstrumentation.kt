@@ -271,6 +271,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
             if(grid55=="lock91")listOf<Pair<String,()->Unit>>(Pair("lock91",{proofLocked91(this,app)}))
+            else if(grid55=="launch19")listOf<Pair<String,()->Unit>>(Pair("launch19",{proveGlass16(this,app,true)}))
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
             else if(grid55=="cinema94")listOf<Pair<String,()->Unit>>(Pair("cinema94",{proveCinema94(this,app)}))
             else if(grid55=="maintenance09")listOf<Pair<String,()->Unit>>(Pair("maintenance09",{proveMaintenance09(this,app)}))
@@ -375,6 +376,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // Keep the 74s milestone deadlines and the 200s shell timeout.
                         // Three recordings, twenty screen captures, scopes, FFV1 and graded export.
                         // Keep individual operation deadlines and the outer 450 s watchdog.
+                        else if(name=="launch19") future.get(100L,TimeUnit.SECONDS)
                         else if(name=="glass16") future.get(200L,TimeUnit.SECONDS)
                         else if(name=="cinema94") future.get(425L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
