@@ -12,12 +12,12 @@ import java.util.WeakHashMap
 internal data class Finder952(val dim:Int=20,val fill:Int=0,val rings:Boolean=true){
     val shadeAlpha get()=dim.coerceIn(0,85)*255/100
     val buttonAlpha get()=fill.coerceIn(0,100)*255/100
-    fun write(c:Context)=prefs(c).edit().putInt("dim",dim).putInt("buttons",fill).putBoolean("rings",rings).apply()
+    fun includeIn(editor:android.content.SharedPreferences.Editor)=editor
+        .putInt("finder.dim",dim).putInt("finder.buttons",fill).putBoolean("finder.rings",rings)
     companion object{
-        fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.finder952",0)
         fun read(c:Context):Finder952{
-            val p=prefs(c)
-            return Finder952(p.getInt("dim",20).coerceIn(0,85),p.getInt("buttons",0).coerceIn(0,100),p.getBoolean("rings",true))
+            val p=LensGlass16.prefs(c)
+            return Finder952(p.getInt("finder.dim",20).coerceIn(0,85),p.getInt("finder.buttons",0).coerceIn(0,100),p.getBoolean("finder.rings",true))
         }
         fun active(a:Activity)=Session20.currentOwner(a)?.value?.finder?:read(a)
         fun sheet(m:GlassMix16,hasPane:Boolean)=if(hasPane||!m.live)0f else m.shade.coerceIn(0,85)/100f

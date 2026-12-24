@@ -111,8 +111,7 @@ internal class Session20(a:Activity,initial:Draft20){
             owner=null
             if(save){
                 val l=s.look
-                s.value.finder.write(a)
-                LensGlass16.persist(a,l.raw,l.steady,s.value.quick)
+                LensGlass16.persist(a,l.raw,l.steady,s.value.quick,s.value.finder)
                 Cards17.replace(a,l.rings)
                 val e=prefs(a).edit().clear().putInt("size",l.layout).putBoolean("left",l.left).putBoolean("pause",l.pause)
                 s.value.library.forEach{(name,data)->e.putString("look/"+name,data)}

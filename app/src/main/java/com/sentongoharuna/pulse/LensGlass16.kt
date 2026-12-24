@@ -54,7 +54,7 @@ internal data class GlassMix16(
 }
 
 internal object LensGlass16 {
-    private fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.workflow.glass16",0)
+    fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.workflow.glass16",0)
     private fun defaults(c:Context)=GlassMix16(live=Glass93.get(c,"opacity")!=2 &&
         Glass93.get(c,"contrast")==0 && Glass93.get(c,"power")!=2)
     fun mix(c:Context):GlassMix16 {
@@ -71,15 +71,15 @@ internal object LensGlass16 {
             p.getInt("accent",base.accent).takeIf{it in 0..3 || Rgb18.valid(it)}?:base.accent,p.getInt("shape",base.shape).coerceIn(0,2),
             p.getInt("weight",base.weight).coerceIn(0,2),p.getInt("edge",base.edge).coerceIn(0,100),steady=false)
     }
-    fun persist(c:Context,m:GlassMix16,steady:Boolean,quick:String){
-        prefs(c).edit().putBoolean("steady19",steady).putBoolean("live",m.live)
+    fun persist(c:Context,m:GlassMix16,steady:Boolean,quick:String,finder:Finder952){
+        // One disk update per Apply. Presets only affect panel fields.
+        finder.includeIn(prefs(c).edit()).putBoolean("steady19",steady).putBoolean("live",m.live)
             .putInt("camera",m.camera).putBoolean("cinema",m.cinema).putString("savedLook",quick)
             .putInt("clear",m.clear).putInt("blur",m.blur).putInt("shade",m.shade)
             .putInt("accent",m.accent).putInt("shape",m.shape).putInt("weight",m.weight).putInt("edge",m.edge).apply()
     }
     fun recover(c:Context){
-        Finder952().write(c)
-        prefs(c).edit().putBoolean("steady19",true).putBoolean("live",true).putBoolean("cinema",true).putInt("camera",0).apply()
+        Finder952().includeIn(prefs(c).edit()).putBoolean("steady19",true).putBoolean("live",true).putBoolean("cinema",true).putInt("camera",0).apply()
         Session20.prefs(c).edit().remove("size").remove("left").remove("pause").apply()
     }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}

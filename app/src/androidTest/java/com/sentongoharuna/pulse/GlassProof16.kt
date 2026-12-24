@@ -141,6 +141,10 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             }
             waitFor("Reset both surfaces"){LensGlass16.editor==null}
             ui{check(alpha()==51 && LensGlass16.mix(camera)==GlassMix16())}
+            // Instrumentation exits straight into force-stop without a normal Activity stop.
+            // Wait on the instrumentation thread for pending apply() writes before process death.
+            check(LensGlass16.prefs(app).edit().commit())
+            check(Session20.prefs(app).edit().commit())
         }catch(e:Throwable){shot("Error");throw e}finally{
             t.removeMonitor(monitor)
             ui{launched?.finish()}
