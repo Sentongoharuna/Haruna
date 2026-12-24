@@ -92,7 +92,17 @@ internal object Render943 {
             val alpha=l.expression(sec,still)
             if(i==matte){g.append(",$lut");break}
             if(alpha=="1.0")g.append(",$lut")
-            else g.append(",split=2[o$i][e$i];[e$i]$lut,format=gbrp[c$i];[o$i][c$i]blend=all_expr='A+(B-A)*($alpha)'")
+            else if(l["Shape"]==0&&l["Animate"]==0){
+                g.append(",split=2[o$i][e$i];[e$i]$lut,format=gbrp[c$i];[c$i][o$i]blend=all_mode=normal:all_opacity=$alpha")
+            }else{
+                // Compute the feathered mask once on a small plane. Keep both RGB images at
+                // full delivery resolution. Temporal expressions use the source timestamps.
+                val grid=if(l["Shape"]==0)"4:4" else if(l["Feather"]<8)"384:384" else "192:192"
+                g.append(",split=4[o$i][e$i][mask$i][ref$i];[e$i]$lut,format=gbrp[c$i];")
+                g.append("[mask$i]scale=$grid,format=gray,geq=lum='255*($alpha)'[low$i];")
+                g.append("[low$i][ref$i]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=gbrp[alpha$i];")
+                g.append("[o$i][c$i][alpha$i]maskedmerge")
+            }
         }
         if(end.on&&matte<0){
             for(k in listOf("Bloom","Halo")){

@@ -38,8 +38,8 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         }
         val amount=if(get("Animate")!=0)"(${get("Mix")/100.0}+(${(get("End")-get("Mix"))/100.0})*$t*$t*(3-2*$t))" else (get("Mix")/100.0).toString()
         if(get("Shape")==0)return amount
-        val x="((X/W-(${axis(true)}))/${get("Width")/100.0})"
-        val y="((Y/H-(${axis(false)}))/${get("Height")/100.0})"
+        val x="(((X+0.5)/W-(${axis(true)}))/${get("Width")/100.0})"
+        val y="(((Y+0.5)/H-(${axis(false)}))/${get("Height")/100.0})"
         val dist=when(get("Shape")){
             1->"sqrt($x*$x+$y*$y)"
             2->"max(abs($x),abs($y))"

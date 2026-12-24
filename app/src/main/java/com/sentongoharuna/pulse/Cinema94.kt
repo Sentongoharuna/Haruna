@@ -88,7 +88,7 @@ class Cinema94:ComponentActivity(){
     private fun key(name:String,id:String,selected:Boolean=false,fn:()->Unit)=title(name,14,if(selected)gold else ink,true).apply{
         tag="cine94."+id;gravity=Gravity.CENTER;background=plate(if(selected)0xff302719.toInt()else panel,19,if(selected)0xffad8352.toInt()else edge)
         minHeight=unit(48);setPadding(unit(5),unit(4),unit(5),unit(4));isFocusable=true
-        setOnClickListener{WorkflowTouch.action(it);fn()}
+        setOnClickListener{lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}
     }
     private fun message(name:String,s:String){AlertDialog.Builder(this).setTitle(name).setMessage(s).setPositiveButton("Close",null).show()}
     private fun choose(name:String,options:List<String>,pick:(Int)->Unit){
@@ -604,6 +604,7 @@ class Cinema94:ComponentActivity(){
     internal var recordPrompt:AlertDialog?=null
         private set
     private fun begin(){
+        lastUse=SystemClock.elapsedRealtime()
         if(level()>=3)return note("Let the phone cool first")
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
         val m=rig.mode?:return
@@ -615,6 +616,8 @@ class Cinema94:ComponentActivity(){
         if(recordPrompt!=null)return
         recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label+limit)
             .setNegativeButton("Cancel",null).setPositiveButton("Record"){_,_->
+                lastUse=SystemClock.elapsedRealtime()
+                if(rig.suspended){note("Camera paused · resume and confirm again");return@setPositiveButton}
                 if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record()
             }.setOnDismissListener{recordPrompt=null}.show()
     }
@@ -625,7 +628,7 @@ class Cinema94:ComponentActivity(){
         put(title(value,16,ink,true).apply{maxLines=3})
         minimumHeight=unit(58)
         isFocusable=true;contentDescription="$label, $value"
-        setOnClickListener{if(!rig.rolling){WorkflowTouch.action(it);fn()}else note("Recording settings are locked")}
+        setOnClickListener{if(!rig.rolling){lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}else note("Recording settings are locked")}
     }
     private fun info(value:String)=title(value,13,dim).apply{setPadding(unit(8),unit(8),unit(8),unit(8))}
     private fun refresh(){
