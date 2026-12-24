@@ -22,10 +22,12 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val failed
     private var retiring=false
     private var inputs=0
     private var broken=false
+    @Volatile internal var failure:String?=null
+        private set
     private val outputs=linkedMapOf<SurfaceOutput,Surface>()
     private val matrix=FloatArray(16)
     private val camera=FloatArray(16)
-    val effect=object:CameraEffect(VIDEO_CAPTURE,executor,this@FilmRecorder961,{failed()}){}
+    val effect=object:CameraEffect(VIDEO_CAPTURE,executor,this@FilmRecorder961,{reject(it)}){}
     private fun init():OpenGlRenderer{
         renderer?.let{return it}
         val source=object:ShaderProvider{
@@ -41,6 +43,7 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val failed
     private fun reject(e:Throwable){
         if(!broken && !retiring){
             broken=true
+            failure=e.javaClass.simpleName+": "+e.message?.take(160)
             android.util.Log.e("Film961","Video effect unavailable",e)
             failed()
         }

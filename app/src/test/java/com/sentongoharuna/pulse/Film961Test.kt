@@ -42,6 +42,15 @@ class Film961Test{
             assertTrue("texture2D(cameraTex, coord)" in shader && "0.75" in shader)
         }
     }
+    @Test fun cameraXOutputContract(){
+        // CameraX 1.7 Program2D requires an active uAlphaScale location even on SDR.
+        for(id in 17..46)for(mix in 5..100 step 5){
+            val src=Film961.shader(id,mix,"sTexture","vTextureCoord")
+            assertTrue("uniform float uAlphaScale;" in src)
+            assertTrue("vec4(develop(v),uAlphaScale)" in src)
+            assertTrue("texture2D(sTexture, vTextureCoord)" in src)
+        }
+    }
     @Test fun matchPreviewAndPrint(){
         for(i in 17..46){
             val lut=MonitorCube942(i,70,0)

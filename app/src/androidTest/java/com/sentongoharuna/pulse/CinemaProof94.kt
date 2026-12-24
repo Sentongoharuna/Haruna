@@ -25,7 +25,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             if(ok)return
             Thread.sleep(200)
         }
-        error("Timed out: $name  issue=${r.issue}  modes=${r.modes.size}  current=${r.mode?.key}   ISO=${r.live.iso} ready=${r.ready}")
+        error("Timed out: $name  issue=${r.issue}  processor=${r.printFailure} modes=${r.modes.size}  current=${r.mode?.key}   ISO=${r.live.iso} ready=${r.ready}")
     }
     fun shot(name:String){
         Thread.sleep(850)

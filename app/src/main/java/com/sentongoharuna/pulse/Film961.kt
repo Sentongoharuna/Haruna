@@ -114,11 +114,12 @@ internal object Film961 {
             #extension GL_OES_EGL_image_external : require
             precision highp float;
             uniform samplerExternalOES $tex;
+            uniform float uAlphaScale;
             varying vec2 $uv;
             ${develop(id,mix)}
             void main() {
                 vec3 v=texture2D($tex, $uv).rgb;
-                gl_FragColor=vec4(develop(v),1.);
+                gl_FragColor=vec4(develop(v),uAlphaScale);
             }
         """.trimIndent()
     }

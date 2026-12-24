@@ -74,6 +74,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var squeeze=1f
     var lookId=0
     private var videoFilm:FilmRecorder961?=null
+    internal val printFailure get()=videoFilm?.failure
     var printFilm=false;private set
     fun setPrintFilm(on:Boolean){
         if(rolling||on==printFilm)return
