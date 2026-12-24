@@ -823,14 +823,20 @@ class Cinema94:ComponentActivity(){
     private var pendingReport966:String?=null
     private fun panel966(heading:String,subtitle:String,content:LinearLayout.(AlertDialog)->Unit){
         if(isDestroyed||isFinishing||rig.rolling)return
+        val headingRow=row().apply{
+            put(row(true).apply{
+                put(title("DU   /   96.6     •     CINEMATIC",11,gold,true),m=4)
+                put(title(heading,23,ink,true),m=4)
+            },0,-2,1f)
+        }
         val column=row(true).apply{
             setPadding(unit(18),unit(16),unit(18),unit(14))
             background=plate(0xff09131D.toInt(),24,0xff384b60.toInt())
-            put(title("DU   /   96.6     •     CINEMATIC",11,gold,true),m=4)
-            put(title(heading,23,ink,true),m=4)
+            put(headingRow)
             put(title(subtitle,13,dim),m=4)
         }
         val dialog=AlertDialog.Builder(this).setView(ScrollView(this).apply{addView(column)}).create()
+        LiveCoach.placeInHeader(this,dialog.window,headingRow)
         column.content(dialog)
         column.put(key("Close","close966"){dialog.dismiss()},m=3)
         sheet966?.dismiss();sheet966=dialog

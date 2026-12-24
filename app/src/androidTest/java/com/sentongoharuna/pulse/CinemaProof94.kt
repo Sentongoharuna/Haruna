@@ -44,8 +44,17 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         waitFor(32,"ready"){r.ready}
         Log.i("Cinema94","Capabilities "+r.survey)
         shot("Camera")
-        tab("logSetup966");shot("LogSetup");ui{a.sheet966?.dismiss()}
-        tab("rates966");shot("Rates");ui{a.sheet966?.dismiss()}
+        fun sheetShot(name:String){
+            shot(name)
+            ui{
+                val sheet=checkNotNull(a.sheet966)
+                val help=checkNotNull(sheet.window!!.decorView.findViewWithTag<View>(LiveCoach.badgeTag))
+                check(help.parent is android.widget.LinearLayout && help.isShown)
+                sheet.dismiss()
+            }
+        }
+        tab("logSetup966");sheetShot("LogSetup")
+        tab("rates966");sheetShot("Rates")
         tab("Exposure");shot("Exposure")
         tab("Focus");shot("Focus")
         tab("Meter")
@@ -202,7 +211,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             shot("Timing")
             ui{a.timingDialog965?.dismiss();a.history966()}
             waitFor(10,"history"){a.sheet966?.isShowing==true}
-            shot("History");ui{a.sheet966?.dismiss()}
+            sheetShot("History")
             tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")
