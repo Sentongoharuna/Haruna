@@ -372,6 +372,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // Retain per-operation timeouts and the 220 s shell watchdog.
                         // Includes the original network test, 13 screen captures and two UI switches.
                         // Keep the 74s milestone deadlines and the 200s shell timeout.
+                        // Three recordings, fourteen screen captures, decoded scopes and FFV1.
+                        // Keep individual operation deadlines and the outer 210 s watchdog.
+                        else if(name=="cinema94") future.get(190L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)
