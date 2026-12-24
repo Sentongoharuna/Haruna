@@ -236,18 +236,45 @@ class Studio943:Activity(){
                 c.restore()
                 if(compare==2){pen.color=teal;pen.strokeWidth=dp(2).toFloat();c.drawLine(width*wipe,0f,width*wipe,height.toFloat(),pen)}
             }
-            if(tab==4&&l["Shape"]>0&&!screen){
+            if(tab==4&&drawing&&outline.isNotEmpty()){
+                pen.color=teal;pen.style=Paint.Style.STROKE;pen.strokeWidth=dp(2).toFloat()
+                val trace=Path()
+                outline.forEachIndexed{i,(u,v)->
+                    val a=rect.left+u*rect.width()/1000;val b=rect.top+v*rect.height()/1000
+                    if(i==0)trace.moveTo(a,b) else trace.lineTo(a,b)
+                }
+                c.drawPath(trace,pen)
+            }else if(tab==4&&l["Shape"]>0&&!screen){
                 val (px,py)=l.point(pos)
                 pen.color=amber;pen.strokeWidth=dp(2).toFloat();pen.style=Paint.Style.STROKE
                 val cx=rect.left+px*rect.width()/100;val cy=rect.top+py*rect.height()/100
                 val dx=l["Width"]*rect.width()/100;val dy=l["Height"]*rect.height()/100
                 if(l["Shape"]==1)c.drawOval(cx-dx,cy-dy,cx+dx,cy+dy,pen)
                 else if(l["Shape"]==2)c.drawRect(cx-dx,cy-dy,cx+dx,cy+dy,pen)
-                else c.drawLine(rect.left,cy,rect.right,cy,pen)
+                else if(l["Shape"]==4){
+                    val trace=Path()
+                    Refine943.polygon(l).forEachIndexed{i,(u,v)->
+                        val a=cx+u*rect.width()/1000;val b=cy+v*rect.height()/1000
+                        if(i==0)trace.moveTo(a,b) else trace.lineTo(a,b)
+                    }
+                    trace.close();c.drawPath(trace,pen)
+                }else c.drawLine(rect.left,cy,rect.right,cy,pen)
             }
         }
         override fun onTouchEvent(e:MotionEvent):Boolean{
             if(exporting)return false
+            if(tab==4&&drawing&&!rect.isEmpty){
+                if(e.actionMasked==MotionEvent.ACTION_CANCEL){outline.clear();invalidate();return true}
+                if(e.actionMasked==MotionEvent.ACTION_DOWN)outline.clear()
+                val u=((e.x-rect.left)*1000/rect.width()).roundToInt().coerceIn(0,1000)
+                val v=((e.y-rect.top)*1000/rect.height()).roundToInt().coerceIn(0,1000)
+                if(outline.size<2048)outline.add(u to v)
+                if(e.actionMasked==MotionEvent.ACTION_UP){
+                    if(Refine943.trace(l,outline)){drawing=false;update()}else note("Draw a larger closed outline")
+                    outline.clear()
+                }
+                invalidate();return true
+            }
             if(compare==2){wipe=(e.x/width).coerceIn(0f,1f);invalidate();return true}
             if(e.actionMasked==MotionEvent.ACTION_UP&&rect.contains(e.x,e.y)){
                 val x=(e.x-rect.left)/rect.width();val y=(e.y-rect.top)/rect.height()
@@ -270,11 +297,30 @@ class Studio943:Activity(){
         val s=(Paint943.sat(r,g,bl)*100).roundToInt()
         pick("Input · H $hue   S $s   L $k",listOf("Select colour","Protect sampled tones","Set curve knot","Balance on neutral patch")){i->
             when(i){
-                2->{l["Knot"]=k.coerceIn(5,95);tab=2}
+                2->{
+                    selectedPoint=when(curveChannel){
+                        in 4..6->hue%360
+                        1->(r*100).roundToInt()
+                        2->(g*100).roundToInt()
+                        3->(bl*100).roundToInt()
+                        else->((.2126*r+.7152*g+.0722*bl)*100).roundToInt()
+                    }
+                    tab=2
+                }
                 3->{
-                    if(k !in 10..90){note("Choose an evenly lit neutral patch");return@pick}
-                    l["Warmth"]=((bl-r)*165).roundToInt().coerceIn(-100,100)
-                    l["Tint"]=(((r+bl)/2-g)*190).roundToInt().coerceIn(-100,100)
+                    val patch=DoubleArray(3)
+                    var count=0
+                    for(i in -3..3)for(j in -3..3){
+                        val c=b.getPixel(((x*b.width).toInt()+i).coerceIn(0,b.width-1),((y*b.height).toInt()+j).coerceIn(0,b.height-1))
+                        val rgb=intArrayOf(Color.red(c),Color.green(c),Color.blue(c))
+                        if(rgb.any{it<12||it>243})continue
+                        for(n in 0..2)patch[n]+=rgb[n]/255.0
+                        count++
+                    }
+                    if(count<30){note("Avoid clipped highlights and deep shadows");return@pick}
+                    val gains=Refine943.balance(DoubleArray(3){patch[it]/count})?:return@pick note("Choose a neutral card under the subject light")
+                    for(n in 0..2)l["gain$n"]=gains[n]
+                    l["Warmth"]=0;l["Tint"]=0
                     tab=0
                 }
                 else->{
@@ -313,11 +359,123 @@ class Studio943:Activity(){
             return true
         }
     }
+    private var curveChannel=0
+    private var selectedPoint=50
+    private var drawing=false
+    private val outline=mutableListOf<Pair<Int,Int>>()
+    private fun curvePanel(){
+        val c=curveChannel
+        val circular=c in 4..6
+        val maxX=if(circular)360 else 100
+        val interval=if(circular)0..359 else 1..99
+        val span=if(c==4)180 else 100
+        val controls=Refine943.points(l,c)
+        val curve=Refine943.Curve(l,c)
+        val selected=selectedPoint.coerceIn(interval)
+        val key=Refine943.key(c,selected)
+        val label=Refine943.channels[c]
+        buttons(pill("$label  ▾"){pick("Curve",Refine943.channels){curveChannel=it;selectedPoint=if(it in 4..6)l["Hue"]%360 else 50;refresh()}},
+            pill("Reset channel"){controls.forEach{l.p.remove(Refine943.key(c,it))}
+                if(c<4)l.p.remove(label)
+                update()})
+        fun putPoint(at:Int,v:Int){
+            if(at !in controls&&controls.size>=10)return note("Select an existing point or remove one")
+            selectedPoint=at;l[Refine943.key(c,at)]=v.coerceIn(-span,span);update()
+        }
+        body.add(object:View(this){
+            override fun onDraw(canvas:Canvas){
+                val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=dp(1).toFloat()}
+                p.color=0xff274058.toInt()
+                for(i in 1..3){canvas.drawLine(i*width/4f,0f,i*width/4f,height.toFloat(),p);canvas.drawLine(0f,i*height/4f,width.toFloat(),i*height/4f,p)}
+                fun y(x:Double):Float{
+                    val dy=curve.at(x)/(2*span)
+                    return (1-((if(c<4)x/100 else .5)+dy).coerceIn(.0,1.0)).toFloat()*height
+                }
+                p.color=teal;p.strokeWidth=dp(2).toFloat()
+                for(i in 0 until maxX)canvas.drawLine(i*width.toFloat()/maxX,y(i.toDouble()),(i+1)*width.toFloat()/maxX,y(i+1.0),p)
+                p.color=amber
+                for(x in controls)canvas.drawCircle(x*width.toFloat()/maxX,y(x.toDouble()),dp(if(selected==x)6 else 4).toFloat(),p)
+                p.strokeWidth=1f;canvas.drawLine(selected*width.toFloat()/maxX,0f,selected*width.toFloat()/maxX,height.toFloat(),p)
+            }
+            override fun onTouchEvent(e:MotionEvent):Boolean{
+                if(exporting)return false
+                if(e.actionMasked==MotionEvent.ACTION_UP){
+                    val x=(e.x*maxX/width).roundToInt().coerceIn(interval)
+                    val near=controls.minByOrNull{abs(it-x)}
+                    if(near!=null&&abs(near-x)<=maxX/50){selectedPoint=near;refresh()}
+                    else putPoint(x,((1-e.y/height-(if(c<4)x/100.0 else .5))*2*span).roundToInt())
+                }
+                return true
+            }
+        },-1,140)
+        bar(if(circular)"Hue °" else "Input %",interval,selected,50){x->
+            if(selected in controls&&x!=selected){
+                if(x in controls){note("This point already exists");refresh();return@bar}
+                l[Refine943.key(c,x)]=l.p.remove(key)!!
+            }
+            selectedPoint=x;update()
+        }
+        bar("Change",-span..span,l[key],0){putPoint(selected,it)}
+        buttons(pill("Add point"){putPoint(selected,curve.at(selected.toDouble()).roundToInt())},
+            pill("Remove"){l.p.remove(key);update()})
+        body.add(txt("Tap the graph to add or select up to ten points. Change the input to move a point. The picture picker sets the input. The graph shows this correction alone.",dim,12))
+        if(c<4){
+            body.add(txt("Original 94.3 adjustment",amber))
+            slider("Knot",5..95)
+            for(k in listOf("Master","Red","Green","Blue"))slider(k)
+        }
+    }
+    private fun detectFaces(){
+        val frame=ungraded?:return note("Wait for the input picture")
+        val token=++ticket
+        val target=l
+        status.text="Finding faces on this frame…"
+        worker.execute{
+            val faces=runCatching{
+                val b=frame.copy(Bitmap.Config.RGB_565,false)
+                try{
+                    val items=arrayOfNulls<android.media.FaceDetector.Face>(6)
+                    android.media.FaceDetector(b.width,b.height,6).findFaces(b,items)
+                    items.filterNotNull().filter{it.confidence()>=.4f}.map{face->
+                        val p=PointF();face.getMidPoint(p)
+                        val gap=face.eyesDistance()
+                        intArrayOf((p.x*100/b.width).roundToInt(),((p.y+gap*.35)*100/b.height).roundToInt(),
+                            (gap*124/b.width).roundToInt(),(gap*164/b.height).roundToInt())
+                    }
+                }finally{b.recycle()}
+            }.getOrDefault(emptyList())
+            runOnUiThread{
+                if(token!=ticket||closed||target!==l)return@runOnUiThread
+                summary()
+                if(faces.isEmpty())note("No clear frontal face. Use Face light and tap a face manually.")
+                else pick("Choose a face by centre",faces.mapIndexed{i,p->"Face ${i+1}   ·   ${p[0]}% across, ${p[1]}% down"}){i->
+                    val v=faces[i]
+                    for((index,k) in listOf("X","Y","Width","Height").withIndex())l[k]=v[index].coerceIn(1,100)
+                    l.path.clear();l["Shape"]=1;l["Feather"]=55;l["Exposure"]=35;l["Highlights only"]=0
+                    update()
+                }
+            }
+        }
+    }
+    private fun animatePanel(){
+        val pins=Refine943.keys(l)
+        buttons(pill("Key strength"){
+            if(pos==0||pos==1000)return@pill note("Use Start and End at the clip boundaries")
+            if(pos !in pins&&pins.size>=8)return@pill note("Eight interior keys per layer")
+            l["Animate"]=1;l["mix.$pos"]=l["Mix"];update()
+        },pill("Clear keys"){pins.forEach{l.p.remove("mix.$it")};update()})
+        for(t in pins){
+            buttons(pill("${t/10.0}%   ·   ${l["mix.$t"]}%",t==pos){pos=t;seek.progress=t;preview();refresh()},
+                pill("Remove"){l.p.remove("mix.$t");update()})
+            if(pos==t)slider("mix.$t",0..100,label="Strength %")
+        }
+        body.add(txt("Set one correction per layer to animate exposure, balance and colour independently. Scrub, key strength, then set the value. Animate toggles all keys on this layer.",dim,12))
+    }
     private fun refresh(){
         body.removeAllViews();strip.removeAllViews()
         sections.forEachIndexed{i,s->
             strip.add(pill(s,tab==i){
-                tab=i;scroll.scrollTo(0,0)
+                tab=i;drawing=false;outline.clear();scroll.scrollTo(0,0)
                 if(matte&&tab!=3){matte=false;preview()}
                 refresh()
             },-2,45,0f,3)
@@ -332,6 +490,7 @@ class Studio943:Activity(){
             0->{
                 buttons(pill(l.label+"  ▾"){chooseLayer()},pill(if(l.on)"Bypass" else "Enable",!l.on){l.on=!l.on;update()},pill("Reset"){ask("Reset layer?","Restore neutral controls on this layer only."){recipe.layers[layer]=Layer943(l.label);update()}})
                 slider("Exposure",-300..300,label="EV × 100")
+                if(l.p.containsKey("gain0"))buttons(pill("Clear neutral gains"){repeat(3){l.p.remove("gain$it")};update()})
                 slider("Warmth");slider("Tint");slider("Contrast",-95..100);slider("Pivot",5..95)
                 slider("Roll",0..100,label="Highlights");slider("Mix",0..100)
                 body.add(txt("Tap a neutral patch for balance. Clipped detail and baked colour cannot be recovered.",dim,12))
@@ -342,23 +501,7 @@ class Studio943:Activity(){
                 body.add(Wheel(z),-1,160)
                 for(s in listOf("red","blue","level"))slider("$z $s")
             }
-            2->{
-                body.add(object:View(this){
-                    override fun onDraw(c:Canvas){
-                        val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=dp(1).toFloat()}
-                        pen.color=0xff274058.toInt()
-                        for(i in 1..3){c.drawLine(i*width/4f,0f,i*width/4f,height.toFloat(),pen);c.drawLine(0f,i*height/4f,width.toFloat(),i*height/4f,pen)}
-                        for((key,col) in listOf("Red" to Color.RED,"Green" to teal,"Blue" to 0xff77aaff.toInt())){
-                            pen.color=col
-                            fun y(i:Int)=(1-Paint943.curve(i/100.0,l["Knot"]*.01,(l[key]+l["Master"])*.005)).toFloat()*height
-                            for(i in 0..99)c.drawLine(i*width/100f,y(i),(i+1)*width/100f,y(i+1),pen)
-                        }
-                    }
-                },-1,112)
-                slider("Knot",5..95)
-                for(k in listOf("Master","Red","Green","Blue"))slider(k)
-                body.add(txt("Tap the picture for a knot. Add a second layer for another point. Hold a value to reset.",dim,12))
-            }
+            2->curvePanel()
             3->{
                 buttons(toggle("Select"),pill("Matte",matte){matte=!matte;update()},pill("Clear"){l["Select"]=0;l["Protect"]=0;matte=false;update()})
                 body.add(txt("Tap the subject to isolate or protect its colours. Sample the source before grading.",dim,12))
@@ -368,14 +511,22 @@ class Studio943:Activity(){
                 for(k in listOf("Hue width","Sat centre","Softness","Luma","Range","Protect"))slider(k,if(k=="Protect")0..100 else 1..100)
             }
             4->{
-                val shapes=listOf("Global","Ellipse","Rectangle","Gradient")
-                buttons(pill(shapes[l["Shape"]]+"  ▾"){pick("Window",shapes){l["Shape"]=it;update()}},toggle("Invert"))
-                buttons(pill("Face light"){l["Shape"]=1;l["Exposure"]=35;l["Feather"]=55;l["Width"]=17;l["Height"]=25;update()},
-                    pill("Sky"){l["Shape"]=3;l["Exposure"]=-60;l["Feather"]=85;update()},pill("Window"){l["Shape"]=2;l["Exposure"]=-50;update()})
-                body.add(txt("Tap the picture to position the mask. Use separate layers for different people.",dim,12))
-                buttons(pill("Pin"){l.pin(pos,l["X"],l["Y"]);update()},pill("Track"){track()},pill("Clear path"){l.path.clear();update()})
+                val shapes=listOf("Global","Ellipse","Rectangle","Gradient","Freehand")
+                buttons(pill(shapes[l["Shape"]]+"  ▾"){pick("Window",shapes){
+                    drawing=it==4;outline.clear();compare=0
+                    if(!drawing)l["Shape"]=it
+                    refresh();if(!drawing)update()
+                }},toggle("Invert"))
+                buttons(pill("Face light"){l["Highlights only"]=0;l["Shape"]=1;l["Exposure"]=35;l["Feather"]=55;l["Width"]=17;l["Height"]=25;update()},
+                    pill("Sky"){l["Highlights only"]=50;l["Shape"]=3;l["Exposure"]=-60;l["Feather"]=85;update()},pill("Window"){l["Highlights only"]=55;l["Shape"]=2;l["Exposure"]=-50;update()})
+                buttons(pill(if(drawing)"Cancel draw" else "Draw outline",drawing){drawing=!drawing;outline.clear();compare=0;refresh()},
+                    pill("Find faces"){drawing=false;detectFaces()})
+                body.add(txt(if(drawing)"Trace the subject on the picture. Lifting your finger closes the outline and replaces this mask and path." else "Tap to position. Sky and Window favour bright pixels. Set Highlights only to 0 for all tones.",dim,12))
+                buttons(pill("Pin"){val pt=l.point(pos);l.pin(pos,pt.first,pt.second);update()},pill("Track"){track()},pill("Clear path"){l.path.clear();update()})
                 for(m in l.path)buttons(pill("${m.time/10.0}%    ·    ${m.x}, ${m.y}"){pos=m.time;seek.progress=pos;preview();refresh()},pill("Remove"){l.path.remove(m);update()})
-                for(k in listOf("Width","Height","Feather"))slider(k,1..100)
+                if(l["Shape"]!=4)for(k in listOf("Width","Height"))slider(k,1..100)
+                slider("Feather",1..100)
+                slider("Highlights only",0..95)
                 slider("Exposure",-300..300,label="EV × 100")
             }
             5->{
@@ -388,7 +539,7 @@ class Studio943:Activity(){
                         pill("↓"){if(i<recipe.layers.lastIndex){java.util.Collections.swap(recipe.layers,i,i+1);layer=i+1;update()}})
                 }
                 slider("Mix",0..100,label="Start %");buttons(toggle("Animate"));slider("End",0..100,label="End %")
-                body.add(txt("Animate eases this layer’s strength across the clip. Input conversion stays first.",dim,12))
+                animatePanel()
             }
             6->{
                 buttons(pill("Save still"){saveStill()},pill("Gallery"){references()},pill("Clear"){ref=null;compare=0;display.invalidate()})
@@ -421,6 +572,11 @@ class Studio943:Activity(){
                 for(k in listOf("Noise","Halo","Bloom","Threshold","Sharp","Grain")){
                     slider(k,when(k){"Noise"->0..50;"Grain"->0..25;"Threshold"->0..95;else->0..100},f,if(k=="Noise")"Temporal NR" else k)
                 }
+                slider("Motion guard",0..100,f)
+                slider("Guard",0..100,f,"Edge guard")
+                slider("Grain size",1..5,f)
+                slider("Grain tone",0..100,f)
+                body.add(txt("Grain tone protects shadows and whites. Size uses output pixels. Guards limit strong differences around motion and edges.",dim,12))
                 body.add(txt("Temporal NR runs on export. Check motion and grain in a test copy. The smaller preview can exaggerate bloom.",dim,12))
             }
             8->{
@@ -468,7 +624,7 @@ class Studio943:Activity(){
     private fun chartMatch(){
         val current=after?:return
         val target=ref?:return note("Choose a reference still first")
-        if(scene!=null||matte)return note("Unlink the scene and turn off Matte to calibrate")
+        if(matte||scene!=null||recipe.finish.on&&listOf("Noise","Sharp","Grain","Bloom","Halo").any{recipe.finish[it]>0})return note("Bypass Finish effects and Matte, then unlink the scene to calibrate")
         if(recipe.layers.size>=6)return note("Remove a layer first")
         fun patches(b:Bitmap):List<DoubleArray>{
             return List(24){i->
@@ -481,10 +637,10 @@ class Studio943:Activity(){
                 DoubleArray(3){rgb[it]/(25*255)}
             }
         }
-        val gains=Paint943.chart(patches(current),patches(target))?:return note("Insufficient usable patches or correction too large")
-        ask("Confirm chart alignment","Use only two matching 6 × 4 charts filling the frame in the same light. Estimated linear RGB gains ×1000   "+gains.joinToString(" / ")+". Add a layer and save it under this lens name."){
+        val model=Refine943.calibrate(patches(current),patches(target))?:return note("No reliable improvement. Use two aligned 6 × 4 colour charts with varied, unclipped patches.")
+        ask("Confirm chart alignment","Use only two matching 6 × 4 charts filling the frame in the same light. Linear RGB error over ${model.n} reserved patches drops from ${(model.before*10000).roundToInt()/100.0}% to ${(model.after*10000).roundToInt()/100.0}%. Add a layer and save it under this lens name."){
             val a=Layer943("Lens match")
-            for(i in 0..2)a["gain$i"]=gains[i]
+            a["Matrix"]=1;for(i in 0..8)a["M$i"]=model.matrix[i]
             recipe.layers+=a;layer=recipe.layers.lastIndex;update()
         }
     }
@@ -511,29 +667,47 @@ class Studio943:Activity(){
     private fun matching(){
         val target=ref?:return note("Choose a reference first")
         val current=after?:return
-        if(matte||scene!=null)return note("Turn off Matte and unlink the scene first")
-        fun mean(b:Bitmap):DoubleArray{
-            val out=DoubleArray(3);var n=0
-            for(j in 0..23)for(i in 0..23){
-                val c=b.getPixel(i*b.width/24,j*b.height/24)
-                val a=doubleArrayOf(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0)
-                if(a.min()<.03||a.max()>.97)continue
-                for(k in 0..2)out[k]+=a[k]
-                n++
+        if(matte||scene!=null||recipe.finish.on&&listOf("Noise","Sharp","Grain","Bloom","Halo").any{recipe.finish[it]>0})return note("Bypass Finish effects and Matte, then unlink the scene to match")
+        fun measure(b:Bitmap):Pair<Double,DoubleArray>?{
+            val values=Array(3){mutableListOf<Double>()}
+            val levels=mutableListOf<Double>()
+            for(j in 0..31)for(i in 0..31){
+                val c=b.getPixel(i*b.width/32,j*b.height/32)
+                val rgb=doubleArrayOf(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0)
+                if(rgb.min()<.055||rgb.max()>.95)continue
+                val y=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+                levels.add(Prism942.linear(y))
+                if(rgb.max()-rgb.min()<.12)for(n in 0..2)values[n].add(rgb[n]/y)
             }
-            return DoubleArray(3){out[it]/max(n,1)}
+            if(levels.size<100||values[0].size<30)return null
+            return levels.sorted()[levels.size/2] to DoubleArray(3){values[it].sorted()[values[it].size/2]}
         }
-        val a=mean(current);val b=mean(target)
-        if(min(a.average(),b.average())<.05)return note("Insufficient midtones")
-        val d=DoubleArray(3){b[it]-a[it]}
-        val ev=(log2(b.average()/a.average())*200).roundToInt().coerceIn(-200,200)
-        val warm=((d[0]-d[2])*150).roundToInt().coerceIn(-80,80)
-        val tint=((d[1]-(d[0]+d[2])/2)*180).roundToInt().coerceIn(-80,80)
-        ask("Midtone estimate","Add ${ev/100.0} EV, warmth $warm and tint $tint on a separate layer? Scene colours can bias this estimate."){
-            if(recipe.layers.size>=6)return@ask note("Remove a layer first")
-            recipe.layers.add(Layer943("Match"));layer=recipe.layers.lastIndex
-            l["Exposure"]=ev;l["Warmth"]=warm;l["Tint"]=tint;update()
+        val a=measure(current)?:return note("Choose a frame with visible neutral midtones")
+        val b=measure(target)?:return note("Choose a reference with visible neutral midtones")
+        val d=DoubleArray(3){b.second[it]-a.second[it]}
+        val ev=(log2(b.first/a.first)*100).roundToInt().coerceIn(-200,200)
+        val warm=((d[0]-d[2])*200).roundToInt().coerceIn(-80,80)
+        val tint=((d[1]-(d[0]+d[2])/2)*280).roundToInt().coerceIn(-80,80)
+        if(recipe.layers.size>=6)return note("Remove a layer first")
+        val proposal=Layer943("Match")
+        proposal["Exposure"]=ev;proposal["Warmth"]=warm;proposal["Tint"]=tint
+        val table=Paint943.Table(proposal)
+        val trial=Bitmap.createScaledBitmap(current,240, max(1,240*current.height/current.width),true).copy(Bitmap.Config.ARGB_8888,true)
+        val pixels=IntArray(trial.width*trial.height)
+        trial.getPixels(pixels,0,trial.width,0,0,trial.width,trial.height)
+        for(i in pixels.indices){
+            val c=pixels[i]
+            val rgb=doubleArrayOf(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0)
+            table.map(rgb)
+            pixels[i]=Color.rgb((rgb[0]*255).roundToInt(),(rgb[1]*255).roundToInt(),(rgb[2]*255).roundToInt())
         }
+        trial.setPixels(pixels,0,trial.width,0,0,trial.width,trial.height)
+        val images=row()
+        for(bmp in listOf(current,trial,target))images.add(ImageView(this).apply{setImageBitmap(bmp)},0,130,1f,2)
+        AlertDialog.Builder(this).setTitle("Match neutral midtones").setMessage("Current  /  Estimate  /  Reference\nMedian light ${(a.first*100).roundToInt()}% vs reference ${(b.first*100).roundToInt()}%. Add ${ev/100.0} EV, warmth $warm and tint $tint on a separate layer? Check the wipe and bypass to compare.").setView(images)
+            .setPositiveButton("Add layer"){_,_->
+                recipe.layers.add(proposal);layer=recipe.layers.lastIndex;compare=2;update()
+            }.setNegativeButton("Cancel",null).show()
     }
 
     private fun track(){
@@ -545,6 +719,7 @@ class Studio943:Activity(){
         val token=++ticket
         status.text="Tracking from ${start/10.0}%…"
         worker.execute{
+            var lostAt=-1
             val marks=mutableListOf(Mark943(start,x,y))
             val result=runCatching{
                 val mm=MediaMetadataRetriever()
@@ -565,16 +740,30 @@ class Studio943:Activity(){
                         check(ticket==token&&!closed&&!Render943.hot(this))
                         val at=start+(990-start)*i/10
                         val next=frame(at)
-                        val pt=Paint943.follow(prev,next,128,96,xx,yy)?:break
+                        val pt=Paint943.follow(prev,next,128,96,xx,yy)
+                        val back=pt?.let{Paint943.follow(next,prev,128,96,it.first,it.second)}
+                        if(pt==null||back==null||abs(back.first-xx)>1||abs(back.second-yy)>1){lostAt=at;break}
                         xx=pt.first;yy=pt.second;prev=next;marks+=Mark943(at,xx*100/128,yy*100/96)
                     }
                 }finally{mm.release()}
             }
             runOnUiThread{
-                if(token!=ticket||closed)return@runOnUiThread
-                if(result.isFailure||marks.size<2){note("No confident track. Pin a textured feature manually.");summary()}
-                else ask("${marks.size} positions","Replace this path? Last match at ${marks.last().time/10.0}%. Check each mark and tap to repair."){
-                    current.path.clear();current.path.addAll(marks);update()
+                if(token!=ticket||closed||current!==l)return@runOnUiThread
+                summary()
+                if(result.isFailure||marks.size<2){
+                    if(lostAt>=0)note("Lost at ${lostAt/10.0}%. Tap a textured feature and try again.")
+                    else note("No confident track. Pin a textured feature manually.")
+                }
+                else {
+                    val prior=current.path.filter{it.time<start}
+                    val keep=marks.take((12-prior.size).coerceAtLeast(0))
+                    if(keep.size<2){summary();note("Remove earlier pins to allow tracking");return@runOnUiThread}
+                    val msg=if(lostAt>=0)"Low confidence at ${lostAt/10.0}%. Tap the subject there and track again." else "Last mark at ${keep.last().time/10.0}%. Review each mark."
+                    ask("${keep.size} positions","Keep earlier pins and replace this path from ${start/10.0}%? $msg"){
+                        current.path.clear();current.path.addAll(prior+keep)
+                        if(lostAt>=0&&current.path.size<12){pos=lostAt;seek.progress=pos}
+                        update()
+                    }
                 }
             }
         }
@@ -616,11 +805,16 @@ class Studio943:Activity(){
                         val buf=ByteArray(65536);var total=0
                         while(true){val got=source.read(buf);if(got<0)break;total+=got;require(total<=24000000);out.write(buf,0,got)}
                     }}
-                    Render943.validate(f)
+                    Render943.checkedInput(f,label)
                 }
                 runOnUiThread{
-                    if(closed||check.isFailure){f.delete();if(!closed)note("Use a valid full-domain 3D cube up to 65³")}
-                    else{transform?.delete();transform=f;clipFrame=-1;hlg=false;inputReady=true;declaration="$label → 709";update()}
+                    if(closed||check.isFailure){f.delete();if(!closed)note("Check the input profile. Use a matching full-domain technical 3D cube up to 65³.")}
+                    else{
+                        AlertDialog.Builder(this).setTitle("Confirm technical conversion")
+                            .setMessage("${check.getOrNull()}³ cube for $label. Source range ${if(declaredRange=="pc")"full" else "limited"}. Confirm this LUT expects expanded RGB and outputs SDR Rec.709. It will replace any previous input conversion. Do not apply it to footage already converted.")
+                            .setPositiveButton("Apply once"){_,_->transform?.delete();transform=f;clipFrame=-1;hlg=false;inputReady=true;declaration="$label → 709";update()}
+                            .setNegativeButton("Cancel"){_,_->f.delete()}.setOnCancelListener{f.delete()}.show()
+                    }
                 }
             }
         }else if(req==44){

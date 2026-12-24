@@ -130,8 +130,16 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             ui{
                 val layer=grade.recipe.layers.first()
                 layer["Exposure"]=35;layer["Look"]=15;layer["Shape"]=1;layer["Animate"]=1;layer["End"]=30
+                check(Refine943.trace(layer,listOf(300 to 300,600 to 290,680 to 550,470 to 720,310 to 650)))
                 layer.pin(0,40,45);layer.pin(1000,60,55)
-                grade.recipe.finish.apply{this["Noise"]=12;this["Halo"]=12;this["Bloom"]=10;this["Sharp"]=15;this["Grain"]=4}
+                layer["mix.300"]=85
+                layer["curve.0.25"]=18;layer["curve.0.60"]=-10;layer["curve.0.80"]=5
+                layer["curve.5.345"]=-10;layer["curve.5.55"]=14
+                val legacy=Recipe943.read("""[{"name":"Old","enabled":true,"params":{"Exposure":25},"keys":[]},{"name":"Finish","enabled":true,"params":{"Grain":5},"keys":[]}]""")
+                check(legacy.layers.first()["Exposure"]==25&&legacy.finish["Original grain"]==1)
+                check(Recipe943.read(grade.recipe.encode()).layers.first()==layer)
+                report.put("legacyRecipe",true).put("maskVertices",layer["vertices"])
+                grade.recipe.finish.apply{this["Noise"]=12;this["Halo"]=12;this["Bloom"]=10;this["Sharp"]=15;this["Grain"]=4;this["Grain size"]=2}
                 grade.preview()
             }
             waitFor(40,"graded preview"){grade.after!==before}
@@ -139,7 +147,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             for(n in listOf("Wheels","Curves","Windows","Layers","Match","Finish"))page(n)
             var copy:File?=null
             ui{grade.renderCopy{copy=it}}
-            waitFor(125,"graded export"){!grade.exporting}
+            waitFor(175,"graded export"){!grade.exporting}
             val saved=checkNotNull(copy)
             val result=CineMedia94.inspect(app,CineMedia94.uri(app,saved.copyTo(File(file.parentFile,"test943.mp4"),true)),saved.length())
             check(result.duration>1&&result.cadence.count>1)

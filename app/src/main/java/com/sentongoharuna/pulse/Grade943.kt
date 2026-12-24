@@ -10,6 +10,9 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         "Mix","End","Hue width","Softness","Range"->100
         "X","Y","Pivot","Sat centre","Knot","Luma"->50
         "Threshold"->70
+        "Grain size"->1
+        "Grain tone"->65
+        "Guard","Motion guard"->50
         "Width","Height","Feather","Band"->25
         else->0
     }
@@ -36,14 +39,20 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
                 "+(${value(b)-value(a)})*clip(($t-${a.time/1000.0})/${(b.time-a.time)/1000.0},0,1)"
             }
         }
-        val amount=if(get("Animate")!=0)"(${get("Mix")/100.0}+(${(get("End")-get("Mix"))/100.0})*$t*$t*(3-2*$t))" else (get("Mix")/100.0).toString()
+        val amount=Refine943.mix(this,t).let{if(get("Animate")!=0)"($it)" else it}
         if(get("Shape")==0)return amount
-        val x="(((X+0.5)/W-(${axis(true)}))/${get("Width")/100.0})"
-        val y="(((Y+0.5)/H-(${axis(false)}))/${get("Height")/100.0})"
+        val x="((X+0.5)/W-(${axis(true)}))"
+        val y="((Y+0.5)/H-(${axis(false)}))"
+        if(get("Shape")==4){
+            val inside=Refine943.inside(this,x,y)
+            return "$amount*"+if(get("Invert")==0)inside else "(1-$inside)"
+        }
+        val xx="($x/${get("Width")/100.0})"
+        val yy="($y/${get("Height")/100.0})"
         val dist=when(get("Shape")){
-            1->"sqrt($x*$x+$y*$y)"
-            2->"max(abs($x),abs($y))"
-            else->"(1+$y)"
+            1->"sqrt($xx*$xx+$yy*$yy)"
+            2->"max(abs($xx),abs($yy))"
+            else->"(1+$yy)"
         }
         val weight="clip((1-$dist)/${max(.01,get("Feather")/100.0)},0,1)"
         return if(get("Invert")!=0)"$amount*(1-$weight)" else "$amount*$weight"
@@ -80,6 +89,9 @@ internal object Paint943 {
     }
     class Table(l:Layer943,private val matte:Boolean=false){
         private val gain=DoubleArray(3){(l.p["gain$it"]?:1000)*.001}
+        private val shape=Array(8){Refine943.Curve(l,it)}
+        private val mat=if(l["Matrix"]==1)DoubleArray(9){l["M$it"]*.0001} else null
+        private val ceiling=l["Highlights only"]*.01
         private val stops=2.0.pow(l["Exposure"]/100.0)
         private val wb=doubleArrayOf(l["Warmth"]*.004-l["Tint"]*.001,l["Tint"]*.003,-l["Warmth"]*.004-l["Tint"]*.001)
         private val wheels=zones.map{z->
@@ -99,28 +111,35 @@ internal object Paint943 {
         private val saturation=l["Sat centre"]*.01;private val sw=l["Softness"]*.01
         fun map(v:DoubleArray){
             val r=v[0];val g=v[1];val b=v[2]
-            val h=delta(hue(r,g,b),centre)
+            val angle=hue(r,g,b)
+            val h=delta(angle,centre)
             val s=sat(r,g,b)
             val y=.2126*r+.7152*g+.0722*b
             val light=(maxOf(r,g,b)+minOf(r,g,b))*.5
+            val gate=if(ceiling<=0)1.0 else ((y-ceiling+.12)/.24).coerceIn(0.0,1.0)
             val q=soft(h,hWidth)*soft(abs(lum-light),range)*soft(abs(saturation-s),sw)
-            if(matte){v.fill(q);return}
-            val weight=(if(selected)q else 1.0)*(1-protect*q)
+            if(matte){v.fill(gate*if(selected||protect>0)q else 1.0);return}
+            val weight=gate*(if(selected)q else 1.0)*(1-protect*q)
             val a=soft(h,band)*min(1.0,s*8)
+            val lr=Prism942.linear(r);val lg=Prism942.linear(g);val lb=Prism942.linear(b)
             for(i in 0..2){
-                var x=Prism942.signal(Prism942.linear(v[i])*stops*gain[i]*(1+wb[i]))
+                val lin=if(mat!=null)mat[3*i]*lr+mat[3*i+1]*lg+mat[3*i+2]*lb else when(i){0->lr;1->lg;else->lb}
+                var x=Prism942.signal(max(0.0,lin)*stops*gain[i]*(1+wb[i]))
                 x=x*(1+wheels[2][i])+wheels[0][i]*(1-x)+wheels[3][i]
                 x=max(0.0,x).pow(1.0/(1+wheels[1][i]*2))
                 for(j in 0..4)x+=wheels[j+4][i]*max(0.0,1-abs(y*4-j))
-                v[i]=curve(((x-pivot)*contrast+pivot).coerceIn(0.0,1.0),knot,curves[i]).coerceIn(0.0,1.0)
+                val code=((x-pivot)*contrast+pivot).coerceIn(0.0,1.0)
+                v[i]=(curve(code,knot,curves[i])+(shape[0].at(code*100)+shape[i+1].at(code*100))*.005).coerceIn(0.0,1.0)
             }
             val m=.2126*v[0]+.7152*v[1]+.0722*v[2]
-            val u=v[0]-m;val w=v[2]-m;val theta=a*rotate
+            val u=v[0]-m;val w=v[2]-m;val chromatic=min(1.0,s*8)
+            val theta=a*rotate+chromatic*shape[4].at(angle)*PI/180
             val rr=cos(theta)*u-sin(theta)*w;val bb=sin(theta)*u+cos(theta)*w
-            val scale=1+chroma*a+lumaSat*(1-abs(2*y-1))+deep*max(0.0,1-3*y)
+            val offset=shape[6].at(angle)*.003*chromatic
+            val scale=1+(shape[5].at(angle)+shape[7].at(y*100))*.01+chroma*a+lumaSat*(1-abs(2*y-1))+deep*max(0.0,1-3*y)
             for(i in 0..2){
                 val d=when(i){0->rr;1->-(.2126*rr+.0722*bb)/.7152;else->bb}
-                v[i]=(m+(bright-density*s)*a+d*scale).coerceIn(0.0,1.0)
+                v[i]=(m+offset+(bright-density*s)*a+d*scale).coerceIn(0.0,1.0)
             }
             Prism942.map(v,look,100,roll)
             v[0]=r+weight*(v[0]-r);v[1]=g+weight*(v[1]-g);v[2]=b+weight*(v[2]-b)

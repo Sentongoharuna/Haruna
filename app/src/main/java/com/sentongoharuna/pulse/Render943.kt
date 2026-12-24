@@ -19,7 +19,7 @@ internal class Recipe943(
         for(l in layers+finish){
             val path=JSONArray()
             for(m in l.path)path.put(JSONArray(listOf(m.time,m.x,m.y)))
-            list.put(JSONObject().put("name",l.label).put("enabled",l.on).put("params",JSONObject(l.p)).put("keys",path))
+            list.put(JSONObject().put("rev",15).put("name",l.label).put("enabled",l.on).put("params",JSONObject(l.p)).put("keys",path))
         }
         return list.toString()
     }
@@ -32,6 +32,11 @@ internal class Recipe943(
                 val l=Layer943(a.getString("name"),a.getBoolean("enabled"))
                 val params=a.getJSONObject("params")
                 for(k in params.keys())l[k]=params.getInt(k)
+                if(i==list.length()-1&&a.optInt("rev",14)<15){
+                    if(l["Noise"]>0)l["Motion guard"]=0
+                    if(l["Sharp"]>0)l["Guard"]=0
+                    if(l["Grain"]>0){l["Grain tone"]=0;l["Original grain"]=1}
+                }
                 val marks=a.getJSONArray("keys")
                 for(j in 0 until marks.length()){
                     val m=marks.getJSONArray(j)
@@ -48,18 +53,30 @@ internal class Recipe943(
 internal object Render943 {
     fun validate(f:File):Int{
         require(f.length() in 12..24000000){"Use a .cube file under 24 MB"}
-        var size=0;var count=0
+        var size=0;var count=0;val headers=mutableSetOf<String>()
         f.forEachLine{raw->
             val line=raw.substringBefore('#').trim()
             if(line.isEmpty()||line.startsWith("TITLE "))return@forEachLine
             val t=line.split(space)
             when(t.first()){
-                "LUT_3D_SIZE"->{require(size==0);size=t.last().toInt();require(size in 2..65)}
-                "DOMAIN_MIN","DOMAIN_MAX"->require(t.size==4&&t.drop(1).all{it.toDouble()==if(t[0]=="DOMAIN_MIN")0.0 else 1.0})
-                else->{require(size>0&&t.size==3&&t.all{it.toDouble().isFinite()});count++}
+                "LUT_3D_SIZE"->{require(size==0&&t.size==2);size=t.last().toInt();require(size in 2..65)}
+                "DOMAIN_MIN","DOMAIN_MAX"->require(count==0&&headers.add(t[0])&&t.size==4&&t.drop(1).all{it.toDouble()==if(t[0]=="DOMAIN_MIN")0.0 else 1.0})
+                else->{require(size>0&&t.size==3&&t.all{it.toDouble() in -16.0..16.0});count++}
             }
         }
         require(size>0&&count==size*size*size){"Incomplete 3D cube"}
+        return size
+    }
+    // Standard .cube files do not require a colour-space declaration. Reject explicit
+    // conflicts. The operator must still confirm the source, range and output.
+    fun checkedInput(f:File,label:String):Int{
+        val size=validate(f)
+        val tags=f.bufferedReader().use{r->r.lineSequence().take(64).map{it.trim().lowercase()}
+            .filter{it.startsWith("title ")||it.startsWith("#")}.joinToString(" ")}
+        require(!listOf("du lab","du-lab","du camera","du 94.","rec709 to log","709 to log","709_to_log","hlg to 709","hlg-to-709").any{it in tags})
+        val samsung="samsung" in tags||"s-log samsung" in tags
+        require(!samsung||label.startsWith("Samsung"))
+        if(label.startsWith("Samsung"))require(!listOf("v-log","s-log3","arri log","apple log","logc","c-log").any{it in tags})
         return size
     }
     private val space=Regex("\\s+")
@@ -84,7 +101,12 @@ internal object Render943 {
         val end=recipe.finish
         if(end.on&&end["Noise"]>0&&still==null){
             val a=end["Noise"]*.001
-            g.append(",atadenoise=s=5:0a=$a:1a=$a:2a=$a")
+            val guard=end["Motion guard"].coerceIn(0,100)
+            val sum=a*(4-guard*.027)
+            if(guard>0)g.append(",split=2[rawN][denN];[denN]")
+            if(guard==0)g.append(",atadenoise=s=5:0a=$a:1a=$a:2a=$a")
+            else g.append("atadenoise=s=5:a=s:0a=$a:1a=$a:2a=$a:0b=$sum:1b=$sum:2b=$sum")
+            if(guard>0)g.append("[cleanN];[cleanN][rawN]limitdiff=threshold=${.004+a*(1.2-guard*.01)}:elasticity=2")
         }
         for((i,l) in recipe.layers.withIndex()){
             if(!l.on&&matte!=i)continue
@@ -99,7 +121,9 @@ internal object Render943 {
                 // full delivery resolution. Temporal expressions use the source timestamps.
                 val grid=if(l["Shape"]==0)"4:4" else if(l["Feather"]<8)"384:384" else "192:192"
                 g.append(",split=4[o$i][e$i][mask$i][ref$i];[e$i]$lut,format=gbrp[c$i];")
-                g.append("[mask$i]scale=$grid,format=gray,geq=lum='255*($alpha)'[low$i];")
+                g.append("[mask$i]scale=$grid,format=gray,geq=lum='255*($alpha)'")
+                if(l["Shape"]==4)g.append(",gblur=sigma=${l["Feather"]*.13}")
+                g.append("[low$i];")
                 g.append("[low$i][ref$i]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=gbrp[alpha$i];")
                 g.append("[o$i][c$i][alpha$i]maskedmerge")
             }
@@ -117,8 +141,26 @@ internal object Render943 {
                 val radius=if(k=="Bloom")10 else 4
                 g.append(",split=2[a$k][b$k];[b$k]$f,format=gbrp,gblur=sigma=$radius[c$k];[a$k][c$k]blend=all_mode=screen:all_opacity=${v*.01}")
             }
-            if(end["Sharp"]>0)g.append(",unsharp=5:5:${end["Sharp"]*.01}:5:5:0")
-            if(end["Grain"]>0)g.append(",noise=alls=${end["Grain"]}:allf=t+u")
+            if(end["Sharp"]>0){
+                val guard=end["Guard"]
+                if(guard>0)g.append(",split=2[rawS][preS];[preS]") else g.append(",")
+                g.append("unsharp=5:5:${end["Sharp"]*.01}:5:5:0")
+                if(guard>0)g.append("[detailS];[detailS][rawS]limitdiff=threshold=${.006+.054*(1-guard*.01)}:elasticity=2")
+            }
+            if(end["Grain"]>0&&end["Original grain"]==1&&end["Grain tone"]==0&&end["Grain size"]==1)
+                g.append(",noise=alls=${end["Grain"]}:allf=t+u")
+            else if(end["Grain"]>0){
+                val step=end["Grain size"].coerceIn(1,5)
+                val tone=end["Grain tone"]*.01
+                val mask=cube("grainMask"){v->
+                    val y=.2126*v[0]+.7152*v[1]+.0722*v[2]
+                    v.fill(1-tone*(2*y-1)*(2*y-1))
+                }
+                g.append(",format=gbrp,split=5[baseG][origG][weightG][noiseG][refG];")
+                g.append("[noiseG]scale=w='max(2,trunc(iw/$step))':h='max(2,trunc(ih/$step))',format=gray,lut=y=128,noise=alls=${end["Grain"]}:allf=t+u[fineG];")
+                g.append("[fineG][refG]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=gbrp[grainG];")
+                g.append("[baseG][grainG]blend=all_mode=grainmerge[texturedG];[weightG]$mask,format=gbrp[alphaG];[origG][texturedG][alphaG]maskedmerge")
+            }
         }
         if(still==null)g.append(",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p") else g.append(",format=rgb24")
         return g.append("[graded]").toString()
