@@ -104,7 +104,7 @@ class Studio943:Activity(){
     private val dim=0xffafc3d6.toInt()
     private val ink=0xffeef6ff.toInt()
     private val base=0xff080f17.toInt()
-    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report")
+    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report","Field")
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun row(vertical:Boolean=false)=LinearLayout(this).apply{orientation=if(vertical)1 else 0}
     private fun LinearLayout.add(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,gap:Int=0){
@@ -199,12 +199,13 @@ class Studio943:Activity(){
     override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);layout()}
     override fun onStop(){
         if(exporting)ticket++
+        player965?.dismiss()
         super.onStop()
     }
     override fun onDestroy(){
         closed=true;ticket++
         worker.execute{transform?.delete()}
-        worker.shutdown();output?.delete();super.onDestroy()
+        clear965();retry965?.delete();worker.shutdown();output?.delete();super.onDestroy()
     }
     private fun layout(){
         val wide=resources.configuration.run{screenWidthDp>=620||screenWidthDp>screenHeightDp}
@@ -215,7 +216,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   96.4    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   96.5    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -240,7 +241,7 @@ class Studio943:Activity(){
         controls.add(pill("Film"){compare=0;sampling962=false;tab=9;scroll.scrollTo(0,0);if(matte){matte=false;preview()};refresh()},0,-1,1f,2)
         controls.add(pill(if(screen)"Controls" else "Full view"){screen=!screen;layout()},0,-1,1f,2)
         left.add(controls,-1,50)
-        val right=row(true)
+        val right=row(true).apply{tag="film.controls965"}
         strip=row()
         right.add(HorizontalScrollView(this).apply{addView(strip)},-1,53)
         body=row(true)
@@ -783,9 +784,10 @@ class Studio943:Activity(){
         body.add(txt("MOTION PROOF    /    Rec.709 MP4",teal,12))
         buttons(pill("Rows",layout964==1){layout964=1;compare=0;refresh()},pill("Columns",layout964==2){layout964=2;compare=0;refresh()},pill("Divider",layout964==3){layout964=3;compare=2;ref=null;display.wipe=.5f;split964=50;refresh()})
         if(layout964==3)bar("Split %",1..99,split964,50){split964=it;display.wipe=it*.01f;ref=null;compare=2;refresh()}
+        buttons(pill("Play grade"){movie964(4,true)},pill("Field check"){open964(27)})
         buttons(pill("Play proof",true){movie964(layout964,true)},pill("Save proof"){movie964(layout964,false)})
         body.add(txt(if(layout964==3)"Rec.709 on the left. DU Film on the right." else "Source, Rec.709, DU Film. A source already in Rec.709 can match the second image.",dim,13))
-        body.add(txt("Play renders up to 5 seconds from the scrubber within the chosen range. Save uses the whole selected range. Review at final size for grain and blur.",dim,12))
+        body.add(txt("Play renders up to 5 seconds (2 in Eco) from the scrubber within the chosen range. Save uses the whole selected range. Review at final size for grain and blur.",dim,12))
         buttons(pill("Set range"){open964(25)},pill("Still comparison"){triptych()})
     }
     private fun delivery964(){
@@ -806,12 +808,14 @@ class Studio943:Activity(){
     }
     private fun save964(file:File,mime:String,name:String){
         output=file
+        retryMime965=mime;retryName965=name
         runCatching{
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mime)
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"DU_${name.substringBeforeLast('.')}_" +System.currentTimeMillis()+"."+name.substringAfterLast('.')),44)
         }.onFailure{output=null;file.delete();note("Cannot open the document picker")}
     }
     private fun asset964(name:String,mime:String,done:(File)->Unit={save964(it,mime,name)},make:(File,()->Boolean)->Unit){
+        if(saving965||retry965!=null)return note("Finish the previous save in Field first")
         if(exporting||!inputReady||after==null)return note("Wait for a confirmed preview")
         val token=++ticket
         exporting=true;status.text="Preparing · tap to stop"
@@ -833,7 +837,7 @@ class Studio943:Activity(){
         }
     }
     private fun json964(){
-        val text=org.json.JSONObject().put("format","DU Camera 96.4").put("input",declaration)
+        val text=org.json.JSONObject().put("format","DU Camera 96.5").put("input",declaration)
             .put("inputRange",declaredRange).put("working","Rec.709").put("cube",if(large)65 else 33)
             .put("local",org.json.JSONArray(recipe.encode())).put("scene",scene?.let{prefs.getString(it,null)}?.let{org.json.JSONArray(it)})
             .put("inThousandths",head964).put("outThousandths",tail964).put("muted",muted964).toString(2)
@@ -864,30 +868,123 @@ class Studio943:Activity(){
             bmp=checkNotNull(BitmapFactory.decodeFile(f.path))
         }
     }
+    private fun heat965()=if(Build.VERSION.SDK_INT>=29)getSystemService(PowerManager::class.java).currentThermalStatus else -1
+    private fun battery965()=getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    private fun eco965()=when(prefs.getInt("load965",0)){
+        1->true
+        2->false
+        else->Bench965.economy(true,heat965(),battery965())
+    }
+    private var lastEco965=false
+    internal var comparison965=""
+        private set
+    private var copy965=""
+    private var retry965:File?=null
+    private var retryMime965=""
+    private var retryName965=""
+    private var saving965=false
+    internal fun loop965()=player965?.isShowing==true
+    internal fun dismiss965(){player965?.dismiss()}
+    private var proofFile965:File?=null
+    private var proofKey965=""
+    private var player965:AlertDialog?=null
+    private fun clear965(){
+        proofFile965?.delete();proofFile965=null;proofKey965=""
+    }
+    private fun bench965(){
+        val battery=battery965()
+        val heat=Bench965.thermal(heat965())
+        val load=prefs.getInt("load965",0)
+        body.add(txt("FIELD CHECK    /    $heat    ·    "+(if(battery in 0..100)"$battery%" else "Battery —")+
+            "    ·    "+CineMath94.text(cacheDir.usableSpace/1e9)+" GB free",teal,13))
+        fun select(i:Int){prefs.edit().putInt("load965",i).apply();clipFrame=-1;clear965();refresh();preview()}
+        buttons(pill("Adaptive",load==0){select(0)},pill("Eco",load==1){select(1)},pill("Detail",load==2){select(2)})
+        body.add(txt((if(eco965())"Eco · 384 × 216 cap" else "Detail · 640 × 400 cap")+
+            "    /    Monitor only\nAdaptive saves power when warm or at 20% battery. Exports keep full settings.",dim,12))
+        buttons(pill("Play grade",true){movie964(4,true)},pill("Clear loop"){clear965();refresh()})
+        body.add(txt(if(proofFile965==null)"Render a short loop for review." else "One temporary loop ready. Play again to reuse the same grade and range.",dim,12))
+        buttons(pill("Compare still"){pick965()},pill("Input"){open964(8)})
+        body.add(txt(comparison965.ifBlank{"Choose a matching Rec.709 PNG of the same frame and crop, such as a Samsung standard conversion. Compares against the converted input before film effects."},amber,13))
+        body.add(txt("SIGNAL    /    "+declaration+"\n"+(report?.let{it.codec+"    "+it.width+" × "+it.height+"    "+it.signal.optString("pix_fmt")}?: "Reading source")+
+            "\n16-bit processing · 8-bit monitor · 10-bit ProRes or 16-bit FFV1",ink,13))
+        buttons(pill("Render tools"){open964(25)},pill("Report"){open964(26)})
+        if(copy965.isNotBlank())body.add(txt(copy965,teal,12))
+        retry965?.let{file->buttons(pill("Retry save"){retry965=null;save964(file,retryMime965,retryName965)},
+            pill("Discard copy"){file.delete();retry965=null;refresh()})}
+    }
+    private fun pick965(){
+        if(clipFrame!=pos||ungraded==null)return note("Wait for the converted input")
+        runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/png")
+            .addCategory(Intent.CATEGORY_OPENABLE),965)}.onFailure{note("No image picker available")}
+    }
+    internal fun compare965(u:Uri){
+        val frame=ungraded?:return
+        val at=pos
+        if(clipFrame!=at)return
+        worker.execute{
+            val text=runCatching{
+                val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                contentResolver.openInputStream(u)!!.use{BitmapFactory.decodeStream(it,null,opts)}
+                require(opts.outMimeType=="image/png"&&opts.outWidth>0&&opts.outHeight>0){"Choose a PNG frame"}
+                val aspect=frame.width.toDouble()*opts.outHeight/(opts.outWidth.toDouble()*frame.height)
+                require(abs(aspect-1)<.015){"Match orientation and crop before comparison"}
+                while(max(opts.outWidth,opts.outHeight)/opts.inSampleSize.coerceAtLeast(1)>1024)
+                    opts.inSampleSize=opts.inSampleSize.coerceAtLeast(1)*2
+                opts.inJustDecodeBounds=false
+                val ref=contentResolver.openInputStream(u)!!.use{checkNotNull(BitmapFactory.decodeStream(it,null,opts))}
+                fun sample(b:Bitmap):IntArray{
+                    val small=Bitmap.createScaledBitmap(b,96,96,true)
+                    return IntArray(96*96).also{small.getPixels(it,0,96,0,0,96,96);if(small!==b)small.recycle()}
+                }
+                val result=Bench965.delta(sample(frame),sample(ref))
+                ref.recycle()
+                result+"\n96 × 96 sample · check alignment and exposure. This is not a calibrated colour test."
+            }.getOrElse{"Match the source crop and select an SDR PNG."}
+            runOnUiThread{if(!closed&&frame===ungraded&&at==pos){
+                comparison965=text;if(tab==27)refresh()
+            }}
+        }
+    }
+    private fun play965(file:File,title:String){
+        val v=VideoView(this)
+        val dialog=AlertDialog.Builder(this).setTitle(title).setView(v)
+            .setPositiveButton("Close",null).create()
+        player965=dialog
+        dialog.setOnDismissListener{v.stopPlayback();player965=null}
+        v.setOnPreparedListener{it.isLooping=true;v.start()}
+        v.setOnErrorListener{_,_,_->dialog.dismiss();clear965();note("Preview decoder unavailable. Try Save proof.");true}
+        v.setOnClickListener{if(v.isPlaying)v.pause() else v.start()}
+        dialog.show()
+        v.layoutParams=v.layoutParams.apply{height=(resources.displayMetrics.heightPixels*.58f).toInt()}
+        v.setVideoPath(file.path)
+    }
     private fun movie964(kind:Int,play:Boolean){
         val j=report?:return
         val start=j.duration*head964/1000
         val end=j.duration*tail964/1000
         val from=if(play)(pos*j.duration/1000).coerceIn(start,max(start,end-1.0)) else start
-        val length=if(play)min(5.0,end-from) else end-from
+        val eco=play&&eco965()
+        val length=if(play)min(if(eco)2.0 else 5.0,end-from) else end-from
         if(length<.25)return note("Select at least a quarter second")
-        renderCopy(Render943.Delivery.Share,Review964(kind,from,length,muted964,split964)){file->
+        val review=Review964(kind,from,length,muted964,split964)
+        val title=if(kind==4)"Graded loop" else Review964.names[kind]
+        val key=listOf(review,effective().encode(),incoming,hlg,declaredRange,transform?.path,large,eco).joinToString("|")
+        if(play){
+            if(Render943.hot(this))return note("Cool the phone before playback")
+            proofFile965?.takeIf{it.exists()&&key==proofKey965}?.let{play965(it,title);return}
+            clear965()
+        }
+        renderCopy(Render943.Delivery.Share,review,eco){file->
             if(!play)save964(file,"video/mp4",if(kind==4)"Proxy.mp4" else "Compare.mp4")
             else{
-                val v=VideoView(this)
-                val dialog=AlertDialog.Builder(this).setTitle(Review964.names[kind]).setView(v)
-                    .setPositiveButton("Close",null).create()
-                dialog.setOnDismissListener{v.stopPlayback();file.delete()}
-                v.setOnPreparedListener{it.isLooping=true;v.start()}
-                v.setOnErrorListener{_,_,_->dialog.dismiss();note("Preview decoder unavailable. Try Save proof.");true}
-                v.setOnClickListener{if(v.isPlaying)v.pause() else v.start()}
-                dialog.show()
-                v.layoutParams=v.layoutParams.apply{height=(resources.displayMetrics.heightPixels*.58f).toInt()}
-                v.setVideoPath(file.path)
+                proofFile965=file;proofKey965=key
+                if(tab==27)refresh()
+                play965(file,title)
             }
         }
     }
     private fun receipt964(){
+        if(copy965.isNotBlank())body.add(txt(copy965,teal,12))
         body.add(txt("LAST RENDER    /    File inspection",teal,12))
         val text=proof964.ifBlank{prefs.getString("proof964.$id","").orEmpty()}
         if(text.isNotEmpty()){
@@ -1028,6 +1125,7 @@ class Studio943:Activity(){
         buttons(pill("Film FX"){tab=15;scroll.scrollTo(0,0);refresh()},pill("Compare 3"){triptych()},pill("Delivery"){tab=18;scroll.scrollTo(0,0);refresh()})
         buttons(pill("Stocks"){open964(20)},pill("Versions"){open964(21)},pill("Chemistry"){open964(22)})
         buttons(pill("Scopes"){open964(23)},pill("Motion"){open964(24)},pill("Render tools"){open964(25)})
+        buttons(pill("Field check"){open964(27)},pill("Play grade"){movie964(4,true)})
         slider("Mix",0..100,label="Layer strength")
         buttons(pill("Crop  ·  "+Film961.ratios[crop]){
             pick("Centre crop · preview and copy",Film961.ratios){recipe.finish["Frame961"]=it;clipFrame=-1;update()}
@@ -1160,6 +1258,7 @@ class Studio943:Activity(){
             24->motion964()
             25->delivery964()
             26->receipt964()
+            27->bench965()
             8->{
                 body.add(txt(intent.getStringExtra("profile").orEmpty()+"   /   $declaration",amber))
                 body.add(txt(report?.summary?:"Reading metadata",dim,12))
@@ -1458,6 +1557,7 @@ class Studio943:Activity(){
             if(req==44){output?.delete();output=null}
             return
         }
+        if(req==965){compare965(u);return}
         if(req==43){
             val label=pending
             if(label.isBlank())return note("Select the input profile again")
@@ -1496,16 +1596,32 @@ class Studio943:Activity(){
             val f=output?:return
             output=null
             if(u==src){f.delete();return note("Choose a new filename")}
+            saving965=true;copy965="Saving and checking the destination…";note(copy965)
             val save953=Progress953.capture(this,Progress953.Event.Export)
             worker.execute{
-                val ok=runCatching{
-                    contentResolver.openOutputStream(u,"wt")!!.use{out->f.inputStream().use{check(it.copyTo(out)==f.length())}}
-                }.isSuccess
-                f.delete()
-                runOnUiThread{if(!closed){
-                    if(ok){Progress953.complete(this,save953);Progress953.record("export")}
-                    note(if(ok)"Copy saved" else "Could not save. Discard any incomplete copy.")
-                }}
+                val result=runCatching{
+                    val digest=java.security.MessageDigest.getInstance("SHA-256")
+                    java.security.DigestOutputStream(contentResolver.openOutputStream(u,"wt")!!,digest).use{out->
+                        f.inputStream().use{check(it.copyTo(out,128*1024)==f.length())}
+                    }
+                    val expected=digest.digest()
+                    val actual=runCatching{contentResolver.openInputStream(u)?.use{Bench965.fingerprint(it)}}.getOrNull()
+                    if(actual!=null)check(expected.contentEquals(actual))
+                    actual!=null
+                }
+                runOnUiThread{
+                    saving965=false
+                    if(closed){f.delete();return@runOnUiThread}
+                    if(result.isSuccess){
+                        f.delete();Progress953.complete(this,save953);Progress953.record("export")
+                        copy965=if(result.getOrNull()==true)"Saved · destination SHA-256 verified" else "Saved · provider did not allow read-back"
+                    }else{
+                        retry965=f
+                        copy965="Save unconfirmed. Use Field → Retry save before closing Studio. Check the destination for an incomplete copy."
+                    }
+                    if(tab==27||tab==26)refresh()
+                    note(copy965)
+                }
             }
         }
     }
@@ -1518,7 +1634,9 @@ class Studio943:Activity(){
         val r=effective()
         if(versionWipe964){compare=0;ref=null;versionWipe964=false}
         val p=pos;val crop=r.finish["Frame961"]
-        val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop};val transformFile=transform;val useHlg=hlg
+        val eco=eco965()
+        if(clipFrame!=pos||cachedFrame961!=crop||eco!=lastEco965)comparison965=""
+        val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop&&eco==lastEco965};val transformFile=transform;val useHlg=hlg
         val three=compare==4
         if(three){source963=null;display.invalidate()}
         val mask=if(matte)layer else -1
@@ -1530,6 +1648,7 @@ class Studio943:Activity(){
             val f=File(cacheDir,"frame943-$token-${System.nanoTime()}.png")
             val result=runCatching{
                 fun draw(a:Recipe943,m:Int,raw:Boolean=false):Bitmap{
+                    a.eco965=eco
                     Render943.render(this,src,f,a,j.duration,p,if(raw)null else transformFile,!raw&&useHlg,m,big,matrix,range){token!=ticket||closed}
                     return checkNotNull(BitmapFactory.decodeFile(f.path))
                 }
@@ -1542,7 +1661,7 @@ class Studio943:Activity(){
             f.delete()
             runOnUiThread{
                 if(token==ticket&&!closed){
-                    result.onSuccess{(before,b,raw)->source963=raw;clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23){spot964="";refresh()};summary()}
+                    result.onSuccess{(before,b,raw)->source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23||tab==27){spot964="";refresh()};summary()}
                         .onFailure{status.text="Frame failed · tap to retry";note(it.message?:"Frame error")}
                 }
             }
@@ -1569,19 +1688,21 @@ class Studio943:Activity(){
             ask(mode.title,"$caution $details, up to source size, ${if(muted964)"sound muted" else "first audio track if present"}. ${CineMath94.text(seconds,2)} s from Studio range. Keep DU open. Tap progress to cancel."){
                 val full=head964==0&&tail964==1000
                 renderCopy(mode,Review964(0,head964*(report?.duration?:0.0)/1000,if(full)0.0 else seconds,muted964)){f->
-                    output=f
-                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mode.mime)
-                        .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"DU_Grade_${System.currentTimeMillis()}.${mode.suffix}"),44)
+                    save964(f,mode.mime,"Grade."+mode.suffix)
                 }
             }
         }
     }
-    internal fun renderCopy(mode:Render943.Delivery=Render943.Delivery.Share,review:Review964=Review964(),done:(File)->Unit){
+    internal fun renderCopy(mode:Render943.Delivery=Render943.Delivery.Share,review:Review964=Review964(),eco:Boolean=false,done:(File)->Unit){
         val j=report?:return
+        if(saving965||retry965!=null)return note("Finish the previous save in Field first")
         if(exporting||!inputReady||matte||Render943.hot(this))return note("Wait for the phone to cool and check input")
         if(cacheDir.usableSpace<400000000L)return note("Free storage before rendering")
         val token=++ticket;val r=effective();val big=large
+        val time965=SystemClock.elapsedRealtime()
+        val heatStart=heat965();val powerStart=battery965()
         val input=transform;val useHlg=hlg;val matrix=matrix();val range=declaredRange
+        r.eco965=eco
         r.review=review
         if(review.kind!=0){r.finish["Colour target"]=0;r.finish["Delivery fps"]=0}
         val seconds=review.length.takeIf{it>0}?:j.duration
@@ -1612,7 +1733,11 @@ class Studio943:Activity(){
                 if(closed){f.delete();return@runOnUiThread}
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);summary()
                 if(token==ticket&&result.isSuccess)runCatching{
-                    proof964=Review964.names[review.kind]+" · "+declaration+"\n"+r.proof
+                    val spent=(SystemClock.elapsedRealtime()-time965)/1000.0
+                    proof964=Review964.names[review.kind]+" · "+declaration+"\n"+r.proof+
+                        "\nRendered and checked in "+CineMath94.text(spent)+" s   ·   "+CineMath94.text(seconds/spent.coerceAtLeast(.001),2)+"×"+
+                        "\nHeat "+Bench965.thermal(heatStart)+" → "+Bench965.thermal(heat965())+
+                        (if(powerStart in 0..100)"   ·   Battery $powerStart → ${battery965()}%" else "")
                     prefs.edit().putString("proof964.$id",proof964).apply()
                     done(f)
                 }.onFailure{f.delete();note("Could not open the output picker")}

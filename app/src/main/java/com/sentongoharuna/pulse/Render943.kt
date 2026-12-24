@@ -17,6 +17,7 @@ internal class Recipe943(
     var incoming=0
     var review=Review964()
     var proof=""
+    var eco965=false
     fun snapshot()=Recipe943(layers.map{it.cloneLayer()}.toMutableList(),finish.cloneLayer())
     fun encode():String{
         val list=JSONArray()
@@ -96,8 +97,8 @@ internal object Render943 {
               big:Boolean,matrix:String,range:String,delivery:Delivery,abort:()->Boolean):String{
         val master=delivery!=Delivery.Share
         val proof=recipe.review
-        val max=when{proof.frame->3840;still!=null||proof.trio->640;proof.kind==4->1280;master->3840;else->1920}
-        val limit=when{proof.frame->2160;still!=null->400;proof.trio->360;proof.kind==4->720;master->2160;else->1080}
+        val max=when{proof.frame->3840;recipe.eco965->384;still!=null||proof.trio->640;proof.kind==4->1280;master->3840;else->1920}
+        val limit=when{proof.frame->2160;recipe.eco965->216;still!=null->400;proof.trio->360;proof.kind==4->720;master->2160;else->1080}
         val m=when(matrix){"bt2020nc"->"bt2020";"smpte170m","bt470bg"->"bt601";else->"bt709"}
         val g=StringBuilder("[0:v:0]scale=w='min(iw,if(gt(iw,ih),$max,$limit))':h='min(ih,if(gt(iw,ih),$limit,$max))':force_original_aspect_ratio=decrease:force_divisible_by=2:in_color_matrix=$m:in_range=$range,setsar=1,format=gbrp16le")
         val size=if(big)65 else 33
@@ -226,12 +227,14 @@ internal object Render943 {
         val dir=File(c.cacheDir,"render943-"+System.nanoTime())
         check(dir.mkdirs())
         try{
-            val graph=graph(dir,r,sec,still,input,hlg,matte,big,matrix,range,delivery,abort)
+            val graph=graph(dir,r,sec,still,input,hlg,matte,big,matrix,range,delivery){abort()||hot(c)}
+            check(!abort()&&!hot(c)){"Render paused · check temperature"}
             val target=Optics963.targets[r.finish["Colour target"]]
             val clock=Optics963.timebase(r.finish["Delivery fps"])
-            val cmd=mutableListOf("-y","-v","error","-nostdin","-filter_complex_threads","2","-threads","2")
+            val threads=if(r.eco965)"1" else "2"
+            val cmd=mutableListOf("-y","-v","error","-nostdin","-filter_complex_threads",threads,"-threads",threads)
             if(still!=null)cmd+=listOf("-ss",(sec*still/1000).coerceAtMost((sec-.12).coerceAtLeast(0.0)).toString())
-            cmd+=listOf("-i",FFmpegKitConfig.getSafParameterForRead(c,u),"-filter_complex",graph,"-map","[graded]","-threads","2")
+            cmd+=listOf("-i",FFmpegKitConfig.getSafParameterForRead(c,u),"-filter_complex",graph,"-map","[graded]","-threads",threads)
             if(still==null&&r.review.length>0)cmd+=listOf("-ss",r.review.start.toString(),"-t",r.review.length.toString())
             if(still!=null)cmd+=listOf("-frames:v","1","-c:v","png")
             else if(delivery!=Delivery.Share){
@@ -248,10 +251,16 @@ internal object Render943 {
             val done=CountDownLatch(1)
             val job=FFmpegKit.executeWithArgumentsAsync(cmd.toTypedArray(),{done.countDown()})
             while(!done.await(300,TimeUnit.MILLISECONDS)){
-                if(abort()||hot(c)||dir.usableSpace<160000000L){
+                val reason=when{
+                    abort()->"Render cancelled"
+                    hot(c)->"Stopped to cool down. Resume after cooling."
+                    dir.usableSpace<160000000L->"Stopped to protect storage. Free space and retry."
+                    else->null
+                }
+                if(reason!=null){
                     FFmpegKit.cancel(job.sessionId)
                     done.await()
-                    error("Stopped for heat, storage or cancellation")
+                    error(reason)
                 }
             }
             if(!ReturnCode.isSuccess(job.returnCode)||out.length()==0L){

@@ -25,7 +25,7 @@ internal object CineMedia94 {
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
     fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
-                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String,val pace:Cadence962.Verdict?=null){
+                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String,val pace:Cadence962.Verdict?=null,val timing965:String=""){
         val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
             CineMath94.text(duration)+" s  ·  "+(if(audio)"Audio track present" else "No audio track")+"\n"+Signal942.text(signal)+"\n"+sync
         val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
@@ -56,6 +56,7 @@ internal object CineMedia94 {
             ex.selectTrack(vid)
             val pts=ArrayList<Long>()
             while(ex.sampleTrackIndex>=0&&pts.size<18000){pts+=ex.sampleTime;if(!ex.advance())break}
+            val partial=ex.sampleTrackIndex>=0
             val pace=if(hz in 1..240)Cadence962.inspect(pts,hz,fractional,ex.sampleTrackIndex>=0)else null
             require(pts.isNotEmpty()){"Empty video track"}
             val duration=runCatching{f.getLong(MediaFormat.KEY_DURATION)/1e6}.getOrDefault(0.0)
@@ -75,7 +76,8 @@ internal object CineMedia94 {
                     MediaFormat.COLOR_RANGE_FULL->"Full range"
                     MediaFormat.COLOR_RANGE_LIMITED->"Limited range"
                     else->"Range unknown"
-                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync,pace)
+                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync,pace,
+                if(hz in 1..240)Bench965.cadence(pts,Film961.rate(hz,fractional),partial) else "")
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{
@@ -95,6 +97,10 @@ internal object CineMedia94 {
                 .put("measured","Sensor request "+CineMath94.text(target,3)+" fps · "+pace.line+"\n"+report.summary)
             if(pace.state!="Requested rate measured")j.put("result",pace.state+" · "+j.optString("result"))
         }
+        val verdict=Bench965.verdict(report.duration,report.pace?.state.orEmpty(),j.optString("sensorStatus"),
+            report.cadence.fps,j.optDouble("sensorFps"),report.cadence.gaps+report.cadence.same+j.optInt("gaps"),
+            j.optBoolean("stalled"),report.sync,j.optInt("finalizeError")!=0||j.optBoolean("lensChanged"))
+        j.put("check965",verdict).put("fileDetail",report.timing965).put("sync965",report.sync)
         write(f,j)
         return j
     }

@@ -77,12 +77,20 @@ internal object Beacon95 {
             lastLayout=layout
             val saved=stored.split(",").mapNotNull{it.toIntOrNull()?.takeIf{n->n in 0..1000}}
             val targetX=area.left+(saved.getOrNull(0)?:0)*area.width()/1000f
-            val targetY=area.top+(saved.getOrNull(1)?:if(a is DevelopUgandaCameraActivity)645 else 1000)*area.height()/1000f
+            val studio=a is Studio943 && root===a.window.decorView
+            val defaultY=when{studio->240;a is DevelopUgandaCameraActivity->645;else->1000}
+            val targetY=area.top+(saved.getOrNull(1)?:defaultY)*area.height()/1000f
             // Geometry only. Never inspect text, contact labels, or messages for placement.
             val obstacles=mutableListOf<Rect>()
             val origin=IntArray(2);root.getLocationOnScreen(origin)
             fun visit(v:View){
                 if(v===b || !v.isShown || v.alpha<.1f || v.width<=0 || v.height<=0)return
+                if(studio && v.tag=="film.controls965"){
+                    val xy=IntArray(2);v.getLocationOnScreen(xy)
+                    val x=xy[0]-origin[0];val y=xy[1]-origin[1]
+                    obstacles.add(Rect(x,y,x+v.width,y+v.height))
+                    return
+                }
                 if((v.isClickable || (v is TextView && root!==a.window.decorView) || v is SeekBar || v is EditText || v.tag=="cine94.status") &&
                     v.height<px(125) && v.width<root.width*.99f){
                     val xy=IntArray(2);v.getLocationOnScreen(xy)

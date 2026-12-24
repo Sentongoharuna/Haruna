@@ -142,6 +142,7 @@ class Cinema94:ComponentActivity(){
     private var lastUse=SystemClock.elapsedRealtime()
     private var heatSince=0L
     private var idleSeconds=90
+    private var returning965=false
     private var parked=""
     private var heat=0
 
@@ -359,10 +360,12 @@ class Cinema94:ComponentActivity(){
         pair(key("Samsung Camera","samsung962"){
             if(rig.rolling)note("Finish this take first") else confirm("Open Samsung Camera?","Select Pro Video and switch LOG on if available. Return here to import the original. DU cannot set the Samsung LOG switch for you.","Open camera"){
                 runCatching{
+                    park("Samsung Camera")
                     startActivity(Intent(android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA).setPackage("com.sec.android.app.camera"))
+                    returning965=true
                 }.onFailure{note("Open Samsung Camera manually, then import the original.")}
             }
-        },key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 96.4. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
+        },key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 96.5. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
         if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
@@ -671,6 +674,7 @@ class Cinema94:ComponentActivity(){
         finder=PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;tag="cine94.preview"}
         rig=CineRig94(this,finder,{refresh()},::note)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        returning965=state?.getBoolean("samsung965")==true
         state?.getString("destination")?.let{copying=File(it)}
         ffv=state?.getBoolean("ffv")==true;labOutput=state?.getBoolean("lab")==true
         zebra=rig.prefs.getInt("sdr.zebra",0);ceiling=rig.prefs.getInt("sdr.high",95)
@@ -683,7 +687,7 @@ class Cinema94:ComponentActivity(){
         if(checkSelfPermission(android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)rig.start()
         else requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941)
     }
-    override fun onSaveInstanceState(out:Bundle){out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);out.putBoolean("lab",labOutput);super.onSaveInstanceState(out)}
+    override fun onSaveInstanceState(out:Bundle){out.putBoolean("samsung965",returning965);out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);out.putBoolean("lab",labOutput);super.onSaveInstanceState(out)}
     override fun onRequestPermissionsResult(code:Int,permissions:Array<String>,res:IntArray){
         super.onRequestPermissionsResult(code,permissions,res)
         if(code==941){if(rig.suspended&&res.firstOrNull()==PackageManager.PERMISSION_GRANTED)wake()else if(!rig.suspended)rig.start()}
@@ -693,7 +697,12 @@ class Cinema94:ComponentActivity(){
         super.onConfigurationChanged(newConfig)
         if(!rig.rolling)layout() else bindAgain=true
     }
-    override fun onResume(){super.onResume();lastUse=SystemClock.elapsedRealtime();main.post(tick)}
+    override fun onResume(){super.onResume();lastUse=SystemClock.elapsedRealtime();main.post(tick)
+        if(returning965){
+            returning965=false
+            confirm("Back from Samsung Camera","Choose the unedited original. If LOG was enabled, use Identify → Samsung Log. A Gallery copy with a baked look needs its actual output profile.","Choose video"){importVideo()}
+        }
+    }
     override fun onPause(){main.removeCallbacks(tick);rack.cancel();rig.stop();super.onPause()}
     override fun onDestroy(){main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
@@ -717,7 +726,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   96.4",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   96.5",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -816,7 +825,8 @@ class Cinema94:ComponentActivity(){
     }
     internal var recordPrompt:AlertDialog?=null
         private set
-    private fun begin(){
+    private fun begin(test965:Boolean=false){
+        if(test965&&rig.fps==0){note("Choose a fixed Capture rate first");speed();return}
         lastUse=SystemClock.elapsedRealtime()
         if(level()>=3)return note("Let the phone cool first")
         if(pending961)return note("Wait for the look to finish")
@@ -827,13 +837,13 @@ class Cinema94:ComponentActivity(){
         val label="Check this take" +
             (if(rig.fractional)" · manual frame period" else "")+
             "\n\n"+readiness961()
-        val limit=if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
+        val limit=if(test965)"\n\n30 s timing check · one take only. Pan slowly and clap near the start and end to check sync. See Takes → Timing check." else if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
         if(recordPrompt!=null)return
         recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label+limit)
             .setNegativeButton("Cancel",null).setPositiveButton("Record"){_,_->
                 lastUse=SystemClock.elapsedRealtime()
                 if(rig.suspended){note("Camera paused · resume and confirm again");return@setPositiveButton}
-                if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record()
+                if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record(test965=test965)
             }.setOnDismissListener{recordPrompt=null}.show()
     }
     private fun pair(left:View,right:View){body.put(row().apply{put(left,0,-2,1f,3);put(right,0,-2,1f,3)})}
@@ -912,6 +922,14 @@ class Cinema94:ComponentActivity(){
                     })
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
+                pair(key("30 s check","bench965"){begin(true)},key("Test results","results965"){
+                    CineMedia94.worker.execute{
+                        val latest=CineMedia94.takes(a).asSequence().map{CineMedia94.data(it)}.firstOrNull{it.optBoolean("test965")}
+                        main.post{if(!isFinishing&&!isDestroyed){
+                            if(latest==null)note("Run a 30 s check first") else timing965(latest)
+                        }}
+                    }
+                })
                 pair(key(if(guide)"Grid on" else "Grid off","grid",guide){guide=!guide;refresh()},
                     key(if(look)"Warm preview" else "Clean view","look",look){previewLook()})
                 budgetControls()
@@ -1256,8 +1274,8 @@ class Cinema94:ComponentActivity(){
         val imports=rig.prefs.getStringSet("uris",emptySet()).orEmpty().toList()
         for(u in imports)body.put(option("Linked original",rig.prefs.getString("name.$u",null)?:"Imported video","link"){
             val uri=Uri.parse(u)
-            choose("Imported video",listOf("Inspect and grade","Source scopes","Remove from list","Colour Studio 94.3")){n->
-                if(n==3)Studio943.open(a,uri,rig.prefs.getString("name.$u","").orEmpty()) else if(n==0)inspectImport(uri) else if(n==1)sourceScopes(uri) else{
+            choose("Imported video",listOf("Inspect and grade","Source scopes","Remove from list","Colour Studio 94.3","Make cinematic")){n->
+                if(n==3||n==4)Studio943.open(a,uri,rig.prefs.getString("name.$u","").orEmpty(),n==4,n==4) else if(n==0)inspectImport(uri) else if(n==1)sourceScopes(uri) else{
                     rig.prefs.edit().putStringSet("uris",imports.toSet()-u).remove("name.$u").apply()
                     refresh()
                 }
@@ -1335,10 +1353,24 @@ class Cinema94:ComponentActivity(){
             }
         }
     }
+    internal fun timing965(j:org.json.JSONObject){
+        fun temp(name:String)=Bench965.thermal(j.optInt(name,-1))
+        timingDialog965=AlertDialog.Builder(this).setTitle("Timing check   /   "+j.optString("lens")).setMessage(listOf(
+            j.optString("check965","Use Recheck or recover to analyse this take"),
+            "FILE    "+j.optString("fileWidth")+" × "+j.optString("fileHeight")+"   "+j.optString("fileCodec")+
+                "\n"+j.optString("fileDetail",j.optString("measured","Waiting for inspection")),
+            "SENSOR\n"+j.optString("sensorDetail","Fixed-rate callbacks unavailable"),
+            j.optString("sync965","Check File report"),
+            "Heat   "+temp("heatAtStart")+" → "+temp("heatAtEnd")+"   ·   peak "+temp("heatPeak")+
+                "\nBattery   "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%",
+            "P99 is the spacing error below which 99% of frame intervals fall. Missing frames are estimates. Inspect motion and sound before delivery."
+        ).joinToString("\n\n")).setPositiveButton("Close",null).show()
+    }
+    internal var timingDialog965:AlertDialog?=null
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        actions.add(0,"Film Studio 96.4")
+        actions.add(0,"Film Studio 96.5")
         if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
@@ -1347,12 +1379,14 @@ class Cinema94:ComponentActivity(){
             actions.add("Play HLG original")
         }
         if(j.optInt("finalizeError")!=0||j.optString("state")!="inspected")actions.add("Rescue readable streams")
+        actions.add("Timing check")
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
-                "Colour Studio 94.3","Film Studio 96.4"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 96.4")
+                "Colour Studio 94.3","Film Studio 96.5"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
+                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 96.5")
+                "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
                     "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+(if(j.has("fractionalFps"))CineMath94.text(j.getDouble("fractionalFps"),3) else j.optInt("fps").takeIf{it>0}?:"Auto")+
@@ -1446,7 +1480,12 @@ class Cinema94:ComponentActivity(){
                 if(isDestroyed||isFinishing||rig.rolling)return@runOnUiThread
                 if(result==null){note("Cannot read this video. Import it again from Files.");return@runOnUiThread}
                 val opts=listOf("Samsung Log · BT.2020","Other Log · BT.2020","Other Log · BT.709","Other Log · unknown gamut","HLG · BT.2020","SDR · BT.709","Unknown")
-                AlertDialog.Builder(a).setTitle("Source profile").setMessage(result.summary+
+                val signal=result.signal
+                val tagged=Bench965.tagged(signal.optString("color_space"),signal.optString("color_primaries"),
+                    signal.optString("color_transfer"),signal.optString("color_range"),result.hlg)
+                val previous=rig.prefs.getString("name.$u","").orEmpty()
+                val direct=tagged!=null&&!previous.contains("Log")&&!previous.startsWith("Unknown")
+                val box965=AlertDialog.Builder(a).setTitle("Source profile").setMessage(result.summary+
                     "\n\nLog requires the exact manufacturer transform. If you previously saved the Samsung technical LUT, identifying a matching Samsung Log original allows DU to reuse it in Studio.")
                     .setPositiveButton("Identify"){_,_->choose("Source provided by operator",opts){i->
                         val note=opts[i]+" · declared · "+result.width+"×"+result.height
@@ -1458,7 +1497,14 @@ class Cinema94:ComponentActivity(){
                         choose("Grade original",listOf("Film Studio · confirm input","Timeline editor","Keep in Takes","Make cinematic")){
                             if(it==0||it==3)Studio943.open(a,u,note,true,it==3) else if(it==1)edit(u)
                         }
-                    }}.setNegativeButton("Close",null).show()
+                    }}.setNegativeButton("Close",null)
+                if(direct)box965.setNeutralButton("Make cinematic"){_,_->
+                    val links=rig.prefs.getStringSet("uris",emptySet()).orEmpty()+u.toString()
+                    val label="$tagged · tagged · ${result.width}×${result.height}"
+                    rig.prefs.edit().putStringSet("uris",links).putString("name.$u",label).apply()
+                    tab=3;refresh();Studio943.open(a,u,label,true,true)
+                }
+                box965.show()
             }
         }
     }

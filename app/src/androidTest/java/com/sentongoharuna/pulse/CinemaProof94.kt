@@ -108,6 +108,10 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         check(j.optString("measured").contains("fps"))
         check(j.optDouble("fileFps")>0 && !j.optBoolean("fileAudio") && j.optInt("timestamps")>1)
         Thread.sleep(3400)
+        check(j.has("heatPeak")&&j.has("check965"))
+        ui{a.timing965(j)}
+        shot("Timing")
+        ui{a.timingDialog965?.dismiss()}
         tab("Takes");shot("Takes")
         check(r.suspended&&!r.ready)
         check(j.optString("monitorLut")=="Blockbuster"&&j.optString("masterTransform")=="none")
@@ -245,6 +249,32 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
                 tap(action)
                 waitFor(55,action){grade.after!==prior}
             }
+            page("Field")
+            change("Eco")
+            check(maxOf(grade.after!!.width,grade.after!!.height)<=384)
+            shot("Economy")
+            tap("Play grade")
+            waitFor(130,"playback"){!grade.exporting&&grade.loop965()}
+            shot("Loop")
+            ui{grade.dismiss965()}
+            tap("Play grade")
+            check(!grade.exporting&&grade.loop965())
+            ui{grade.dismiss965()}
+            report.put("replay965",true)
+            tap("Clear loop")
+            change("Detail")
+            check(maxOf(grade.after!!.width,grade.after!!.height)<=640)
+            val sample965=File(file.parentFile,"sample965.png")
+            try{
+                sample965.outputStream().use{check(grade.after!!.compress(Bitmap.CompressFormat.PNG,100,it))}
+                ui{grade.compare965(CineMedia94.uri(app,sample965))}
+                waitFor(30,"compare converted input"){grade.comparison965.isNotBlank()}
+                check(grade.comparison965.contains("8-bit RGB"))
+                report.put("reference965",grade.comparison965)
+                shot("Reference")
+            }finally{sample965.delete()}
+            change("Adaptive")
+            tap("Film")
             tap("Film FX")
             change("Ember")
             check(fx["Halation"]==48)
