@@ -211,6 +211,7 @@ internal class Stage88(private val a:Activity,private val stage:String):View(a){
     var checked89=""
         set(value){if(field!=value){field=value;invalidate()}}
     init{
+        Cards17.tag(this,Slot17("stage/"+stage.lowercase(),advice,labels[index]))
         tag="stage88";isFocusable=true;contentDescription=advice+". Open "+stage+" coach"
         background=Island89.header(a)
         setOnLongClickListener{Coach87.open(a,stage,true);true}

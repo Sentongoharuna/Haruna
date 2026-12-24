@@ -29,6 +29,11 @@ internal object WorkflowMap {
                 WorkflowSetup.effective(p,route.stage,route.id,key,default)
             }) { on -> p.edit().putBoolean("card.${route.id}.$key",on).apply(); changed() }
         }
+        var menu:androidx.appcompat.app.AlertDialog?=null
+        body.addView(WorkflowSetup.button(a,"Colour and border","route_glass17"){
+            menu?.dismiss()
+            LensGlass16.show(a,Cards17.route(route))
+        })
         option("Show this card","visible",true)
         option("Star in workflow map","star",false)
         option("Show description","descriptions",true)
@@ -46,8 +51,11 @@ internal object WorkflowMap {
             .setNeutralButton("Use stage defaults") { _,_ ->
                 val e = p.edit()
                 listOf("visible","star","descriptions","readings","arrow","expanded","tagLabels").forEach { e.remove("card.${route.id}.$it") }
-                e.apply(); changed()
+                e.apply()
+                Cards17.save(a, Cards17.route(route).id, null)
+                changed()
             }.show()
+        menu=dialog
         dialog.setOnDismissListener { changed() }
     }
 

@@ -193,6 +193,9 @@ class FieldStudioActivity:AppCompatActivity(){
                 minHeight=px15(44);gravity=Gravity.CENTER;tag="fs19_toggle"+i;setOnClickListener{toggle(i,!enabled)}
             })
             card.addView(top);card.addView(label(Studio19.hint(i),13,ink))
+            val target=Slot17("field/tool/"+i,Studio19.title(i),"Field Studio")
+            Cards17.tag(card,target)
+            card.setOnLongClickListener{LensGlass16.show(this,target);true}
             card.tag="fs19_card"+i;card.setOnClickListener{go(i)}
             results.addView(card)
         }

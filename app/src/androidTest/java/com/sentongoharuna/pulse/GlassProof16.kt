@@ -34,14 +34,15 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
     fun View.click(id:String){check(checkNotNull(findViewWithTag<View>(id)){id}.performClick()){id}}
     // Render just the view background, away from glyphs and edges, over an
     // empty bitmap. Even a light black or white wash would leave a nonzero alpha.
-    fun verifyClear(v:View){
+    fun verifyFill(v:View,expected:Int=0){
         val d=checkNotNull(v.background)
         check(v.width>0 && v.height>0)
         val b=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
         try{
             d.draw(android.graphics.Canvas(b))
             val y=v.height/2
-            check(android.graphics.Color.alpha(b.getPixel(v.width/8,y))==0){"Tint on ${v.tag}"}
+            val actual=android.graphics.Color.alpha(b.getPixel(v.width/8,y))
+            check(kotlin.math.abs(actual-expected)<=1){"Unexpected alpha $actual on ${v.tag}, expected $expected"}
         }finally{b.recycle()}
     }
     fun editor()=checkNotNull(LensGlass16.editor?.window?.decorView)
@@ -61,10 +62,38 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             check(inherited.blur==0 && inherited.shade==32 && inherited.cinema)
         }
         shot("Workflow")
+        val tip=checkNotNull(root.findViewWithTag<View>("stage88"))
+        val slot=checkNotNull(Cards17.slot(tip))
         ui{
-            verifyClear(root.findViewWithTag<View>("wf59_live16"))
-            verifyClear(root.findViewWithTag<View>("stage88"))
+            verifyFill(root.findViewWithTag<View>("wf59_live16"))
+            verifyFill(root.findViewWithTag<View>("stage88"),61)
         }
+        ui{LensGlass16.show(a,slot)}
+        Thread.sleep(550)
+        ui{
+            editor().click("cards17.tone6")
+            editor().click("cards17.outline")
+            editor().click("cards17.tone3")
+            editor().findViewWithTag<SeekBar>("cards17.amount").progress=36
+            editor().click("cards17.copy")
+            editor().click("cards17.default")
+            check(Cards17.custom(slot.id)==null)
+            editor().click("cards17.paste")
+            val p=checkNotNull(Cards17.custom(slot.id))
+            check(p.tone==6 && p.rim==3 && p.amount==36)
+            check(Cards17.custom(Cards17.all.id)==null)
+        }
+        shot("Cards")
+        ui{editor().click("lens16.done")}
+        shot("Personal")
+        ui{
+            verifyFill(tip,91)
+            verifyFill(root.findViewWithTag<View>("wf59_live16"))
+            LensGlass16.show(a,slot)
+            editor().click("cards17.default")
+            editor().click("lens16.done")
+        }
+        Thread.sleep(450)
         ui{root.click("wf59_live16")}
         Thread.sleep(450)
         ui{
@@ -74,7 +103,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         }
         shot("Glass")
         ui{
-            verifyClear(editor().findViewWithTag<View>("lens16.card"))
+            verifyFill(editor().findViewWithTag<View>("lens16.card"))
             check(editor().findViewWithTag<SeekBar>("lens16.shade").progress==32)
         }
         ui{
@@ -151,7 +180,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
             ui{check(c.window.decorView.findViewWithTag<View>("cine94.overlay")?.isShown==true)}
             shot("Overlay")
-            ui{verifyClear(c.window.decorView.findViewWithTag<View>("cine94.lens"))}
+            ui{verifyFill(c.window.decorView.findViewWithTag<View>("cine94.lens"),61)}
             ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
         }finally{ui{c.finish()}}
     }catch(e:Throwable){shot("Error");throw e}finally{ui{a.finish()}}

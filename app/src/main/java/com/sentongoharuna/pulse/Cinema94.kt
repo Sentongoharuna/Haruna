@@ -86,6 +86,8 @@ class Cinema94:ComponentActivity(){
         fontFeatureSettings="tnum"
     }
     private fun key(name:String,id:String,selected:Boolean=false,fn:()->Unit)=title(name,14,if(selected)gold else ink,true).apply{
+        if(id !in listOf("back","glass16","fullRecord","expand","collapse"))
+            Cards17.tag(this,Slot17("cinema/key/"+id,name,"Cinematic",true))
         tag="cine94."+id;gravity=Gravity.CENTER;background=plate(if(selected)0xff302719.toInt()else panel,19,if(selected)0xffad8352.toInt()else edge)
         minHeight=unit(48);setPadding(unit(5),unit(4),unit(5),unit(4));isFocusable=true
         setOnClickListener{lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}
@@ -653,6 +655,12 @@ class Cinema94:ComponentActivity(){
     private fun pair(left:View,right:View){body.put(row().apply{put(left,0,-2,1f,3);put(right,0,-2,1f,3)})}
     private fun option(label:String,value:String,id:String,fn:()->Unit)=row(true).apply{
         background=plate();setPadding(unit(13),unit(9),unit(10),unit(9));tag="cine94."+id
+        val slot=Slot17("cinema/"+id,label,"Cinematic")
+        Cards17.tag(this,slot)
+        setOnLongClickListener{
+            if(!rig.rolling)LensGlass16.show(a,slot){layout()}
+            true
+        }
         put(title(label.uppercase(Locale.US),10,dim,true).apply{letterSpacing=.08f})
         put(title(value,16,ink,true).apply{maxLines=3})
         minimumHeight=unit(58)

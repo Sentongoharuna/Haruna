@@ -272,6 +272,9 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun info(page: LinearLayout, title: String, detail: String, accent: Int = cyan) {
         page.addView(LinearLayout(this).apply {
+            val slot=Slot17("setting/"+this@DevelopUgandaV275SettingsBaseActivity.javaClass.name+"/"+title,title,"Settings")
+            Cards17.tag(this,slot)
+            setOnLongClickListener{LensGlass16.show(this@DevelopUgandaV275SettingsBaseActivity,slot);true}
             setTag(R.id.du_coach_help, detail)
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
@@ -325,6 +328,9 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
     protected fun action(page: LinearLayout, title: String, detail: String, accent: Int = cyan, onClick: () -> Unit) {
         val row = LinearLayout(this).apply {
             WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
+            val slot=Slot17("setting/"+this@DevelopUgandaV275SettingsBaseActivity.javaClass.name+"/"+title,title,"Settings")
+            Cards17.tag(this,slot)
+            setOnLongClickListener{LensGlass16.show(this@DevelopUgandaV275SettingsBaseActivity,slot);true}
             setTag(R.id.du_coach_help, detail)
             contentDescription = title
             orientation = LinearLayout.HORIZONTAL
@@ -359,6 +365,9 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
     protected fun toggle(page: LinearLayout, title: String, detail: String, state: () -> Boolean, onToggle: () -> Unit) {
         val row = LinearLayout(this).apply {
             WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
+            val slot=Slot17("setting/"+this@DevelopUgandaV275SettingsBaseActivity.javaClass.name+"/"+title,title,"Settings")
+            Cards17.tag(this,slot)
+            setOnLongClickListener{LensGlass16.show(this@DevelopUgandaV275SettingsBaseActivity,slot);true}
             setTag(R.id.du_coach_help, detail)
             contentDescription = title
             orientation = LinearLayout.HORIZONTAL
@@ -398,6 +407,9 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun choices(page: LinearLayout, title: String, detail: String, options: List<String>, selected: () -> String, onSelect: (String) -> Unit) {
         val box = LinearLayout(this).apply {
+            val slot=Slot17("setting/"+this@DevelopUgandaV275SettingsBaseActivity.javaClass.name+"/"+title,title,"Settings")
+            Cards17.tag(this,slot)
+            setOnLongClickListener{LensGlass16.show(this@DevelopUgandaV275SettingsBaseActivity,slot);true}
             setTag(R.id.du_coach_help, detail)
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(9), space(12), space(10))

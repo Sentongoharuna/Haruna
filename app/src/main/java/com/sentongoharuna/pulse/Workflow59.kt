@@ -178,6 +178,10 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
     private fun key(row:LinearLayout,id:String,label:String,mode:Int=0,selected:Boolean=false,weight:Float=1f,action:()->Unit):TextView{
         val t=title(label,14,if(mode==1 || selected)accent else fg)
         t.tag="wf59_"+id;t.contentDescription=label
+        val group=step83.toIntOrNull()?.let{Field58.steps.getOrNull(it)}?:"Home"
+        val slot=Slot17("workflow/$group/$id",label,group,true)
+        Cards17.tag(t,slot)
+        t.setOnLongClickListener{LensGlass16.show(a,slot);true}
         t.gravity=Gravity.CENTER;t.isFocusable=true;t.isSelected=selected
         t.maxLines=1;t.includeFontPadding=false
         if(android.os.Build.VERSION.SDK_INT>=26){

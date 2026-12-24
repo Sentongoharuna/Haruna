@@ -1,1 +1,4 @@
-<resources><item type="id" name="lens_glass_original" /></resources>
+<resources>
+    <item type="id" name="lens_glass_original" />
+    <item type="id" name="lens_card17" />
+</resources>

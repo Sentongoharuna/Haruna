@@ -56,6 +56,9 @@ class FieldMonitor58Activity:Activity(){
     }
     private fun key(label:String,id:String,selected:Boolean=false,action:()->Unit)=words(label,14,if(selected)ink else f.white).apply{
         tag="fm58_"+id
+        val slot=Slot17("monitor/"+id,label,"Monitor",true)
+        Cards17.tag(this,slot)
+        setOnLongClickListener{LensGlass16.show(this@FieldMonitor58Activity,slot);true}
         gravity=Gravity.CENTER;isFocusable=true;isSelected=selected;maxLines=2
         minHeight=dp(48);pad(this,4,4)
         if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)

@@ -45,6 +45,23 @@ class GlassMix16Test{
         assertEquals(m,m.recall("broken"))
         assertEquals(m,m.recall("100,0,40,0,0,-1,0"))
     }
+    @Test fun cardStylesRoundTripAndRejectBadSettings(){
+        for(i in CardPaint17.colours.indices){
+            val p=CardPaint17(tone=i,amount=27,rim=1,strength=92,weight=2,corners=0)
+            assertEquals(p,CardPaint17.decode(p.encode()))
+        }
+        assertNull(CardPaint17.decode("1,120,0,72,1,1"))
+        assertNull(CardPaint17.decode("12,24,1,72,1,1"))
+        assertNull(CardPaint17.decode("0,0,0"))
+    }
+    @Test fun defaultCardsAndButtonsStaySeparate(){
+        val mix=GlassMix16()
+        val card=Slot17("aaa","Tip","Prepare")
+        val button=Slot17("bbb","Choose","Prepare",true)
+        assertEquals(24,Cards17.stock(card,mix).amount)
+        assertEquals(0,Cards17.stock(button,mix).amount)
+        assertNotEquals(card.colour,card.copy(group="Shoot").colour)
+    }
     @Test fun effectBounds(){
         assertEquals(0f,GlassMix16().blurRadius(3f),0f)
         assertEquals(72f,GlassMix16(blur=105).blurRadius(3f),.001f)

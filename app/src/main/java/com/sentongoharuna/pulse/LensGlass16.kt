@@ -150,7 +150,7 @@ internal object LensGlass16 {
 
     private var sheet=java.lang.ref.WeakReference<Dialog>(null)
     internal val editor:Dialog? get()=sheet.get()
-    fun show(a:Activity,after:()->Unit={}){
+    fun show(a:Activity,focus:Slot17?=null,after:()->Unit={}){
         if(a.isFinishing || a.isDestroyed || editor?.isShowing==true)return
         val d=Dialog(a)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -174,7 +174,8 @@ internal object LensGlass16 {
         val refreshers=mutableListOf<()->Unit>()
         val status=label("",13f)
         val choices=mutableListOf<Pair<TextView,()->Boolean>>()
-        var tab=0
+        val initialCards=Cards17.version
+        var tab=if(focus==null)0 else 3
         var comparing=false
         fun state(){
             val hint=when{
@@ -250,9 +251,9 @@ internal object LensGlass16 {
         power.key("off","Off",{!m.live}){change(m.copy(live=false))}
 
         val tabs=row(card)
-        val pages=List(3){box().also{body.addView(it,-1,-2)}}
+        val pages=List(4){box().also{body.addView(it,-1,-2)}}
         val view=pages[0];val style=pages[1];val camera=pages[2]
-        for((i,n) in listOf("View","Style","Camera").withIndex()){
+        for((i,n) in listOf("View","Style","Camera","Cards").withIndex()){
             tabs.key("tab$i",n,{tab==i}){
                 tab=i
                 render()
@@ -364,6 +365,8 @@ internal object LensGlass16 {
             key("overlay","Overlay",{m.cinema}){change(m.copy(live=true,cinema=true))}
         }
         camera.addView(label("Overlay puts the controls over the viewfinder. The recorded picture stays clean.",14f))
+        val cards=CardEditor17(a,pages[3],focus,{m}){change(m.copy(live=true))}
+        refreshers.add{if(tab==3)cards.refresh()}
         row(card).apply{
             key("reset","Restore"){change(defaults(a),true)}
             key("done","Done",{true}){d.dismiss()}
@@ -379,7 +382,7 @@ internal object LensGlass16 {
             if(comparing)pane?.sync(m)
             pane?.notifyStatus=null
             if(cinema!=null && previousAlpha!=null)cinema.alpha=previousAlpha
-            if(initial!=m && !a.isFinishing && !a.isDestroyed)after()
+            if((initial!=m || initialCards!=Cards17.version) && !a.isFinishing && !a.isDestroyed)after()
         }
         d.show()
         cinema?.alpha=0f
@@ -394,7 +397,7 @@ internal object LensGlass16 {
 
 /** The viewfinder uses a dark stroke around white glyphs. Preserve the original
  * TextView, its line layout and its touch handling. Never fill the space behind it. */
-private class GlassInk17(private val label:TextView):Drawable(){
+internal class GlassInk17(private val label:TextView):Drawable(){
     private val ink=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(canvas:Canvas){
         val lines=label.layout?:return
@@ -429,6 +432,7 @@ internal object GlassSurface16 {
         var original=v.background
         var glass:Drawable?=null
         var mix:GlassMix16?=null
+        var version=-1
         val label=v as? TextView
         var recolored=false
         val colors=label?.textColors
@@ -447,22 +451,26 @@ internal object GlassSurface16 {
         if(v is PreviewView||v is SurfaceView||v is TextureView||v is ImageView||
             v is ProgressBar||v is CompoundButton||v is Spinner||
             v.tag=="appearanceSample16"||v.tag=="cine94.record"||v.tag=="cine94.deck")return
+        val slot=Cards17.slot(v)
         val previous=v.getTag(R.id.lens_glass_original) as? Saved
         if(m==null || !m.live){
             previous?.restore()
         }
-        else if(v is TextView || (v is ViewGroup || v is Stage88) && v.background!=null){
+        else if(slot!=null || v is TextView || (v is ViewGroup || v is Stage88) && v.background!=null){
             val s=previous?:Saved(v).also{v.setTag(R.id.lens_glass_original,it)}
             if(v is TextView && previous==null){
                 if(androidx.core.graphics.ColorUtils.calculateLuminance(v.currentTextColor)<.22){s.recolored=true;v.setTextColor(Color.WHITE)}
             }
             val old=v.background
             val trace=v is TextView && v !is StageTab59 && v !is EditText
-            if(v.tag!="cine94.overlay" && (old!=null || trace) && (old!==s.glass || s.mix!=m)){
+            if(v.tag!="cine94.overlay" && (old!=null || trace || slot!=null) && (old!==s.glass || s.mix!=m || slot!=null && s.version!=Cards17.version)){
                 if(old!==s.glass)s.original=old
                 s.mix=m
                 val button=v is TextView || v.isClickable
+                s.version=Cards17.version
+                val local=slot?.let{Cards17.read(v.context);Cards17.pick(it,m)}
                 val bg=when{
+                    local!=null && slot!=null->Cards17.drawable(v,slot,local,m)
                     s.original==null->null
                     !button && (s.original is ColorDrawable || v is ScrollView ||
                         v.layoutParams?.height==ViewGroup.LayoutParams.MATCH_PARENT)->ColorDrawable(Color.TRANSPARENT)

@@ -512,6 +512,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         val hero = panelBlock().apply {
             tag = "studio_home_card"
+            Cards17.tag(this,Slot17("home/hero","All tools","Home"))
             val skin=InterfaceSkin.active(context)
             val compactTitle=resources.configuration.screenWidthDp<520
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
@@ -3454,6 +3455,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             contentDescription = "$title. $detail"
         }
         val route = WorkflowRoute(buildingStage,title,destination.name,liveProvider != null,linkedDestinations) { shell.performClick() }
+        Cards17.tag(shell,Cards17.route(route))
         val options = WorkflowSetup.prefs(this).all
         fun option(key: String, default: Boolean = true) = WorkflowSetup.effective(options,route.stage,route.id,key,default)
         shell.visibility = if (option("visible")) View.VISIBLE else View.GONE

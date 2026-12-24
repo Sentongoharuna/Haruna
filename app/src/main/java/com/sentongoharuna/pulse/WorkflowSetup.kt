@@ -132,6 +132,9 @@ internal object WorkflowSetup {
         elevation = 0f
         translationZ = 0f
         text = label; tag = id; isAllCaps = false
+        if(a is DevelopUgandaGeneralHubActivity || a is ProductionRunSheetActivity || a is DevelopUgandaV275SettingsBaseActivity){
+            Cards17.tag(this,Slot17("setup/"+a.javaClass.name+"/"+id,label,"Controls",true))
+        }
         setTextColor(DevelopUgandaFivemods8Theme.content)
         DevelopUgandaFivemods8Theme.applyTypeScale(this,13f)
         setOnClickListener { WorkflowTouch.action(it); action() }
