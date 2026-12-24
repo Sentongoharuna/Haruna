@@ -28,6 +28,12 @@ internal class StageTab59(c:Context):Button(c){
         val len=pen.measureText(label)
         if(len>limit && limit>0)pen.textSize*=limit/len
         pen.textAlign=Paint.Align.CENTER
+        pen.color=0xed06121c.toInt()
+        pen.style=Paint.Style.STROKE
+        pen.strokeWidth=d*1.2f
+        pen.strokeJoin=Paint.Join.ROUND
+        canvas.drawText(label,cx,cy-(pen.descent()+pen.ascent())*.5f,pen)
+        pen.style=Paint.Style.FILL
         pen.color=if(active)0xff95d9fa.toInt() else 0xffd3dce6.toInt()
         canvas.drawText(label,cx,cy-(pen.descent()+pen.ascent())*.5f,pen)
         if(active){

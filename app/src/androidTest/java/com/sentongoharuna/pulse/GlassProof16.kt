@@ -32,6 +32,18 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         error("Timeout waiting for $label")
     }
     fun View.click(id:String){check(checkNotNull(findViewWithTag<View>(id)){id}.performClick()){id}}
+    // Render just the view background, away from glyphs and edges, over an
+    // empty bitmap. Even a light black or white wash would leave a nonzero alpha.
+    fun verifyClear(v:View){
+        val d=checkNotNull(v.background)
+        check(v.width>0 && v.height>0)
+        val b=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
+        try{
+            d.draw(android.graphics.Canvas(b))
+            val y=v.height/2
+            check(android.graphics.Color.alpha(b.getPixel(v.width/8,y))==0){"Tint on ${v.tag}"}
+        }finally{b.recycle()}
+    }
     fun editor()=checkNotNull(LensGlass16.editor?.window?.decorView)
     fun stage(v:View,label:String):Boolean{
         if(v.tag=="studio_section_tab" && v is TextView && v.text.toString().equals(label,true))return v.performClick()
@@ -46,9 +58,13 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         ui{
             val inherited=LensGlass16.mix(a)
             check(inherited.live && inherited.fill()==0 && inherited.clear==100)
-            check(inherited.blur==0 && inherited.shade==32 && inherited.cinema)
+            check(inherited.blur==0 && inherited.shade==0 && inherited.cinema)
         }
         shot("Workflow")
+        ui{
+            verifyClear(root.findViewWithTag<View>("wf59_live16"))
+            verifyClear(root.findViewWithTag<View>("stage88"))
+        }
         ui{root.click("wf59_live16")}
         Thread.sleep(450)
         ui{
@@ -57,6 +73,10 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             check(editor().findViewWithTag<View>("lens16.overlay").isSelected)
         }
         shot("Glass")
+        ui{
+            verifyClear(editor().findViewWithTag<View>("lens16.card"))
+            check(editor().findViewWithTag<SeekBar>("lens16.shade").progress==0)
+        }
         ui{
             editor().findViewWithTag<SeekBar>("lens16.clear").progress=88
             editor().findViewWithTag<SeekBar>("lens16.shade").progress=40
@@ -109,6 +129,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
             waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
             ui{check(c.window.decorView.findViewWithTag<View>("cine94.overlay")?.isShown==true)}
             shot("Overlay")
+            ui{verifyClear(c.window.decorView.findViewWithTag<View>("cine94.overlay"))}
             ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
         }finally{ui{c.finish()}}
     }catch(e:Throwable){shot("Error");throw e}finally{ui{a.finish()}}

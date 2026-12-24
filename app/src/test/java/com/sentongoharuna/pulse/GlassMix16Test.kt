@@ -22,7 +22,7 @@ class GlassMix16Test{
         assertEquals(100,m.clear)
         assertEquals(0,m.fill())
         assertEquals(0,m.blur)
-        assertEquals(32,m.shade)
+        assertEquals(0,m.shadeAlpha())
     }
     @Test fun effectBounds(){
         assertEquals(0f,GlassMix16().blurRadius(3f),0f)

@@ -20,7 +20,7 @@ import androidx.lifecycle.*
 import java.util.WeakHashMap
 
 internal data class GlassMix16(
-    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=32,
+    val live:Boolean=true, val clear:Int=100, val blur:Int=0, val shade:Int=0,
     val camera:Int=0, val cinema:Boolean=true
 ){
     fun fill()=((100-clear.coerceIn(1,100))*255+50)/100
@@ -132,10 +132,11 @@ internal object LensGlass16 {
         val win=d.window?:return
         val density=a.resources.displayMetrics.density
         fun px(n:Int)=(n*density+.5f).toInt()
-        val card=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setPadding(px(18),px(16),px(18),px(12))}
+        val card=LinearLayout(a).apply{tag="lens16.card";orientation=LinearLayout.VERTICAL;setPadding(px(18),px(16),px(18),px(12))}
         val scroll=ScrollView(a).apply{addView(card)}
         fun label(value:String,size:Float=15f)=TextView(a).apply{
             text=value;textSize=size;setTextColor(Color.WHITE)
+            background=GlassInk17(this)
             typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
             gravity=Gravity.CENTER_VERTICAL;setPadding(px(4),px(4),px(4),px(4))
         }
@@ -161,11 +162,11 @@ internal object LensGlass16 {
         }
         fun render(){
             val alpha=if(m.live)m.fill() else 255
-            card.background=plate(a,alpha.coerceAtLeast(78),false)
+            card.background=plate(a,alpha,false)
             for((v,selected) in choices){
                 v.isSelected=selected()
-                v.background=plate(a,alpha,true,v.isSelected)
-                (v as TextView).setTextColor(if(v.isSelected)0xff9af2ff.toInt() else Color.WHITE)
+                v.background=LayerDrawable(arrayOf(plate(a,alpha,true,v.isSelected),GlassInk17(v as TextView)))
+                v.setTextColor(if(v.isSelected)0xff9af2ff.toInt() else Color.WHITE)
             }
             win.setDimAmount(if(pane!=null)0f else m.shade/100f)
             refreshers.forEach{it()}
@@ -238,12 +239,18 @@ internal object LensGlass16 {
         row().apply{key("done","Done",{true}){d.dismiss()}}
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.setContentView(scroll)
+        // Keep the native camera visible while the editor is open. Stacked controls
+        // would otherwise be visible behind transparent buttons.
+        val cinema=a.window.decorView.findViewWithTag<View>("cine94.overlay")
+        val previousAlpha=cinema?.alpha
         d.setOnDismissListener{
             if(editor===d)sheet.clear()
             pane?.notifyStatus=null
+            if(cinema!=null && previousAlpha!=null)cinema.alpha=previousAlpha
             if(initial!=m && !a.isFinishing && !a.isDestroyed)after()
         }
         d.show()
+        cinema?.alpha=0f
         sheet=java.lang.ref.WeakReference(d)
         if(pane!=null){cover(pane,win.decorView);pane.notifyStatus={state()}}
         val width=a.window.decorView.width
@@ -251,6 +258,37 @@ internal object LensGlass16 {
         if(width>px(720))win.setGravity(Gravity.CENTER_VERTICAL or Gravity.END)
         render()
     }
+}
+
+/** The viewfinder uses a dark stroke around white glyphs. Preserve the original
+ * TextView, its line layout and its touch handling. Never fill the space behind it. */
+private class GlassInk17(private val label:TextView):Drawable(){
+    private val ink=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(canvas:Canvas){
+        val lines=label.layout?:return
+        if(!label.isEnabled || lines.lineCount==0 || lines.text.isEmpty() ||
+            lines.text is android.text.Spanned || label.isTextSelectable)return
+        ink.set(label.paint)
+        ink.color=0xec06121c.toInt()
+        ink.style=Paint.Style.STROKE
+        ink.strokeJoin=Paint.Join.ROUND
+        ink.strokeWidth=label.resources.displayMetrics.density*1.2f
+        val save=canvas.save()
+        canvas.translate(label.compoundPaddingLeft.toFloat()-label.scrollX,
+            label.totalPaddingTop.toFloat()-label.scrollY)
+        canvas.clipRect(0,0,lines.width,lines.height)
+        for(i in 0 until lines.lineCount){
+            if(lines.getEllipsisCount(i)!=0 || lines.getParagraphDirection(i)<0)continue
+            val start=lines.getLineStart(i)
+            val end=lines.getLineVisibleEnd(i)
+            if(end>start)canvas.drawText(lines.text,start,end,lines.getLineLeft(i),
+                lines.getLineBaseline(i).toFloat(),ink)
+        }
+        canvas.restoreToCount(save)
+    }
+    override fun setAlpha(alpha:Int){}
+    override fun setColorFilter(filter:ColorFilter?){}
+    @Deprecated("Deprecated in Android") override fun getOpacity()=PixelFormat.TRANSLUCENT
 }
 
 /** Only panel paint changes. Labels, hit targets, sliders and custom meters stay opaque. */
@@ -275,23 +313,25 @@ internal object GlassSurface16 {
     }
     fun paint(v:View,m:GlassMix16?){
         if(v is PreviewView||v is SurfaceView||v is TextureView||v is ImageView||
-            v is EditText||v is ProgressBar||v is CompoundButton||v is Spinner||
+            v is ProgressBar||v is CompoundButton||v is Spinner||
             v.tag=="appearanceSample16"||v.tag=="cine94.record"||v.tag=="cine94.deck")return
         val previous=v.getTag(R.id.lens_glass_original) as? Saved
         if(m==null || !m.live){
             previous?.restore()
         }
-        else if(v is TextView || v is ViewGroup && v.background!=null){
+        else if(v is TextView || (v is ViewGroup || v is Stage88) && v.background!=null){
             val s=previous?:Saved(v).also{v.setTag(R.id.lens_glass_original,it)}
             if(v is TextView && previous==null){
                 if(androidx.core.graphics.ColorUtils.calculateLuminance(v.currentTextColor)<.22){s.recolored=true;v.setTextColor(Color.WHITE)}
             }
             val old=v.background
-            if(v.tag!="cine94.overlay" && old!=null && old !is ToolFace60 && (old!==s.glass || s.opacity!=m.fill())){
+            val trace=v is TextView && v !is StageTab59 && v !is EditText
+            if(v.tag!="cine94.overlay" && (old!=null || trace) && (old!==s.glass || s.opacity!=m.fill())){
                 if(old!==s.glass)s.original=old
                 s.opacity=m.fill()
                 val button=v is TextView || v.isClickable
                 val bg=when{
+                    s.original==null->null
                     !button && (s.original is ColorDrawable || v is ScrollView ||
                         v.layoutParams?.height==ViewGroup.LayoutParams.MATCH_PARENT)->ColorDrawable(Color.TRANSPARENT)
                     !button->LensGlass16.plate(v.context,s.opacity/2,false)
@@ -302,8 +342,12 @@ internal object GlassSurface16 {
                         addState(intArrayOf(),LensGlass16.plate(v.context,s.opacity,true))
                     }
                 }
-                s.glass=bg
-                s.set(bg)
+                val result=if(trace){
+                    val ink=GlassInk17(v as TextView)
+                    if(bg==null)ink else LayerDrawable(arrayOf(bg,ink))
+                }else bg
+                s.glass=result
+                s.set(result)
             }
         }
         if(v is ViewGroup)for(i in 0 until v.childCount)paint(v.getChildAt(i),m)
