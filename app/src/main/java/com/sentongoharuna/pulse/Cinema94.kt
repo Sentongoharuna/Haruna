@@ -362,7 +362,7 @@ class Cinema94:ComponentActivity(){
                     startActivity(Intent(android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA).setPackage("com.sec.android.app.camera"))
                 }.onFailure{note("Open Samsung Camera manually, then import the original.")}
             }
-        },key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 96.2. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
+        },key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 96.3. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
         if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
@@ -717,7 +717,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   96.2",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   96.3",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1338,7 +1338,8 @@ class Cinema94:ComponentActivity(){
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        actions.add(0,"Film Studio 96.2")
+        actions.add(0,"Film Studio 96.3")
+        if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
             actions.add("10-bit FFV1 intermediate")
@@ -1349,12 +1350,14 @@ class Cinema94:ComponentActivity(){
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
-                "Colour Studio 94.3","Film Studio 96.2"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 96.2")
+                "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
+                "Colour Studio 94.3","Film Studio 96.3"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
+                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 96.3")
                 "File report"->message(f.name,j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
                     "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+(if(j.has("fractionalFps"))CineMath94.text(j.getDouble("fractionalFps"),3) else j.optInt("fps").takeIf{it>0}?:"Auto")+
                     " fps\nTimeline: "+j.optInt("projectFps")+" fps\nISO "+j.optInt("isoObserved")+"   WB "+j.optString("wb")+
                     "\nPart "+j.optInt("part",1)+"  ·  "+j.optString("stopReason")+"  ·  Recorder stalled "+j.optBoolean("stalled")+
+                    (if(j.has("sensorTiming"))"\nCamera callbacks · "+j.optInt("sensorSamples")+"\n"+j.optString("sensorTiming") else "")+
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
                     "\nTiming flags gaps, repeated timestamps or over 10% uneven steps in up to 18,000 samples. Variable frame rate can cause these.")
                 "Source scopes"->sourceScopes(CineMedia94.uri(a,f))
@@ -1451,8 +1454,8 @@ class Cinema94:ComponentActivity(){
                         val links=rig.prefs.getStringSet("uris",emptySet()).orEmpty()+u.toString()
                         rig.prefs.edit().putStringSet("uris",links).putString("name.$u",note).apply()
                         tab=3;refresh()
-                        choose("Grade original",listOf("Film Studio · confirm input","Timeline editor","Keep in Takes")){
-                            if(it==0)Studio943.open(a,u,note,true) else if(it==1)edit(u)
+                        choose("Grade original",listOf("Film Studio · confirm input","Timeline editor","Keep in Takes","Make cinematic")){
+                            if(it==0||it==3)Studio943.open(a,u,note,true,it==3) else if(it==1)edit(u)
                         }
                     }}.setNegativeButton("Close",null).show()
             }

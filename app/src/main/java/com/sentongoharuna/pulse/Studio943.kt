@@ -18,8 +18,8 @@ import kotlin.math.*
 
 class Studio943:Activity(){
     companion object{
-        fun open(c:Context,u:Uri,profile:String="",film:Boolean=false){
-            c.startActivity(Intent(c,Studio943::class.java).setData(u).putExtra("profile",profile).putExtra("film961",film))
+        fun open(c:Context,u:Uri,profile:String="",film:Boolean=false,auto:Boolean=false){
+            c.startActivity(Intent(c,Studio943::class.java).setData(u).putExtra("profile",profile).putExtra("film961",film).putExtra("auto963",auto))
         }
     }
     private val src by lazy {requireNotNull(intent.data)}
@@ -31,7 +31,7 @@ class Studio943:Activity(){
     internal fun section951()=sections.getOrElse(tab){"Studio"}
     internal fun ready951()=inputReady
     internal fun issue952()=if(exporting)"Render in progress. Tap the progress label to cancel." else Steps952.exportIssue(inputReady,matte,after!=null,Render943.hot(this),cacheDir.usableSpace)
-    internal fun blockMatch951()=tab==6&&(matte||scene!=null||recipe.finish.on&&listOf("Noise","Sharp","Grain","Bloom","Halo").any{recipe.finish[it]>0})
+    internal fun blockMatch951()=tab==6&&(matte||scene!=null||recipe.finish.on&&(Optics963.active(recipe.finish)||listOf("Noise","Sharp","Grain","Bloom","Halo").any{recipe.finish[it]>0}))
     internal fun source951():String{
         val j=report?:return "Waiting for file inspection."
         val label=intent.getStringExtra("profile").orEmpty()
@@ -47,6 +47,18 @@ class Studio943:Activity(){
     private var tab=0
     private var zone=0
     internal var pos=0
+    internal var source963:Bitmap?=null
+    private var incoming=0
+    private fun applyStock963(){
+        if(!inputReady||!intent.getBooleanExtra("auto963",false))return
+        intent.removeExtra("auto963")
+        if(prefs.contains(id)||scene!=null||intent.getStringExtra("profile").orEmpty().contains("PRINT")){
+            note("Kept the existing grade. Use Film to change the stock.");return
+        }
+        val choice=duSharedPreferences("du.cinema94",0).getInt("film961",Film961.DEFAULT)
+        l["Look"]=choice.takeIf{Film961.valid(it)}?:Film961.DEFAULT
+        tab=9;save()
+    }
     private var compare=0
     private var matte=false
     private var large=false
@@ -84,6 +96,7 @@ class Studio943:Activity(){
             val stages=Recipe943.read(linked)
             r.layers.addAll(stages.layers)
         }
+        r.incoming=incoming
         return r
     }
     private val teal=0xff83ead3.toInt()
@@ -91,7 +104,7 @@ class Studio943:Activity(){
     private val dim=0xffafc3d6.toInt()
     private val ink=0xffeef6ff.toInt()
     private val base=0xff080f17.toInt()
-    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights")
+    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio")
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun row(vertical:Boolean=false)=LinearLayout(this).apply{orientation=if(vertical)1 else 0}
     private fun LinearLayout.add(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,gap:Int=0){
@@ -165,7 +178,13 @@ class Studio943:Activity(){
                 val declared=intent.getStringExtra("profile").orEmpty()
                 hlg=!declared.contains("Log")&&j.hlg&&sig.optString("color_space")=="bt2020nc"&&sig.optString("color_primaries")=="bt2020"&&sig.optString("color_transfer")=="arib-std-b67"
                 inputReady=(hlg||(declared.startsWith("SDR")||sig.optString("color_transfer") in listOf("bt709","smpte170m","iec61966-2-1"))&&declared!="Unknown"&&!declared.startsWith("Unknown ·")&&sig.optString("color_transfer") !in listOf("smpte2084","arib-std-b67")&&j.format.startsWith("SDR")&&!j.format.contains("BT.2020")&&sig.optString("color_primaries")!="bt2020"&&!declared.contains("Log")&&!declared.contains("HLG"))&&sig.optString("color_range") in setOf("pc","tv")
-                declaration=if(hlg)"HLG → 709" else if(inputReady)"SDR" else "Choose input"
+                if(!hlg&&!declared.contains("Log")&&!declared.contains("HLG")&&!declared.startsWith("Unknown")&&sig.optString("color_range") in setOf("pc","tv")){
+                    incoming=Optics963.incoming(sig.optString("color_space"),sig.optString("color_primaries"),sig.optString("color_transfer"))
+                    if(incoming>0)inputReady=true
+                    else if(sig.optString("color_primaries")=="smpte432")inputReady=false
+                }
+                declaration=if(hlg)"HLG → 709" else if(incoming>0)Optics963.targets[incoming].name+" → 709" else if(inputReady)"SDR" else "Choose input"
+                applyStock963()
                 if(!inputReady)tab=8
                 else if(intent.getBooleanExtra("film961",false))tab=9
                 refresh();preview();recall962()
@@ -191,7 +210,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   96.2    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   96.3    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -212,8 +231,8 @@ class Studio943:Activity(){
         }
         left.add(seek,-1,32)
         val controls=row()
-        controls.add(pill("Compare"){compare=(compare+1)%4;display.invalidate();note(listOf("Grade",if(ref==null)"Input" else "Reference","Wipe · drag to compare","Side by side")[compare])},0,-1,1f,2)
-        controls.add(pill("Film"){sampling962=false;tab=9;scroll.scrollTo(0,0);if(matte){matte=false;preview()};refresh()},0,-1,1f,2)
+        controls.add(pill("Compare"){compare=if(compare==4)0 else (compare+1)%4;refresh();note(listOf("Grade",if(ref==null)"Input" else "Reference","Wipe · drag to compare","Side by side")[compare])},0,-1,1f,2)
+        controls.add(pill("Film"){compare=0;sampling962=false;tab=9;scroll.scrollTo(0,0);if(matte){matte=false;preview()};refresh()},0,-1,1f,2)
         controls.add(pill(if(screen)"Controls" else "Full view"){screen=!screen;layout()},0,-1,1f,2)
         left.add(controls,-1,50)
         val right=row(true)
@@ -239,6 +258,7 @@ class Studio943:Activity(){
         val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         override fun onDraw(c:Canvas){
             c.drawColor(Color.BLACK)
+            if(compare==4){drawThree(c,width,height,pen);return}
             val b=if(tab==10&&sampling962)ungraded?:return else after?:ungraded?:return
             val w=if(compare==3)width/2f else width.toFloat()
             val f=min(w/b.width,height.toFloat()/b.height)
@@ -281,6 +301,7 @@ class Studio943:Activity(){
             }
         }
         override fun onTouchEvent(e:MotionEvent):Boolean{
+            if(compare==4)return true
             if(exporting)return false
             if(tab==4&&drawing&&!rect.isEmpty){
                 if(e.actionMasked==MotionEvent.ACTION_CANCEL){outline.clear();invalidate();return true}
@@ -597,6 +618,106 @@ class Studio943:Activity(){
         sampling962=false;update()
     }
 
+    private fun opticsPanel(){
+        val f=recipe.finish
+        val page=tab-15
+        fun control(key:String,label:String=key,range:IntRange=0..100)=slider(key,range,f,label)
+        fun reset(){for(k in Optics963.pages[page])f.p.remove(k)}
+        fun preset(vararg values:Int){
+            reset()
+            for((i,n) in values.withIndex())f[Optics963.pages[page][i]]=n
+            f.on=true;update()
+        }
+        val title=listOf("LIGHT SPILL","FILM TEXTURE","LENS FIELD","DELIVERY","FRAME MATCH")[page]
+        body.add(txt("$title    /    "+when(page){
+            3->"SDR monitor"
+            4->"Single source"
+            else->if(f.on)"After crop" else "FX bypassed"
+        },if(page<3&&!f.on)amber else teal,12))
+        when(page){
+            0->{
+                buttons(pill("Ember"){preset(48,38,89,57,12,92)},pill("Amber"){preset(56,65,70,64,34,78)},pill("Pearl"){preset(28,47,55,74,18,13)})
+                control("Halation","Amount");control("Spread");control("Edge","Edge isolation")
+                control("Gate","Highlight threshold",0..95)
+                control("Halo hue","Hue °",0..359);control("Halo colour","Saturation")
+                body.add(txt("Higher isolation removes colour from the bright core. Lower the threshold for softer lights. Finish → Halo adds a separate halo.",dim,12))
+            }
+            1->{
+                buttons(*Optics963.gauges.mapIndexed{i,name->pill(name,f["Gauge"]==i){
+                    f["Gauge"]=i;if(f["Emulsion"]==0)f["Emulsion"]=36;f.on=true;update()
+                }}.toTypedArray())
+                buttons(pill("Moving",f["Still grain"]==0){f["Still grain"]=0;update()},
+                    pill("Frozen",f["Still grain"]==1){f["Still grain"]=1;update()})
+                control("Emulsion","Grain amount");control("Grain bias","Protect blacks and whites")
+                body.add(txt("8 mm is coarse. 65 mm is fine. Scrub to sample the moving texture. Check grain at final size in a short copy. Finish → Grain is additive.",dim,12))
+            }
+            2->{
+                buttons(pill("Soft glass"){preset(24,39,68,22,80)},pill("Spotlight"){preset(45,18,75,68,100)},pill("Corners"){preset(0,57,65,52,52)})
+                control("Defocus","Radial blur");control("Vignette");control("In focus","Clear radius")
+                control("Falloff","Feather",1..100);control("Roundness")
+                control("Centre X","Centre X %");control("Centre Y","Centre Y %")
+                body.add(txt("Blur and shading share a protected centre. Adjust it within the final crop. Both effects are reversible.",dim,12))
+            }
+            3->{
+                val target=f["Colour target"]
+                fun choice(i:Int)=pill(Optics963.targets[i].name,i==target){f["Colour target"]=i;update()}
+                buttons(choice(0),choice(1),choice(2))
+                buttons(choice(3),choice(4))
+                buttons(pill("Timing  ·  "+Optics963.rateLabels[f["Delivery fps"]]+"  ▾"){
+                    pick("Output fps · may duplicate or drop frames",Optics963.rateLabels){f["Delivery fps"]=it;update()}
+                },pill("Restore source"){reset();update()})
+                body.add(txt(when(target){
+                    4->"10/16-bit masters only. SDR grade mapped to HLG at 75% reference white. Clipped highlights stay clipped."
+                    3->"Rec.709 grade in a BT.2020 container. Original gamut limits remain."
+                    2->"D65 white, P3 primaries and sRGB transfer. Use a colour-managed viewer."
+                    1->"Rec.709 primaries with sRGB transfer for managed screen playback."
+                    else->"Standard SDR video for editing, playback and sharing."
+                },amber,13))
+                body.add(txt("Source timing preserves frame timestamps. Fixed rates duplicate or drop frames to keep duration. Export writes a new copy.",dim,12))
+            }
+            4->{
+                buttons(pill("Three frames",compare==4){triptych()},pill("Film only",compare==0){compare=0;display.invalidate();refresh()})
+                body.add(txt("01   /   "+originalName()+"   ·   decoded before conversion",ink))
+                body.add(txt("02   /   Rec.709   ·   technical conversion only",ink))
+                body.add(txt("03   /   DU Film   ·   "+Prism942.names[l["Look"]],ink))
+                body.add(txt("Scrub one timeline or tap Full view. A Rec.709 source can match the middle panel. All three show the same crop. Export saves the grade alone.",dim,12))
+            }
+        }
+        if(page<3)buttons(pill(if(f.on)"Bypass FX" else "Enable FX"){f.on=!f.on;update()},pill("Reset page"){reset();update()})
+    }
+    private fun originalName()=when{
+        hlg->"HLG source"
+        transform!=null->if(declaration.startsWith("Samsung"))"Samsung Log" else "Log source"
+        incoming!=0->Optics963.targets[incoming].name
+        else->"SDR source"
+    }
+    private fun triptych(){
+        sampling962=false;matte=false;compare=4;tab=19
+        scroll.scrollTo(0,0);refresh();preview()
+    }
+    private fun drawThree(c:Canvas,w:Int,h:Int,pen:Paint){
+        val raw=source963?:return
+        val images=listOf(raw,ungraded?:return,after?:return)
+        val labels=listOf(originalName(),"Rec.709","DU Film")
+        val columns=raw.width.toFloat()/raw.height<w.toFloat()/h
+        val sw=if(columns)w/3f else w.toFloat()
+        val sh=if(columns)h.toFloat() else h/3f
+        pen.style=Paint.Style.FILL
+        pen.textSize=min(dp(12).toFloat(),sw/8f)
+        for((i,b) in images.withIndex()){
+            val s=min(sw/b.width,sh/b.height)
+            val x=(if(columns)sw*i else 0f)+(sw-b.width*s)/2
+            val y=(if(columns)0f else sh*i)+(sh-b.height*s)/2
+            c.drawBitmap(b,null,RectF(x,y,x+b.width*s,y+b.height*s),pen)
+            val text=labels[i]
+            pen.color=0xcb07111d.toInt()
+            c.drawRoundRect(x+dp(3),y+dp(3),x+dp(17)+pen.measureText(text),y+dp(23),dp(9).toFloat(),dp(9).toFloat(),pen)
+            pen.color=when(i){0->ink;1->teal;else->amber}
+            c.drawText(text,x+dp(10),y+dp(17),pen)
+        }
+        pen.color=Color.WHITE
+    }
+
     private fun film961(){
         val look=l["Look"]
         val crop=recipe.finish["Frame961"].coerceIn(Film961.ratios.indices)
@@ -623,6 +744,7 @@ class Studio943:Activity(){
             }
         },pill("No stock"){setStock(0)})
         buttons(pill("Colour lab"){openLab(labPage)},pill("Print tone"){openLab(2)},pill("Print lab"){openLab(3)})
+        buttons(pill("Film FX"){tab=15;scroll.scrollTo(0,0);refresh()},pill("Compare 3"){triptych()},pill("Delivery"){tab=18;scroll.scrollTo(0,0);refresh()})
         slider("Mix",0..100,label="Layer strength")
         buttons(pill("Crop  ·  "+Film961.ratios[crop]){
             pick("Centre crop · preview and copy",Film961.ratios){recipe.finish["Frame961"]=it;clipFrame=-1;update()}
@@ -634,6 +756,8 @@ class Studio943:Activity(){
         body.removeAllViews();strip.removeAllViews()
         sections.forEachIndexed{i,s->
             strip.add(pill(s,tab==i){
+                if(i==19){triptych();return@pill}
+                if(compare==4)compare=0
                 sampling962=false;tab=i;drawing=false;outline.clear();scroll.scrollTo(0,0)
                 if(matte&&tab!=3){matte=false;preview()}
                 refresh()
@@ -740,6 +864,7 @@ class Studio943:Activity(){
             }
             9->film961()
             in 10..14->labPanel(tab-10)
+            in 15..19->opticsPanel()
             8->{
                 body.add(txt(intent.getStringExtra("profile").orEmpty()+"   /   $declaration",amber))
                 body.add(txt(report?.summary?:"Reading metadata",dim,12))
@@ -966,7 +1091,7 @@ class Studio943:Activity(){
                 }
                 if(!ok){f.delete();status.text="Saved LUT unavailable. Choose Input profile.";return@runOnUiThread}
                 transform=f;hlg=false;inputReady=true;clipFrame=-1
-                declaration="Samsung Log 2020 → 709 · saved LUT"
+                declaration="Samsung Log 2020 → 709 · saved LUT";incoming=0;applyStock963()
                 tab=9;refresh();preview()
             }
         }
@@ -1007,7 +1132,7 @@ class Studio943:Activity(){
                     startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),43)
                 }
             }else{
-                clipFrame=-1;hlg=i==1;inputReady=true;declaration=if(hlg)"HLG → 709" else "Declared SDR";transform?.delete();transform=null;update()
+                clipFrame=-1;incoming=0;hlg=i==1;inputReady=true;applyStock963();declaration=if(hlg)"HLG → 709" else "Declared SDR";transform?.delete();transform=null;update()
             }
         }
     }
@@ -1037,7 +1162,7 @@ class Studio943:Activity(){
                         fun applyInput(remember:Boolean){
                             if(remember)remember962(f)
                             transform?.delete();transform=f;clipFrame=-1;hlg=false;inputReady=true
-                            declaration="$label → 709";tab=9;update()
+                            declaration="$label → 709";incoming=0;applyStock963();tab=9;update()
                         }
                         val box=AlertDialog.Builder(this).setTitle("Confirm technical conversion")
                             .setMessage("${check.getOrNull()}³ cube for $label. Source range ${if(declaredRange=="pc")"full" else "limited"}. Confirm this LUT expects expanded RGB and outputs SDR Rec.709. It will replace any previous input conversion. Do not apply it to footage already converted.")
@@ -1072,13 +1197,15 @@ class Studio943:Activity(){
     }
     internal fun preview(){
         if(exporting)return
-        if(!inputReady){status.text="Confirm Input before grading";return}
+        if(!inputReady){status.text="Confirm Input before grading";source963=null;return}
         if(Render943.hot(this)){status.text="Cool phone, then tap here";return}
         val j=report?:return
         val token=++ticket
         val r=effective()
         val p=pos;val crop=r.finish["Frame961"]
         val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop};val transformFile=transform;val useHlg=hlg
+        val three=compare==4
+        if(three){source963=null;display.invalidate()}
         val mask=if(matte)layer else -1
         val big=large
         val matrix=matrix();val range=declaredRange
@@ -1087,16 +1214,20 @@ class Studio943:Activity(){
             if(token!=ticket||closed)return@execute
             val f=File(cacheDir,"frame943-$token-${System.nanoTime()}.png")
             val result=runCatching{
-                fun draw(a:Recipe943,m:Int):Bitmap{
-                    Render943.render(this,src,f,a,j.duration,p,transformFile,useHlg,m,big,matrix,range){token!=ticket||closed}
+                fun draw(a:Recipe943,m:Int,raw:Boolean=false):Bitmap{
+                    Render943.render(this,src,f,a,j.duration,p,if(raw)null else transformFile,!raw&&useHlg,m,big,matrix,range){token!=ticket||closed}
                     return checkNotNull(BitmapFactory.decodeFile(f.path))
                 }
-                (cache?:draw(Recipe943(mutableListOf(),Layer943("Original").apply{this["Frame961"]=crop}),-1)) to draw(r,mask)
+                val clean=Recipe943(mutableListOf(),Layer943("Original").apply{this["Frame961"]=crop})
+                clean.incoming=r.incoming
+                val before=cache?:draw(clean,-1)
+                val source=if(!three)null else if(!useHlg&&transformFile==null&&r.incoming==0)before else draw(clean.snapshot(),-1,true)
+                Triple(before,draw(r,mask),source)
             }
             f.delete()
             runOnUiThread{
                 if(token==ticket&&!closed){
-                    result.onSuccess{(before,b)->clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6)refresh();summary()}
+                    result.onSuccess{(before,b,raw)->source963=raw;clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6)refresh();summary()}
                         .onFailure{status.text="Frame failed · tap to retry";note(it.message?:"Frame error")}
                 }
             }
@@ -1111,12 +1242,14 @@ class Studio943:Activity(){
         Session951.action(this,"output")
         issue952()?.let{return note(it)}
         if(after==null)return note("Wait for a preview")
-        val choices=Render943.Delivery.entries
+        val target=recipe.finish["Colour target"]
+        val choices=Render943.Delivery.entries.filter{target!=4||it!=Render943.Delivery.Share}
+        val details=Optics963.targets[target].name+" · "+Optics963.rateLabels[recipe.finish["Delivery fps"]]+" timing"
         pick("Export a graded copy",choices.map{it.title}){at->
             val mode=choices[at]
             val caution=if(mode==Render943.Delivery.Share)"Compact copy for playback." else
                 "Desktop master. Large temporary and final files. Test a short clip first. Higher bit depth cannot restore missing detail."
-            ask(mode.title,"$caution SDR Rec.709, up to source size, first audio track if present. Full clip, without timeline trims. Keep DU open. Tap progress to cancel."){
+            ask(mode.title,"$caution $details, up to source size, first audio track if present. Full clip, without timeline trims. Keep DU open. Tap progress to cancel."){
                 renderCopy(mode){f->
                     output=f
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mode.mime)

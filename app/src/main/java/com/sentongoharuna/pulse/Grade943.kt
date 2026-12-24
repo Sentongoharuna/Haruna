@@ -22,7 +22,7 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         "Grain tone"->65
         "Guard","Motion guard"->50
         "Width","Height","Feather","Band"->25
-        else->0
+        else->Optics963.defaults[k]?:0
     }
     operator fun set(k:String,v:Int){p[k]=v}
     fun cloneLayer()=copy(p=p.toMutableMap(),path=path.toMutableList())

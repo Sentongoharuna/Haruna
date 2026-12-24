@@ -115,6 +115,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Volatile var live=Sample()
     @Volatile private var frames=0
     @Volatile private var gaps=0
+    private val samples963=ArrayList<Long>()
     @Volatile private var lastNs=0L
     private var applied=true
     val ready get()=!suspended&&video!=null&&frames>1&&applied&&issue.isBlank()&&!rolling
@@ -252,6 +253,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     if(stamp==0L)stamp=t else count++
                     if(t-stamp>=400000000L){hz=count*1e9/(t-stamp);count=0;stamp=t}
                     if(rolling&&lastNs>0&&fps>0&&t-lastNs>1.6e9/fps)gaps++
+                    if(rolling&&fps>0)synchronized(samples963){
+                        if(samples963.size<36001)samples963.add(t/1000)
+                    }
                     lastNs=t
                     val g=result[F.COLOR_CORRECTION_GAINS]
                     live=Sample(result[F.SENSOR_SENSITIVITY]?:0,result[F.SENSOR_EXPOSURE_TIME]?:0,hz,
@@ -397,6 +401,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             }.build()
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
+            synchronized(samples963){samples963.clear()}
             lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
             val take953=Progress953.capture(a,Progress953.Event.Take)
             val sound951=Levels951()
@@ -423,8 +428,13 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     lastFile=f
+                    val sensorTimes=synchronized(samples963){samples963.toList()}
                     val app=ctx
                     CineMedia94.worker.execute{
+                        if(sensorTimes.size>=2&&j.optInt("fps")>0){
+                            val pace=Cadence962.inspect(sensorTimes,j.getInt("fps"),j.has("fractionalFps"),sensorTimes.size>36000)
+                            j.put("sensorTiming",pace.line).put("sensorSamples",sensorTimes.size)
+                        }
                         val state=runCatching{
                             CineMedia94.write(f,j)
                             require(f.length()>0)

@@ -239,7 +239,41 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             check(grade.after!!.sameAs(lit))
             page("Input")
             page("Film")
+            val fx=grade.recipe.finish
+            fun change(action:String){
+                val prior=grade.after
+                tap(action)
+                waitFor(55,action){grade.after!==prior}
+            }
+            tap("Film FX")
+            change("Ember")
+            check(fx["Halation"]==48)
+            shot("Halation")
+            tap("Texture")
+            change("16 mm")
+            change("Frozen");check(fx["Still grain"]==1)
+            change("Moving");check(fx["Still grain"]==0)
+            shot("Texture")
+            tap("Lens")
+            change("Soft glass")
+            check(fx["Vignette"]==22&&fx["Defocus"]>0)
+            shot("Lens")
+            val developed=grade.after
+            check(!developed!!.sameAs(lit))
+            change("Bypass FX");check(grade.after!!.sameAs(lit))
+            change("Enable FX");check(grade.after!!.sameAs(developed))
+            check(Recipe943.read(grade.recipe.encode()).finish==fx)
+            tap("Film")
+            change("Compare 3")
+            check(grade.source963!=null)
+            shot("Trio")
+            tap("Full view");shot("TrioFull");tap("Controls")
+            tap("Output")
+            change("BT.2100 HLG")
+            shot("Output")
+            report.put("optics963",true)
             for(mode in listOf(Render943.Delivery.Print,Render943.Delivery.Archive)){
+                if(mode==Render943.Delivery.Archive)change("Display P3")
                 var master:File?=null
                 ui{grade.renderCopy(mode){master=it}}
                 waitFor(175,mode.title){!grade.exporting}
@@ -247,12 +281,21 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
                 val properties=com.arthenica.ffmpegkit.FFprobeKit.getMediaInformation(ready.path).mediaInformation!!
                     .streams.first{it.type=="video"}.allProperties
                 check(properties.optString("pix_fmt")==mode.pixel)
+                val target=Optics963.targets[fx["Colour target"]]
+                check(properties.optString("color_transfer")==target.transfer&&properties.optString("color_primaries")==target.primaries)
+                report.put("target"+mode.suffix,target.name)
                 val bytes=ready.length()
                 check(bytes>10000)
                 report.put("master"+mode.suffix,mode.pixel+" · "+bytes+" bytes")
                 ready.delete()
             }
 
+            change("Restore source")
+            check(fx["Colour target"]==0)
+            tap("Lens");change("Reset page")
+            tap("Texture");change("Reset page")
+            tap("Halation");change("Reset page")
+            check(!Optics963.active(fx))
             val before=grade.after
             ui{
                 val layer=grade.recipe.layers.first()
