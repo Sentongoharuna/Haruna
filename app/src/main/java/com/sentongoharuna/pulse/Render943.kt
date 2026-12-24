@@ -82,10 +82,16 @@ internal object Render943 {
     }
     private val space=Regex("\\s+")
     fun hot(c:Context)=Build.VERSION.SDK_INT>=29&&c.getSystemService(PowerManager::class.java).currentThermalStatus>=3
+    enum class Delivery(val suffix:String,val mime:String,val title:String,val pixel:String) {
+        Share("mp4","video/mp4","Share · MP4 · 1080p · 8-bit","yuv420p"),
+        Print("mov","video/quicktime","Master · ProRes 422 HQ · 4K · 10-bit","yuv422p10le"),
+        Archive("mkv","video/x-matroska","Archive · FFV1 RGB · 4K · 16-bit","gbrp16le")
+    }
     fun graph(dir:File,recipe:Recipe943,sec:Double,still:Int?,input:File?,hlg:Boolean,matte:Int,
-              big:Boolean,matrix:String,range:String,abort:()->Boolean):String{
-        val max=if(still==null)1920 else 640
-        val limit=if(still==null)1080 else 400
+              big:Boolean,matrix:String,range:String,delivery:Delivery,abort:()->Boolean):String{
+        val master=delivery!=Delivery.Share
+        val max=if(still!=null)640 else if(master)3840 else 1920
+        val limit=if(still!=null)400 else if(master)2160 else 1080
         val m=when(matrix){"bt2020nc"->"bt2020";"smpte170m","bt470bg"->"bt601";else->"bt709"}
         val g=StringBuilder("[0:v:0]scale=w='min(iw,if(gt(iw,ih),$max,$limit))':h='min(ih,if(gt(iw,ih),$limit,$max))':force_original_aspect_ratio=decrease:force_divisible_by=2:in_color_matrix=$m:in_range=$range,setsar=1,format=gbrp16le")
         val size=if(big)65 else 33
@@ -102,7 +108,8 @@ internal object Render943 {
         // Keep simple film passes in 16-bit RGB. The legacy masks use 8-bit planes.
         val high=recipe.layers.all{it["Shape"]==0 && it["Animate"]==0 && it["Mix"]==100}
             && listOf("Noise","Sharp","Grain","Bloom","Halo").all{end[it]==0}
-        g.append(if(high)",format=gbrp16le" else ",format=gbrp")
+        val plane=if(master||high)"gbrp16le" else "gbrp"
+        g.append(",format=$plane")
         if(end.on&&end["Noise"]>0&&still==null){
             val a=end["Noise"]*.001
             val guard=end["Motion guard"].coerceIn(0,100)
@@ -119,16 +126,16 @@ internal object Render943 {
             if(i==matte){g.append(",$lut");break}
             if(alpha=="1.0")g.append(",$lut")
             else if(l["Shape"]==0&&l["Animate"]==0){
-                g.append(",split=2[o$i][e$i];[e$i]$lut,format=gbrp[c$i];[c$i][o$i]blend=all_mode=normal:all_opacity=$alpha")
+                g.append(",split=2[o$i][e$i];[e$i]$lut,format=${plane}[c$i];[c$i][o$i]blend=all_mode=normal:all_opacity=$alpha")
             }else{
                 // Compute the feathered mask once on a small plane. Keep both RGB images at
                 // full delivery resolution. Temporal expressions use the source timestamps.
                 val grid=if(l["Shape"]==0)"4:4" else if(l["Feather"]<8)"384:384" else "192:192"
-                g.append(",split=4[o$i][e$i][mask$i][ref$i];[e$i]$lut,format=gbrp[c$i];")
+                g.append(",split=4[o$i][e$i][mask$i][ref$i];[e$i]$lut,format=${plane}[c$i];")
                 g.append("[mask$i]scale=$grid,format=gray,geq=lum='255*($alpha)'")
                 if(l["Shape"]==4)g.append(",gblur=sigma=${l["Feather"]*.13}")
                 g.append("[low$i];")
-                g.append("[low$i][ref$i]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=gbrp[alpha$i];")
+                g.append("[low$i][ref$i]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=${plane}[alpha$i];")
                 g.append("[o$i][c$i][alpha$i]maskedmerge")
             }
         }
@@ -143,12 +150,14 @@ internal object Render943 {
                     for(i in a.indices)a[i]=z*(if(k=="Bloom")a[i] else if(i==0)1.0 else if(i==1).22 else .05)
                 }
                 val radius=if(k=="Bloom")10 else 4
-                g.append(",split=2[a$k][b$k];[b$k]$f,format=gbrp,gblur=sigma=$radius[c$k];[a$k][c$k]blend=all_mode=screen:all_opacity=${v*.01}")
+                g.append(",split=2[a$k][b$k];[b$k]$f,format=${plane},gblur=sigma=$radius[c$k];[a$k][c$k]blend=all_mode=screen:all_opacity=${v*.01}")
             }
             if(end["Sharp"]>0){
                 val guard=end["Guard"]
                 if(guard>0)g.append(",split=2[rawS][preS];[preS]") else g.append(",")
+                if(master)g.append("scale=out_color_matrix=bt709:out_range=pc,format=yuv444p16le,")
                 g.append("unsharp=5:5:${end["Sharp"]*.01}:5:5:0")
+                if(master)g.append(",scale=in_color_matrix=bt709:in_range=pc,format=gbrp16le")
                 if(guard>0)g.append("[detailS];[detailS][rawS]limitdiff=threshold=${.006+.054*(1-guard*.01)}:elasticity=2")
             }
             if(end["Grain"]>0&&end["Original grain"]==1&&end["Grain tone"]==0&&end["Grain size"]==1)
@@ -160,27 +169,37 @@ internal object Render943 {
                     val y=.2126*v[0]+.7152*v[1]+.0722*v[2]
                     v.fill(1-tone*(2*y-1)*(2*y-1))
                 }
-                g.append(",format=gbrp,split=5[baseG][origG][weightG][noiseG][refG];")
+                g.append(",format=${plane},split=5[baseG][origG][weightG][noiseG][refG];")
                 g.append("[noiseG]scale=w='max(2,trunc(iw/$step))':h='max(2,trunc(ih/$step))',format=gray,lut=y=128,noise=alls=${end["Grain"]}:allf=t+u[fineG];")
-                g.append("[fineG][refG]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=gbrp[grainG];")
-                g.append("[baseG][grainG]blend=all_mode=grainmerge[texturedG];[weightG]$mask,format=gbrp[alphaG];[origG][texturedG][alphaG]maskedmerge")
+                g.append("[fineG][refG]scale=w=rw:h=rh:flags=bilinear:in_range=pc:out_range=pc,format=${plane}[grainG];")
+                g.append("[baseG][grainG]blend=all_mode=grainmerge[texturedG];[weightG]$mask,format=${plane}[alphaG];[origG][texturedG][alphaG]maskedmerge")
             }
         }
         val aspect=Film961.aspects[end["Frame961"]]
         if(aspect>0)g.append(",crop=w='max(2,2*trunc(min(iw,ih*$aspect)/2))':h='max(2,2*trunc(min(ih,iw/$aspect)/2))'")
-        if(still==null)g.append(",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p") else g.append(",format=rgb24")
+        when{
+            still!=null->g.append(",format=rgb24")
+            delivery==Delivery.Archive->g.append(",format=gbrp16le")
+            else->g.append(",scale=out_color_matrix=bt709:out_range=tv,format=${delivery.pixel}")
+        }
         return g.append("[graded]").toString()
     }
     fun render(c:Context,u:Uri,out:File,r:Recipe943,sec:Double,still:Int?,input:File?,hlg:Boolean,
-               matte:Int,big:Boolean,matrix:String,range:String,abort:()->Boolean){
+               matte:Int,big:Boolean,matrix:String,range:String,delivery:Delivery=Delivery.Share,abort:()->Boolean){
         val dir=File(c.cacheDir,"render943-"+System.nanoTime())
         check(dir.mkdirs())
         try{
-            val graph=graph(dir,r,sec,still,input,hlg,matte,big,matrix,range,abort)
+            val graph=graph(dir,r,sec,still,input,hlg,matte,big,matrix,range,delivery,abort)
             val cmd=mutableListOf("-y","-v","error","-nostdin","-filter_complex_threads","2","-threads","2")
             if(still!=null)cmd+=listOf("-ss",(sec*still/1000).coerceAtMost((sec-.12).coerceAtLeast(0.0)).toString())
             cmd+=listOf("-i",FFmpegKitConfig.getSafParameterForRead(c,u),"-filter_complex",graph,"-map","[graded]","-threads","2")
             if(still!=null)cmd+=listOf("-frames:v","1","-c:v","png")
+            else if(delivery!=Delivery.Share){
+                cmd+=listOf("-map","0:a:0?","-fps_mode:v","passthrough","-enc_time_base:v","1:60000",
+                    "-pix_fmt",delivery.pixel,"-color_trc","bt709","-color_primaries","bt709","-c:a","pcm_s16le")
+                if(delivery==Delivery.Print)cmd+=listOf("-c:v","prores_ks","-profile:v","3","-colorspace","bt709","-color_range","tv")
+                else cmd+=listOf("-c:v","ffv1","-level","3","-slicecrc","1","-colorspace","rgb","-color_range","pc")
+            }
             else cmd+=listOf("-map","0:a:0?","-c:v","mpeg4","-fps_mode:v","passthrough","-enc_time_base:v","1:60000","-q:v","2","-pix_fmt","yuv420p",
                 "-colorspace","bt709","-color_trc","bt709","-color_primaries","bt709","-color_range","tv",
                 "-c:a","aac","-b:a","160k","-movflags","+faststart")
@@ -197,6 +216,14 @@ internal object Render943 {
             if(!ReturnCode.isSuccess(job.returnCode)||out.length()==0L){
                 android.util.Log.w("Studio943",job.allLogsAsString.takeLast(800))
                 error("Cannot process this clip. Check the input profile and available storage.")
+            }
+            if(delivery!=Delivery.Share&&still==null){
+                val info=FFprobeKit.getMediaInformation(out.path).mediaInformation?:error("Unreadable master")
+                val video=info.streams.first{it.type=="video"}.allProperties
+                val expected=if(delivery==Delivery.Print)"prores" else "ffv1"
+                check(video.optString("codec_name")==expected&&video.optString("pix_fmt")==delivery.pixel){"Unexpected master format"}
+                val duration=info.allProperties.optJSONObject("format")?.optDouble("duration")?:0.0
+                check(kotlin.math.abs(duration-sec)<kotlin.math.max(.65,sec*.02)){"Check master duration"}
             }
         }finally{dir.deleteRecursively()}
     }

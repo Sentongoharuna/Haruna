@@ -25,7 +25,7 @@ internal object CineMedia94 {
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
     fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
-                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String){
+                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String,val pace:Cadence962.Verdict?=null){
         val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
             CineMath94.text(duration)+" s  ·  "+(if(audio)"Audio track present" else "No audio track")+"\n"+Signal942.text(signal)+"\n"+sync
         val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
@@ -42,7 +42,7 @@ internal object CineMedia94 {
             return if(problems.isEmpty())"File inspected" else "Check "+problems.joinToString()
         }
     }
-    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0):Report{
+    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0,fractional:Boolean=false):Report{
         val ex=MediaExtractor()
         try{
             ex.setDataSource(c,u,null)
@@ -56,6 +56,7 @@ internal object CineMedia94 {
             ex.selectTrack(vid)
             val pts=ArrayList<Long>()
             while(ex.sampleTrackIndex>=0&&pts.size<18000){pts+=ex.sampleTime;if(!ex.advance())break}
+            val pace=if(hz in 1..240)Cadence962.inspect(pts,hz,fractional,ex.sampleTrackIndex>=0)else null
             require(pts.isNotEmpty()){"Empty video track"}
             val duration=runCatching{f.getLong(MediaFormat.KEY_DURATION)/1e6}.getOrDefault(0.0)
             val declared=runCatching{f.getInteger(MediaFormat.KEY_FRAME_RATE)}.getOrDefault(0)
@@ -74,12 +75,12 @@ internal object CineMedia94 {
                     MediaFormat.COLOR_RANGE_FULL->"Full range"
                     MediaFormat.COLOR_RANGE_LIMITED->"Limited range"
                     else->"Range unknown"
-                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync)
+                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync,pace)
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{
         val j=data(f)
-        val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"))
+        val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"),j.has("fractionalFps"))
         j.put("signal",report.signal).put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
             .put("fileFormat",report.format).put("fileRange",report.range).put("fileAudio",report.audio)
             .put("fileCodec",report.codec).put("fileWidth",report.width).put("fileHeight",report.height)
@@ -88,13 +89,11 @@ internal object CineMedia94 {
             .put("fileGaps",report.cadence.gaps).put("repeatedTimestamps",report.cadence.same)
             .put("irregularSteps",report.cadence.irregular)
             .put("durationSec",report.duration).put("sizeBytes",f.length()).put("state","inspected")
-        if(j.has("fractionalFps")){
-            val target=j.getDouble("fractionalFps")
-            val measured=report.cadence.fps
-            val verified=report.duration>=10 && !report.cadence.warning && abs(target-measured)<target*.00045
-            val line="Sensor request "+CineMath94.text(target,3)+" fps · file "+CineMath94.text(measured,3)+" fps"
-            j.put("measured",line+"\n"+j.optString("measured"))
-            if(!verified)j.put("result","Fractional rate unconfirmed · check 10 s or longer")
+        report.pace?.let{pace->
+            val target=j.optDouble("fractionalFps",j.optInt("fps").toDouble())
+            j.put("cadenceStatus",pace.state).put("peakFrameDrift",pace.drift).put("worstWindowFpsError",pace.worst)
+                .put("measured","Sensor request "+CineMath94.text(target,3)+" fps · "+pace.line+"\n"+report.summary)
+            if(pace.state!="Requested rate measured")j.put("result",pace.state+" · "+j.optString("result"))
         }
         write(f,j)
         return j

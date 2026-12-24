@@ -9,6 +9,14 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
     operator fun get(k:String)=p[k]?:when(k){
         "Mix","End","Hue width","Softness","Range"->100
         "X","Y","Pivot","Sat centre","Knot","Luma"->50
+        "Skin target"->26
+        "Skin width"->28
+        "Skin strength"->80
+        "Grey"->41
+        "Tone mix"->100
+        "Shade hue"->195
+        "Light hue"->35
+        "Balance point"->50
         "Threshold"->70
         "Grain size"->1
         "Grain tone"->65
@@ -88,6 +96,7 @@ internal object Paint943 {
         }
     }
     class Table(l:Layer943,private val matte:Boolean=false){
+        private val lab=Print962.create(l)
         private val gain=DoubleArray(3){(l.p["gain$it"]?:1000)*.001}
         private val shape=Array(8){Refine943.Curve(l,it)}
         private val mat=if(l["Matrix"]==1)DoubleArray(9){l["M$it"]*.0001} else null
@@ -141,7 +150,9 @@ internal object Paint943 {
                 val d=when(i){0->rr;1->-(.2126*rr+.0722*bb)/.7152;else->bb}
                 v[i]=(m+offset+(bright-density*s)*a+d*scale).coerceIn(0.0,1.0)
             }
+            lab?.before(v)
             Prism942.map(v,look,100,roll)
+            lab?.after(v,r,g,b)
             v[0]=r+weight*(v[0]-r);v[1]=g+weight*(v[1]-g);v[2]=b+weight*(v[2]-b)
         }
     }

@@ -195,6 +195,64 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             waitFor(45,"one tap"){grade.after!==original}
             check(!grade.after!!.sameAs(original))
             shot("Developed")
+            val activeLayer=grade.recipe.layers.first()
+            fun tap(text:String){
+                ui{check(grade.window.decorView.findViewWithTag<View>("studio.$text").performClick())}
+            }
+            val noir=grade.after
+            ui{
+                activeLayer["Look"]=20
+                activeLayer["Drive"]=20
+                activeLayer["Heat"]=8
+                activeLayer["Push"]=10
+                activeLayer["Print density"]=12
+                activeLayer["Stock tone"]=1;activeLayer["Tone mix"]=65
+                activeLayer["Compression"]=12
+                activeLayer["Printer B"]=-2
+                activeLayer["Printer G"]=1
+                grade.preview()
+            }
+            waitFor(45,"print lab preview"){grade.after!==noir}
+            check(!grade.after!!.sameAs(noir))
+            tap("Colour lab")
+            tap("Skin lock")
+            check(activeLayer["Skin lock"]==1)
+            shot("Skin")
+            page("Drive")
+            page("Tone")
+            tap("Split");tap("Teal + gold")
+            check(activeLayer["Split"]==38)
+            shot("Split")
+            tap("Lights")
+            val start=grade.after
+            tap("Printer R.1")
+            check(activeLayer["Printer R"]==1)
+            waitFor(45,"printer change"){grade.after!==start}
+            shot("Lights")
+            val lit=grade.after
+            tap("Bypass lab")
+            waitFor(45,"bypass lab"){grade.after!==lit}
+            check(!grade.after!!.sameAs(lit))
+            val off=grade.after
+            tap("Enable lab")
+            waitFor(45,"reapply lab"){grade.after!==off}
+            check(grade.after!!.sameAs(lit))
+            page("Input")
+            page("Film")
+            for(mode in listOf(Render943.Delivery.Print,Render943.Delivery.Archive)){
+                var master:File?=null
+                ui{grade.renderCopy(mode){master=it}}
+                waitFor(175,mode.title){!grade.exporting}
+                val ready=checkNotNull(master){"Master failed "+mode.title}
+                val properties=com.arthenica.ffmpegkit.FFprobeKit.getMediaInformation(ready.path).mediaInformation!!
+                    .streams.first{it.type=="video"}.allProperties
+                check(properties.optString("pix_fmt")==mode.pixel)
+                val bytes=ready.length()
+                check(bytes>10000)
+                report.put("master"+mode.suffix,mode.pixel+" · "+bytes+" bytes")
+                ready.delete()
+            }
+
             val before=grade.after
             ui{
                 val layer=grade.recipe.layers.first()

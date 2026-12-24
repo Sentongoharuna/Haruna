@@ -1,4 +1,4 @@
-name: DU Camera 96.1 · cinematic recording and screenshots
+name: DU Camera 96.2 · cinematic recording and screenshots
 on:
   push:
     branches: ['codex/du-camera94-3-grade']
@@ -26,8 +26,8 @@ jobs:
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
           python3 ci/audit953.py
-          grep -F 'versionCode = 29925' app/build.gradle.kts
-          grep -F 'versionName = "299.25-film96.1"' app/build.gradle.kts
+          grep -F 'versionCode = 29926' app/build.gradle.kts
+          grep -F 'versionName = "299.26-film96.2"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -70,7 +70,7 @@ jobs:
         kind: [phone, fold]
     needs: build-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 24
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -103,6 +103,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: DU-Cinema-943-${{ matrix.kind }}-${{ github.run_number }}
+          name: DU-Cinema-962-${{ matrix.kind }}-${{ github.run_number }}
           path: proof94/
           retention-days: 14
