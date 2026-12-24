@@ -73,7 +73,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
                 addView(Button(a))
                 addView(Button(a))
             }
-            GlassSurface16.paint(group,inherited.copy(clear=1))
+            GlassSurface16.paint(group,GlassMix16(clear=1))
             check(Cards17.slot(group)==null && group.background.alpha==0)
             root.findViewWithTag<View>("studio_home_card")?.let{check(Cards17.slot(it)==null)}
         }
