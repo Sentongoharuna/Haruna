@@ -51,6 +51,18 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         shot("Meter")
         tab("scope1");Thread.sleep(900);shot("Parade")
         tab("scope2");Thread.sleep(900);shot("Vector")
+        tab("Film");tab("cinematic961")
+        waitFor(14,"film monitor"){r.lookId==Film961.DEFAULT&&a.shaderActive}
+        for(family in 0..9){
+            tab("family"+family)
+            val id=17+family*3
+            tab("stock"+id)
+            waitFor(12,"stock "+id){r.lookId==id&&a.shaderActive}
+            Thread.sleep(1050)
+            shot("Film"+family)
+        }
+        tab("filmBypass");check(!a.shaderActive);tab("filmBypass");check(a.shaderActive)
+        tab("restore961");check(!a.shaderActive&&r.lookId==0)
         tab("Grade")
         tab("Lut3")
         waitFor(10,"DU look"){r.lookId==3}
@@ -119,7 +131,39 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             waitFor(18,"part reports"){parts.size>=2&&parts.all{CineMedia94.data(it).optString("state")=="inspected"}}
             check(parts.all{CineMedia94.data(it).optInt("timestamps")>1})
             report.put("segmentedFiles",parts.size)
-            tab("cool");shot("Cooling")
+            ui{r.limitSeconds=0;r.segments=false}
+            tab("Film");tab("family9");tab("stock45")
+            waitFor(14,"noir monitor"){r.lookId==45&&a.shaderActive}
+            ui{r.setPrintFilm(true)}
+            waitFor(36,"print ready"){r.printFilm&&r.ready}
+            shot("Print")
+            val previous=r.lastFile
+            ui{r.record()}
+            waitFor(25,"print start"){r.started>0}
+            Thread.sleep(2700)
+            ui{r.stop()}
+            waitFor(30,"print stop"){!r.rolling&&r.lastFile!=previous}
+            val film=checkNotNull(r.lastFile)
+            waitFor(25,"print file"){CineMedia94.data(film).optString("state")=="inspected"}
+            check(CineMedia94.data(film).optString("masterTransform")=="DU Film 1.0")
+            val retriever=android.media.MediaMetadataRetriever()
+            try{
+                retriever.setDataSource(film.path)
+                val still=checkNotNull(retriever.getFrameAtTime(950000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                var count=0;var diff=0L;var black=255;var white=0
+                for(y in 0 until still.height step 9)for(x in 0 until still.width step 9){
+                    val c=still.getPixel(x,y)
+                    val v=Color.red(c)
+                    black=minOf(black,v);white=maxOf(white,v)
+                    diff+=kotlin.math.abs(v-Color.blue(c))+kotlin.math.abs(v-Color.green(c));count++
+                }
+                report.put("printedNoirPixels",count).put("printedChannelDifference",diff.toDouble()/count)
+                check(white-black>70&&diff.toDouble()/count<7){"Print range "+(white-black)+" channel drift "+diff.toDouble()/count}
+                still.recycle()
+            }finally{retriever.release()}
+            ui{r.setPrintFilm(false)}
+            waitFor(32,"print off"){r.ready&&!r.printFilm}
+            tab("Camera");tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")
         val fixture=File(app.cacheDir,"lab942.yuv")
@@ -145,10 +189,16 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }
             waitFor(35,"studio frame"){grade.after!=null}
             shot("Studio")
+            page("Film")
+            val original=grade.after
+            ui{grade.window.decorView.findViewWithTag<View>("studio.Make cinematic").performClick()}
+            waitFor(45,"one tap"){grade.after!==original}
+            check(!grade.after!!.sameAs(original))
+            shot("Developed")
             val before=grade.after
             ui{
                 val layer=grade.recipe.layers.first()
-                layer["Exposure"]=35;layer["Look"]=15;layer["Shape"]=1;layer["Animate"]=1;layer["End"]=30
+                layer["Exposure"]=35;layer["Look"]=20;grade.recipe.finish["Frame961"]=4;layer["Shape"]=1;layer["Animate"]=1;layer["End"]=30
                 check(Refine943.trace(layer,listOf(300 to 300,600 to 290,680 to 550,470 to 720,310 to 650)))
                 layer.pin(0,40,45);layer.pin(1000,60,55)
                 layer["mix.300"]=85
@@ -171,6 +221,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             val result=CineMedia94.inspect(app,CineMedia94.uri(app,saved.copyTo(File(file.parentFile,"test943.mp4"),true)),saved.length())
             check(result.duration>1&&result.cadence.count>1)
             check(result.cadence.count.toLong()==j.getLong("timestamps")){"Graded frame count changed from ${j.getLong("timestamps")} to ${result.cadence.count}"}
+            check(kotlin.math.abs(result.width-2*result.height)<=4)
             report.put("studioRender",result.summary)
             saved.delete()
             File(file.parentFile,"test943.mp4").delete()

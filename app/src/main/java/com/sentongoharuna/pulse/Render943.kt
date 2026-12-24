@@ -32,6 +32,7 @@ internal class Recipe943(
                 val l=Layer943(a.getString("name"),a.getBoolean("enabled"))
                 val params=a.getJSONObject("params")
                 for(k in params.keys())l[k]=params.getInt(k)
+                require(l["Look"] in Prism942.names.indices && l["Frame961"] in Film961.ratios.indices)
                 if(i==list.length()-1&&a.optInt("rev",14)<15){
                     if(l["Noise"]>0)l["Motion guard"]=0
                     if(l["Sharp"]>0)l["Guard"]=0
@@ -97,8 +98,11 @@ internal object Render943 {
         require(!hlg||input==null)
         if(hlg)g.append(",").append(cube("hlg"){Prism942.map(it,0,inputHlg=true)})
         if(input!=null)g.append(",lut3d=file=${input.path}:interp=tetrahedral")
-        g.append(",format=gbrp")
         val end=recipe.finish
+        // Keep simple film passes in 16-bit RGB. The legacy masks use 8-bit planes.
+        val high=recipe.layers.all{it["Shape"]==0 && it["Animate"]==0 && it["Mix"]==100}
+            && listOf("Noise","Sharp","Grain","Bloom","Halo").all{end[it]==0}
+        g.append(if(high)",format=gbrp16le" else ",format=gbrp")
         if(end.on&&end["Noise"]>0&&still==null){
             val a=end["Noise"]*.001
             val guard=end["Motion guard"].coerceIn(0,100)
@@ -162,6 +166,8 @@ internal object Render943 {
                 g.append("[baseG][grainG]blend=all_mode=grainmerge[texturedG];[weightG]$mask,format=gbrp[alphaG];[origG][texturedG][alphaG]maskedmerge")
             }
         }
+        val aspect=Film961.aspects[end["Frame961"]]
+        if(aspect>0)g.append(",crop=w='max(2,2*trunc(min(iw,ih*$aspect)/2))':h='max(2,2*trunc(min(ih,iw/$aspect)/2))'")
         if(still==null)g.append(",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p") else g.append(",format=rgb24")
         return g.append("[graded]").toString()
     }

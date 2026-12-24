@@ -13,7 +13,7 @@ adb install -g runner/test.apk
 test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-trap 'adb logcat -d -s AndroidRuntime CameraX |tail -70; adb exec-out run-as "$app" cat files/Error-16.png >proof94/Error.png' EXIT
+trap 'adb logcat -d -s AndroidRuntime Film961 CameraX |tail -70; adb exec-out run-as "$app" cat files/Error-16.png >proof94/Error.png' EXIT
 adb shell pm revoke "$app" android.permission.CAMERA
 timeout 90s adb shell am instrument -w -e duCheck deny20 "$runner" | tee proof94/denied.txt
 grep -F 'OK (1 device tests)' proof94/denied.txt
@@ -34,10 +34,10 @@ for name in Workflow Tasks CoachStyle DeliverCoach Production Glass Style Cards 
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done
-trap 'adb logcat -d -s Cinema94 Studio943 AndroidRuntime CameraX |tail -70; for name in Initial Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish;do adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png";done' EXIT
-timeout 450s adb shell am instrument -w -e duCheck cinema94 "$runner" | tee proof94/result.txt
+trap 'adb logcat -d -s Cinema94 Studio943 AndroidRuntime Film961 CameraX |tail -70; for name in Initial Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Film Developed Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish;do adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png";done' EXIT
+timeout 620s adb shell am instrument -w -e duCheck cinema94 "$runner" | tee proof94/result.txt
 grep -F 'OK (1 device tests)' proof94/result.txt
-for name in Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish; do
+for name in Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Film Developed Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish; do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

@@ -7,7 +7,7 @@ import kotlin.math.*
 internal object Prism942 {
     const val version="DU 94.3 / 1"
     val names=listOf("Off","Natural","Cinema","Blockbuster","Romance","Thriller","Africa Gold","Kampala","Documentary","Night","Vintage","Portrait","Monochrome",
-        "Neutral Film","Kampala Night","Lake Victoria","Pearl of Africa")
+        "Neutral Film","Kampala Night","Lake Victoria","Pearl of Africa")+Film961.names
     private data class Tone(val contrast:Double,val saturation:Double,val bias:Double,val lowR:Double,val lowB:Double,val highR:Double,val highB:Double,val lift:Double=0.0)
     private val tone=listOf(
         Tone(1.0,1.0,0.0,0.0,0.0,0.0,0.0),
@@ -79,6 +79,7 @@ internal object Prism942 {
         val lower=y-minOf(rr,gg,bb)
         val k=minOf(1.0,(1-y)/max(upper,1e-9),y/max(lower,1e-9)).coerceIn(0.0,1.0)
         v[0]=signal(y+(rr-y)*k);v[1]=signal(y+(gg-y)*k);v[2]=signal(y+(bb-y)*k)
+        if(Film961.valid(look)){Film961.apply(v,look,mix);return}
         val p=tone[look]
         val l=(.2126*v[0]+.7152*v[1]+.0722*v[2]).coerceIn(0.0,1.0)
         val weight=4*l*(1-l)

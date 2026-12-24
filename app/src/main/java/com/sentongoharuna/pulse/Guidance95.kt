@@ -133,6 +133,10 @@ internal object Guidance95 {
         val m=r.mode
         if(r.suspended)return listOf(Advice95("Camera paused","Resume when cool to restore the viewfinder. You can review saved takes while the sensor is parked.","overheating",1,target="cine94.resume"))
         if(!r.ready && !r.rolling && r.issue.isNotBlank())out.add(Advice95("Camera status",r.issue,"formats",2))
+        if(a.section951()=="Film"||r.printFilm)out.add(Advice95("Film output",
+            if(r.printFilm)"The grade is permanent. Stop recording and choose Clean master to keep editing options open."
+            else "Choose a family and stock. The preview changes while the master stays clean. For a permanent SDR recording enable Print to video.",
+            "colour",if(r.printFilm)3 else 1,target="cine94.printFilm"))
         if(!r.audio)out.add(Advice95("Silent recording",if(r.rolling)"This take has no microphone track. Finish the take before changing Sound." else "Sound is off. Select Sound on the Camera tab if you need speech. Leave it off for a silent shot.","microphone",2,target="cine94.audio"))
         val l=r.live
         if(!r.rolling&&r.ready){

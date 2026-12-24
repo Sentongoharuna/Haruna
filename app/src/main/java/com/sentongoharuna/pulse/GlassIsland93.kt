@@ -119,6 +119,7 @@ internal object GlassIsland93 {
             "Appearance" to {GlassStudio93.open(a)},
             "Call check" to {Check88.open(a)},
             "Cinematic" to {Cinema94.open(a)},
+            "Film" to {Cinema94.open(a,true)},
             "Messages" to {jump("home")},"DU calls" to {jump("calls")},
             "Contacts" to {jump("contacts")},"Dialler" to {jump("keypad")},
             "Transfers" to {jump("files")},"Meetings" to {jump("meetings")},

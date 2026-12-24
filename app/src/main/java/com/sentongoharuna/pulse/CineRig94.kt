@@ -70,6 +70,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var lightingTrim=0
     var squeeze=1f
     var lookId=0
+    private var videoFilm:FilmRecorder961?=null
+    var printFilm=false;private set
+    fun setPrintFilm(on:Boolean){
+        if(rolling||on==printFilm)return
+        if(on && (!ready||mode?.hdr!=false||!Film961.valid(lookId)||mix==0||monitorBypass||shoulder!=0||temp()>=2)){
+            alert("Select an SDR film stock with Mix above 0% and highlights off. Check cooling and bypass.");return
+        }
+        printFilm=on
+        bind()
+    }
     var mix=100
     var shoulder=0
     var guideRatio=0f
@@ -152,6 +162,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     fun select(m:Mode,lens:Boolean=false){
         validateSwitch20=false
         if(rolling)return
+        printFilm=false
         val before=mode
         val switch=before!=null && before.lens!=m.lens
         if(switch){rack.requestedPhysical=null;rack.stabilization="Auto"}
@@ -186,6 +197,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         generation++
         preview?.let{owner?.unbind(it)}
         video?.let{owner?.unbind(it)}
+        videoFilm?.close();videoFilm=null
         preview=null;video=null;camera=null;frames=0;live=Sample();meter=null
     }
     fun zoom(value:Float){
@@ -254,7 +266,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             if(rack.stabilization!="Auto")builder.setVideoStabilizationEnabled(rack.stabilization=="Walk")
             val probe=builder.build()
             val ranges=runCatching{m.info.getSupportedFrameRateRanges(SessionConfig.Builder(pv,probe).build())}.getOrDefault(emptySet())
-            rates=ranges.filter{it.lower==it.upper&&it.upper in listOf(24,25,30,50,60)}.map{it.upper}.distinct().sorted()
+            rates=Film961.captureRates(ranges.filter{it.lower==it.upper}.map{it.upper})
             if(validateSwitch20){
                 validateSwitch20=false
                 val reset=mutableListOf<String>()
@@ -275,7 +287,20 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             require(fps==0||fps in rates){"Frame rate unavailable"}
             val vc=if(fps==0)probe else builder.setTargetFrameRate(Range(fps,fps)).build()
             video=vc
-            camera=p.bindToLifecycle(a,selector,pv,vc)
+            camera=if(!printFilm)p.bindToLifecycle(a,selector,pv,vc) else {
+                require(!m.hdr&&Film961.valid(lookId)&&mix>0&&shoulder==0)
+                val processor=FilmRecorder961(lookId,mix){
+                    main.execute{
+                        if(generation==ticket&&!a.isDestroyed){
+                            issue="Film processor unavailable. Choose Clean master."
+                            stop();alert(issue);update()
+                        }
+                    }
+                }
+                videoFilm=processor
+                val group=androidx.camera.core.UseCaseGroup.Builder().addUseCase(pv).addUseCase(vc).addEffect(processor.effect).build()
+                p.bindToLifecycle(a,selector,group)
+            }
             issue=""
             prefs.edit().putString("mode",m.key).apply()
             apply()
@@ -334,6 +359,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         if(Build.VERSION.SDK_INT>=29&&a.getSystemService(PowerManager::class.java).currentThermalStatus>=3){
             alert("Let the phone cool before recording");return
         }
+        if(printFilm && (videoFilm?.stock!=lookId||videoFilm?.strength!=mix||temp()>=2||monitorBypass)){
+            alert("Film output paused. Check the stock, bypass and heat.");return
+        }
         if(!nextPart){sequence=System.currentTimeMillis();part=1}else part++
         slow=false;lastBytes=0;lastProgress=SystemClock.elapsedRealtime()
         recordedLens=live.physical;lensChanged=false;stopReason=""
@@ -347,6 +375,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
             .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
             .put("schema","DU.Cine.94.3").put("cameraGains",live.gains?.joinToString())
+        if(printFilm)j.put("masterTransform","DU Film 1.0").put("grade",Prism942.names[lookId]+" · "+mix+"% baked SDR")
+        if(Film961.valid(lookId))j.put("filmStockId",lookId).put("filmVersion",1)
         j.put("heatAtStart",temp()).put("batteryStart",battery())
         j.put("series",sequence).put("part",part).put("limitSeconds",limitSeconds)
         j.put("monitorBypass",monitorBypass).put("transformVersion",Prism942.version).put("monitorLut",Prism942.names[lookId])
