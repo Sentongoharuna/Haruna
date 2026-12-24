@@ -25,8 +25,8 @@ internal object CineMedia94 {
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
     fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
-                      val mbps:Double,val cadence:String,val trackFps:Int,val audio:Boolean){
-        val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format\n$cadence\n"+
+                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String){
+        val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
             CineMath94.text(duration)+" s  ·  "+if(audio)"Audio track present" else "No audio track"
         val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
         fun compare(m:JSONObject):String {
@@ -35,9 +35,10 @@ internal object CineMedia94 {
             if(m.optString("profile")=="HLG10"&&!hlg)problems+="HLG10 unconfirmed"
             if(m.optString("profile")=="SDR"&&!format.contains("SDR"))problems+="SDR unconfirmed"
             if(m.optString("codec",codec)!=codec)problems+="codec"
-            if(m.optBoolean("audio")&&!audio)problems+="sound"
+            if(m.has("audio")&&m.optBoolean("audio")!=audio)problems+="sound"
             val hz=m.optInt("fps")
-            if(hz>0&&(cadence.substringBefore(" fps").toDoubleOrNull()?.let{abs(it-hz)>.6}!=false))problems+="frame rate"
+            if(hz>0&&abs(cadence.fps-hz)>.6)problems+="frame rate"
+            if(cadence.warning)problems+="timing"
             return if(problems.isEmpty())"File inspected" else "Check "+problems.joinToString()
         }
     }
@@ -59,14 +60,25 @@ internal object CineMedia94 {
             val duration=runCatching{f.getLong(MediaFormat.KEY_DURATION)/1e6}.getOrDefault(0.0)
             val declared=runCatching{f.getInteger(MediaFormat.KEY_FRAME_RATE)}.getOrDefault(0)
             return Report(HdrRecordingFile.inspect(c,u,true),codec,f.getInteger(MediaFormat.KEY_WIDTH),f.getInteger(MediaFormat.KEY_HEIGHT),
-                duration,if(bytes>0&&duration>0)bytes*8.0/1e6/duration else 0.0,CineMath94.cadence(pts,hz),declared,
-                formats.any{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true})
+                duration,if(bytes>0&&duration>0)bytes*8.0/1e6/duration else 0.0,CineMath94.timing(pts,hz),declared,
+                formats.any{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true},
+                when(runCatching{f.getInteger(MediaFormat.KEY_COLOR_RANGE)}.getOrNull()){
+                    MediaFormat.COLOR_RANGE_FULL->"Full range"
+                    MediaFormat.COLOR_RANGE_LIMITED->"Limited range"
+                    else->"Range unknown"
+                })
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{
         val j=data(f)
         val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"))
         j.put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
+            .put("fileFormat",report.format).put("fileRange",report.range).put("fileAudio",report.audio)
+            .put("fileCodec",report.codec).put("fileWidth",report.width).put("fileHeight",report.height)
+            .put("fileFps",report.cadence.fps).put("trackFps",report.trackFps).put("fileMbps",report.mbps)
+            .put("timingWarning",report.cadence.warning).put("timestamps",report.cadence.count)
+            .put("fileGaps",report.cadence.gaps).put("repeatedTimestamps",report.cadence.same)
+            .put("irregularSteps",report.cadence.irregular)
             .put("durationSec",report.duration).put("sizeBytes",f.length()).put("state","inspected")
         write(f,j)
         return j

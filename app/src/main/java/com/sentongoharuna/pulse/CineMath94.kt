@@ -52,11 +52,20 @@ internal object CineMath94 {
         return Meter(r/n,g/n,b/n,clip.map{100.0*it/pixels.size},sqrt(max(0.0,g2/n-(g/n).pow(2))))
     }
     /** Presentation timestamps may be out of decode order in an HEVC file. */
-    fun cadence(pts:List<Long>,target:Int):String{
-        if(pts.size<2)return "Too few timestamps"
+    data class Cadence(val fps:Double,val count:Int,val gaps:Int,val same:Int,val irregular:Int){
+        val warning get()=fps<=0.0||gaps>0||same>0||irregular*10>count
+        override fun toString()=when{
+            count<2->"Too few timestamps"
+            fps<=0.0->"Invalid frame timestamps"
+            else->text(fps,2)+" fps · "+count+" samples\n$gaps gaps · $same repeated timestamps · $irregular uneven"
+        }
+    }
+    fun cadence(pts:List<Long>,target:Int)=timing(pts,target).toString()
+    fun timing(pts:List<Long>,target:Int):Cadence{
+        if(pts.size<2)return Cadence(0.0,pts.size,0,0,0)
         val times=pts.sorted()
         val elapsed=times.last()-times.first()
-        if(elapsed<=0)return "Invalid frame timestamps"
+        if(elapsed<=0)return Cadence(0.0,pts.size,0,0,0)
         val fps=(times.size-1)*1e6/elapsed
         val interval=1e6/target.takeIf{it>0}?.toDouble().let{it?:fps}
         var gaps=0;var same=0;var irregular=0
@@ -64,6 +73,6 @@ internal object CineMath94 {
             val step=times[i]-times[i-1]
             if(step==0L)same++ else if(step>interval*1.5)gaps++ else if(abs(step-interval)>interval*.12)irregular++
         }
-        return text(fps,2)+" fps · "+pts.size+" samples\n$gaps gaps · $same repeated timestamps · $irregular uneven"
+        return Cadence(fps,pts.size,gaps,same,irregular)
     }
 }

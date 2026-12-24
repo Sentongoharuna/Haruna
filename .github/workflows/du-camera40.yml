@@ -1,10 +1,10 @@
-name: DU Camera 94.1 - Stage 10J Liquid Glass
+name: DU Camera 94.1 - Stage 10K Cinematic
 # Builds V299.12 from the committed Android project.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du-camera93-glass', 'codex/du-camera93-29912']
+    branches: ['codex/du-camera93-glass', 'codex/du-camera94-full-check']
 
 permissions:
   contents: read

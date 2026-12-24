@@ -30,6 +30,12 @@ class Cine94Test {
         assertTrue(s.contains("25.00 fps")&&s.contains("0 gaps"))
         assertTrue(CineMath94.cadence(listOf(0L,40000,40000,120000),25).contains("1 gaps · 1 repeated"))
     }
+    @Test fun timingWarning(){
+        assertFalse(CineMath94.timing(listOf(0L,80000,40000,120000),25).warning)
+        assertTrue(CineMath94.timing(listOf(0L,40000,40000,120000),25).warning)
+        assertTrue(CineMath94.timing(listOf(0L,20000,80000,120000),25).warning)
+        assertTrue(CineMath94.timing(listOf(0L),0).warning)
+    }
     @Test fun meter(){
         val m=CineMath94.meter(IntArray(400){if(it<40)0xfffefe19.toInt()else 0xff808080.toInt()},20)
         assertEquals(50.2,m.grey,.1)

@@ -241,7 +241,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("device",Build.MODEL).put("firmware",Build.DISPLAY).put("audio",audio).put("wb",wbName)
             .put("isoRequested",iso).put("shutterRequestedNs",requested).put("isoObserved",live.iso).put("shutterObservedNs",live.ns)
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
-            .put("gains",manualGains?.joinToString()).put("grade","clean camera output")
+            .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
+            .put("schema","DU.Cine.94.1").put("cameraGains",live.gains?.joinToString())
         runCatching{
             CineMedia94.write(f,j)
             val output=FileOutputOptions.Builder(f).build()

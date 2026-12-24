@@ -29,13 +29,11 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
     }
     fun shot(name:String){
         Thread.sleep(850)
-        ui{
-            val root=a.findViewById<View>(android.R.id.content)
-            val b=Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
-            root.draw(Canvas(b))
+        // TextureView does not draw its camera surface into a software Canvas.
+        val b=checkNotNull(t.uiAutomation.takeScreenshot())
+        try{
             File(app.filesDir,"$name-94.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
-            b.recycle()
-        }
+        }finally{b.recycle()}
     }
     fun tab(name:String){
         ui{check(a.window.decorView.findViewWithTag<View>("cine94.$name").performClick())}
@@ -49,11 +47,14 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         tab("Exposure");shot("Exposure")
         tab("Meter");Thread.sleep(1200);shot("Meter")
         tab("Camera")
-        ui{r.record()}
+        tab("record")
+        waitFor(6,"confirm"){a.recordPrompt?.isShowing==true}
+        shot("Confirm")
+        ui{checkNotNull(a.recordPrompt).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()}
         waitFor(18,"started"){r.started>0L}
         Thread.sleep(1900)
         shot("Recording")
-        ui{r.stop()}
+        tab("record")
         waitFor(28,"finalized"){!r.rolling&&r.lastFile!=null}
         val file=checkNotNull(r.lastFile)
         waitFor(18,"inspection"){CineMedia94.data(file).optString("state")=="inspected"}
@@ -62,6 +63,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         check(file.length()>1000 && j.optDouble("durationSec")>1 && !j.optBoolean("audio"))
         check(j.optInt("finalizeError")==0)
         check(j.optString("measured").contains("fps"))
+        check(j.optDouble("fileFps")>0 && !j.optBoolean("fileAudio") && j.optInt("timestamps")>1)
         Thread.sleep(3400)
         tab("Takes");shot("Takes")
         File(app.filesDir,"take94.json").writeText(j.toString(2))

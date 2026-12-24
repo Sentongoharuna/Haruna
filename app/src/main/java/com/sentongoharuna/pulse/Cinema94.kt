@@ -202,13 +202,15 @@ class Cinema94:ComponentActivity(){
         if(wide){
             stage.put(monitor,0,-1,1.12f);stage.put(right,0,-1,1f,3)
         }else{
-            stage.put(monitor,-1,0,if(cfg.screenHeightDp>=740)1.12f else .8f)
+            stage.put(monitor,-1,0,if(cfg.screenHeightDp>=840)1.04f else .76f)
             stage.put(right,-1,0,1f)
         }
         root.put(stage,-1,0,1f)
         setContentView(root)
         refresh()
     }
+    internal var recordPrompt:AlertDialog?=null
+        private set
     private fun begin(){
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
         val m=rig.mode?:return
@@ -216,7 +218,11 @@ class Cinema94:ComponentActivity(){
         val label=m.label+" · "+m.name+" · "+m.profile+" "+m.codec+
             "\n"+(if(rig.fps>0)"Request "+rig.fps+" fps" else "Automatic frame rate")+"  /  "+(if(rig.audio)"Microphone on" else "Silent")+
             "\n\nClean master in Takes. The file is checked after stop. No viewing look is recorded."
-        confirm("Start this take?",label,"Record"){rig.record()}
+        if(recordPrompt!=null)return
+        recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label)
+            .setNegativeButton("Cancel",null).setPositiveButton("Record"){_,_->
+                if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record()
+            }.setOnDismissListener{recordPrompt=null}.show()
     }
     private fun pair(left:View,right:View){body.put(row().apply{put(left,0,-2,1f,3);put(right,0,-2,1f,3)})}
     private fun option(label:String,value:String,id:String,fn:()->Unit)=row(true).apply{
@@ -515,7 +521,7 @@ class Cinema94:ComponentActivity(){
                     "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+j.optInt("fps").takeIf{it>0}.let{it?:"Auto"}+
                     " fps\nTimeline: "+j.optInt("projectFps")+" fps\nISO "+j.optInt("isoObserved")+"   WB "+j.optString("wb")+
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
-                    "\nCadence sample limited to 18,000 timestamps. Gaps can reflect variable frame rate.")
+                    "\nTiming flags gaps, repeated timestamps or over 10% uneven steps in up to 18,000 samples. Variable frame rate can cause these.")
                 "Grade in editor"->edit(CineMedia94.uri(a,f))
                 "Save master copy"->export(f,"video/mp4")
                 "Save metadata"->export(CineMedia94.meta(f),"application/json")
