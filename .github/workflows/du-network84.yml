@@ -1,8 +1,8 @@
-name: DU Cloud 6.3.1 · calls, encrypted mail and transfers
+name: DU Cloud 6.3.2 · calls, encrypted mail and transfers
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du-camera93-glass', 'codex/du-camera93-29909']
+    branches: ['codex/du-camera93-glass', 'codex/du-camera93-29911']
 permissions:
   contents: read
 jobs:

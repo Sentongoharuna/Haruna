@@ -124,6 +124,7 @@ internal object WorkflowSetup {
         text = caption
         setTextColor(DevelopUgandaFivemods8Theme.content)
         DevelopUgandaFivemods8Theme.applyTypeScale(this,14f)
+        Finish11.menuText(this)
     }
     fun button(a: Activity, label: String, id: String, action: () -> Unit) = (if(id=="m4_record")MotionKey59(a) else Button(a)).apply {
         // Home can rebuild its actions after the initial page styling pass.

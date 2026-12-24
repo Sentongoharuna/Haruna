@@ -26,12 +26,14 @@ internal object WorkflowMenuStyle {
             view.setTextColor(ice76);view.pad76(14,7)
         }
         ViewCompat.setAccessibilityHeading(view, true)
+        Finish11.heading(view)
     }
 
     fun description(view: TextView, compact: Boolean = false) {
         theme.applyTypeScale(view, if (compact) 13f else 14f)
         view.setTextColor(theme.contentDim)
         view.setLineSpacing(0f, 1.12f)
+        Finish11.menuText(view)
     }
 
     fun label(view: TextView, title: String, value: String, numberAccent: Int? = null) {
@@ -80,6 +82,12 @@ internal object WorkflowMenuStyle {
                 WorkflowTouch.bind(item, WorkflowTouch.Group.SETTINGS)
                 item.isFocusable = focusable
                 theme.applyTypeScale(item, 14f)
+                if(Glass93.on(item.context)){
+                    Finish09.type(item)
+                    item.minHeight=item.context.dp76(48)
+                    item.maxLines=5
+                    Finish11.action(item,item.isSelected)
+                }
                 item.setPaddingRelative(maxOf(start, theme.spacingUnitPx), maxOf(top, gap),
                     maxOf(end, theme.spacingUnitPx), maxOf(bottom, gap))
             }

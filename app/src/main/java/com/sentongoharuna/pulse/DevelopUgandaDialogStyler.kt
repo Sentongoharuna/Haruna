@@ -47,6 +47,8 @@ object DevelopUgandaDialogStyler {
         }
         if (cameraMenu || (page!=null && dialog.listView!=null)) CameraOptionTimeout.dialog(dialog)
         styleWindow(dialog.window)
+        if(Glass93.on(dialog.context))for(id in listOf(-1,-2,-3))
+            dialog.getButton(id)?.let{Finish09.action(it,id == -1)}
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
     }
@@ -84,6 +86,8 @@ object DevelopUgandaDialogStyler {
         }
         if (cameraMenu || (page!=null && dialog.listView!=null)) CameraOptionTimeout.dialog(dialog)
         styleWindow(dialog.window)
+        if(Glass93.on(dialog.context))for(id in listOf(-1,-2,-3))
+            dialog.getButton(id)?.let{Finish09.action(it,id == -1)}
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
     }
@@ -110,7 +114,7 @@ object DevelopUgandaDialogStyler {
                 setLayerInset(1,t,t,t,t)
             } else shell
         if(Glass93.on(v.context)&&androidx.core.graphics.ColorUtils.calculateLuminance(skin.panel)<.35){
-            window.setBackgroundDrawable(Glass93.panel(v.context,24))
+            window.setBackgroundDrawable(Finish11.surface(v.context,radius=24))
             if(!CameraPreviewStyle.cameraContext(v.context))Glass93.blur(v.context,window)
         }else window.setBackgroundDrawable(finish)
     }

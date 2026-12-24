@@ -51,7 +51,8 @@ internal object VoiceCut09 {
     private class Signal(a:Activity,val samples:List<Int>):View(a){
         var lo=0f; var hi=1f
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND}
-        val sw=Glass93.ink(a)
+        val sw=Glass93.ink(a,dark=false)
+        var cursor=-1f
         override fun onDraw(c:Canvas){
             val n=min(samples.size,100)
             if(n==0)return
@@ -65,9 +66,15 @@ internal object VoiceCut09 {
                 paint.color=if((i+.5f)/n in lo..hi)sw.accent else sw.edge
                 c.drawLine(x,height*.5f-h,x,height*.5f+h,paint)
             }
+            paint.strokeWidth=3f
+            for(f in listOf(lo,hi,cursor)){
+                if(f<0f)continue
+                paint.color=if(f==cursor)sw.text else sw.accent
+                c.drawLine(width*f,0f,width*f,height.toFloat(),paint)
+            }
         }
     }
-    fun editor(a:Activity,source:File,samples:List<Int>,cancel:()->Unit,send:(File)->Unit):AlertDialog {
+    fun editor(a:Activity,source:File,samples:List<Int>,cancel:()->Unit,copy:Boolean=false,send:(File)->Unit):AlertDialog {
         val p=MediaPlayer().apply{setDataSource(source.path);prepare()}
         val length=p.duration.coerceAtLeast(1)
         val col=a.row76(true).apply{background=Glass93.panel(a);pad76(12)}
@@ -80,13 +87,23 @@ internal object VoiceCut09 {
             wave.lo=start.progress.toFloat()/length;wave.hi=end.progress.toFloat()/length
             wave.invalidate()
         }
-        val minLength=min(350,length)
+        val history=java.util.ArrayDeque<Pair<Int,Int>>()
+        fun remember(){
+            val pair=start.progress to end.progress
+            if(history.peekLast()!=pair)history.addLast(pair)
+            if(history.size>32)history.removeFirst()
+        }
+        fun move(first:Boolean,ms:Int){
+            if(p.isPlaying)p.pause()
+            val (x,y)=Note11.selection(length,start.progress,end.progress,first,ms)
+            start.progress=x;end.progress=y
+            wave.cursor=-1f
+            sync()
+        }
         val listener=object:SeekBar.OnSeekBarChangeListener{
             override fun onProgressChanged(v:SeekBar,n:Int,user:Boolean){
                 if(user){
-                    if(p.isPlaying)p.pause()
-                    if(v===start)start.progress=min(n,end.progress-minLength)
-                    else end.progress=max(n,start.progress+minLength)
+                    move(v===start,n)
                 }
                 sync()
             }
@@ -97,6 +114,22 @@ internal object VoiceCut09 {
         col.add76(wave,h=64);col.add76(range)
         col.add76(a.type76("Start",13));col.add76(start,h=48)
         col.add76(a.type76("End",13));col.add76(end,h=48)
+        val fine=a.row76()
+        for(first in listOf(true,false))for(delta in listOf(-20,20)){
+            val label=(if(first)"Start" else "End")+(if(delta>0)" +20" else " −20")
+            fine.add76(a.btn76(label){
+                remember()
+                move(first,(if(first)start else end).progress+delta)
+            }.apply{contentDescription=label+" milliseconds"},0,-2,1f,1)
+        }
+        col.add76(fine)
+        val tools=a.row76()
+        val repeat=CheckBox(a).apply{text="Loop selection";setTextColor(Glass93.ink(a,dark=false).text)}
+        tools.add76(repeat,0,-2,1f,2)
+        tools.add76(a.btn76("Undo"){
+            history.pollLast()?.let{if(p.isPlaying)p.pause();start.progress=it.first;end.progress=it.second;sync()}
+        },0,-2,1f,2)
+        col.add76(tools)
         val controls=a.row76()
         controls.add76(a.btn76("Play selection"){
             if(p.isPlaying)p.pause()
@@ -104,19 +137,28 @@ internal object VoiceCut09 {
             else p.seekTo(start.progress)
             p.start()
         },0,-2,1f,2)
-        controls.add76(a.btn76("Reset"){if(p.isPlaying)p.pause();start.progress=0;end.progress=length},0,-2,1f,2)
+        controls.add76(a.btn76("Reset"){remember();if(p.isPlaying)p.pause();start.progress=0;end.progress=length},0,-2,1f,2)
         col.add76(controls)
-        val d=AlertDialog.Builder(a).setTitle("Review voice note")
+        Finish09.finish(col)
+        val d=AlertDialog.Builder(a).setTitle(if(copy)"Edit a local copy" else "Review voice note")
             .setView(ScrollView(a).apply{addView(col)})
-            .setPositiveButton("Send",null).setNegativeButton("Discard"){_,_->cancel()}
+            .setPositiveButton(if(copy)"Save copy" else "Send",null).setNegativeButton(if(copy)"Cancel" else "Discard"){_,_->cancel()}
             .setOnCancelListener{cancel()}.create()
         val monitor=object:Runnable{
             override fun run(){
                 if(!d.isShowing)return
-                if(p.isPlaying && p.currentPosition>=end.progress)p.pause()
+                if(p.isPlaying){
+                    val now=p.currentPosition
+                    wave.cursor=now.toFloat()/length
+                    wave.invalidate()
+                    if(now>=end.progress){
+                        if(repeat.isChecked)p.seekTo(start.progress) else p.pause()
+                    }
+                }
                 col.postDelayed(this,45)
             }
         }
+        p.setOnCompletionListener{if(d.isShowing && repeat.isChecked){p.seekTo(start.progress);p.start()}}
         d.setOnDismissListener{col.removeCallbacks(monitor);p.release()}
         d.show();col.post(monitor)
         val button=d.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -125,7 +167,7 @@ internal object VoiceCut09 {
             val left=start.progress;val right=end.progress
             if(left==0&&right==length){d.dismiss();send(source);return@setOnClickListener}
             button.isEnabled=false;start.isEnabled=false;end.isEnabled=false
-            for(i in 0 until controls.childCount)controls.getChildAt(i).isEnabled=false
+            for(row in listOf(controls,tools,fine))for(i in 0 until row.childCount)row.getChildAt(i).isEnabled=false
             Thread({
                 var tmp:File?=null
                 val out=runCatching{
@@ -137,7 +179,7 @@ internal object VoiceCut09 {
                     else if(out!=null){d.dismiss();send(out)}
                     else{
                         tmp?.delete();button.isEnabled=true;start.isEnabled=true;end.isEnabled=true
-                        for(i in 0 until controls.childCount)controls.getChildAt(i).isEnabled=true
+                        for(row in listOf(controls,tools,fine))for(i in 0 until row.childCount)row.getChildAt(i).isEnabled=true
                         Toast.makeText(a,"Cannot trim this note. Reset to keep the original.",Toast.LENGTH_LONG).show()
                     }
                 }

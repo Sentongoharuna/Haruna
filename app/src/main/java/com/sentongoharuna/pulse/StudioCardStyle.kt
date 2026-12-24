@@ -166,6 +166,11 @@ internal object StudioCardStyle {
         }
         view.backgroundTintList = null
         view.background = interactiveSurface(view, DevelopUgandaFivemods8Theme.surfaceRaised, binding.accent, binding.active, role = binding.role)
+        if(view is TextView && view !is android.widget.EditText && Glass93.on(view.context) &&
+            !CameraPreviewStyle.cameraContext(view.context)){
+            Finish09.type(view)
+            Finish11.action(view,binding.active)
+        }
         if (relative) view.setPaddingRelative(start, top, end, bottom)
         else view.setPadding(start, top, end, bottom)
     }

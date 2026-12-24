@@ -24,6 +24,31 @@ import java.util.zip.ZipFile
 internal class Share86(private val a:Activity,private val target:()->String={"call"},private val send:(JSONObject,File)->Unit){
     private val main=Handler(Looper.getMainLooper())
     private var destination:File?=null
+    private var temporary11:File?=null
+    private var previewGeneration=0
+    fun cancelSave11(){temporary11?.delete();temporary11=null;destination=null}
+    private fun editCopy11(f:File){
+        val room=target()
+        val generation=++previewGeneration
+        tell("Preparing waveform on this phone")
+        Mail86.async{
+            val peaks=runCatching{Note11.peaks(f)}.getOrNull()
+            Mail86.ui{
+                if(room!=target()||a.isFinishing||a.isDestroyed||generation!=previewGeneration)return@ui
+                if(peaks==null){tell("Choose a DU AAC note up to five minutes long");return@ui}
+                runCatching{
+                    recording=VoiceCut09.editor(a,f,peaks,{},true){out->
+                        if(out!=f)temporary11=out
+                        destination=out
+                        runCatching{a.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/mp4")
+                            .putExtra(Intent.EXTRA_TITLE,"Edited voice note.m4a"),8602)}
+                            .onFailure{cancelSave11();tell("No file picker available")}
+                    }
+                }.onFailure{tell("Cannot open this recording")}
+            }
+        }
+    }
     private var recorder:MediaRecorder?=null
     private var note:File?=null
     private var player:MediaPlayer?=null
@@ -40,13 +65,15 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
         runCatching{a.startActivityForResult(i,8601)}.onFailure{tell("Open Files and select a document")}
     }
     fun result(req:Int,i:Intent?){
-        val u=i?.data?:return
+        val u=i?.data?:run{if(req==8602)cancelSave11();return}
         if(req==8601){if(picked91==target() && picked91.isNotEmpty())confirm(u) else tell("Conversation changed. Choose the file again.")}
         if(req==8602){
             val original=destination?:return
+            val cleanup=temporary11;temporary11=null
             destination=null
             Mail86.async{
                 val ok=runCatching{a.contentResolver.openOutputStream(u,"w")!!.use{out->original.inputStream().use{it.copyTo(out)}}}.isSuccess
+                cleanup?.delete()
                 Mail86.ui{tell(if(ok)"Copy saved" else "Unable to save copy")}
             }
         }
@@ -84,6 +111,7 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
         if(req==8604)location()
     }
     fun stop(){
+        previewGeneration++
         runCatching{player?.release()};player=null
         runCatching{recorder?.release()};recorder=null
         locationUpdate?.let{runCatching{a.getSystemService(LocationManager::class.java).removeUpdates(it)}}
@@ -298,7 +326,10 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
     private fun show(j:JSONObject,f:File){
         val view=previewView(j,f)
         val wrap=a.row76(true).apply{setBackgroundColor(night76);pad76(8);add76(view,h=if(view is VideoView||view is ScrollView)280 else -2)}
-        AlertDialog.Builder(a).setTitle(j.str("text").take(85)).setView(wrap).setNegativeButton("Close",null)
+        AlertDialog.Builder(a).setTitle(j.str("text").take(85)).setView(wrap).apply{
+                if(Glass93.on(a) && j.str("mime").startsWith("audio/"))
+                    setNeutralButton("Edit copy"){_,_->a.window.decorView.post{editCopy11(f)}}
+            }.setNegativeButton("Close",null)
             .setOnDismissListener{if(view is VideoView)view.stopPlayback();player?.release();player=null}
             .setPositiveButton("Save copy"){_,_->
                 destination=f

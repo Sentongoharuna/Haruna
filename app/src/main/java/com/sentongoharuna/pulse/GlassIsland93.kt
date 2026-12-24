@@ -30,7 +30,7 @@ internal object GlassIsland93 {
         v.background=Island89.header(a)
         v.pad76(12,5)
         v.minHeight=a.dp76(48)
-        v.setOnClickListener{Island89.open(a,name)}
+        v.setOnClickListener{WorkflowTouch.action(it);Island89.open(a,name)}
         v.setOnLongClickListener{GlassStudio93.open(a);true}
         if(Build.VERSION.SDK_INT>=30)v.stateDescription="Open DU Island"
     }
@@ -73,14 +73,14 @@ internal object GlassIsland93 {
         Island89.current.get()?.dismiss()
         val p=Glass93.config(a)
         val sw=Glass93.ink(a)
-        val textSize=listOf(14,16,18)[p.getValue("type")]
+        val textSize=14
         val gap=listOf(4,7,2)[p.getValue("spacing")]
         var level=p.getValue("level")
         var index=0
         var data=read(a)
         val dialog=Dialog(a)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root=a.row76(true).apply{background=Finish09.island(a);pad76(12,10)}
+        val root=a.row76(true).apply{background=Finish11.surface(a,radius=28);pad76(12,10)}
         fun label(t:String,large:Boolean=false)=a.type76(t,if(large)textSize+2 else textSize,if(large)sw.text else sw.accent,true)
             .apply{maxLines=4;pad76(4,5)}
         val rail=a.row76().apply{background=Glass93.panel(a,24);pad76(6,0)}
@@ -241,10 +241,19 @@ internal object GlassIsland93 {
         Island89.current=java.lang.ref.WeakReference(dialog)
         w.setLayout(minOf(a.dp76(listOf(480,354,680)[p.getValue("size")]),a.resources.displayMetrics.widthPixels-a.dp76(14)),-2)
         Glass93.blur(a,w)
+        var lastBudget=-1
+        fun optics(){
+            if(!root.isAttachedToWindow)return
+            lastBudget=Glass93.budget(a)
+            root.background=Finish09.island(a,root)
+        }
+        root.addOnLayoutChangeListener{_,l,t,r,b,pl,pt,pr,pb->if(l!=pl||t!=pt||r!=pr||b!=pb)optics()}
+        root.post{optics()}
         val tick=object:Runnable{
             override fun run(){
                 if(!dialog.isShowing||a.isDestroyed)return
                 if(a.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true){dialog.dismiss();return}
+                if(Glass93.budget(a)!=lastBudget)optics()
                 val old=data.first().text
                 if(Glass93.budget(a)==2)w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 data=read(a)

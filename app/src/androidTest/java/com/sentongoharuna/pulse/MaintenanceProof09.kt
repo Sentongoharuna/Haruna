@@ -10,6 +10,19 @@ import java.io.File
 
 internal fun proveMaintenance09(t:Instrumentation,app:Context){
     Cloud84.init(app)
+    val sample=File.createTempFile("voice11",".m4a",app.cacheDir)
+    val doc=File.createTempFile("paper11",".jpg",app.cacheDir)
+    try{
+        t.context.assets.open("tone56.m4a").use{input->sample.outputStream().use{input.copyTo(it)}}
+        val waveform=Note11.peaks(sample)
+        check(waveform.size>10&&waveform.any{it>50})
+        check(Paper11.layout("")==null&&Paper11.layout("x".repeat(6100))==null)
+        Paper11.page("DEVELOP UGANDA\n\nSAMSUNG CAMERA TEST 2026",doc)
+        check(doc.length()>1000)
+        val read=Paper11.read(doc)
+        check(read.contains("UGANDA",true)){"OCR could not read the test page"}
+        android.util.Log.i("DU11","AAC waveform and offline page round trip passed")
+    }finally{sample.delete();doc.delete()}
     val previous=Glass93.config(app)
     val saved=InterfaceSkin.custom(app)
     fun ui(block:()->Unit){
@@ -31,6 +44,13 @@ internal fun proveMaintenance09(t:Instrumentation,app:Context){
             t.waitForIdleSync()
             ui{
                 val root=a.findViewById<View>(android.R.id.content)
+                val header=TextView(a).apply{text="Audio settings"}
+                WorkflowMenuStyle.heading(header)
+                check(header.isClickable && header.compoundDrawablesRelative[0]!=null)
+                val initial=header.textSize
+                Finish09.type(header)
+                check(initial==header.textSize)
+                if(palette==4)check(ColorUtils.calculateLuminance(header.currentTextColor)<.2)
                 val button=root.findViewWithTag<View>("glass93.apply")
                 check(button.isFocusable && button.isClickable)
                 check(button.createAccessibilityNodeInfo().className==Button::class.java.name)

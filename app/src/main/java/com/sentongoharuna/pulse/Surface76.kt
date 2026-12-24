@@ -40,8 +40,9 @@ internal fun LinearLayout.add76(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,m:Int=0
 }
 internal fun Context.type76(title:String,size:Int=15,colour:Int=ice76,strong:Boolean=false)=TextView(this).apply{
     text=title;textSize=size.toFloat()
-    if(Glass93.on(context))fontFeatureSettings="tnum"
+
     setTextColor(colour);includeFontPadding=false;gravity=Gravity.CENTER_VERTICAL
+    if(Glass93.on(context))Finish09.type(this)
     typeface=Typeface.create(if(strong)"sans-serif-medium" else "sans-serif",Typeface.NORMAL)
     maxLines=1;ellipsize=TextUtils.TruncateAt.END
 }
@@ -66,9 +67,10 @@ internal fun Context.btn76(title:String,fn:()->Unit)=type76(title,14,mint76,true
                 super.onInitializeAccessibilityNodeInfo(host,info);info.className=Button::class.java.name
             }
         }
-        if(Glass93.get(context,"type")>0)textSize=if(Glass93.get(context,"type")==1)16f else 18f
+        if(Glass93.get(context,"type")>0)includeFontPadding=true
     }
     minHeight=dp76(48);pad76(7,4);gravity=Gravity.CENTER;maxLines=2;background=if(Island89.on(context))Island89.skin(context)else shape76(slate76,line76,15);tap76(fn)
+    Finish11.action(this)
 }
 internal fun Context.badge76(who:Person76,big:Boolean=false,side:Int=44):TextView{
     val accent=DuDirectory.colour(IslandPhone67.get(this,"colour",who.phone),listOf(mint76,sky76,warm76,0xffc4abff.toInt())[(who.name.hashCode() ushr 1)%4])

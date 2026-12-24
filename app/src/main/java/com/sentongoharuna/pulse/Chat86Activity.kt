@@ -372,7 +372,7 @@ class Chat86Activity:Activity(){
     }
     private fun receiveResult92(req:Int,result:Int,data:Intent?){
         if(req==9304){if(result==RESULT_OK)copy92.received(data?.data,true);return}
-        if(req==9204){if(result==RESULT_OK)copy92.received(data?.data);return};if(req in 9101..9102){scan91.result(req,result==RESULT_OK,data?.data);return};if(result==RESULT_OK){if(req in 8701..8703)data?.data?.let{archive87.result(req,it)}else share.result(req,data)}}
+        if(req==8602&&result!=RESULT_OK){share.cancelSave11();return};if(req==9204){if(result==RESULT_OK)copy92.received(data?.data);return};if(req in 9101..9102){scan91.result(req,result==RESULT_OK,data?.data);return};if(result==RESULT_OK){if(req in 8701..8703)data?.data?.let{archive87.result(req,it)}else share.result(req,data)}}
     override fun onRequestPermissionsResult(req:Int,p:Array<out String>,grants:IntArray){
         super.onRequestPermissionsResult(req,p,grants);if(req==9103){scan91.permission(grants.firstOrNull()==0);return};share.permission(req,grants.firstOrNull()==0)
     }

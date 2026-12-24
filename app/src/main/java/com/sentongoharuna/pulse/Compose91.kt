@@ -42,6 +42,24 @@ internal class Scan91(private val a:Activity, private val destination:()->String
     private var target=""
     private var pending:File?=null
     private val pages=mutableListOf<File>()
+    private val originals=mutableMapOf<File,File>()
+    private val corrections=mutableMapOf<File,String>()
+    private fun remove(i:Int){
+        val file=pages.removeAt(i)
+        corrections.remove(file)
+        originals.remove(file)?.delete()
+        file.delete()
+    }
+    private fun replace(i:Int,old:File,out:File,text:String?=null){
+        if(pages.getOrNull(i)!=old){out.delete();return}
+        val parent=originals.remove(old)
+        originals[out]=parent?:old
+        corrections.remove(old)
+        if(parent!=null)old.delete()
+        if(text!=null)corrections[out]=text
+        pages[i]=out
+        arrange()
+    }
     private var busy=false
     private var document=false
     private var revision=0
@@ -51,6 +69,7 @@ internal class Scan91(private val a:Activity, private val destination:()->String
         revision++
         pending?.delete();pending=null
         pages.forEach{it.delete()};pages.clear()
+        originals.values.forEach{it.delete()};originals.clear();corrections.clear()
         target="";busy=false
     }
     fun close(){clear();work.shutdown()}
@@ -73,7 +92,7 @@ internal class Scan91(private val a:Activity, private val destination:()->String
                     "Take page photo"->capture()
                     "Choose page image"->pick()
                     "Review last page"->review()
-                    "Remove last page"->{pages.removeAt(pages.lastIndex).delete();source()}
+                    "Remove last page"->{remove(pages.lastIndex);source()}
                     "Edit and arrange pages"->arrange()
                     "Create PDF"->pdf()
                 }
@@ -163,9 +182,55 @@ internal class Scan91(private val a:Activity, private val destination:()->String
         }
         val d=AlertDialog.Builder(a).setTitle((if(document)"Page "+pages.size else "JPEG copy")+" · "+android.text.format.Formatter.formatFileSize(a,f.length()))
             .setView(view).setOnCancelListener{if(document)source() else clear()}
-        if(document)d.setPositiveButton("Keep page"){_,_->source()}.setNegativeButton("Remove"){_,_->pages.removeAt(pages.lastIndex).delete();source()}
+        if(document)d.setPositiveButton("Keep page"){_,_->source()}.setNegativeButton("Remove"){_,_->remove(pages.lastIndex);source()}
         else d.setPositiveButton("Send copy"){_,_->deliver(f,"Photo.jpg","image/jpeg")}.setNegativeButton("Cancel"){_,_->clear()}
         d.show()
+    }
+    private fun correct(i:Int,file:File){
+        val token=revision
+        fun current()=valid()&&token==revision&&pages.getOrNull(i)==file
+        fun edit(text:String){
+            if(!current())return
+            val field=EditText(a).apply{
+                hint="Type or correct the page text"
+                contentDescription="Page text"
+                minLines=4;maxLines=10
+                setText(text)
+                setHorizontallyScrolling(false)
+                setSingleLine(false)
+                isSaveEnabled=false
+                if(android.os.Build.VERSION.SDK_INT>=26)importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            }
+            val box=a.row76(true).apply{pad76(15);add76(field)}
+            val d=AlertDialog.Builder(a).setTitle("Edit page "+(i+1))
+                .setMessage("Check every line. Replace converts this page to plain text. Photos, signatures and original formatting are omitted. Restore original is available before sending.")
+                .setView(box).setPositiveButton("Replace page",null)
+                .setNegativeButton("Back"){_,_->if(current())arrange()}
+                .setOnCancelListener{if(current())arrange()}.create()
+            d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            d.show()
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+                if(!current()){d.dismiss();return@setOnClickListener}
+                val value=field.text.toString().trim()
+                if(Paper11.layout(value)==null){field.error="Enter text that fits on one page. Shorten long passages.";return@setOnClickListener}
+                d.dismiss()
+                produce(".jpg",{Paper11.page(value,it)}){replace(i,file,it,value)}
+            }
+        }
+        corrections[file]?.let{edit(it);return}
+        if(busy)return
+        busy=true
+        tell("Reading printed text on this phone")
+        work.execute{
+            val value=runCatching{Paper11.read(file)}.getOrNull()
+            a.runOnUiThread{
+                if(token!=revision)return@runOnUiThread
+                busy=false
+                if(!current())return@runOnUiThread
+                if(value.isNullOrBlank())tell("No text recognised. Enter the text manually or go back.")
+                edit(value.orEmpty())
+            }
+        }
     }
     private fun arrange(){
         if(!valid()){clear();return}
@@ -174,6 +239,8 @@ internal class Scan91(private val a:Activity, private val destination:()->String
             if(!valid()||i !in pages.indices)return@setItems
             val original=pages[i]
             val actions=mutableListOf("Rotate right","Rotate left","Trim margins 5%","Black and white")
+            actions.add(0,"Read and edit text")
+            if(original in originals)actions.add("Restore original")
             if(i>0)actions.add("Move earlier")
             if(i<pages.lastIndex)actions.add("Move later")
             actions.add("Remove page")
@@ -188,7 +255,14 @@ internal class Scan91(private val a:Activity, private val destination:()->String
             for(action in actions)box.add76(a.btn76(action){
                 dialog.dismiss()
                 if(valid()&&pages.getOrNull(i)==original)when(action){
-                    "Remove page"->{pages.removeAt(i).delete();source()}
+                    "Read and edit text"->correct(i,original)
+                    "Restore original"->{
+                        pages[i]=originals.remove(original)?:original
+                        corrections.remove(original)
+                        if(pages[i]!=original)original.delete()
+                        arrange()
+                    }
+                    "Remove page"->{remove(i);source()}
                     "Move earlier","Move later"->{java.util.Collections.swap(pages,i,i+if(action=="Move earlier")-1 else 1);arrange()}
                     else->produce(".jpg",{out->
                         val b=requireNotNull(BitmapFactory.decodeFile(original.path))
@@ -205,7 +279,7 @@ internal class Scan91(private val a:Activity, private val destination:()->String
                         try{out.outputStream().use{check(result.compress(Bitmap.CompressFormat.JPEG,94,it))}}
                         finally{result.recycle();if(result!==b)b.recycle()}
                     }){out->
-                        if(pages.getOrNull(i)==original){pages[i]=out;original.delete();arrange()}else out.delete()
+                        replace(i,original,out)
                     }
                 }else clear()
             },m=2)
@@ -214,10 +288,19 @@ internal class Scan91(private val a:Activity, private val destination:()->String
     }
     private fun pdf(){
         val files=pages.toList()
+        val texts=corrections.toMap()
         produce(".pdf",{out->
             val doc=PdfDocument()
             try{
                 files.forEachIndexed{i,file->
+                    val text=texts[file]
+                    if(text!=null){
+                        val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create())
+                        page.canvas.scale(.5f,.5f)
+                        Paper11.draw(page.canvas,text)
+                        doc.finishPage(page)
+                        return@forEachIndexed
+                    }
                     val b=requireNotNull(BitmapFactory.decodeFile(file.path))
                     val w=if(b.width>b.height)842 else 595
                     val h=if(w==842)595 else 842

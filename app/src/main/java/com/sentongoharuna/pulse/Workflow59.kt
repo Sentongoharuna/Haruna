@@ -189,6 +189,14 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             })
         }
         decorate83(t,id)
+        if(Glass93.on(a)){
+            Finish09.type(t)
+            if(Glass93.get(a,"type")>0 || a.resources.configuration.fontScale>1.1f){
+                t.maxLines=2
+                t.minHeight=px(48)
+            }
+            Finish11.action(t,selected)
+        }
         t.setOnClickListener{
             if(prefs83.getBoolean(step83+"feedback",true))WorkflowTouch.action(it)
             val rhythm=prefs83.getInt(posture85+"rhythm",0)
@@ -198,7 +206,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             }
             action()
         }
-        row.addView(t,LayoutParams(0,px(48),weight).apply{if(row.childCount>0)marginStart=px(if(mode==2)2 else 6)})
+        row.addView(t,LayoutParams(0,if(t.maxLines==2)-2 else px(48),weight).apply{if(row.childCount>0)marginStart=px(if(mode==2)2 else 6)})
         return t
     }
     fun home(hero:View,choose:(Cam19)->Unit,open:()->Unit,options:()->Unit,check:()->Unit,studio:()->Unit){
@@ -206,13 +214,14 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         val spec=Pro59.read(a,cam)
         val name=Field58.names[cam.ordinal]
         val minimal=spec.flow==2
-        background=if(Glass93.on(a))Glass93.panel(a,24)else shape(0xff09141e.toInt(),0xff425a6c.toInt())
+        background=if(Glass93.on(a))Finish11.surface(a,radius=24)else shape(0xff09141e.toInt(),0xff425a6c.toInt())
         setPadding(px(11),px(5),px(11),px(10))
         val head=row(0)
         if(Island89.on(a)){head.background=Island89.header(a);head.setPadding(px(14),0,px(6),0)}
         head.addView(title("Workflow",20,fg).apply{
             tap76{Island89.open(a,"Home")}
             if(Glass93.on(a))GlassIsland93.badge(this,a,"Workflow")
+            if(Finish09.white(a))Finish11.action(this)
         },LayoutParams(0,px(48),1.3f))
         key(head,"style","Appearance",2,false,.9f){Pro59.edit(a,cam)}
         key(head,"glass93",if(Glass93.on(a))"Glass" else "Classic",2,false,.65f){GlassStudio93.open(a)}

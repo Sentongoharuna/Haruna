@@ -1,7 +1,7 @@
 name: DU Camera 93 phone and Fold chat verification
 on:
   push:
-    branches: ['codex/du-camera93-checks', 'codex/du-camera93-29910']
+    branches: ['codex/du-camera93-checks', 'codex/du-camera93-29911-focus']
   workflow_dispatch:
 
 permissions:
@@ -25,8 +25,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29910' app/build.gradle.kts
-          grep -F 'versionName = "299.10-island"' app/build.gradle.kts
+          grep -F 'versionCode = 29911' app/build.gradle.kts
+          grep -F 'versionName = "299.11-island"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
