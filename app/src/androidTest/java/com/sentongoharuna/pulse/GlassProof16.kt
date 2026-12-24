@@ -47,6 +47,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         ui{root.click("wf59_live16")}
         Thread.sleep(450)
         ui{
+            check(LensGlass16.pane(a)?.controlsVisible==false)
             editor().findViewWithTag<SeekBar>("lens16.clear").progress=88
             editor().findViewWithTag<SeekBar>("lens16.shade").progress=32
             check(LensGlass16.mix(a).clear==89)
@@ -73,7 +74,10 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         for(name in listOf("Prepare","Shoot","Direct","Review","Deliver","Advanced")){
             ui{check(stage(root,name)){"Missing $name"}}
             shot(name)
-            ui{check(LensGlass16.pane(a)?.streaming==true)}
+            ui{
+                val pane=checkNotNull(LensGlass16.pane(a))
+                check(pane.streaming && pane.controlsVisible){"Missing controls after immediate dismissal on $name"}
+            }
         }
         val targets=listOf(
             "Settings" to DevelopUgandaV275WorkflowSettingsActivity::class.java,

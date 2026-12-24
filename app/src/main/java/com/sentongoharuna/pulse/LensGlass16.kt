@@ -92,14 +92,26 @@ internal object LensGlass16 {
     }
 
     private fun cover(pane:LensPane16,decor:View){
-        pane.cover(1)
-        decor.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
-            override fun onViewAttachedToWindow(v:View){}
+        // An immediate dismiss can happen before the first frame. In that case
+        // Android never attaches or detaches the decor, so it must not hide the page.
+        val observer=object:View.OnAttachStateChangeListener{
+            private var covered=false
+            override fun onViewAttachedToWindow(v:View){
+                if(!covered){
+                    covered=true
+                    pane.cover(1)
+                }
+            }
             override fun onViewDetachedFromWindow(v:View){
                 v.removeOnAttachStateChangeListener(this)
-                pane.cover(-1)
+                if(covered){
+                    covered=false
+                    pane.cover(-1)
+                }
             }
-        })
+        }
+        decor.addOnAttachStateChangeListener(observer)
+        if(decor.isAttachedToWindow)observer.onViewAttachedToWindow(decor)
     }
 
     fun plate(c:Context,alpha:Int,button:Boolean,active:Boolean=false)=GradientDrawable().apply{
@@ -324,6 +336,7 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         addView(lens,-1,-1);addView(tint,-1,-1);addView(page,-1,-1)
         events.currentState=Lifecycle.State.CREATED
     }
+    val controlsVisible get()=covers==0 && page.isShown && page.alpha==1f
     fun cover(delta:Int){
         covers=(covers+delta).coerceAtLeast(0)
         page.alpha=if(covers>0)0f else 1f
