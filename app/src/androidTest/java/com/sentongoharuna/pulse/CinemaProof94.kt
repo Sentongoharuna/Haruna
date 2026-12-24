@@ -44,6 +44,8 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         waitFor(32,"ready"){r.ready}
         Log.i("Cinema94","Capabilities "+r.survey)
         shot("Camera")
+        tab("logSetup966");shot("LogSetup");ui{a.sheet966?.dismiss()}
+        tab("rates966");shot("Rates");ui{a.sheet966?.dismiss()}
         tab("Exposure");shot("Exposure")
         tab("Focus");shot("Focus")
         tab("Meter")
@@ -175,22 +177,32 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }
             // The timed test must ignore a shorter segment preference and never restart.
             ui{r.limitSeconds=10;r.segments=true}
-            tab("bench965")
+            val seconds=if(app.resources.configuration.screenWidthDp>=620)120 else 30
+            if(seconds==120){
+                tab("rates966")
+                ui{check(a.sheet966!!.window!!.decorView.findViewWithTag<View>("cine94.long966").performClick())}
+            }else tab("bench965")
             waitFor(10,"field confirmation"){a.recordPrompt?.isShowing==true}
             ui{checkNotNull(a.recordPrompt).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()}
             waitFor(28,"field start"){r.started>0L}
-            waitFor(125,"field automatic finish"){!r.rolling}
+            waitFor(seconds+95,"field automatic finish"){!r.rolling}
             val checkFile=checkNotNull(r.lastFile)
             waitFor(35,"field test inspection"){CineMedia94.data(checkFile).optString("state")=="inspected"}
             val checkData=CineMedia94.data(checkFile)
-            check(checkData.optBoolean("test965")&&checkData.getInt("limitSeconds")==30)
-            check(checkData.getDouble("durationSec") in 27.0..33.0)
+            check(checkData.optBoolean("test965")&&checkData.getInt("limitSeconds")==seconds)
+            check(kotlin.math.abs(checkData.getDouble("durationSec")-seconds)<3)
+            check(checkData.has("verdict966"))
+            val redacted=org.json.JSONObject(Field966.share(checkData))
+            check(!redacted.has("device")&&!redacted.has("firmware")&&redacted.has("verdict966"))
             check(r.limitSeconds==10&&r.segments)
             report.put("field965",checkData)
             tab("results965")
             waitFor(12,"field results"){a.timingDialog965?.isShowing==true}
+            Thread.sleep(2900)
             shot("Timing")
-            ui{a.timingDialog965?.dismiss()}
+            ui{a.timingDialog965?.dismiss();a.history966()}
+            waitFor(10,"history"){a.sheet966?.isShowing==true}
+            shot("History");ui{a.sheet966?.dismiss()}
             tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")

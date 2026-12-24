@@ -116,6 +116,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Volatile private var frames=0
     @Volatile private var gaps=0
     private val samples963=ArrayList<Long>()
+    private val periods966=ArrayList<Long>()
+    @Volatile var appliedPeriod966=0L
+        private set
+    var checking966=0
+        private set
     @Volatile private var lastNs=0L
     private var applied=true
     val ready get()=!suspended&&video!=null&&frames>1&&applied&&issue.isBlank()&&!rolling
@@ -225,6 +230,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val p=owner?:return
         val m=mode?:return
         detach()
+        appliedPeriod966=0L
         pending953=check953
         val ticket=generation
         issue="Opening "+m.name
@@ -250,11 +256,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 override fun onCaptureCompleted(session:CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,result:TotalCaptureResult){
                     if(ticket!=generation)return
                     val t=result[F.SENSOR_TIMESTAMP]?:return
+                    val period=result[F.SENSOR_FRAME_DURATION]?:0L
+                    appliedPeriod966=period
                     if(stamp==0L)stamp=t else count++
                     if(t-stamp>=400000000L){hz=count*1e9/(t-stamp);count=0;stamp=t}
                     if(rolling&&lastNs>0&&fps>0&&t-lastNs>1.6e9/fps)gaps++
                     if(rolling&&fps>0)synchronized(samples963){
-                        if(samples963.size<36001)samples963.add(t/1000)
+                        if(samples963.size<36001){
+                            samples963.add(t/1000)
+                            if(period>0)periods966.add(period)
+                        }
                     }
                     lastNs=t
                     val g=result[F.COLOR_CORRECTION_GAINS]
@@ -360,8 +371,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Suppress("MissingPermission")
     private fun temp()=if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else -1
     private fun battery()=a.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    fun record(nextPart:Boolean=false,test965:Boolean=false){
-        val limit965=if(test965)30 else limitSeconds
+    fun record(nextPart:Boolean=false,test965:Boolean=false,seconds966:Int=30){
+        require(seconds966==30||seconds966==120)
+        val limit965=if(test965)seconds966 else limitSeconds
         val vc=video?:return
         val m=mode?:return
         if(!ready)return
@@ -376,6 +388,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         recordedLens=live.physical;lensChanged=false;stopReason=""
         val dir=CineMedia94.dir(a)
         if(dir.usableSpace<300000000){alert("Free storage before recording");return}
+        if(test965&&seconds966>30&&dir.usableSpace<Field966.estimate(seconds966,m.short,rate,fps)){
+            alert("Free more storage or use the 30 s check");return
+        }
         val f=File(dir,"DU_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(java.util.Date())+".mp4")
         val j=JSONObject().put("state","pending").put("lens",m.label).put("physical",live.physical).put("profile",m.profile)
             .put("codec",m.codec).put("shortEdge",m.short).put("fps",fps).put("projectFps",project).put("bitrateMbps",rate)
@@ -402,7 +417,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             }.build()
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
-            synchronized(samples963){samples963.clear()}
+            synchronized(samples963){samples963.clear();periods966.clear()}
+            checking966=if(test965)limit965 else 0
             lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
             val take953=Progress953.capture(a,Progress953.Event.Take)
             var peak965=j.optInt("heatAtStart",-1)
@@ -431,15 +447,23 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     if(limit)stopReason="Duration limit"
                     j.put("heatPeak",maxOf(peak965,temp())).put("heatAtEnd",temp()).put("batteryEnd",battery())
                     j.put("stalled",slow).put("cameraFinalizeCode",e.error)
-                    rolling=false;active=null;stopping=false;started=0
+                    rolling=false;active=null;stopping=false;started=0;checking966=0
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     lastFile=f
-                    val sensorTimes=synchronized(samples963){samples963.toList()}
+                    val (sensorTimes,periods)=synchronized(samples963){samples963.toList() to periods966.toList()}
                     val app=ctx
                     CineMedia94.worker.execute{
                         if(sensorTimes.size>=2&&j.optInt("fps")>0){
                             val pace=Cadence962.inspect(sensorTimes,j.getInt("fps"),j.has("fractionalFps"),sensorTimes.size>36000)
+                            if(j.optBoolean("test965")){
+                                val target=Film961.rate(j.getInt("fps"),j.has("fractionalFps"))
+                                val middle=periods.sorted().getOrNull(periods.size/2)?:0L
+                                j.put("periodSamples966",periods.size)
+                                    .put("periodHz966",if(middle>0&&periods.size>=sensorTimes.size*.95)1e9/middle else 0.0)
+                                    .put("sensorWindow966",Field966.worst(sensorTimes,target))
+                                    .put("fullCamera966",Field966.window(sensorTimes,limit965))
+                            }
                             j.put("sensorTiming",pace.line).put("sensorSamples",sensorTimes.size).put("sensorFps",pace.rate)
                                 .put("sensorStatus",pace.state).put("sensorDetail",Bench965.cadence(sensorTimes,
                                     Film961.rate(j.getInt("fps"),j.has("fractionalFps")),sensorTimes.size>36000))
@@ -460,6 +484,6 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 }
             }
             update()
-        }.onFailure{rolling=false;alert("Could not record. Check camera and microphone permissions.");update()}
+        }.onFailure{checking966=0;rolling=false;alert("Could not record. Check camera and microphone permissions.");update()}
     }
 }

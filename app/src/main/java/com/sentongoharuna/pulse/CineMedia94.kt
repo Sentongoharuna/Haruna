@@ -25,7 +25,7 @@ internal object CineMedia94 {
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
     fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
-                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String,val pace:Cadence962.Verdict?=null,val timing965:String=""){
+                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String,val pace:Cadence962.Verdict?=null,val timing965:String="",val fullHz966:Double=0.0,val window966:Double=-1.0){
         val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
             CineMath94.text(duration)+" s  ·  "+(if(audio)"Audio track present" else "No audio track")+"\n"+Signal942.text(signal)+"\n"+sync
         val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
@@ -42,7 +42,7 @@ internal object CineMedia94 {
             return if(problems.isEmpty())"File inspected" else "Check "+problems.joinToString()
         }
     }
-    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0,fractional:Boolean=false):Report{
+    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0,fractional:Boolean=false,checkSeconds:Int=0):Report{
         val ex=MediaExtractor()
         try{
             ex.setDataSource(c,u,null)
@@ -55,7 +55,8 @@ internal object CineMedia94 {
             }
             ex.selectTrack(vid)
             val pts=ArrayList<Long>()
-            while(ex.sampleTrackIndex>=0&&pts.size<18000){pts+=ex.sampleTime;if(!ex.advance())break}
+            val bound=if(checkSeconds>0)36000 else 18000
+            while(ex.sampleTrackIndex>=0&&pts.size<bound){pts+=ex.sampleTime;if(!ex.advance())break}
             val partial=ex.sampleTrackIndex>=0
             val pace=if(hz in 1..240)Cadence962.inspect(pts,hz,fractional,ex.sampleTrackIndex>=0)else null
             require(pts.isNotEmpty()){"Empty video track"}
@@ -77,12 +78,15 @@ internal object CineMedia94 {
                     MediaFormat.COLOR_RANGE_LIMITED->"Limited range"
                     else->"Range unknown"
                 },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync,pace,
-                if(hz in 1..240)Bench965.cadence(pts,Film961.rate(hz,fractional),partial) else "")
+                if(hz in 1..240)Bench965.cadence(pts,Film961.rate(hz,fractional),partial) else "",
+                if(checkSeconds>0&&!partial)Field966.window(pts.sorted(),checkSeconds) else 0.0,
+                if(checkSeconds>0&&hz in 1..240)Field966.worst(pts,Film961.rate(hz,fractional)) else -1.0)
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{
         val j=data(f)
-        val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"),j.has("fractionalFps"))
+        val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"),j.has("fractionalFps"),
+            if(j.optBoolean("test965"))j.optInt("limitSeconds") else 0)
         j.put("signal",report.signal).put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
             .put("fileFormat",report.format).put("fileRange",report.range).put("fileAudio",report.audio)
             .put("fileCodec",report.codec).put("fileWidth",report.width).put("fileHeight",report.height)
@@ -101,6 +105,10 @@ internal object CineMedia94 {
             report.cadence.fps,j.optDouble("sensorFps"),report.cadence.gaps+report.cadence.same+j.optInt("gaps"),
             j.optBoolean("stalled"),report.sync,j.optInt("finalizeError")!=0||j.optBoolean("lensChanged"))
         j.put("check965",verdict).put("fileDetail",report.timing965).put("sync965",report.sync)
+        if(j.optBoolean("test965")){
+            j.put("fileWindow966",report.window966).put("fullFile966",report.fullHz966)
+            Field966.assess(j)
+        }
         write(f,j)
         return j
     }
