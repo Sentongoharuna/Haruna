@@ -136,7 +136,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }
             waitFor(40,"graded preview"){grade.after!==before}
             check(!grade.after!!.sameAs(before))
-            for(n in listOf("Wheels","Curves","Windows","Layers","Finish"))page(n)
+            for(n in listOf("Wheels","Curves","Windows","Layers","Match","Finish"))page(n)
             var copy:File?=null
             ui{grade.renderCopy{copy=it}}
             waitFor(125,"graded export"){!grade.exporting}

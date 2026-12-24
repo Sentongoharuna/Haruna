@@ -67,7 +67,19 @@ internal object Paint943 {
         val t=if(x<=knot)x/knot else (1-x)/(1-knot)
         return x+change*t*t*(3-2*t)
     }
+    fun chart(a:List<DoubleArray>,b:List<DoubleArray>):List<Int>?{
+        if(a.size!=24||b.size!=24)return null
+        return (0..2).map{i->
+            val ratios=a.indices.filter{a[it][i] in .12..0.90&&b[it][i] in .12..0.90}
+                .map{Prism942.linear(b[it][i])/Prism942.linear(a[it][i])}.sorted()
+            if(ratios.size<8)return null
+            val mid=ratios[ratios.size/2]
+            if(mid !in .55..1.8||ratios.count{abs(it-mid)<.25*mid}<ratios.size*.65)return null
+            (mid*1000).roundToInt()
+        }
+    }
     class Table(l:Layer943,private val matte:Boolean=false){
+        private val gain=DoubleArray(3){(l.p["gain$it"]?:1000)*.001}
         private val stops=2.0.pow(l["Exposure"]/100.0)
         private val wb=doubleArrayOf(l["Warmth"]*.004-l["Tint"]*.001,l["Tint"]*.003,-l["Warmth"]*.004-l["Tint"]*.001)
         private val wheels=zones.map{z->
@@ -96,7 +108,7 @@ internal object Paint943 {
             val weight=(if(selected)q else 1.0)*(1-protect*q)
             val a=soft(h,band)*min(1.0,s*8)
             for(i in 0..2){
-                var x=Prism942.signal(Prism942.linear(v[i])*stops*(1+wb[i]))
+                var x=Prism942.signal(Prism942.linear(v[i])*stops*gain[i]*(1+wb[i]))
                 x=x*(1+wheels[2][i])+wheels[0][i]*(1-x)+wheels[3][i]
                 x=max(0.0,x).pow(1.0/(1+wheels[1][i]*2))
                 for(j in 0..4)x+=wheels[j+4][i]*max(0.0,1-abs(y*4-j))
