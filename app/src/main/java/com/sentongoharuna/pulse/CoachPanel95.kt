@@ -398,6 +398,8 @@ internal object CoachPanel95{
         }
         render(if(initial==0 && g.level(a,key)==3)1 else initial)
         current=WeakReference(dialog)
+        // Keep the lens feed visible without drawing two sets of labels on top of one another.
+        LensGlass16.pane(a)?.takeIf{it.streaming && root===base}?.let{LensGlass16.cover(it,win.decorView)}
         dialog.show()
         fit()
     }

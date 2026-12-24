@@ -135,7 +135,7 @@ internal object LensGlass16 {
         if(pane!=null)cover(pane,decor)
     }
 
-    private fun cover(pane:LensPane16,decor:View){
+    fun cover(pane:LensPane16,decor:View){
         // An immediate dismiss can happen before the first frame. In that case
         // Android never attaches or detaches the decor, so it must not hide the page.
         val observer=object:View.OnAttachStateChangeListener{
@@ -485,6 +485,7 @@ internal object LensGlass16 {
         }
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.setContentView(card)
+        LiveCoach.placeInHeader(a,win,header)
         // Keep the native camera visible while the editor is open. Stacked controls
         // would otherwise be visible behind transparent buttons.
         val cinema=a.window.decorView.findViewWithTag<View>("cine94.overlay")

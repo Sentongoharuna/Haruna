@@ -106,6 +106,12 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 check(LensGlass16.editor!!.window!!.attributes.dimAmount==.75f)
             }
             shot("DarkPanel")
+            ui{
+                fun bounds(v:View)=android.graphics.Rect().also{check(v.getGlobalVisibleRect(it))}
+                val help=bounds(editor().findViewWithTag<View>(LiveCoach.badgeTag))
+                val off=bounds(editor().findViewWithTag<View>("lens16.off"))
+                check(!android.graphics.Rect.intersects(help,off)){"Coach obscures the Off button"}
+            }
             ui{editor().click("lens16.done")}
             waitFor("Save panel"){LensGlass16.editor==null}
             ui{check(alpha()==51 && LensGlass16.mix(camera).shade==75 && LensGlass16.controlFill(camera)==0)}
@@ -193,6 +199,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             check(Guidance95.level(a,"Workflow")==2)
         }
         shot("CoachStyle")
+        ui{check(LensGlass16.pane(a)?.controlsVisible==false)}
         ui{
             coach().click("coach95.depth")
             check(Guidance95.prefs(a).getInt("depth",-1)==2)
@@ -218,6 +225,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             coach().click("coach95.close")
             check(LensGlass16.mix(a)==GlassMix16())
         }
+        waitFor("Workflow visible after Coach"){LensGlass16.pane(a)?.controlsVisible==true}
         val tip=checkNotNull(root.findViewWithTag<View>("stage88"))
         val slot=checkNotNull(Cards17.slot(tip))
         ui{
