@@ -199,7 +199,8 @@ internal object GlassIsland93 {
                     for(pair in keys.chunked(columns)){
                         val line=a.row76()
                         for(name in pair)line.add76(a.btn76(name){go(name)}.apply{
-                            this.textSize=textSize.toFloat();minHeight=a.dp76(50);maxLines=3
+                            tag="glass93.tool."+name
+                            minHeight=a.dp76(50);maxLines=3
                         },0,-2,1f,gap)
                         results.add76(line)
                     }

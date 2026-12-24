@@ -44,6 +44,19 @@ internal fun proveMaintenance09(t:Instrumentation,app:Context){
             t.waitForIdleSync()
             ui{
                 val root=a.findViewById<View>(android.R.id.content)
+                val clip=File.createTempFile("review11",".m4a",app.cacheDir)
+                try{
+                    t.context.assets.open("tone56.m4a").use{src->clip.outputStream().use{src.copyTo(it)}}
+                    val edit=VoiceCut09.editor(a,clip,listOf(20,90,50),{},true){error("Unexpected send")}
+                    try{
+                        val panel=checkNotNull(edit.window).decorView
+                        val seek=panel.findViewWithTag<SeekBar>("note11.start")
+                        check(panel.findViewWithTag<View>("note11.true.20").performClick())
+                        check(seek.progress==20)
+                        check(panel.findViewWithTag<View>("note11.undo").performClick())
+                        check(seek.progress==0)
+                    }finally{edit.dismiss()}
+                }finally{clip.delete()}
                 val header=TextView(a).apply{text="Audio settings"}
                 WorkflowMenuStyle.heading(header)
                 check(header.isClickable && header.compoundDrawablesRelative[0]!=null)
@@ -74,6 +87,8 @@ internal fun proveMaintenance09(t:Instrumentation,app:Context){
                 val search=root.findViewWithTag<EditText>("glass93.search")
                 check(search.isEnabled)
                 search.setText("Production")
+                val result=root.findViewWithTag<TextView>("glass93.tool.Production")
+                check(result.textSize>16f*a.resources.displayMetrics.density)
                 if(palette==4)check(ColorUtils.calculateLuminance(status.currentTextColor)<.2)
             }
             Thread.sleep(450)

@@ -1,7 +1,7 @@
 name: DU Camera 93 interface verification
 on:
   push:
-    branches: ['codex/du-camera93-29911']
+    branches: ['codex/du-camera93-29911', 'codex/du-camera93-29911-ui']
   workflow_dispatch:
 
 permissions:

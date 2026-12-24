@@ -140,10 +140,13 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         }
         val graphics=prefs83.getBoolean(step83+"icons",true)
         if(icon.isNotBlank() && graphics && resources.configuration.screenWidthDp>=(if(id in listOf("MAIN","INTERVIEW","LIVE","STATUS","TIKTOK"))600 else 360)){
-            t.setPadding(px(5),0,px(4),0);t.mark82(icon,accent,if(resources.configuration.screenWidthDp>=600)18 else 14)
+            t.setPadding(px(5),0,px(4),0);val baseSize=if(resources.configuration.screenWidthDp>=600)18 else 14
+            val artSize=if(Glass93.on(a))baseSize+listOf(0,4,-2)[Glass93.get(a,"icons")] else baseSize
+            t.mark82(icon,if(Finish09.white(a))Glass93.ink(a,dark=false).accent else accent,artSize)
         }else t.setCompoundDrawablesRelative(null,null,null,null)
         val bigger=prefs83.getBoolean(step83+"labels",false)||prefs83.getInt(posture85+"level",1)==0
-        if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(10,if(bigger)18 else 14,1,TypedValue.COMPLEX_UNIT_SP)
+        val scale=if(Glass93.on(a))Glass93.get(a,"type") else 0
+        if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(10+scale,(if(bigger)18 else 14)+scale*2,1,TypedValue.COMPLEX_UNIT_SP)
         else t.textSize=if(bigger)15f else 12f
         if(!faces83.containsKey(t))faces83[t]=t.background
         t.background=if(prefs83.getBoolean(step83+"contrast",false))shape(0xff08131d.toInt(),accent)

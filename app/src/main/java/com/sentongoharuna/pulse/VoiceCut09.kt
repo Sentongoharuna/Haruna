@@ -77,10 +77,10 @@ internal object VoiceCut09 {
     fun editor(a:Activity,source:File,samples:List<Int>,cancel:()->Unit,copy:Boolean=false,send:(File)->Unit):AlertDialog {
         val p=MediaPlayer().apply{setDataSource(source.path);prepare()}
         val length=p.duration.coerceAtLeast(1)
-        val col=a.row76(true).apply{background=Glass93.panel(a);pad76(12)}
+        val col=a.row76(true).apply{background=Finish11.surface(a);pad76(12)}
         val wave=Signal(a,samples)
         val range=a.type76("",15,ice76,true)
-        val start=SeekBar(a).apply{max=length;contentDescription="Trim start"}
+        val start=SeekBar(a).apply{tag="note11.start";max=length;contentDescription="Trim start"}
         val end=SeekBar(a).apply{max=length;progress=length;contentDescription="Trim end"}
         fun sync(){
             range.text="%.2f – %.2f seconds".format(java.util.Locale.US,start.progress/1000.0,end.progress/1000.0)
@@ -107,7 +107,7 @@ internal object VoiceCut09 {
                 }
                 sync()
             }
-            override fun onStartTrackingTouch(b:SeekBar){}
+            override fun onStartTrackingTouch(b:SeekBar){remember();Glass93.feedback(b)}
             override fun onStopTrackingTouch(b:SeekBar){}
         }
         start.setOnSeekBarChangeListener(listener);end.setOnSeekBarChangeListener(listener);sync()
@@ -116,19 +116,19 @@ internal object VoiceCut09 {
         col.add76(a.type76("End",13));col.add76(end,h=48)
         val fine=a.row76()
         for(first in listOf(true,false))for(delta in listOf(-20,20)){
-            val label=(if(first)"Start" else "End")+(if(delta>0)" +20" else " −20")
+            val label=(if(first)"Start" else "End")+(if(delta>0)"\n+20" else "\n−20")
             fine.add76(a.btn76(label){
                 remember()
                 move(first,(if(first)start else end).progress+delta)
-            }.apply{contentDescription=label+" milliseconds"},0,-2,1f,1)
+            }.apply{maxLines=3;tag="note11.$first.$delta";contentDescription=label+" milliseconds"},0,-2,1f,1)
         }
         col.add76(fine)
         val tools=a.row76()
         val repeat=CheckBox(a).apply{text="Loop selection";setTextColor(Glass93.ink(a,dark=false).text)}
         tools.add76(repeat,0,-2,1f,2)
         tools.add76(a.btn76("Undo"){
-            history.pollLast()?.let{if(p.isPlaying)p.pause();start.progress=it.first;end.progress=it.second;sync()}
-        },0,-2,1f,2)
+            history.pollLast()?.let{if(p.isPlaying)p.pause();start.progress=it.first;end.progress=it.second;wave.cursor=-1f;sync()}
+        }.apply{tag="note11.undo"},0,-2,1f,2)
         col.add76(tools)
         val controls=a.row76()
         controls.add76(a.btn76("Play selection"){
