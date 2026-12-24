@@ -41,8 +41,13 @@ internal object CameraButtonSetup {
         val rows = LinearLayout(camera).apply { orientation=LinearLayout.VERTICAL }
         val padding = (camera.resources.displayMetrics.density*12).toInt()
         rows.setPadding(padding,0,padding,padding)
+        var sheet:AlertDialog?=null
         fun render() {
             rows.removeAllViews()
+            rows.addView(WorkflowSetup.button(camera,"Camera glass","tools_glass16"){
+                sheet?.dismiss()
+                LensGlass16.show(camera){camera.window.decorView.invalidate()}
+            })
             val shape=Camera65Layout.shape(camera)
             rows.addView(Button(camera).apply{
                 text="Control layout · $shape · ${Camera65Layout.hand(camera)}"
@@ -143,6 +148,7 @@ internal object CameraButtonSetup {
                 CameraControlInk.reloadStrength(camera)
                 show(camera)
             }.create()
+        sheet=d
         DevelopUgandaDialogStyler.show(d,DevelopUgandaCameraPage.MAIN)
     }
 }

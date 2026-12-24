@@ -187,6 +187,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             addView(label(subtitle, 12f, muted, false).apply { setPadding(0, space(4), 0, 0) })
         }
         page.addView(hero)
+        hero.addView(WorkflowSetup.button(this,"Camera glass","settings_glass16"){LensGlass16.show(this)})
         val search = EditText(this).apply {
             hint = "Find a setting"
             setHintTextColor(muted)
@@ -266,7 +267,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             getSystemService(android.view.inputmethod.InputMethodManager::class.java)
                 ?.hideSoftInputFromWindow(searchField.windowToken, 0)
         }
-        setContentView(WorkflowPageNavigation.frame(scroll, nav))
+        setContentView(LensPane16(this,WorkflowPageNavigation.frame(scroll, nav)))
     }
 
     protected fun info(page: LinearLayout, title: String, detail: String, accent: Int = cyan) {

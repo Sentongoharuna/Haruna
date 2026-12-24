@@ -281,7 +281,7 @@ class FieldStudioActivity:AppCompatActivity(){
             fun place(view:View,w:Float){root.addView(view,if(posture=="Tabletop")LinearLayout.LayoutParams(-1,0,w) else LinearLayout.LayoutParams(0,-1,w))}
             if(left)place(a,0.4f);place(b,0.6f);if(!left)place(a,0.4f)
         }else root.addView(scroll(body))
-        setContentView(root)
+        setContentView(LensPane16(this,root))
     }
     private fun tools(i:Int){
         when(i){

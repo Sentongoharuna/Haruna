@@ -1,0 +1,85 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.*
+import android.widget.*
+import java.io.File
+
+internal fun proveGlass16(t:Instrumentation,app:Context){
+    fun ui(fn:()->Unit){
+        var fault:Throwable?=null
+        t.runOnMainSync{try{fn()}catch(x:Throwable){fault=x}}
+        fault?.let{throw it}
+    }
+    fun shot(name:String){
+        Thread.sleep(1000)
+        val image=checkNotNull(t.uiAutomation.takeScreenshot())
+        try{
+            File(app.filesDir,"$name-16.png").outputStream().use{check(image.compress(Bitmap.CompressFormat.PNG,100,it))}
+        }finally{image.recycle()}
+    }
+    fun waitFor(label:String,fn:()->Boolean){
+        val until=SystemClock.elapsedRealtime()+35000
+        while(SystemClock.elapsedRealtime()<until){
+            var ok=false
+            ui{ok=fn()}
+            if(ok)return
+            Thread.sleep(250)
+        }
+        error("Timeout waiting for $label")
+    }
+    fun View.click(id:String){check(checkNotNull(findViewWithTag<View>(id)){id}.performClick()){id}}
+    fun editor()=checkNotNull(LensGlass16.editor?.window?.decorView)
+    fun stage(v:View,label:String):Boolean{
+        if(v.tag=="studio_section_tab" && v is TextView && v.text.toString().equals(label,true))return v.performClick()
+        if(v is ViewGroup)for(i in 0 until v.childCount)if(stage(v.getChildAt(i),label))return true
+        return false
+    }
+    val a=t.startActivitySync(Intent(app,DevelopUgandaGeneralHubActivity::class.java)
+        .setAction(DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaGeneralHubActivity
+    val root=a.window.decorView
+    try{
+        waitFor("Workflow camera"){LensGlass16.pane(a)?.streaming==true}
+        shot("Workflow")
+        ui{root.click("wf59_live16")}
+        Thread.sleep(450)
+        ui{
+            editor().findViewWithTag<SeekBar>("lens16.clear").progress=88
+            editor().findViewWithTag<SeekBar>("lens16.shade").progress=32
+            check(LensGlass16.mix(a).clear==89)
+        }
+        shot("Glass")
+        ui{editor().findViewWithTag<SeekBar>("lens16.blur").progress=48}
+        shot("Blur")
+        ui{
+            editor().click("lens16.off")
+            check(!LensGlass16.mix(a).live && LensGlass16.pane(a)?.streaming==false)
+            editor().click("lens16.done")
+        }
+        shot("Original")
+        ui{root.click("wf59_live16");editor().click("lens16.on");editor().click("lens16.done")}
+        waitFor("restart"){LensGlass16.pane(a)?.streaming==true}
+        ui{
+            check(LensGlass16.mix(a).blur==48)
+            root.click("wf59_live16")
+            editor().click("lens16.reset")
+            check(LensGlass16.mix(a)==GlassMix16())
+            editor().click("lens16.overlay")
+            editor().click("lens16.done")
+        }
+        for(name in listOf("Prepare","Shoot","Direct","Review","Deliver","Advanced")){
+            ui{check(stage(root,name)){"Missing $name"}}
+            shot(name)
+            ui{check(LensGlass16.pane(a)?.streaming==true)}
+        }
+        val c=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
+        try{
+            waitFor("single Cinematic finder"){c.rig.ready && LensGlass16.pane(a)?.streaming==false}
+            shot("Overlay")
+            ui{c.window.decorView.click("cine94.glass16");editor().click("lens16.reset");editor().click("lens16.done")}
+        }finally{ui{c.finish()}}
+    }catch(e:Throwable){shot("Error");throw e}finally{ui{a.finish()}}
+}

@@ -90,10 +90,10 @@ class Cinema94:ComponentActivity(){
         minHeight=unit(48);setPadding(unit(5),unit(4),unit(5),unit(4));isFocusable=true
         setOnClickListener{lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}
     }
-    private fun message(name:String,s:String){AlertDialog.Builder(this).setTitle(name).setMessage(s).setPositiveButton("Close",null).show()}
+    private fun message(name:String,s:String){DevelopUgandaDialogStyler.PlatformPageBuilder(this).setTitle(name).setMessage(s).setPositiveButton("Close",null).show()}
     private fun choose(name:String,options:List<String>,pick:(Int)->Unit){
         if(options.isEmpty()){note("No options reported for this camera");return}
-        AlertDialog.Builder(this).setTitle(name).setItems(options.toTypedArray()){_,i->pick(i)}.setNegativeButton("Cancel",null).show()
+        DevelopUgandaDialogStyler.PlatformPageBuilder(this).setTitle(name).setItems(options.toTypedArray()){_,i->pick(i)}.setNegativeButton("Cancel",null).show()
     }
     private fun confirm(title:String,s:String,ok:String,run:()->Unit){
         AlertDialog.Builder(a).setTitle(title).setMessage(s).setNegativeButton("Cancel",null).setPositiveButton(ok){_,_->run()}.show()
@@ -548,7 +548,10 @@ class Cinema94:ComponentActivity(){
             background=plate(0xff0b181c.toInt(),30,0xff36555d.toInt());gravity=Gravity.CENTER;tag="cine94.status"
             setOnClickListener{if(!rig.rolling){if(rig.suspended)wake()else{tab=3;park("Library");refresh()}}};isFocusable=true
         }
-        top.put(status,118,42)
+        top.put(key("Glass","glass16"){
+            if(!rig.rolling)LensGlass16.show(a){layout()} else note("Finish the take first")
+        },68,42,0f,3)
+        top.put(status,if(wide)118 else 92,42)
         root.put(top,-1,58)
         val stage=row(!wide)
         val monitor=row(true)
@@ -591,7 +594,30 @@ class Cinema94:ComponentActivity(){
         action.put(rec,66,66,0f,3)
         action.put(key("Import","import"){if(!rig.rolling)importVideo() else note("Finish the take first")},0,-2,1f,5)
         right.put(action,-1,76)
-        if(wide){
+        val glass=LensGlass16.mix(this)
+        if(glass.live && glass.cinema){
+            // One finder and one capture session. Keep the full-screen exit and shutter reachable.
+            val layers=FrameLayout(a)
+            layers.addView(monitor,-1,-1)
+            val holder=LinearLayout(a).apply{
+                orientation=if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            }
+            val spacer=Space(a)
+            if(wide){
+                holder.put(spacer,0,-1,1.1f)
+                holder.put(right,0,-1,1f)
+                (expand.layoutParams as FrameLayout.LayoutParams).gravity=Gravity.START or Gravity.TOP
+                (expand.layoutParams as FrameLayout.LayoutParams).topMargin=unit(46)
+            }else{
+                holder.put(spacer,-1,0,.87f)
+                holder.put(right,-1,0,1f)
+            }
+            holder.setPadding(0,0,0,unit(36))
+            layers.addView(holder,-1,-1)
+            right.tag="cine94.overlay"
+            right.setBackgroundColor(Color.argb(glass.shadeAlpha(),3,9,17))
+            stage.put(layers,-1,-1)
+        }else if(wide){
             stage.put(monitor,0,-1,1.12f);stage.put(right,0,-1,1f,3)
         }else{
             stage.put(monitor,-1,0,if(cfg.screenHeightDp>=840)1.04f else .76f)
@@ -632,6 +658,10 @@ class Cinema94:ComponentActivity(){
     }
     private fun info(value:String)=title(value,13,dim).apply{setPadding(unit(8),unit(8),unit(8),unit(8))}
     private fun refresh(){
+        val mix=LensGlass16.mix(this)
+        if(mix.live && mix.cinema && ::side.isInitialized)side.post{
+            if(!isDestroyed && side.isAttachedToWindow)GlassSurface16.paint(side,mix)
+        }
         if(isDestroyed||isFinishing||!::body.isInitialized)return
         if(bindAgain&&!rig.rolling){bindAgain=false;layout();return}
         controls.removeAllViews()

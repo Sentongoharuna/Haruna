@@ -117,5 +117,6 @@ object DevelopUgandaDialogStyler {
             window.setBackgroundDrawable(Finish11.surface(v.context,radius=24))
             if(!CameraPreviewStyle.cameraContext(v.context))Glass93.blur(v.context,window)
         }else window.setBackgroundDrawable(finish)
+        LensGlass16.dialog(window)
     }
 }

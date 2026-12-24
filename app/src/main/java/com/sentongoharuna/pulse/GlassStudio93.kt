@@ -12,7 +12,7 @@ import org.json.JSONObject
 /** Preview on a private draft. Apply is the only operation that changes the appearance. */
 class GlassStudio93:Activity(){
     companion object{
-        fun open(a:Activity){a.startActivity(Intent(a,GlassStudio93::class.java))}
+        fun open(a:Activity){a.startActivity(Intent(a,GlassStudio93::class.java).putExtra("camera16",LensGlass16.pane(a)!=null || CameraPreviewStyle.cameraContext(a)))}
     }
     private val a get()=this
     private lateinit var draft:MutableMap<String,Int>
@@ -117,6 +117,8 @@ class GlassStudio93:Activity(){
         tabs.forEachIndexed{i,t->menu.add76(action(t,i==page){page=i;scroll=0;draw()},0,-2,1f,2)}
         val fixed=if(resources.configuration.screenHeightDp>=665 && resources.configuration.fontScale<=1.2f)root else body
         fixed.add76(preview,m=4);fixed.add76(base);fixed.add76(menu)
+        val camera=intent.getBooleanExtra("camera16",false)
+        if(camera)body.add76(action("Camera glass   ·   Transparency & blur"){LensGlass16.show(a)})
         if(!glass)body.add76(word("Your original DU console, colours and switches are retained. Choose Liquid Glass to use the controls below.",14,secondary))
         if(page==3){
             body.add76(word("Appearance backup",19))
@@ -142,7 +144,7 @@ class GlassStudio93:Activity(){
             }
         }
         val w=if(resources.configuration.screenWidthDp>=700)640 else -1
-        root.add76(scroller,w,0,1f);setContentView(root)
+        root.add76(scroller,w,0,1f);setContentView(if(camera)LensPane16(this,root) else root)
         scroller.post{scroller.scrollTo(0,scroll)}
     }
     private fun file(write:Boolean){

@@ -788,7 +788,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         selected = intent.getStringExtra(EXTRA_MODE)
             ?.let { runCatching { DevelopUgandaCameraPage.valueOf(it) }.getOrNull() }
             ?: DevelopUgandaModeProfiles.selected(this).page
-        setContentView(buildPage())
+        setContentView(LensPane16(this,buildPage()))
     }
 
     override fun onResume() {

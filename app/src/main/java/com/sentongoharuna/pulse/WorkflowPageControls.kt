@@ -96,6 +96,7 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
             }
         }
         grid.addView(WorkflowSetup.button(activity,"Card options","stage_card_options_$stage",browse))
+        grid.addView(WorkflowSetup.button(activity,"Camera glass","stage_glass16_$stage"){LensGlass16.show(activity)})
         val links = StageCameraLinks(activity,stage)
         grid.addView(WorkflowSetup.button(activity,"Camera shortcuts","stage_links_$stage",links::edit))
         grid.addView(links.view)

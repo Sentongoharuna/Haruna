@@ -15903,6 +15903,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        LensGlass16.remember(this,useFront)
         cameraKeyDown.clear()
         closeCameraTools()
         stopStudioMoves()

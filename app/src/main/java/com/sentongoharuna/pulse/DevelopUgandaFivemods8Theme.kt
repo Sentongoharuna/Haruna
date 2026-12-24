@@ -185,6 +185,7 @@ class DevelopUgandaFivemods8Application : Application() {
             }
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
+                LensGlass16.resume(activity,true)
                 // The notification reader owns its skin. Never collect its labels into Coach or live digits.
                 // The monitor uses its own responsive controls and an exact preview of the launcher.
                 // Private phone screens own their type, colour, controls and text.
@@ -211,7 +212,7 @@ class DevelopUgandaFivemods8Application : Application() {
                     }
                 }
             }
-            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = LensGlass16.resume(activity,false)
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) {

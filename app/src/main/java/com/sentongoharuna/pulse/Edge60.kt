@@ -36,8 +36,9 @@ internal class ToolFace60(private val host:View):Drawable(){
             val rad=minOf(h*.48f,(if(radius62>0)radius62 else 10)*d)
             pen.shader=null
             // Keep all the preview pixels inside the frame unless a neutral tint was selected.
-            if(radius62>0 && alpha60>0){
-                pen.style=Paint.Style.FILL;pen.color=Color.argb(alpha60,12,12,12)
+            val wash=if(radius62>0)alpha60 else LensGlass16.controlFill*alpha60/255
+            if(wash>0){
+                pen.style=Paint.Style.FILL;pen.color=Color.argb(wash,12,12,12)
                 c.drawRoundRect(box,rad,rad,pen)
             }
             pen.style=Paint.Style.STROKE

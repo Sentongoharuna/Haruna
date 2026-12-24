@@ -321,7 +321,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun present(view: View): View {
         DevelopUgandaBroadcastPresentation.decorate(view, DevelopUgandaModeProfiles.selected(this))
-        return DevelopUgandaFivemods12HomeShell.wrap(this, view)
+        return LensPane16(this,DevelopUgandaFivemods12HomeShell.wrap(this, view))
     }
 
     override fun onResume() {

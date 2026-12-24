@@ -150,7 +150,7 @@ class FieldMonitor58Activity:Activity(){
         scroll=ScrollView(this).apply{isFillViewport=true;isVerticalScrollBarEnabled=false}
         root=box().apply{gravity=Gravity.TOP;pad(this,if(wide)22 else 14,13)}
         scroll.addView(root,FrameLayout.LayoutParams(-1,-2));base.addView(scroll,FrameLayout.LayoutParams(-1,-1))
-        setContentView(base)
+        setContentView(LensPane16(this,base))
         if(state==null)base.post{
             if(intent.getBooleanExtra("layouts62",false))studio62.layouts(cam)
             if(intent.getBooleanExtra("compare62",false))studio62.compare()
@@ -421,6 +421,7 @@ class FieldMonitor58Activity:Activity(){
     private fun LinearLayout.appearanceKeys(other:LinearLayout){
         val a=this@FieldMonitor58Activity
         val who=if(shared)"All cameras" else name
+        place(key("Camera glass  ·  Transparency & blur","live16"){LensGlass16.show(a)},50,5)
         eyebrow("Apply to   /   "+who)
         pair(if(shared)"Shared defaults" else "This camera","scope",if(shared)"Reset defaults" else "Use shared","reset",{
             shared=!shared;draw(true)

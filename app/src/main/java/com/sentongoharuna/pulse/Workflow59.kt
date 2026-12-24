@@ -83,7 +83,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
                 }
             }
         }
-        android.app.AlertDialog.Builder(a).setTitle((if(step83=="home")"Home" else Field58.steps[step83.toInt()])+" appearance")
+        DevelopUgandaDialogStyler.PlatformPageBuilder(a).setTitle((if(step83=="home")"Home" else Field58.steps[step83.toInt()])+" appearance")
             .setView(layout)
             .setMultiChoiceItems(names,values){_,i,on->values[i]=on}
             .setPositiveButton("Apply"){_,_->save(false)}.setNeutralButton("Reset"){_,_->save(true)}.setNegativeButton("Back",null).show()
@@ -228,6 +228,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         },LayoutParams(0,px(48),1.3f))
         key(head,"style","Appearance",2,false,.9f){Pro59.edit(a,cam)}
         key(head,"glass93",if(Glass93.on(a))"Glass" else "Classic",2,false,.65f){GlassStudio93.open(a)}
+        key(row(3),"live16","Camera glass   ·   Transparency & blur",2){LensGlass16.show(a)}
         val bank=row(1)
         for(p in Field58.cameras){
             key(bank,p.name,Field58.names[p.ordinal],2,p==cam,if(p==Cam19.INTERVIEW)1.28f else 1f){
