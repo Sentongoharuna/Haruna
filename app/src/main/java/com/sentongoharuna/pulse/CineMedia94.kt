@@ -84,15 +84,25 @@ internal object CineMedia94 {
         return j
     }
     // No generation loss on compatible 10-bit 4:2:0 sources. No SDR to 10-bit up-conversion.
-    fun intermediate(c:Context,src:File,destination:Uri){
+    fun intermediate(c:Context,src:File,destination:Uri,lab:Boolean=false){
         val j=data(src)
         require(j.optBoolean("verifiedHlg") && j.optLong("sizeBytes")==src.length())
         val source=FFprobeKit.getMediaInformation(src.path).mediaInformation?.streams?.firstOrNull{it.type=="video"}
         require(source?.allProperties?.optString("pix_fmt")=="yuv420p10le"){"Requires 10-bit 4:2:0 planar input"}
+        val tags=source!!.allProperties
+        if(lab)require(tags.optString("color_space")=="bt2020nc"&&tags.optString("color_range") in listOf("tv","pc"))
         val target=FFmpegKitConfig.getSafParameterForWrite(c,destination)
-        val r=FFmpegKit.executeWithArguments(arrayOf("-hide_banner","-v","error","-y","-i",src.path,"-map","0:v:0","-map","0:a?",
-            "-c:v","ffv1","-level","3","-threads","2","-slicecrc","1","-pix_fmt","yuv420p10le","-color_trc","arib-std-b67",
-            "-color_primaries","bt2020","-colorspace","bt2020nc","-c:a","copy","-f","matroska",target))
-        require(ReturnCode.isSuccess(r.returnCode)){"FFV1 unavailable or destination full. Discard the incomplete copy."}
+        val cmd=mutableListOf("-hide_banner","-v","error","-nostdin","-y","-threads","2","-noautorotate","-i",src.path,"-map","0:v:0","-map","0:a?")
+        if(lab)cmd.addAll(listOf("-vf",Prism942.labFilter(tags.optString("color_range")=="pc"),"-metadata","title=DU Lab v1 / HLG-derived RGB"))
+        cmd.addAll(listOf("-c:v","ffv1","-level","3","-threads","2","-slicecrc","1","-pix_fmt",if(lab)"gbrp16le" else "yuv420p10le",
+            "-color_trc",if(lab)"2" else "arib-std-b67","-color_primaries","bt2020","-colorspace",if(lab)"rgb" else "bt2020nc",
+            "-color_range",if(lab)"pc" else tags.optString("color_range","tv"),"-c:a","copy","-f","matroska",target))
+        val power=c.getSystemService(android.os.PowerManager::class.java)
+        val session=FFmpegKit.executeWithArgumentsAsync(cmd.toTypedArray(),{})
+        while(session.state in listOf(SessionState.CREATED,SessionState.RUNNING)){
+            if(android.os.Build.VERSION.SDK_INT>=29&&power.currentThermalStatus>=3)FFmpegKit.cancel(session.sessionId)
+            Thread.sleep(350)
+        }
+        require(ReturnCode.isSuccess(session.returnCode)){"FFV1 unavailable or interrupted. Check destination."}
     }
 }

@@ -54,6 +54,13 @@ class Studio942Test {
         assertTrue(Prism942.progress(.25,true)<.25)
         assertEquals(2.0,Prism942.panSeconds(20000000),.001)
     }
+    @Test fun labInversion(){
+        for(i in 0..1023){
+            val x=i/1023.0
+            val v=CineMath94.encodeStudy(Prism942.hlg(x)/Prism942.hlg(.75))
+            assertEquals(x,Prism942.labToHlg(v),1e-6)
+        }
+    }
     @Test fun thermalState(){
         assertEquals(Heat942.Action.PAUSE,Heat942.action(0,false,false,true))
         assertEquals(Heat942.Action.PAUSE,Heat942.action(0,false,true,false))

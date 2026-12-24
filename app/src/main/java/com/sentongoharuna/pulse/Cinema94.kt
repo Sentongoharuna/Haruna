@@ -54,10 +54,13 @@ class Cinema94:ComponentActivity(){
     private var tab=0
     private var copying:File?=null
     private var ffv=false
+    private var labOutput=false
 
 
     private var ndRef=0L to 0
-    private var table=mutableListOf<String>()
+    private val table=mutableListOf<String>()
+    private val sensitivity=mutableMapOf<Int,Double>()
+    private val chartPoints=mutableMapOf<Int,Double>()
 
     private var guide=true
     private var card=false
@@ -198,6 +201,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun applyLook(){
+        rig.monitorBypass=bypass||heat>=2
         shaderActive=false
         if(Build.VERSION.SDK_INT>=31)finder.setRenderEffect(null)
         if(bypass||heat>=2||rig.mode?.hdr!=false)return
@@ -468,7 +472,7 @@ class Cinema94:ComponentActivity(){
         rig=CineRig94(this,finder,{refresh()},::note)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         state?.getString("destination")?.let{copying=File(it)}
-        ffv=state?.getBoolean("ffv")==true
+        ffv=state?.getBoolean("ffv")==true;labOutput=state?.getBoolean("lab")==true
         zebra=rig.prefs.getInt("sdr.zebra",0);ceiling=rig.prefs.getInt("sdr.high",95)
         idleSeconds=rig.prefs.getInt("idle",90)
         rig.previewWidth=rig.prefs.getInt("previewWidth",1280)
@@ -478,7 +482,7 @@ class Cinema94:ComponentActivity(){
         if(checkSelfPermission(android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)rig.start()
         else requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941)
     }
-    override fun onSaveInstanceState(out:Bundle){out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);super.onSaveInstanceState(out)}
+    override fun onSaveInstanceState(out:Bundle){out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);out.putBoolean("lab",labOutput);super.onSaveInstanceState(out)}
     override fun onRequestPermissionsResult(code:Int,permissions:Array<String>,res:IntArray){
         super.onRequestPermissionsResult(code,permissions,res)
         if(code==941){if(rig.suspended&&res.firstOrNull()==PackageManager.PERMISSION_GRANTED)wake()else if(!rig.suspended)rig.start()}
@@ -567,8 +571,9 @@ class Cinema94:ComponentActivity(){
         val label=m.label+" · "+m.name+" · "+m.profile+" "+m.codec+
             "\n"+(if(rig.fps>0)"Request "+rig.fps+" fps" else "Automatic frame rate")+"  /  "+(if(rig.audio)"Microphone on" else "Silent")+
             "\n\nClean master in Takes. The file is checked after stop. No viewing look is recorded."
+        val limit=if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
         if(recordPrompt!=null)return
-        recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label)
+        recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label+limit)
             .setNegativeButton("Cancel",null).setPositiveButton("Record"){_,_->
                 if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record()
             }.setOnDismissListener{recordPrompt=null}.show()
@@ -615,7 +620,7 @@ class Cinema94:ComponentActivity(){
         overlay.invalidate()
         val m=rig.mode
         if(rig.rolling){
-            body.put(info("Clean master   /   Tap the red square to finish."))
+            body.put(info(if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
             if(tab==4||rack.mark("A")!=null)pulls()
             meterPanel()
         }else when(tab){
@@ -666,9 +671,12 @@ class Cinema94:ComponentActivity(){
             }
         })
         pair(key("Cool now","cool"){park("Paused");refresh()},
-            option("Take limit",if(rig.limitMinutes==0)"Off" else "${rig.limitMinutes} min","limit"){
-                val v=listOf(0,1,3,5,10,20,30)
-                choose("End and save after · manual restart",v.map{if(it==0)"Off" else "$it minutes"}){rig.limitMinutes=v[it];refresh()}
+            option("Take limit",if(rig.limitSeconds==0)"Off" else "${rig.limitSeconds}s","limit"){
+                val v=listOf(0,10,60,180,300,600,1200,1800)
+                choose("Take length",v.map{when(it){0->"Off";10->"10 seconds";else->"${it/60} minutes"}}){n->
+                    rig.limitSeconds=v[n];rig.segments=false;refresh()
+                    if(n>0)confirm("Restart after saving each part?","A short audio and video gap is possible between files. Auto restart ends after 60 parts, a manual stop, heat, low space or leaving the screen. Cancel keeps a single timed take.","Enable segments"){rig.segments=true;refresh()}
+                }
             })
     }
     private fun lenses(){
@@ -685,7 +693,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun select(m:CineRig94.Mode){
         if(look)setLook(false)
-        clearGrade();clearSample();ndRef=0L to 0;table.clear();rig.select(m)
+        clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m)
     }
     private fun speed(){
         val list=listOf(0)+rig.rates
@@ -704,7 +712,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun profiles(){
         val code=CineMath94.text(CineMath94.encodeStudy(.18)*100)
-        confirm("Camera Log","Native Log is unverified on this camera. Record in Samsung Pro Video with Log enabled if offered, then import the original. Supply the matching technical LUT in the editor.\n\nHLG10 uses its own HDR transfer. SDR is processed by the camera.\n\nDU Log lab · 18% linear maps to $code% in a research curve. No sensor is certified for this curve. It cannot be selected for capture.","Import clip"){importVideo()}
+        confirm("Camera Log","Native Log is unverified on this camera. Record in Samsung Pro Video with Log enabled if offered, then import the original. Supply the matching technical LUT in the editor.\n\nHLG10 uses its own HDR transfer. SDR is processed by the camera.\n\nDU Log lab · 18% linear maps to $code% in a research curve. On a verified HLG original, open Takes → DU Log Lab work copy. This experimental conversion is for desktop testing only. Native Log remains unavailable.","Import clip"){importVideo()}
     }
     private fun setLook(enabled:Boolean){
         look=enabled
@@ -757,6 +765,14 @@ class Cinema94:ComponentActivity(){
             message("Sensor reference","Manual ISO ${rig.settings?.iso?:"Unavailable"}\nAnalog ceiling ${rack.analog.takeIf{it>0}?:"Unknown"}\nKelvin range ${rack.kelvinRange?:"Estimated gains"}\nUse ISO samples and a chart to check noise and detail.")
         })
         pair(key("Grey card","card"){grey()},key("Reset auto","reset"){rig.reset();refresh()})
+        rig.prefs.getString("card."+rig.mode?.key,null)?.let{saved->
+            body.put(key("Recall grey card · this camera format","recallWB"){
+                val values=saved.split(",").mapNotNull{it.toFloatOrNull()}.toFloatArray()
+                if(values.size==4&&rig.wbControl){
+                    rig.manualGains=values;rig.wbLock=false;rig.wbName="Card";rig.apply();refresh()
+                }
+            })
+        }
         body.put(info("Shutter angle uses fixed fps or the project rate in Auto. Confirm the actual exposure above. Anti-banding applies to automatic exposure only."))
     }
     private fun setWB(k:Int,t:Int){
@@ -783,6 +799,7 @@ class Cinema94:ComponentActivity(){
         val m=sample()?:return note("No SDR monitor sample available")
         val gains=runCatching{m.gains(g)}.getOrNull()?:return note("Fill centre with an evenly lit, neutral card")
         confirm("Balance from centre?","Fill the central 20% with a neutral card. Preview RGB ${m.r.toInt()} / ${m.g.toInt()} / ${m.b.toInt()}. Gains are estimates. Verify the next take.","Apply"){
+            rig.prefs.edit().putString("card."+rig.mode?.key,gains.joinToString(",")).apply()
             rig.manualGains=gains;rig.wbLock=false;rig.wbName="Card";rig.apply();refresh()
         }
     }
@@ -811,13 +828,27 @@ class Cinema94:ComponentActivity(){
     private fun samples(){
         val m=sample()?:return note("No SDR sample")
         if(table.size==12)table.removeAt(0)
+        if(m.grey in 38.0..44.0&&m.noise<15&&rig.live.iso>0)sensitivity[rig.live.iso]=m.noise
+        val sampleSet=sensitivity.entries.sortedBy{it.value}
+        val advice=if(sampleSet.size<3)"Match a neutral patch to 38–44 IRE at three or more ISO settings." else
+            "Most even patch at ISO "+sampleSet.first().key+". Confirm texture and highlights before choosing a working ISO."
         table+="ISO ${rig.live.iso}    ${rig.live.shutter}    Y′ "+CineMath94.text(m.grey)+"%    σ "+CineMath94.text(m.noise)
-        confirm("Centre patch comparison",table.joinToString("\n")+"\n\nTap ISO samples after each change. Keep the grey patch equally bright and the camera still. Lower σ indicates a more uniform patch. Texture and phone processing affect this reading.","Clear"){table.clear()}
+        confirm("Centre patch comparison",advice+"\n\n"+table.joinToString("\n")+"\n\nTap ISO samples after each change. Keep the grey patch equally bright and the camera still. Lower σ indicates a more uniform patch. Texture and phone processing affect this reading.","Clear"){table.clear();sensitivity.clear()}
     }
     private fun chart(){
-        val m=sample()
-        message("Profile test · 18% grey","Record a neutral card, stepped grey wedge and colour chart under steady light. Measure the original with its published curve and range. Compare each stop and each channel.\n\nDisplay centre: "+(if(m==null)"unavailable" else CineMath94.text(m.grey)+"%")+
-            "\nNominal scene-linear 18% through the BT.709 OETF: about 41%. Actual camera tone mapping may differ. HLG and vendor Log have different reference levels. No Log profile is certified here.")
+        val m=sample()?:return note("Use a clean SDR preview for chart comparison")
+        val stops=(-3..2).toList()
+        choose("Point at a grey step · lock exposure first",stops.map{ev->
+            val target=100*Prism942.signal(.18*2.0.pow(ev))
+            "$ev EV   ·   "+CineMath94.text(target)+" IRE target"
+        }){n->
+            chartPoints[stops[n]]=m.grey
+            val rows=chartPoints.toSortedMap().map{(ev,y)->
+                val expected=100*Prism942.signal(.18*2.0.pow(ev))
+                "$ev EV    "+CineMath94.text(y)+" IRE    Δ "+CineMath94.text(y-expected)
+            }
+            confirm("SDR step chart",rows.joinToString("\n")+"\n\nPreview compared with the BT.709 OETF. Camera tone mapping can change levels. Check the saved file separately. No Log profile is certified by this test.","Clear"){chartPoints.clear()}
+        }
     }
     private fun sample():CineMath94.Meter?{
         if(heat>=2||rig.suspended||rig.mode?.hdr!=false||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return null
@@ -851,6 +882,7 @@ class Cinema94:ComponentActivity(){
             rig.suspended->"$parked · camera released"
             rolling&&rig.lensChanged->"Physical lens changed"
             rack.requestedPhysical!=null&&r.physical!=null&&r.physical!=rack.requestedPhysical->"Physical ID differs from request"
+            rolling&&rig.started>0&&t-rig.lastProgress>3500->"No new recorder bytes · check storage"
             power>=2->"Warm · scopes and effects paused"
             available<512000000->"Storage low"
             warning.isNotBlank()->warning
@@ -945,7 +977,7 @@ class Cinema94:ComponentActivity(){
                 fun draw(f:Frame942){
                     sc.data=f;sc.invalidate()
                     frame.setImageBitmap(f.image())
-                    details.text=f.spot(.5f,.5f)+"\\n"+sample.detail
+                    details.text=f.spot(.5f,.5f)+"\n"+sample.detail
                 }
                 panel.put(title("First frame   /   tap the scope to cycle",14,mint,true))
                 panel.put(sc,-1,166,0f,3)
@@ -969,7 +1001,11 @@ class Cinema94:ComponentActivity(){
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        if(j.optBoolean("verifiedHlg"))actions.add("10-bit FFV1 intermediate")
+        if(j.optBoolean("verifiedHlg")){
+            actions.add("10-bit FFV1 intermediate")
+            actions.add("DU Log Lab work copy")
+            actions.add("Play HLG original")
+        }
         if(j.optInt("finalizeError")!=0||j.optString("state")!="inspected")actions.add("Rescue readable streams")
         actions.add("Delete private take")
         choose(f.name,actions){i->
@@ -977,6 +1013,7 @@ class Cinema94:ComponentActivity(){
                 "File report"->message(f.name,j.optString("measured","Pending. Choose Recheck or recover.")+
                     "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+j.optInt("fps").takeIf{it>0}.let{it?:"Auto"}+
                     " fps\nTimeline: "+j.optInt("projectFps")+" fps\nISO "+j.optInt("isoObserved")+"   WB "+j.optString("wb")+
+                    "\nPart "+j.optInt("part",1)+"  ·  "+j.optString("stopReason")+"  ·  Recorder stalled "+j.optBoolean("stalled")+
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
                     "\nTiming flags gaps, repeated timestamps or over 10% uneven steps in up to 18,000 samples. Variable frame rate can cause these.")
                 "Source scopes"->sourceScopes(CineMedia94.uri(a,f))
@@ -1005,6 +1042,22 @@ class Cinema94:ComponentActivity(){
                         val result=runCatching{CineMedia94.review(applicationContext,f).getString("measured")}.getOrDefault("Could not read the original. Keep it for recovery on a computer.")
                         runOnUiThread{if(!isDestroyed&&!isFinishing){refresh();message("Take inspection",result)}}
                     }
+                }
+                "Play HLG original"->{
+                    if(Build.VERSION.SDK_INT<24||windowManager.defaultDisplay.hdrCapabilities.supportedHdrTypes.none{it==Display.HdrCapabilities.HDR_TYPE_HLG})
+                        return@choose note("HLG display support unavailable. Use Source scopes for SDR simulation.")
+                    if(level()>=2)return@choose note("Wait for the phone to cool before HDR playback")
+                    val video=VideoView(this)
+                    val d=AlertDialog.Builder(this).setTitle("HLG master · system playback").setView(video)
+                        .setPositiveButton("Stop",null).setOnDismissListener{video.stopPlayback()}.show()
+                    video.setVideoURI(CineMedia94.uri(a,f))
+                    video.setOnErrorListener{_,_,_->d.dismiss();note("HDR playback unavailable");true}
+                    video.setOnPreparedListener{video.start()}
+                }
+                "DU Log Lab work copy"->{
+                    if(level()>=2)return@choose note("Let the phone cool before processing")
+                    val ref=j.optDouble("durationSec",0.0)*j.optInt("fileWidth")*j.optInt("fileHeight")*j.optDouble("fileFps",30.0)*6/1e9
+                    confirm("DU Lab v1 · experimental","Derive a scene-relative work file from HLG. This cannot restore clipped detail or reproduce Samsung Log. Desktop FFV1 RGB, 16-bit storage. Use the matching DU Lab v1 to HLG LUT once. Uncompressed estimate "+CineMath94.text(ref)+" GB. Use a short take, keep DU open and discard partial copies if interrupted.","Choose file"){export(f,"video/x-matroska",true,true)}
                 }
                 "10-bit FFV1 intermediate"->{
                     if(level()>=2)return@choose note("Wait for the phone to cool before conversion")
@@ -1061,11 +1114,11 @@ class Cinema94:ComponentActivity(){
             }
         }
     }
-    private fun export(f:File,type:String,intermediate:Boolean=false){
+    private fun export(f:File,type:String,intermediate:Boolean=false,logStudy:Boolean=false){
         if(!f.isFile)return note("File unavailable")
-        ffv=intermediate;copying=f
+        ffv=intermediate;labOutput=logStudy;copying=f
         runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE)
-            .putExtra(Intent.EXTRA_TITLE,if(intermediate)f.nameWithoutExtension+".mkv" else f.name),944)}
+            .putExtra(Intent.EXTRA_TITLE,if(logStudy)f.nameWithoutExtension+"_DU-Lab-v1.mkv" else if(intermediate)f.nameWithoutExtension+".mkv" else f.name),944)}
             .onFailure{note("No file picker available");copying=null}
     }
     @Deprecated("Android result bridge")
@@ -1081,12 +1134,12 @@ class Cinema94:ComponentActivity(){
             val f=copying?:return
             copying=null
             val c=applicationContext
-            val intermediate=ffv
+            val intermediate=ffv;val study=labOutput
             if(f.canonicalFile.parentFile!=CineMedia94.dir(c).canonicalFile||u.authority=="$packageName.camera.report")return
             note("Writing copy…")
             CineMedia94.worker.execute{
                 val ok=runCatching{
-                    if(intermediate)CineMedia94.intermediate(c,f,u)
+                    if(intermediate)CineMedia94.intermediate(c,f,u,study)
                     else c.contentResolver.openOutputStream(u,"w")!!.use{out->f.inputStream().use{src->check(src.copyTo(out)==f.length())}}
                 }
                 runOnUiThread{note(if(ok.isSuccess)"Copy saved" else "Could not save. Check storage and discard the incomplete copy.")}

@@ -26,6 +26,18 @@ internal object Prism942 {
     fun linear(x:Double)=if(x<.081) x/4.5 else ((x+.099)/1.099).pow(1/.45)
     fun signal(x:Double)=if(x<.018) 4.5*x else 1.099*x.pow(.45)-.099
     fun hlg(x:Double)=if(x<=.5)x*x/3 else (exp((x-.55991073)/.17883277)+.28466892)/12
+    fun labToHlg(code:Double):Double{
+        val linear=CineMath94.decodeStudy(code)*hlg(.75)
+        return (if(linear<=1.0/12)sqrt(3*linear) else .17883277*ln(12*linear-.28466892)+.55991073).coerceIn(0.0,1.0)
+    }
+    // A separate scene-relative work file from a verified HLG master. Never used on SDR.
+    fun labFilter(full:Boolean):String{
+        val x="(val/maxval)"
+        val e="if(lte($x,0.5),$x*$x/3,(exp(($x-0.55991073)/0.17883277)+0.28466892)/12)"
+        val curve="maxval*log(1+64*$e/"+hlg(.75)+")/log(1025)"
+        return "scale=in_color_matrix=bt2020:in_range="+(if(full)"pc" else "tv")+
+            ":out_range=full,format=gbrp16le,lutrgb=r='$curve':g='$curve':b='$curve'"
+    }
     fun code(x:Double,limited:Boolean,bits:Int):Double{
         require(bits in 8..16)
         val step=1 shl (bits-8)
@@ -89,6 +101,11 @@ internal object Prism942 {
         }
     }
     @JvmStatic fun main(args:Array<String>){
+        java.io.File(args.single(),"DU-Lab-v1-to-HLG.cube").bufferedWriter().use{out->
+            out.write("# DU Lab v1 to BT.2020 HLG. For DU Lab work files only.\nTITLE \"DU Lab to HLG\"\nLUT_3D_SIZE 65\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n")
+            val values=List(65){(labToHlg(it/64.0)*1e7).roundToLong()/1e7}
+            for(b in values)for(g in values)for(r in values)out.write("$r $g $b\n")
+        }
         for(i in names.indices){
             val label=if(i==0)"HLG-to-709" else names[i].replace(" ","-")
             java.io.File(args.single(),"DU-$label.cube").bufferedWriter().use{cube(it,i,i==0)}

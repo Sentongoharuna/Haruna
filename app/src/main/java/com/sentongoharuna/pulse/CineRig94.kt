@@ -37,8 +37,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var preview:Preview?=null
     private var video:VideoCapture<Recorder>?=null
     private var active:Recording?=null
-    private var generation=0
-    var rolling=false;private set
+    @Volatile private var generation=0
+    @Volatile var rolling=false;private set
     var stopping=false
     var started=0L
     var bps=0L
@@ -65,7 +65,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     val rack=Rack942(this,alert)
     var suspended=false
     var previewWidth=1280
-    var recordedLens:String?=null
+    @Volatile var recordedLens:String?=null
     @Volatile var lensChanged=false
     var lightingTrim=0
     var squeeze=1f
@@ -74,7 +74,14 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var shoulder=0
     var guideRatio=0f
     var stopReason=""
-    var limitMinutes=0
+    var limitSeconds=0
+    var segments=false
+    var lastProgress=0L
+    private var lastBytes=0L
+    private var sequence=0L
+    var monitorBypass=false
+    var part=1
+    private var slow=false
     var rate=0
     var meter:CineMath94.Meter?=null
     var lastFile:File?=null
@@ -277,13 +284,15 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var requestIndex=0
     fun stop(){if(rolling&&!stopping){stopping=true;active?.stop();update()}}
     @Suppress("MissingPermission")
-    fun record(){
+    fun record(nextPart:Boolean=false){
         val vc=video?:return
         val m=mode?:return
         if(!ready)return
         if(Build.VERSION.SDK_INT>=29&&a.getSystemService(PowerManager::class.java).currentThermalStatus>=3){
             alert("Let the phone cool before recording");return
         }
+        if(!nextPart){sequence=System.currentTimeMillis();part=1}else part++
+        slow=false;lastBytes=0;lastProgress=SystemClock.elapsedRealtime()
         recordedLens=live.physical;lensChanged=false;stopReason=""
         val dir=CineMedia94.dir(a)
         if(dir.usableSpace<300000000){alert("Free storage before recording");return}
@@ -295,7 +304,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
             .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
             .put("schema","DU.Cine.94.2").put("cameraGains",live.gains?.joinToString())
-        j.put("transformVersion",Prism942.version).put("monitorLut",Prism942.names[lookId])
+        j.put("series",sequence).put("part",part).put("limitSeconds",limitSeconds)
+        j.put("monitorBypass",monitorBypass).put("transformVersion",Prism942.version).put("monitorLut",Prism942.names[lookId])
             .put("monitorMix",mix).put("shoulder",shoulder).put("squeeze",squeeze.toDouble())
             .put("frameGuide",guideRatio.toDouble()).put("skewNs",live.skew).put("stabilization",rack.stabilization)
             .put("lensLock",rack.requestedPhysical).put("focus",live.distance).put("previewWidth",previewWidth)
@@ -304,19 +314,29 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         runCatching{
             CineMedia94.write(f,j)
             val output=FileOutputOptions.Builder(f).apply{
-                if(limitMinutes>0)setDurationLimitMillis(limitMinutes*60000L)
+                if(limitSeconds>0)setDurationLimitMillis(limitSeconds*1000L)
             }.build()
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
             started=0;gaps=0;bps=0;rolling=true;stopping=false
             active=pending.start(main){e->
                 val duration=e.recordingStats.recordedDurationNanos
+                val bytes=e.recordingStats.numBytesRecorded
+                if(SystemClock.elapsedRealtime()-lastProgress>3500&&started>0)slow=true
+                if(bytes>lastBytes){lastBytes=bytes;lastProgress=SystemClock.elapsedRealtime()}
                 if(duration>0)bps=(e.recordingStats.numBytesRecorded*8e9/duration).toLong()
                 if(e is VideoRecordEvent.Start){started=SystemClock.elapsedRealtime();update()}
                 if(e is VideoRecordEvent.Finalize){
+                    val limit=e.error==VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+                    val again=limit&&segments&&!stopping&&stopReason.isBlank()&&part<60&&limitSeconds>0&&
+                        a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
+                        !a.isFinishing&&!a.isDestroyed&&dir.usableSpace>512000000L&&
+                        (Build.VERSION.SDK_INT<29||a.getSystemService(PowerManager::class.java).currentThermalStatus<2)
+                    if(limit)stopReason="Duration limit"
+                    j.put("stalled",slow).put("cameraFinalizeCode",e.error)
                     rolling=false;active=null;stopping=false;started=0
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)
-                    j.put("gaps",gaps).put("finalizeError",e.error).put("state",if(e.hasError())"interrupted" else "saved")
+                    j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     lastFile=f
                     val app=ctx
                     CineMedia94.worker.execute{
@@ -325,8 +345,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                             require(f.length()>0)
                             CineMedia94.review(app,f).optString("result")
                         }.getOrDefault("Incomplete take · inspect in Takes")
-                        main.execute{if(!a.isFinishing&&!a.isDestroyed){alert(if(e.hasError())"Interrupted · $state" else state);update()}}
+                        main.execute{if(!a.isFinishing&&!a.isDestroyed){if(!rolling){alert(if(e.hasError()&&!limit)"Interrupted · $state" else state);update()}}}
                     }
+                    if(again&&ready)record(true)
                     if(!a.isFinishing&&!a.isDestroyed)update()
                 }
             }

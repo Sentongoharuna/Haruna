@@ -91,9 +91,31 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             ui{a.sourceDialog?.dismiss()}
             tab("resume")
             waitFor(20,"restart"){r.ready}
+            ui{r.limitSeconds=10;r.segments=true;r.record()}
+            waitFor(45,"second segment"){r.part>=2&&r.started>0L}
+            Thread.sleep(1700)
+            ui{r.stop()}
+            waitFor(28,"save segment"){!r.rolling}
+            val parts=CineMedia94.takes(app).filter{it!=file}
+            waitFor(18,"part reports"){parts.size>=2&&parts.all{CineMedia94.data(it).optString("state")=="inspected"}}
+            check(parts.all{CineMedia94.data(it).optInt("timestamps")>1})
+            report.put("segmentedFiles",parts.size)
             tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")
+        val fixture=File(app.cacheDir,"lab942.yuv")
+        val lab=File(app.cacheDir,"lab942.mkv")
+        try{
+            val bytes=java.nio.ByteBuffer.allocate(64*128*3).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            repeat(64*128){bytes.putShort((64+876*(it%64)/63).toShort())}
+            repeat(64*64){bytes.putShort(512)}
+            fixture.writeBytes(bytes.array())
+            val result=com.arthenica.ffmpegkit.FFmpegKit.executeWithArguments(arrayOf("-v","error","-y","-f","rawvideo","-s","64x128","-pix_fmt","yuv420p10le","-i",fixture.path,
+                "-vf",Prism942.labFilter(false),"-c:v","ffv1","-pix_fmt","gbrp16le","-level","3","-threads","2","-color_trc","2","-color_primaries","bt2020","-colorspace","rgb","-color_range","pc",lab.path))
+            val success=com.arthenica.ffmpegkit.ReturnCode.isSuccess(result.returnCode)&&lab.length()>0
+            report.put("labFfv1",success)
+            Log.i("Cinema94","FFV1 sample="+success)
+        }finally{fixture.delete();lab.delete()}
         File(app.filesDir,"take94.json").writeText(j.toString(2))
     }finally{ui{a.finish()}}
 }
