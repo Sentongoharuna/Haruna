@@ -173,7 +173,7 @@ internal class IslandHub26(val a:Activity,val preview:View?=null,val lens:(()->C
         panel.layoutParams=FrameLayout.LayoutParams(dp(width.coerceAtMost(cfg.widthDp-12)),h,Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         panel.setPadding(dp(6),dp(4),dp(6),dp(5))
         panel.background=a.plate15(skin.page,skin.border,if(stage<=1)28 else skin.corners)
-        dialog.window?.setDimAmount(if(stage<3).07f else .38f)
+        dialog.window?.setDimAmount(Controls952.panelDim(a,if(stage<3).07f else .38f))
         val head=row(panel)
         if(stage>0)key(head,"−","less"){resize(stage-1)}.contentDescription="Collapse one stage"
         val title=text("",14,skin.accent,true)

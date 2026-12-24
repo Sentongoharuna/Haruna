@@ -438,8 +438,9 @@ object DevelopUgandaFieldIntelligencePanel {
                     )
                     window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     val attrs = window.attributes
-                    attrs.dimAmount = 0.44f
+                    attrs.dimAmount = Controls952.panelDim(activity,0.44f)
                     window.attributes = attrs
+                    Controls952.legacy(activity,window,panel)
                 }
                 refreshText()
             }

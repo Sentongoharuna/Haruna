@@ -190,8 +190,9 @@ object DevelopUgandaNavySheet {
                 )
                 window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 val attributes = window.attributes
-                attributes.dimAmount = 0.44f
+                attributes.dimAmount = Controls952.panelDim(activity,0.44f)
                 window.attributes = attributes
+                Controls952.legacy(activity,window,panel)
             }
         }
 

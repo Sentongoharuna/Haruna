@@ -27,6 +27,14 @@ internal data class Finder952(val dim:Int=20,val fill:Int=0,val rings:Boolean=tr
 // Style only the action, never its parent. No title, message, contact or image inspection.
 internal object Controls952{
     private val installed=WeakHashMap<View,Boolean>()
+    fun panelDim(a:Activity,original:Float):Float{
+        val mix=LensGlass16.mix(a)
+        return if(enabled(a)&&mix.live)Finder952.sheet(mix,LensGlass16.pane(a)!=null) else original
+    }
+    fun legacy(a:Activity,window:Window,panel:View){
+        LiveCoach.attachDialogTitle(window)
+        if(CameraPreviewStyle.cameraContext(a)&&enabled(a))GlassSurface16.paint(panel,LensGlass16.mix(a))
+    }
     private class Saved(val before:Drawable?,val ring:ToolFace60,val elevation:Float)
     private fun set(v:View,bg:Drawable?,z:Float){
         val l=v.paddingLeft;val t=v.paddingTop;val r=v.paddingRight;val b=v.paddingBottom
@@ -54,7 +62,7 @@ internal object Controls952{
         if(v is TextView && v.textColors.defaultColor.let{androidx.core.graphics.ColorUtils.calculateLuminance(it)<.22})return
         val tag=v.tag as? String
         if(tag==LiveCoach.badgeTag||tag==Beacon95.tag||tag=="is17_pill"||tag=="cine94.record"||
-            tag=="appearanceSample16"||tag?.startsWith("lens16.")==true||tag?.startsWith("spectrum18.")==true)return
+            tag?.startsWith("cards17.")==true||tag=="appearanceSample16"||tag?.startsWith("lens16.")==true||tag?.startsWith("spectrum18.")==true)return
         if(v is TextView && v.compoundDrawables.any{it!=null} && v.background==null)return
         val ring=ToolFace60(v).apply{buttonFill952=fill}
         v.setTag(R.id.du_ring952,Saved(v.background,ring,saved?.elevation?:v.elevation))
@@ -62,8 +70,10 @@ internal object Controls952{
     }
     fun paint(root:View,on:Boolean){
         val mix=LensGlass16.mix(root.context)
-        val fill=if(mix.live)mix.fill() else 0
+        val host=root.context as? DevelopUgandaCameraActivity
+        val fill=if(host!=null && root===host.window.decorView)Finder952.active(host).buttonAlpha else if(mix.live)mix.fill() else 0
         fun visit(v:View){
+            if(v.tag=="lens16.card"||v.tag=="spectrum18.field")return
             if(v is android.webkit.WebView || v is android.view.SurfaceView || v is android.view.TextureView ||
                 v is androidx.camera.view.PreviewView || v is NumberPicker || v is Spinner || v is ProgressBar ||
                 v.tag=="appearanceSample16")return
@@ -86,7 +96,7 @@ internal object Controls952{
         }
         // Coalesce changing menus and lists. Never poll, run on preview frames or replace listeners.
         val layout=ViewTreeObserver.OnGlobalLayoutListener{
-            if(!queued&&root.hasWindowFocus()){
+            if(!queued&&root.hasWindowFocus() && (root.context as? Activity)?.let{!Guidance95.busy(it)}!=false){
                 queued=true
                 root.postDelayed(run,(last+400-SystemClock.elapsedRealtime()).coerceAtLeast(0L))
             }

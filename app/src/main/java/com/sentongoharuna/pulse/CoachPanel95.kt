@@ -82,7 +82,10 @@ internal object CoachPanel95{
         if(personal)win.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val surface=a.row76(true).apply{
             tag="coach95.panel";pad76(13,13)
-            background=a.shape76(0xf40a1725.toInt(),0xff526b7f.toInt(),26)
+            val mix=LensGlass16.mix(a)
+            val alpha=if(!personal && mix.live && Controls952.enabled(a) && (a is DevelopUgandaCameraActivity || LensGlass16.pane(a)!=null || a is Cinema94))
+                (132+mix.fill()*120/255).coerceAtMost(252) else 244
+            background=a.shape76(android.graphics.Color.argb(alpha,7,17,29),0xb47f9ba9.toInt(),26)
         }
         val tabs=a.row76()
         val scroll=ScrollView(a).apply{isVerticalScrollBarEnabled=true}
@@ -372,6 +375,7 @@ internal object CoachPanel95{
                 },0,48,1f,2)
             }
             when(tab){1->check();2->tasks();3->style();else->guidance()}
+            Controls952.paint(surface,Controls952.enabled(a))
             scroll.scrollTo(0,0)
         }
         dialog.setContentView(surface)

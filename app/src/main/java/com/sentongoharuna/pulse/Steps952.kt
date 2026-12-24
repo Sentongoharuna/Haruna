@@ -18,6 +18,8 @@ internal object Steps952{
     fun name(a:Activity,root:View,page:String):String{
         if(page=="Options"){
             if(Guidance95.privatePage(a))return "Private settings"
+            for((index,name) in MainCameraAdjustments.groups.withIndex())
+                if(root.findViewWithTag<View>("adjust952.$index")!=null)return name
             val site=sites[root]?.substringAfterLast('.')?.lowercase().orEmpty()
             return when{
                 "export" in site || "deliver" in site->"Export settings"
@@ -39,6 +41,7 @@ internal object Steps952{
     fun placement(a:Activity,root:View,page:String,base:String):String{
         val size=a.resources.configuration
         val sub=when(page){
+            "Options"->name(a,root,page)
             "Workflow"->if(root.width>0)Guidance95.stage(a).toString() else ""
             "Camera glass"->Session20.currentOwner(a)?.page.toString()
             "Colour studio","Cinematic"->name(a,root,page)
@@ -76,6 +79,8 @@ internal object Steps952{
     }
     fun disabled(v:View,a:Activity?):String?{
         if(v.isEnabled)return null
+        if(v.contentDescription?.startsWith("Increase ")==true)return "This is the highest available value. Decrease it to enable this button."
+        if(v.contentDescription?.startsWith("Decrease ")==true)return "This is the lowest available value. Increase it to enable this button."
         return when(val id=v.tag as? String){
             "lens16.undo"->"Change a setting first to enable Undo."
             "lens16.redo"->"Undo a change before using Redo."

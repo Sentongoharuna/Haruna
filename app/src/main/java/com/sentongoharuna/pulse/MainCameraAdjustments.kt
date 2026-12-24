@@ -2,6 +2,7 @@ package com.sentongoharuna.pulse
 
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import kotlin.math.roundToInt
@@ -50,13 +51,15 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
         panel.addView(live)
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         dialog = AlertDialog.Builder(activity).setView(panel).create()
+        panel.tag="adjust952.$group"
         dialog.setOnDismissListener { live.removeCallbacks(tick) }
         dialog.show()
         CameraOptionTimeout.dialog(dialog)
         dialog.window?.apply {
             setGravity(Gravity.BOTTOM)
             setBackgroundDrawableResource(android.R.color.transparent)
-            setDimAmount(.12f)
+            setDimAmount(Controls952.panelDim(activity,.12f))
+            LiveCoach.attachDialogTitle(this)
             val height = activity.window.decorView.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
             setLayout(-1, (height * .60f).roundToInt())
         }
@@ -118,6 +121,11 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
                 }
             }
         }
+        val mix=LensGlass16.mix(activity)
+        if(mix.live && Controls952.enabled(activity)){
+            val root=dialog.window?.decorView?.findViewById<View>(android.R.id.content)
+            if(root!=null)GlassSurface16.paint(root,mix)
+        }
         scroll.post { scroll.scrollTo(0, y.coerceAtMost(body.height)) }
     }
 
@@ -126,6 +134,8 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
         text = value; theme.applyTypeScale(this, size); setTextColor(theme.content); setPadding(dp(8),dp(6),dp(8),dp(6))
     }
     private fun button(value: String, tap: () -> Unit) = Button(activity).apply {
+        tag="adjust952.$group"
+        setTag(R.id.du_coach_help,selected?.let{ name->"Choose a value for $name. Check the live reading after applying. Use Back to return to "+groups[group] }?:"Open this adjustment in "+groups[group]+". Check the effect on the live camera.")
         text = value
         DevelopUgandaBroadcastPresentation.workflowAction(this)
         minWidth = dp(48); minimumWidth = dp(48)

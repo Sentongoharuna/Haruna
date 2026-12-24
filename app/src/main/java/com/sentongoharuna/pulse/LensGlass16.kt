@@ -618,6 +618,8 @@ internal object GlassSurface16 {
                 val bg=when{
                     slot!=null && m.steady->LensGlass16.plate(v.context,0,true,m,v.isSelected)
                     local!=null && slot!=null->Cards17.drawable(v,slot,local,m)
+                    v is TextView && v.isClickable && m.steady && v !is EditText && v !is StageTab59->
+                        ToolFace60(v).apply{buttonFill952=m.fill()}
                     s.original==null->null
                     // A group, scroll container or section is never a card.
                     v is ViewGroup && slot==null->ColorDrawable(Color.TRANSPARENT)
