@@ -1,0 +1,86 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.media.*
+import android.net.Uri
+import android.util.AtomicFile
+import androidx.core.content.FileProvider
+import com.arthenica.ffmpegkit.*
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+internal object CineMedia94 {
+    val worker=Executors.newSingleThreadExecutor()
+    fun dir(c:Context)=File(c.filesDir,"cinema94").apply{mkdirs()}
+    fun uri(c:Context,f:File)=FileProvider.getUriForFile(c,c.packageName+".camera.report",f)
+    fun meta(f:File)=File(f.parentFile,f.nameWithoutExtension+".json")
+    fun write(f:File,obj:JSONObject){
+        val atomic=AtomicFile(meta(f))
+        val stream=atomic.startWrite()
+        try{stream.write(obj.toString(2).toByteArray());atomic.finishWrite(stream)}
+        catch(e:Exception){atomic.failWrite(stream);throw e}
+    }
+    fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
+    fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
+    data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
+                      val mbps:Double,val cadence:String,val trackFps:Int,val audio:Boolean){
+        val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format\n$cadence\n"+
+            CineMath94.text(duration)+" s  ·  "+if(audio)"Audio track present" else "No audio track"
+        val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
+        fun compare(m:JSONObject):String {
+            val problems=mutableListOf<String>()
+            if(m.optInt("shortEdge")>0&&m.optInt("shortEdge")!=min(width,height))problems+="resolution"
+            if(m.optString("profile")=="HLG10"&&!hlg)problems+="HLG10 unconfirmed"
+            if(m.optString("profile")=="SDR"&&!format.contains("SDR"))problems+="SDR unconfirmed"
+            if(m.optString("codec",codec)!=codec)problems+="codec"
+            if(m.optBoolean("audio")&&!audio)problems+="sound"
+            val hz=m.optInt("fps")
+            if(hz>0&&(cadence.substringBefore(" fps").toDoubleOrNull()?.let{abs(it-hz)>.6}!=false))problems+="frame rate"
+            return if(problems.isEmpty())"File inspected" else "Check "+problems.joinToString()
+        }
+    }
+    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0):Report{
+        val ex=MediaExtractor()
+        try{
+            ex.setDataSource(c,u,null)
+            val formats=(0 until ex.trackCount).map{ex.getTrackFormat(it)}
+            val vid=formats.indexOfFirst{it.getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true}
+            require(vid>=0){"No playable video track"}
+            val f=formats[vid]
+            val codec=when(val name=f.getString(MediaFormat.KEY_MIME)){
+                "video/hevc"->"HEVC";"video/avc"->"AVC";else->name.orEmpty()
+            }
+            ex.selectTrack(vid)
+            val pts=ArrayList<Long>()
+            while(ex.sampleTrackIndex>=0&&pts.size<18000){pts+=ex.sampleTime;if(!ex.advance())break}
+            require(pts.isNotEmpty()){"Empty video track"}
+            val duration=runCatching{f.getLong(MediaFormat.KEY_DURATION)/1e6}.getOrDefault(0.0)
+            val declared=runCatching{f.getInteger(MediaFormat.KEY_FRAME_RATE)}.getOrDefault(0)
+            return Report(HdrRecordingFile.inspect(c,u,true),codec,f.getInteger(MediaFormat.KEY_WIDTH),f.getInteger(MediaFormat.KEY_HEIGHT),
+                duration,if(bytes>0&&duration>0)bytes*8.0/1e6/duration else 0.0,CineMath94.cadence(pts,hz),declared,
+                formats.any{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true})
+        }finally{ex.release()}
+    }
+    fun review(c:Context,f:File):JSONObject{
+        val j=data(f)
+        val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"))
+        j.put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
+            .put("durationSec",report.duration).put("sizeBytes",f.length()).put("state","inspected")
+        write(f,j)
+        return j
+    }
+    // No generation loss on compatible 10-bit 4:2:0 sources. No SDR to 10-bit up-conversion.
+    fun intermediate(c:Context,src:File,destination:Uri){
+        val j=data(src)
+        require(j.optBoolean("verifiedHlg") && j.optLong("sizeBytes")==src.length())
+        val source=FFprobeKit.getMediaInformation(src.path).mediaInformation?.streams?.firstOrNull{it.type=="video"}
+        require(source?.allProperties?.optString("pix_fmt")=="yuv420p10le"){"Requires 10-bit 4:2:0 planar input"}
+        val target=FFmpegKitConfig.getSafParameterForWrite(c,destination)
+        val r=FFmpegKit.executeWithArguments(arrayOf("-hide_banner","-v","error","-y","-i",src.path,"-map","0:v:0","-map","0:a?",
+            "-c:v","ffv1","-level","3","-threads","2","-slicecrc","1","-pix_fmt","yuv420p10le","-color_trc","arib-std-b67",
+            "-color_primaries","bt2020","-colorspace","bt2020nc","-c:a","copy","-f","matroska",target))
+        require(ReturnCode.isSuccess(r.returnCode)){"FFV1 unavailable or destination full. Discard the incomplete copy."}
+    }
+}

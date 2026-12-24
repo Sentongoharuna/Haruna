@@ -95,7 +95,7 @@ internal object VideoEngine {
         b.setRequiredFreeStorageBytes(96_000_000L)
         return DuMicInput.attach(b,app,plan.input)
     }
-    private fun ceiling(size:Size,hz:Int,mime:String,hdr:Boolean):android.util.Range<Int>?{
+    internal fun ceiling(size:Size,hz:Int,mime:String,hdr:Boolean):android.util.Range<Int>?{
         for(info in encoders){
             if(info.supportedTypes.none {it.equals(mime,true)})continue
             val rates=runCatching {

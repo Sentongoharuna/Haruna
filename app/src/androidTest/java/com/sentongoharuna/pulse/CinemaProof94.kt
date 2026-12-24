@@ -1,0 +1,69 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.*
+import android.graphics.*
+import android.os.SystemClock
+import android.view.View
+import android.widget.TextView
+import android.util.Log
+import java.io.File
+
+internal fun proveCinema94(t:Instrumentation,app:Context){
+    fun ui(fn:()->Unit){
+        var fault:Throwable?=null
+        t.runOnMainSync{try{fn()}catch(x:Throwable){fault=x}}
+        fault?.let{throw it}
+    }
+    val a=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
+    val r=a.rig
+    fun waitFor(seconds:Int,name:String,fn:()->Boolean){
+        val until=SystemClock.elapsedRealtime()+seconds*1000
+        while(SystemClock.elapsedRealtime()<until){
+            var ok=false
+            ui{ok=fn()}
+            if(ok)return
+            Thread.sleep(200)
+        }
+        error("Timed out: $name  issue=${r.issue}  modes=${r.modes.size}  current=${r.mode?.key}   ISO=${r.live.iso} ready=${r.ready}")
+    }
+    fun shot(name:String){
+        Thread.sleep(850)
+        ui{
+            val root=a.findViewById<View>(android.R.id.content)
+            val b=Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(b))
+            File(app.filesDir,"$name-94.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
+            b.recycle()
+        }
+    }
+    fun tab(name:String){
+        ui{check(a.window.decorView.findViewWithTag<View>("cine94.$name").performClick())}
+    }
+    try{
+        Thread.sleep(1800)
+        shot("Initial")
+        waitFor(32,"ready"){r.ready}
+        Log.i("Cinema94","Capabilities "+r.survey)
+        shot("Camera")
+        tab("Exposure");shot("Exposure")
+        tab("Meter");Thread.sleep(1200);shot("Meter")
+        tab("Camera")
+        ui{r.record()}
+        waitFor(18,"started"){r.started>0L}
+        Thread.sleep(1900)
+        shot("Recording")
+        ui{r.stop()}
+        waitFor(28,"finalized"){!r.rolling&&r.lastFile!=null}
+        val file=checkNotNull(r.lastFile)
+        waitFor(18,"inspection"){CineMedia94.data(file).optString("state")=="inspected"}
+        val j=CineMedia94.data(file)
+        Log.i("Cinema94","Verified take "+j.toString())
+        check(file.length()>1000 && j.optDouble("durationSec")>1 && !j.optBoolean("audio"))
+        check(j.optInt("finalizeError")==0)
+        check(j.optString("measured").contains("fps"))
+        Thread.sleep(3400)
+        tab("Takes");shot("Takes")
+        File(app.filesDir,"take94.json").writeText(j.toString(2))
+    }finally{ui{a.finish()}}
+}

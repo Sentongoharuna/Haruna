@@ -209,6 +209,7 @@ object DevelopUgandaV244CinemaControl {
                 orientation = LinearLayout.VERTICAL
             }
 
+            body.addView(card("CINEMATIC", "Open the clean camera, exposure desk and verified takes") { Cinema94.open(activity) })
             section(body, "EXPOSURE")
             body.addView(stateCard(
                 "SHUTTER ANGLE",

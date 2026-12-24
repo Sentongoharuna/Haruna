@@ -238,6 +238,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         key(actions,"open","Open "+name,1,false,1.27f){open()}
         key(actions,"controls","Controls"){options()}
         key(actions,"monitor","Monitor"){Field58.show(a,cam)}
+        if(cam==Cam19.MAIN)key(actions,"cinema94","Cinematic",2){Cinema94.open(a)}
         if(spec.jumps && !minimal){
             val jumps=row()
             key(jumps,"check","Checklist"){check()}
