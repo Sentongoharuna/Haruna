@@ -17,6 +17,7 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         "Shade hue"->195
         "Light hue"->35
         "Balance point"->50
+        "Streak gate"->75
         "Threshold"->70
         "Grain size"->1
         "Grain tone"->65
@@ -116,6 +117,8 @@ internal object Paint943 {
         private val lumaSat=l["Luma sat"]*.01;private val deep=l["Deep sat"]*.01
         private val look=l["Look"];private val roll=l["Roll"]
         private val selected=l["Select"]!=0;private val protect=l["Protect"]*.01
+        private val second=l["Second stock"].takeIf{Film961.valid(it)}?:0
+        private val mix964=l["Stock blend"]*.01
         private val hWidth=l["Hue width"]*1.8;private val lum=l["Luma"]*.01;private val range=l["Range"]*.01
         private val saturation=l["Sat centre"]*.01;private val sw=l["Softness"]*.01
         fun map(v:DoubleArray){
@@ -151,7 +154,12 @@ internal object Paint943 {
                 v[i]=(m+offset+(bright-density*s)*a+d*scale).coerceIn(0.0,1.0)
             }
             lab?.before(v)
-            Prism942.map(v,look,100,roll)
+            if(second!=0&&mix964>0){
+                val other=v.clone()
+                Prism942.map(other,second,100,roll)
+                Prism942.map(v,look,100,roll)
+                for(i in 0..2)v[i]+=(other[i]-v[i])*mix964
+            }else Prism942.map(v,look,100,roll)
             lab?.after(v,r,g,b)
             v[0]=r+weight*(v[0]-r);v[1]=g+weight*(v[1]-g);v[2]=b+weight*(v[2]-b)
         }

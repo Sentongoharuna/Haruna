@@ -296,6 +296,33 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             tap("Texture");change("Reset page")
             tap("Halation");change("Reset page")
             check(!Optics963.active(fx))
+            page("Stocks")
+            change("stock.17")
+            check(grade.recipe.layers.first()["Look"]==17)
+            tap("Suggest");shot("Suggest")
+            tap("Chemistry");change("Night flare")
+            check(grade.recipe.finish["Streak"]==66)
+            shot("Chemistry")
+            page("Versions")
+            change("Undo")
+            check(grade.recipe.finish["Streak"]==0)
+            change("Redo")
+            check(grade.recipe.finish["Streak"]==66)
+            tap("Scopes");tap("RGB parade");shot("Scopes")
+            page("Motion")
+            tap("Columns")
+            var proof:File?=null
+            ui{grade.renderCopy(Render943.Delivery.Share,Review964(2,0.0,1.5,true)){proof=it}}
+            waitFor(170,"moving comparison"){!grade.exporting}
+            val reel=checkNotNull(proof){"Three-column motion proof failed"}
+            val info=com.arthenica.ffmpegkit.FFprobeKit.getMediaInformation(reel.path).mediaInformation!!
+            val tags=info.streams.first{it.type=="video"}.allProperties
+            check(info.streams.none{it.type=="audio"}&&tags.optInt("width")%3==0)
+            check(grade.proof964.contains("Decoded start"))
+            report.put("moving964",grade.proof964)
+            reel.delete()
+            page("Delivery");page("Report")
+            tap("Chemistry");change("Clear print")
             val before=grade.after
             ui{
                 val layer=grade.recipe.layers.first()

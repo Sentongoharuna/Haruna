@@ -104,7 +104,7 @@ class Studio943:Activity(){
     private val dim=0xffafc3d6.toInt()
     private val ink=0xffeef6ff.toInt()
     private val base=0xff080f17.toInt()
-    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio")
+    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report")
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun row(vertical:Boolean=false)=LinearLayout(this).apply{orientation=if(vertical)1 else 0}
     private fun LinearLayout.add(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,gap:Int=0){
@@ -139,7 +139,11 @@ class Studio943:Activity(){
             e.text.toString().trim().take(28).takeIf{it.isNotBlank()}?.let(fn)
         }.setNegativeButton("Cancel",null).show()
     }
-    private fun save(){prefs.edit().putString(id,recipe.encode()).apply()}
+    private fun save(){
+        val code=recipe.encode()
+        history964.push(code)
+        prefs.edit().putString(id,code).apply()
+    }
     private fun update(){Session951.action(this,"grade");save();refresh();preview()}
     private fun bar(label:String,range:IntRange,start:Int,reset:Int,apply:(Int)->Unit){
         val r=row()
@@ -164,6 +168,7 @@ class Studio943:Activity(){
         super.onCreate(state)
         if(intent.data?.scheme!="content"){finish();return}
         recipe=runCatching{Recipe943.read(prefs.getString(id,"")!!)}.getOrElse{Recipe943()}
+        history964.push(recipe.encode())
         scene=prefs.getString("link.$id",null)?.takeIf{prefs.contains(it)}
         layout()
         worker.execute{
@@ -210,7 +215,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   96.3    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   96.4    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -267,13 +272,14 @@ class Studio943:Activity(){
             pen.style=Paint.Style.FILL
             val orig=ref?:ungraded?:b
             c.drawBitmap(b,null,rect,pen)
+            if(tab==23&&compare==0)overlay964?.let{c.drawBitmap(it,null,rect,pen)}
             if(compare>0){
                 c.save()
-                if(compare==2)c.clipRect(0f,0f,width*wipe,height.toFloat())
+                if(compare==2)c.clipRect(0f,0f,rect.left+rect.width()*wipe,height.toFloat())
                 if(compare==3)c.translate(w,0f)
                 c.drawBitmap(orig,null,rect,pen)
                 c.restore()
-                if(compare==2){pen.color=teal;pen.strokeWidth=dp(2).toFloat();c.drawLine(width*wipe,0f,width*wipe,height.toFloat(),pen)}
+                if(compare==2){pen.color=teal;pen.strokeWidth=dp(2).toFloat();val d=rect.left+rect.width()*wipe;c.drawLine(d,rect.top,d,rect.bottom,pen)}
             }
             if(tab==4&&drawing&&outline.isNotEmpty()){
                 pen.color=teal;pen.style=Paint.Style.STROKE;pen.strokeWidth=dp(2).toFloat()
@@ -316,15 +322,24 @@ class Studio943:Activity(){
                 invalidate();return true
             }
             if(tab==10&&sampling962&&e.actionMasked==MotionEvent.ACTION_UP&&rect.contains(e.x,e.y)){sampleSkin962((e.x-rect.left)/rect.width(),(e.y-rect.top)/rect.height());return true}
-            if(compare==2){wipe=(e.x/width).coerceIn(0f,1f);invalidate();return true}
+            if(compare==2&&!rect.isEmpty){
+                wipe=((e.x-rect.left)/rect.width()).coerceIn(0f,1f)
+                if(tab==24)split964=(((e.x-rect.left)/rect.width())*100).roundToInt().coerceIn(1,99)
+                invalidate();return true
+            }
             if(e.actionMasked==MotionEvent.ACTION_UP&&rect.contains(e.x,e.y)){
                 val x=(e.x-rect.left)/rect.width();val y=(e.y-rect.top)/rect.height()
-                if(tab==4){
+                if(tab==23){
+                    val a=ungraded?:return true
+                    val b=after?:return true
+                    spot964="709    "+frame964(a,"709").spot(x,y)+"\nFilm   "+frame964(b,"Film").spot(x,y)
+                    note(spot964);refresh()
+                }else if(tab==4){
                     if(l.path.size>=12&&l.path.none{it.time==pos})return true.also{note("Clear the track or edit an existing mark")}
                     l["X"]=(x*100).roundToInt();l["Y"]=(y*100).roundToInt()
                     if(l.path.isNotEmpty())l.pin(pos,l["X"],l["Y"])
                     update()
-                }else sample(x,y)
+                }else if(tab<20)sample(x,y)
             }
             return true
         }
@@ -618,6 +633,271 @@ class Studio943:Activity(){
         sampling962=false;update()
     }
 
+    private val history964=Revisions964()
+    private var category964=0
+    private var fav964=false
+    private var smart964=false
+    private var thumbnail964:Bitmap?=null
+    private val thumbs964=mutableMapOf<Int,Bitmap>()
+    @Volatile private var sheet964=0
+    private var zone964=0
+    private var zebra964=0
+    private var spot964=""
+    private var overlay964:Bitmap?=null
+    private var head964=0
+    private var tail964=1000
+    private var muted964=false
+    private var layout964=1
+    private var split964=50
+    private var versionWipe964=false
+    internal var proof964=""
+    private fun frame964(b:Bitmap,label:String):Frame942{
+        val m=Bitmap.createScaledBitmap(b,144,96,true)
+        val px=IntArray(144*96)
+        m.getPixels(px,0,144,0,0,144,96)
+        return Frame942(px,144,96,label)
+    }
+    private fun open964(n:Int){
+        compare=0;tab=n;drawing=false;sampling962=false;scroll.scrollTo(0,0)
+        if(matte){matte=false;preview()}
+        refresh()
+    }
+    private fun browser964(){
+        val b=ungraded?:return body.add(txt("Waiting for a converted frame",dim))
+        val list=prefs.getStringSet("favourite964",emptySet()).orEmpty().toMutableSet()
+        val smart=Film964.recommendations(frame964(b,"709").pixels)
+        buttons(pill("Collection",!fav964&&!smart964){
+            pick("Film collections",Film961.collections){category964=it;fav964=false;smart964=false;refresh()}
+        },pill("Favourites",fav964){fav964=true;smart964=false;refresh()},
+            pill("Suggest",smart964){smart964=true;fav964=false;refresh()})
+        val first=Film961.FIRST+3*category964
+        val ids=when{
+            fav964->list.mapNotNull{it.toIntOrNull()}.filter{Film961.valid(it)}.sorted()
+            smart964->smart.second
+            else->(first..first+2).toList()
+        }
+        val title=if(fav964)"SAVED STOCKS" else if(smart964)smart.first else Film961.collections[category964]
+        buttons(pill("‹"){category964=(category964+9)%10;fav964=false;smart964=false;refresh()},
+            txt(title,amber,12).apply{gravity=Gravity.CENTER},pill("›"){category964=(category964+1)%10;fav964=false;smart964=false;refresh()})
+        if(ids.isEmpty())body.add(txt("Hold a stock in Collection to keep it here.",dim))
+        if(thumbnail964!==b){thumbnail964=b;thumbs964.clear()}
+        val cycle=++sheet964
+        val needed=mutableMapOf<Int,ImageView>()
+        for(group in ids.chunked(3)){
+            val row=row()
+            for(stock in group){
+                val item=row(true)
+                val image=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;contentDescription=Prism942.names[stock]}
+                item.add(image,-1,74)
+                val key=stock.toString()
+                val button=pill((if(key in list)"★ " else "")+Film961.stock(stock).name,l["Look"]==stock){
+                    val use={l["Look"]=stock;l.on=true;if(l["Mix"]==0)l["Mix"]=100;update()}
+                    if(intent.getStringExtra("profile").orEmpty().contains("PRINT"))ask("Printed take","Add a second creative look?",use) else use()
+                }
+                button.tag="studio.stock.$stock"
+                button.setOnLongClickListener{
+                    if(!list.add(key))list.remove(key)
+                    prefs.edit().putStringSet("favourite964",list).apply()
+                    refresh();true
+                }
+                image.setOnClickListener{button.performClick()}
+                image.setOnLongClickListener{button.performLongClick()}
+                item.add(button)
+                row.add(item,0,-2,1f,3)
+                thumbs964[stock]?.let{image.setImageBitmap(it)}?:run{needed[stock]=image}
+            }
+            body.add(row)
+        }
+        if(needed.isNotEmpty())worker.execute{
+            val w=96;val h=64
+            val scale=max(w.toFloat()/b.width,h.toFloat()/b.height)
+            val mini=Bitmap.createScaledBitmap(b,ceil(b.width*scale).toInt().coerceAtMost(1024),ceil(b.height*scale).toInt().coerceAtMost(1024),true)
+            val pixels=IntArray(w*h)
+            mini.getPixels(pixels,0,w,(mini.width-w)/2,(mini.height-h)/2,w,h)
+            for((stock,image) in needed){
+                if(closed||sheet964!=cycle)break
+                val out=IntArray(w*h){i->
+                    val c=pixels[i];Prism942.rgb(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0,stock,100,0)
+                }
+                val bmp=Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888)
+                runOnUiThread{if(!closed&&cycle==sheet964){thumbs964[stock]=bmp;image.setImageBitmap(bmp)}}
+            }
+        }
+        buttons(pill("Blend with…"){
+            pick("Second stock · same input",Film961.names){l["Second stock"]=it+Film961.FIRST;l["Stock blend"]=50;update()}
+        },pill("Clear blend"){l.p.remove("Second stock");l.p.remove("Stock blend");update()})
+        if(Film961.valid(l["Second stock"]))slider("Stock blend",0..100,l,Film961.stock(l["Second stock"]).name)
+        body.add(txt("Cropped samples at full strength on Rec.709 input. Tap to apply. Hold to save a favourite. Suggest uses light and colour distribution.",dim,12))
+    }
+    private fun versions964(){
+        fun move(n:Int){
+            val text=history964.move(n)?:return note("No more steps")
+            recipe=Recipe943.read(text);layer=0;update()
+        }
+        val prefix="rev964.$id/"
+        buttons(pill("Undo"){move(-1)},pill("Redo"){move(1)},pill("Snapshot"){name("Save this local grade"){n->
+            val save={prefs.edit().putString(prefix+n,recipe.encode()).apply();refresh()}
+            if(prefs.contains(prefix+n))ask("Replace $n?","Replace this saved version?",save) else save()
+        }})
+        body.add(txt("${history964.previous} back   /   ${history964.ahead} forward    ·    Local grade only",teal,12))
+        buttons(pill("Export LUT"){cube964()},pill("Grade JSON"){json964()})
+        for(key in prefs.all.keys.filter{it.startsWith(prefix)}.sorted()){
+            val text=prefs.getString(key,"")?:continue
+            val n=key.removePrefix(prefix)
+            buttons(pill(n){ask("Restore $n?","Keep this source, input conversion and linked scene. Replace local layers and finish."){
+                recipe=Recipe943.read(text);layer=0;compare=0;update()
+            }},pill("Wipe vs $n"){revision964(Recipe943.read(text))},pill("Remove"){ask("Remove $n?","Only this saved version will be removed."){
+                prefs.edit().remove(key).apply();refresh()
+            }})
+        }
+        body.add(txt("Tap a saved name to restore. Wipe compares this time with a saved grade. Drag the divider. LUTs include global creative colour only. JSON records the recipe and linked scene without media or private file paths.",dim,12))
+    }
+    private fun chemistry964(){
+        val f=recipe.finish
+        fun set(vararg values:Int){
+            for((i,k) in Film964.keys.withIndex()){
+                f.p.remove(k);if(i in values.indices)f[k]=values[i]
+            }
+            if(values.isNotEmpty())f.on=true
+            update()
+        }
+        buttons(pill("Bleach"){set(68,0,5)},pill("Expired"){set(5,45,36,12)},pill("Night flare"){set(20,-10,0,8,66,63)})
+        for(k in Film964.keys)slider(k,when(k){"Cross process"->-100..100;"Streak gate"->0..95;else->0..100},f)
+        buttons(pill(if(f.on)"Bypass FX" else "Enable FX"){f.on=!f.on;update()},pill("Clear print"){set()})
+        body.add(txt("Silver deepens contrast and reduces colour. Cross process shifts dyes. Diffusion softens the frame. Streak gate limits horizontal flares to bright light.",dim,12))
+    }
+    private fun scopes964(){
+        val b=after?:return
+        val a=ungraded?:return
+        buttons(*Scope942.kinds.mapIndexed{i,n->pill(n,i==zone964){zone964=i;refresh()}}.toTypedArray())
+        for((name,bmp) in listOf("Rec.709" to a,"DU Film" to b)){
+            body.add(Scope942(this).apply{kind=zone964;data=frame964(bmp,name)},-1,106)
+        }
+        buttons(pill("Clean",zebra964==0){zebra964=0;refresh()},pill("Zebra",zebra964==1){zebra964=1;refresh()},pill("False colour",zebra964==2){zebra964=2;refresh()})
+        val frame=frame964(b,"DU Film")
+        overlay964=if(zebra964==0)null else frame.mask(0,if(zebra964==1)95 else 0,100,zebra964==2)
+        display.invalidate()
+        body.add(txt(spot964.ifEmpty{"Tap the image to compare the same patch before and after. Scopes sample the SDR preview."},amber,13))
+    }
+    private fun motion964(){
+        body.add(txt("MOTION PROOF    /    Rec.709 MP4",teal,12))
+        buttons(pill("Rows",layout964==1){layout964=1;compare=0;refresh()},pill("Columns",layout964==2){layout964=2;compare=0;refresh()},pill("Divider",layout964==3){layout964=3;compare=2;ref=null;display.wipe=.5f;split964=50;refresh()})
+        if(layout964==3)bar("Split %",1..99,split964,50){split964=it;display.wipe=it*.01f;ref=null;compare=2;refresh()}
+        buttons(pill("Play proof",true){movie964(layout964,true)},pill("Save proof"){movie964(layout964,false)})
+        body.add(txt(if(layout964==3)"Rec.709 on the left. DU Film on the right." else "Source, Rec.709, DU Film. A source already in Rec.709 can match the second image.",dim,13))
+        body.add(txt("Play renders up to 5 seconds from the scrubber within the chosen range. Save uses the whole selected range. Review at final size for grain and blur.",dim,12))
+        buttons(pill("Set range"){open964(25)},pill("Still comparison"){triptych()})
+    }
+    private fun delivery964(){
+        val j=report?:return
+        val duration=j.duration*(tail964-head964)/1000
+        body.add(txt("${CineMath94.text(j.duration*head964/1000,2)} – ${CineMath94.text(j.duration*tail964/1000,2)} s    /    ${CineMath94.text(duration,2)} s",teal,13))
+        buttons(pill("Mark in"){if(pos<tail964)head964=pos else note("Move before Out");refresh()},
+            pill("Mark out"){if(pos>head964)tail964=pos else note("Move after In");refresh()},pill("Full clip"){head964=0;tail964=1000;refresh()})
+        buttons(pill(if(muted964)"Muted" else "Keep sound",muted964){muted964=!muted964;refresh()},
+            pill(if(large)"65³ detail" else "33³ detail"){large=!large;preview();refresh()})
+        buttons(pill("720p proxy"){movie964(4,false)},pill("16-bit PNG"){still964()},pill("Motion proof"){open964(24)})
+        buttons(pill("Render grade",true){exportDialog()},pill("Report"){open964(26)})
+        val gb=cacheDir.usableSpace/1e9
+        val pixels=min(j.width,j.height).coerceAtMost(2160).toDouble()*max(j.width,j.height).coerceAtMost(3840)
+        val fps=if(recipe.finish["Delivery fps"]==0)j.cadence.fps else Film964.rate(Optics963.rates[recipe.finish["Delivery fps"]])
+        body.add(txt("${CineMath94.text(gb,1)} GB free   ·   ${if(Render943.hot(this))"Cool the phone" else "Thermal check OK"}",amber,13))
+        body.add(txt("Uncompressed RGB16 estimate ${CineMath94.text(pixels*fps*duration*6/1e9,2)} GB before crop. Actual compression varies. Allow room for two copies. In, Out and mute apply to this session only. PNG is the current SDR frame.",dim,12))
+    }
+    private fun save964(file:File,mime:String,name:String){
+        output=file
+        runCatching{
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mime)
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"DU_${name.substringBeforeLast('.')}_" +System.currentTimeMillis()+"."+name.substringAfterLast('.')),44)
+        }.onFailure{output=null;file.delete();note("Cannot open the document picker")}
+    }
+    private fun asset964(name:String,mime:String,done:(File)->Unit={save964(it,mime,name)},make:(File,()->Boolean)->Unit){
+        if(exporting||!inputReady||after==null)return note("Wait for a confirmed preview")
+        val token=++ticket
+        exporting=true;status.text="Preparing · tap to stop"
+        worker.execute{
+            val f=File(cacheDir,"asset964-${System.nanoTime()}."+name.substringAfterLast('.'))
+            val result=runCatching{make(f){closed||token!=ticket};check(f.length()>0)}
+            runOnUiThread{
+                exporting=false
+                if(closed||token!=ticket||result.isFailure){
+                    f.delete();if(!closed){summary();note(result.exceptionOrNull()?.message?:"Cancelled")}
+                }else{summary();done(f)}
+            }
+        }
+    }
+    private fun cube964(){
+        val r=effective();val size=if(large)65 else 33
+        ask("Export $size³ creative LUT?","Includes global colour, stock blends and print chemistry in Rec.709. Excludes source conversion, spatial effects, texture, crop and output transforms."){
+            asset964("Rec709.cube","application/octet-stream"){f,_->Film964.creative(f,r,size)}
+        }
+    }
+    private fun json964(){
+        val text=org.json.JSONObject().put("format","DU Camera 96.4").put("input",declaration)
+            .put("inputRange",declaredRange).put("working","Rec.709").put("cube",if(large)65 else 33)
+            .put("local",org.json.JSONArray(recipe.encode())).put("scene",scene?.let{prefs.getString(it,null)}?.let{org.json.JSONArray(it)})
+            .put("inThousandths",head964).put("outThousandths",tail964).put("muted",muted964).toString(2)
+        asset964("Grade.json","application/json"){f,_->f.writeText(text)}
+    }
+    private fun still964(){
+        val j=report?:return
+        if(!inputReady||matte||Render943.hot(this))return note("Check heat, confirm input and close the matte first")
+        val r=effective().apply{review=Review964(5)}
+        val input=transform;val hdr=hlg;val big=large;val space=matrix();val range=declaredRange;val at=pos
+        asset964("Rec709.png","image/png"){f,stop->
+            Render943.render(this,src,f,r,j.duration,at,input,hdr,-1,big,space,range,abort=stop)
+            f.inputStream().use{check(it.skip(24)==24L&&it.read()==16){"Check PNG depth"}}
+        }
+    }
+    private fun revision964(r:Recipe943){
+        val j=report?:return
+        if(!inputReady)return note("Confirm input first")
+        val input=transform;val hdr=hlg;val big=large;val space=matrix();val range=declaredRange;val at=pos
+        r.incoming=incoming
+        scene?.let{prefs.getString(it,null)}?.let{r.layers.addAll(Recipe943.read(it).layers)}
+        r.finish["Frame961"]=recipe.finish["Frame961"]
+        var bmp:Bitmap?=null
+        asset964("Revision.png","image/png",{f->
+            f.delete();versionWipe964=true;ref=bmp;compare=2;display.wipe=.5f;display.invalidate();note("Saved on left · current on right")
+        }){f,stop->
+            Render943.render(this,src,f,r,j.duration,at,input,hdr,-1,big,space,range,abort=stop)
+            bmp=checkNotNull(BitmapFactory.decodeFile(f.path))
+        }
+    }
+    private fun movie964(kind:Int,play:Boolean){
+        val j=report?:return
+        val start=j.duration*head964/1000
+        val end=j.duration*tail964/1000
+        val from=if(play)(pos*j.duration/1000).coerceIn(start,max(start,end-1.0)) else start
+        val length=if(play)min(5.0,end-from) else end-from
+        if(length<.25)return note("Select at least a quarter second")
+        renderCopy(Render943.Delivery.Share,Review964(kind,from,length,muted964,split964)){file->
+            if(!play)save964(file,"video/mp4",if(kind==4)"Proxy.mp4" else "Compare.mp4")
+            else{
+                val v=VideoView(this)
+                val dialog=AlertDialog.Builder(this).setTitle(Review964.names[kind]).setView(v)
+                    .setPositiveButton("Close",null).create()
+                dialog.setOnDismissListener{v.stopPlayback();file.delete()}
+                v.setOnPreparedListener{it.isLooping=true;v.start()}
+                v.setOnErrorListener{_,_,_->dialog.dismiss();note("Preview decoder unavailable. Try Save proof.");true}
+                v.setOnClickListener{if(v.isPlaying)v.pause() else v.start()}
+                dialog.show()
+                v.layoutParams=v.layoutParams.apply{height=(resources.displayMetrics.heightPixels*.58f).toInt()}
+                v.setVideoPath(file.path)
+            }
+        }
+    }
+    private fun receipt964(){
+        body.add(txt("LAST RENDER    /    File inspection",teal,12))
+        val text=proof964.ifBlank{prefs.getString("proof964.$id","").orEmpty()}
+        if(text.isNotEmpty()){
+            body.add(txt(text,ink,14))
+            buttons(pill("Save report"){asset964("Report.txt","text/plain"){f,_->f.writeText(text)}})
+        }else body.add(txt("Make a copy or a motion proof first. This report checks the temporary render before saving.",dim))
+        body.add(txt("SOURCE    /    File timing",amber,12))
+        body.add(txt(report?.summary.orEmpty(),dim,13))
+        body.add(txt("The average file rate cannot confirm sensor timing. Check fixed capture in Takes → File report. Audio offsets describe track timing only.",dim,12))
+    }
     private fun opticsPanel(){
         val f=recipe.finish
         val page=tab-15
@@ -676,6 +956,7 @@ class Studio943:Activity(){
                 body.add(txt("Source timing preserves frame timestamps. Fixed rates duplicate or drop frames to keep duration. Export writes a new copy.",dim,12))
             }
             4->{
+                buttons(pill("Moving comparison"){open964(24)})
                 buttons(pill("Three frames",compare==4){triptych()},pill("Film only",compare==0){compare=0;display.invalidate();refresh()})
                 body.add(txt("01   /   "+originalName()+"   ·   decoded before conversion",ink))
                 body.add(txt("02   /   Rec.709   ·   technical conversion only",ink))
@@ -727,7 +1008,7 @@ class Studio943:Activity(){
         fun setStock(value:Int){
             if(!inputReady){inputMenu();return}
             val apply={
-                l["Look"]=value;l.on=true
+                l["Look"]=value;l.on=true;if(value==0)l.p.remove("Stock blend")
                 if(l["Mix"]==0)l["Mix"]=100
                 matte=false;compare=0;update()
             }
@@ -745,6 +1026,8 @@ class Studio943:Activity(){
         },pill("No stock"){setStock(0)})
         buttons(pill("Colour lab"){openLab(labPage)},pill("Print tone"){openLab(2)},pill("Print lab"){openLab(3)})
         buttons(pill("Film FX"){tab=15;scroll.scrollTo(0,0);refresh()},pill("Compare 3"){triptych()},pill("Delivery"){tab=18;scroll.scrollTo(0,0);refresh()})
+        buttons(pill("Stocks"){open964(20)},pill("Versions"){open964(21)},pill("Chemistry"){open964(22)})
+        buttons(pill("Scopes"){open964(23)},pill("Motion"){open964(24)},pill("Render tools"){open964(25)})
         slider("Mix",0..100,label="Layer strength")
         buttons(pill("Crop  ·  "+Film961.ratios[crop]){
             pick("Centre crop · preview and copy",Film961.ratios){recipe.finish["Frame961"]=it;clipFrame=-1;update()}
@@ -753,11 +1036,11 @@ class Studio943:Activity(){
         body.add(txt("Keep the source. Compare before exporting an MP4, ProRes or FFV1 copy. For Log, use a confirmed technical LUT in Input.",dim,12))
     }
     private fun refresh(){
-        body.removeAllViews();strip.removeAllViews()
+        body.removeAllViews();strip.removeAllViews();sheet964++
         sections.forEachIndexed{i,s->
             strip.add(pill(s,tab==i){
                 if(i==19){triptych();return@pill}
-                if(compare==4)compare=0
+                if(compare==4||i>=20)compare=0
                 sampling962=false;tab=i;drawing=false;outline.clear();scroll.scrollTo(0,0)
                 if(matte&&tab!=3){matte=false;preview()}
                 refresh()
@@ -769,6 +1052,11 @@ class Studio943:Activity(){
             host.scrollTo((item.left+item.right-host.width)/2,0)
         }
         display.invalidate()
+        if(!inputReady&&tab in 20..26){
+            body.add(txt("Confirm the input before using this tool.",amber))
+            buttons(pill("Choose input"){open964(8)})
+            return
+        }
         when(tab){
             0->{
                 buttons(pill(l.label+"  ▾"){chooseLayer()},pill(if(l.on)"Bypass" else "Enable",!l.on){l.on=!l.on;update()},pill("Reset"){ask("Reset layer?","Restore neutral controls on this layer only."){recipe.layers[layer]=Layer943(l.label);update()}})
@@ -865,6 +1153,13 @@ class Studio943:Activity(){
             9->film961()
             in 10..14->labPanel(tab-10)
             in 15..19->opticsPanel()
+            20->browser964()
+            21->versions964()
+            22->chemistry964()
+            23->scopes964()
+            24->motion964()
+            25->delivery964()
+            26->receipt964()
             8->{
                 body.add(txt(intent.getStringExtra("profile").orEmpty()+"   /   $declaration",amber))
                 body.add(txt(report?.summary?:"Reading metadata",dim,12))
@@ -873,6 +1168,7 @@ class Studio943:Activity(){
                 body.add(txt("Use a matching Log to Rec.709 cube once. Confirm curve, gamut and range with the camera operator. An SDR copy already converted by Gallery needs no input LUT.",dim,12))
             }
         }
+        body.add(View(this),-1,60)
         if(after!=null&&inputReady)summary()
     }
     private fun chooseLayer(){pick("Edit layer",recipe.layers.map{it.label}){layer=it;refresh()}}
@@ -1097,6 +1393,22 @@ class Studio943:Activity(){
         }
     }
     private fun inputTools962(){
+        val s=report?.signal
+        if(s!=null&&s.optString("color_primaries")=="bt2020"&&!hlg){
+            val label=intent.getStringExtra("profile").orEmpty()
+            val matches=Log962.matches("Samsung Log · BT.2020 · declared",s.optString("color_transfer"),
+                s.optString("color_space"),s.optString("color_primaries"),s.optString("pix_fmt"),s.optString("color_range"))
+            body.add(txt(if(matches)"10-bit BT.2020 · verify LOG in the original camera" else "Samsung LUT recall unavailable · check transfer, range and bit depth",amber,12))
+            if(matches&&prefs.contains("samsung962")&&!inputReady&&(label.isBlank()||label.startsWith("Unknown")||label.startsWith("Samsung Log"))){
+                buttons(pill("Use saved Samsung conversion"){
+                    ask("Original Samsung LOG recording?","Only confirm if Samsung LOG was on at capture and this file is the unconverted original. The tags alone cannot identify it."){
+                        intent.putExtra("profile","Samsung Log · BT.2020 · declared")
+                        declaredRange=s.optString("color_range")
+                        recall962()
+                    }
+                })
+            }
+        }
         buttons(pill("Samsung LUT ↗"){
             runCatching{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(Log962.page)))}.onFailure{note("Visit Samsung Developer → Samsung Log Video")}
         },pill("Clear saved LUT"){
@@ -1120,6 +1432,7 @@ class Studio943:Activity(){
             val transfer=r.signal.optString("color_transfer")
             if(transfer=="smpte2084")return@pick note("PQ input needs a separate verified conversion.")
             if(i!=1&&(r.hlg||transfer=="arib-std-b67"))return@pick note("HLG header detected. Use the HLG conversion.")
+            if(i==0&&r.signal.optString("color_primaries") in listOf("bt2020","smpte432"))return@pick note("Use the original automatic conversion or import an SDR Rec.709 copy.")
             if(i==0&&intent.getStringExtra("profile").orEmpty().contains("Log"))return@pick note("Import the converted SDR file separately")
             if(i>1){
                 val label=intent.getStringExtra("profile").orEmpty()
@@ -1127,6 +1440,7 @@ class Studio943:Activity(){
                 if(label.startsWith("Samsung Log")&&i!=2)return@pick note("Use the Samsung Log conversion.")
                 val m=r.signal.optString("color_space")
                 if(i<4&&m=="bt709"||i==4&&m=="bt2020nc")return@pick note("Matrix conflicts with this Log input. Check the original file.")
+                if(i==2&&r.signal.optString("color_transfer") in listOf("bt709","iec61966-2-1","bt2020-10","bt2020-12"))return@pick note("The file declares a standard SDR curve. Check the unconverted original.")
                 pending=listOf("Samsung Log 2020","Log 2020","Log 709")[i-2]
                 ask("Confirm $pending","Choose a single manufacturer 3D cube to SDR Rec.709 for full RGB input. Video range is $declaredRange. Check the LUT documentation. DU cannot infer its purpose from values alone."){
                     startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),43)
@@ -1190,7 +1504,7 @@ class Studio943:Activity(){
                 f.delete()
                 runOnUiThread{if(!closed){
                     if(ok){Progress953.complete(this,save953);Progress953.record("export")}
-                    note(if(ok)"Graded copy saved" else "Could not save. Discard any incomplete copy.")
+                    note(if(ok)"Copy saved" else "Could not save. Discard any incomplete copy.")
                 }}
             }
         }
@@ -1202,6 +1516,7 @@ class Studio943:Activity(){
         val j=report?:return
         val token=++ticket
         val r=effective()
+        if(versionWipe964){compare=0;ref=null;versionWipe964=false}
         val p=pos;val crop=r.finish["Frame961"]
         val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop};val transformFile=transform;val useHlg=hlg
         val three=compare==4
@@ -1227,7 +1542,7 @@ class Studio943:Activity(){
             f.delete()
             runOnUiThread{
                 if(token==ticket&&!closed){
-                    result.onSuccess{(before,b,raw)->source963=raw;clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6)refresh();summary()}
+                    result.onSuccess{(before,b,raw)->source963=raw;clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23){spot964="";refresh()};summary()}
                         .onFailure{status.text="Frame failed · tap to retry";note(it.message?:"Frame error")}
                 }
             }
@@ -1243,14 +1558,17 @@ class Studio943:Activity(){
         issue952()?.let{return note(it)}
         if(after==null)return note("Wait for a preview")
         val target=recipe.finish["Colour target"]
+        val seconds=(report?.duration?:0.0)*(tail964-head964)/1000
+        if(seconds<.25)return note("Select a longer range in Delivery")
         val choices=Render943.Delivery.entries.filter{target!=4||it!=Render943.Delivery.Share}
         val details=Optics963.targets[target].name+" · "+Optics963.rateLabels[recipe.finish["Delivery fps"]]+" timing"
         pick("Export a graded copy",choices.map{it.title}){at->
             val mode=choices[at]
             val caution=if(mode==Render943.Delivery.Share)"Compact copy for playback." else
                 "Desktop master. Large temporary and final files. Test a short clip first. Higher bit depth cannot restore missing detail."
-            ask(mode.title,"$caution $details, up to source size, first audio track if present. Full clip, without timeline trims. Keep DU open. Tap progress to cancel."){
-                renderCopy(mode){f->
+            ask(mode.title,"$caution $details, up to source size, ${if(muted964)"sound muted" else "first audio track if present"}. ${CineMath94.text(seconds,2)} s from Studio range. Keep DU open. Tap progress to cancel."){
+                val full=head964==0&&tail964==1000
+                renderCopy(mode,Review964(0,head964*(report?.duration?:0.0)/1000,if(full)0.0 else seconds,muted964)){f->
                     output=f
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mode.mime)
                         .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"DU_Grade_${System.currentTimeMillis()}.${mode.suffix}"),44)
@@ -1258,12 +1576,16 @@ class Studio943:Activity(){
             }
         }
     }
-    internal fun renderCopy(mode:Render943.Delivery=Render943.Delivery.Share,done:(File)->Unit){
+    internal fun renderCopy(mode:Render943.Delivery=Render943.Delivery.Share,review:Review964=Review964(),done:(File)->Unit){
         val j=report?:return
-        if(exporting||!inputReady||Render943.hot(this))return note("Wait for the phone to cool and check input")
+        if(exporting||!inputReady||matte||Render943.hot(this))return note("Wait for the phone to cool and check input")
         if(cacheDir.usableSpace<400000000L)return note("Free storage before rendering")
         val token=++ticket;val r=effective();val big=large
         val input=transform;val useHlg=hlg;val matrix=matrix();val range=declaredRange
+        r.review=review
+        if(review.kind!=0){r.finish["Colour target"]=0;r.finish["Delivery fps"]=0}
+        val seconds=review.length.takeIf{it>0}?:j.duration
+        val sound=j.audio&&!review.mute
         exporting=true;status.text="Rendering · tap here to stop"
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         worker.execute{
@@ -1271,22 +1593,29 @@ class Studio943:Activity(){
             val result=runCatching{
                 Render943.render(this,src,f,r,j.duration,null,input,useHlg,-1,big,matrix,range,mode){token!=ticket||closed}
                 if(mode!=Render943.Delivery.Share){
-                    if(j.audio)check(com.arthenica.ffmpegkit.FFprobeKit.getMediaInformation(f.path).mediaInformation?.streams?.any{it.type=="audio"}==true){"Check master audio"}
+                    if(sound)check(com.arthenica.ffmpegkit.FFprobeKit.getMediaInformation(f.path).mediaInformation?.streams?.any{it.type=="audio"}==true){"Check master audio"}
                     return@runCatching
                 }
                 val reader=MediaMetadataRetriever()
                 try{
                     reader.setDataSource(f.path)
                     val dur=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()/1000.0
-                    check(abs(dur-j.duration)<max(.65,j.duration*.02)&&(!j.audio||reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")){"Check clip duration or audio"}
-                    checkNotNull(reader.getFrameAtTime(0)).recycle()
+                    check(abs(dur-seconds)<max(.65,seconds*.02)&&(!sound||reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")){"Check clip duration or audio"}
+                    for(fraction in listOf(0.0,.5,.85)){
+                        checkNotNull(reader.getFrameAtTime((dur*fraction*1e6).toLong(),MediaMetadataRetriever.OPTION_CLOSEST)).recycle()
+                    }
+                    r.proof+="\nDecoded start, middle and 85%"
                 }finally{reader.release()}
             }
             runOnUiThread{
                 exporting=false
                 if(closed){f.delete();return@runOnUiThread}
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);summary()
-                if(token==ticket&&result.isSuccess)runCatching{done(f)}.onFailure{f.delete();note("Could not open the output picker")}
+                if(token==ticket&&result.isSuccess)runCatching{
+                    proof964=Review964.names[review.kind]+" · "+declaration+"\n"+r.proof
+                    prefs.edit().putString("proof964.$id",proof964).apply()
+                    done(f)
+                }.onFailure{f.delete();note("Could not open the output picker")}
                 else{f.delete();note(result.exceptionOrNull()?.message?:"Cancelled")}
             }
         }
