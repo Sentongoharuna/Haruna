@@ -70,6 +70,7 @@
             android:foregroundServiceType="mediaProcessing|dataSync" tools:node="merge"/>
         <receiver android:name=".Reply93" android:exported="false"/>
         <activity android:name=".Cinema94" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density"/>
+        <activity android:name=".Studio943" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density"/>
         <activity android:name=".GlassStudio93" android:exported="false" android:resizeableActivity="true"/>
         <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".Action87" android:exported="false"/>

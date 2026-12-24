@@ -14,7 +14,7 @@ import androidx.appcompat.app.AlertDialog
 import kotlin.math.roundToInt
 
 internal class GradeControls(private val context: Context, private val style: TimelineStyle,
-    private val apply: (TimelineStyle)->Unit, private val importLut: ()->Unit, private val filters: ()->Unit) {
+    private val apply: (TimelineStyle)->Unit, private val importLut: ()->Unit, private val filters: ()->Unit, private val studio: ()->Unit) {
     private val grade = style.grade
     private fun save(next: Grade) = apply(style.copy(grade=next))
     private fun menu(title:String, names:List<String>, select:(Int)->Unit) {
@@ -41,8 +41,9 @@ internal class GradeControls(private val context: Context, private val style: Ti
     }
 
     fun open() = menu("Filters and colour grading", listOf("Film looks","Filters","Brightness and contrast","Colour balance",
-        "Individual colours · HSL","Colour curves","3D LUT","Reset grade","DU Cinema · 12 LUTs","Anamorphic correction")) { choice ->
+        "Individual colours · HSL","Colour curves","3D LUT","Reset grade","DU Cinema · 16 LUTs","Anamorphic correction","Colour Studio 94.3 · source clip")) { choice ->
         when(choice) {
+            10 -> studio()
             0 -> menu("Film look",filmLooks) { n ->
                 if(n==0) save(grade.copy(film=0)) else sliders(filmLooks[n],listOf("Intensity %"),listOf(grade.filmAmount),listOf(0..100)) { save(grade.copy(film=n,filmAmount=it[0])) }
             }

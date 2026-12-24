@@ -1,0 +1,146 @@
+package com.sentongoharuna.pulse
+
+import java.io.File
+import kotlin.math.*
+
+internal data class Mark943(val time:Int,val x:Int,val y:Int)
+internal data class Layer943(var label:String="Balance",var on:Boolean=true,
+    val p:MutableMap<String,Int> = linkedMapOf(), val path:MutableList<Mark943> = mutableListOf()){
+    operator fun get(k:String)=p[k]?:when(k){
+        "Mix","End","Hue width","Softness","Range"->100
+        "X","Y","Pivot","Sat centre","Knot","Luma"->50
+        "Threshold"->70
+        "Width","Height","Feather","Band"->25
+        else->0
+    }
+    operator fun set(k:String,v:Int){p[k]=v}
+    fun cloneLayer()=copy(p=p.toMutableMap(),path=path.toMutableList())
+    fun pin(t:Int,x:Int,y:Int){
+        path.removeAll{it.time==t}
+        if(path.size<12)path.add(Mark943(t,x,y))
+        path.sortBy{it.time}
+    }
+    fun point(t:Int):Pair<Int,Int>{
+        if(path.isEmpty())return get("X") to get("Y")
+        val a=path.lastOrNull{it.time<=t}?:path.first()
+        val b=path.firstOrNull{it.time>=t}?:path.last()
+        val f=(t-a.time).toDouble()/max(1,b.time-a.time)
+        return (a.x+f*(b.x-a.x)).roundToInt() to (a.y+f*(b.y-a.y)).roundToInt()
+    }
+    fun expression(length:Double,still:Int?):String{
+        val t=still?.let{it/1000.0}?.toString()?:"clip(T/${max(.001,length)},0,1)"
+        fun axis(x:Boolean):String{
+            if(path.isEmpty())return (get(if(x)"X" else "Y")/100.0).toString()
+            fun value(m:Mark943)=(if(x)m.x else m.y)/100.0
+            return value(path.first()).toString()+path.zipWithNext().joinToString(""){(a,b)->
+                "+(${value(b)-value(a)})*clip(($t-${a.time/1000.0})/${(b.time-a.time)/1000.0},0,1)"
+            }
+        }
+        val amount=if(get("Animate")!=0)"(${get("Mix")/100.0}+(${(get("End")-get("Mix"))/100.0})*$t*$t*(3-2*$t))" else (get("Mix")/100.0).toString()
+        if(get("Shape")==0)return amount
+        val x="((X/W-(${axis(true)}))/${get("Width")/100.0})"
+        val y="((Y/H-(${axis(false)}))/${get("Height")/100.0})"
+        val dist=when(get("Shape")){
+            1->"sqrt($x*$x+$y*$y)"
+            2->"max(abs($x),abs($y))"
+            else->"(1+$y)"
+        }
+        val weight="clip((1-$dist)/${max(.01,get("Feather")/100.0)},0,1)"
+        return if(get("Invert")!=0)"$amount*(1-$weight)" else "$amount*$weight"
+    }
+}
+
+internal object Paint943 {
+    val zones=listOf("Lift","Gamma","Gain","Offset","Black","Shadow","Mid","Light","White")
+    fun hue(r:Double,g:Double,b:Double):Double{
+        val m=maxOf(r,g,b);val d=m-minOf(r,g,b)
+        if(d<1e-9)return 0.0
+        return ((when(m){r->(g-b)/d;g->(b-r)/d+2;else->(r-g)/d+4}*60)+360)%360
+    }
+    fun delta(a:Double,b:Double)=abs((a-b+540)%360-180)
+    fun sat(r:Double,g:Double,b:Double):Double{
+        val hi=maxOf(r,g,b);val lo=minOf(r,g,b)
+        return (hi-lo)/max(1e-8,1-abs(hi+lo-1))
+    }
+    fun soft(d:Double,width:Double)=((width-d)/max(.001,width*.35)).coerceIn(0.0,1.0)
+    fun curve(x:Double,knot:Double,change:Double):Double{
+        val t=if(x<=knot)x/knot else (1-x)/(1-knot)
+        return x+change*t*t*(3-2*t)
+    }
+    class Table(l:Layer943,private val matte:Boolean=false){
+        private val stops=2.0.pow(l["Exposure"]/100.0)
+        private val wb=doubleArrayOf(l["Warmth"]*.004-l["Tint"]*.001,l["Tint"]*.003,-l["Warmth"]*.004-l["Tint"]*.001)
+        private val wheels=zones.map{z->
+            val u=l["$z red"]*.002;val v=l["$z blue"]*.002;val y=l["$z level"]*.002
+            doubleArrayOf(u+y,y-.297*u-.101*v,v+y)
+        }
+        private val contrast=1+l["Contrast"]*.01;private val pivot=l["Pivot"]*.01
+        private val knot=l["Knot"]*.01
+        private val curves=listOf("Red","Green","Blue").map{l[it]*.005+l["Master"]*.005}
+        private val centre=l["Hue"].toDouble();private val band=l["Band"]+1.0
+        private val rotate=l["Rotate"]*PI/180;private val density=l["Density"]*.005
+        private val chroma=l["Chroma"]*.01;private val bright=l["Brightness"]*.003
+        private val lumaSat=l["Luma sat"]*.01;private val deep=l["Deep sat"]*.01
+        private val look=l["Look"];private val roll=l["Roll"]
+        private val selected=l["Select"]!=0;private val protect=l["Protect"]*.01
+        private val hWidth=l["Hue width"]*1.8;private val lum=l["Luma"]*.01;private val range=l["Range"]*.01
+        private val saturation=l["Sat centre"]*.01;private val sw=l["Softness"]*.01
+        fun map(v:DoubleArray){
+            val r=v[0];val g=v[1];val b=v[2]
+            val h=delta(hue(r,g,b),centre)
+            val s=sat(r,g,b)
+            val y=.2126*r+.7152*g+.0722*b
+            val light=(maxOf(r,g,b)+minOf(r,g,b))*.5
+            val q=soft(h,hWidth)*soft(abs(lum-light),range)*soft(abs(saturation-s),sw)
+            if(matte){v.fill(q);return}
+            val weight=(if(selected)q else 1.0)*(1-protect*q)
+            val a=soft(h,band)*min(1.0,s*8)
+            for(i in 0..2){
+                var x=Prism942.signal(Prism942.linear(v[i])*stops*(1+wb[i]))
+                x=x*(1+wheels[2][i])+wheels[0][i]*(1-x)+wheels[3][i]
+                x=max(0.0,x).pow(1.0/(1+wheels[1][i]*2))
+                for(j in 0..4)x+=wheels[j+4][i]*max(0.0,1-abs(y*4-j))
+                v[i]=curve(((x-pivot)*contrast+pivot).coerceIn(0.0,1.0),knot,curves[i]).coerceIn(0.0,1.0)
+            }
+            val m=.2126*v[0]+.7152*v[1]+.0722*v[2]
+            val u=v[0]-m;val w=v[2]-m;val theta=a*rotate
+            val rr=cos(theta)*u-sin(theta)*w;val bb=sin(theta)*u+cos(theta)*w
+            val scale=1+chroma*a+lumaSat*(1-abs(2*y-1))+deep*max(0.0,1-3*y)
+            for(i in 0..2){
+                val d=when(i){0->rr;1->-(.2126*rr+.0722*bb)/.7152;else->bb}
+                v[i]=(m+(bright-density*s)*a+d*scale).coerceIn(0.0,1.0)
+            }
+            Prism942.map(v,look,100,roll)
+            v[0]=r+weight*(v[0]-r);v[1]=g+weight*(v[1]-g);v[2]=b+weight*(v[2]-b)
+        }
+    }
+    fun write(file:File,size:Int,process:(DoubleArray)->Unit){
+        require(size==33||size==65)
+        val v=DoubleArray(3)
+        val den=size-1.0
+        file.bufferedWriter().use{out->
+            out.write("LUT_3D_SIZE $size\n")
+            for(b in 0 until size)for(g in 0 until size)for(r in 0 until size){
+                v[0]=r/den;v[1]=g/den;v[2]=b/den;process(v)
+                for(i in 0..2){
+                    val n=(v[i].coerceIn(0.0,1.0)*1000000).roundToInt()
+                    out.write(if(n==1000000)"1.0" else "0."+n.toString().padStart(6,'0'))
+                    out.write(if(i==2)"\n" else " ")
+                }
+            }
+        }
+    }
+    fun follow(prev:IntArray,next:IntArray,w:Int,h:Int,x:Int,y:Int):Pair<Int,Int>?{
+        if(x !in 4 until w-4||y !in 4 until h-4)return null
+        var best=Int.MAX_VALUE;var second=Int.MAX_VALUE;var result=x to y
+        var lo=255;var hi=0
+        for(j in -4..4)for(i in -4..4){val v=prev[(y+j)*w+x+i];lo=min(lo,v);hi=max(hi,v)}
+        if(hi-lo<24)return null
+        for(cy in max(4,y-10)..min(y+10,h-5))for(cx in max(4,x-10)..min(x+10,w-5)){
+            var err=0
+            for(j in -4..4)for(i in -4..4)err+=abs(prev[(y+j)*w+x+i]-next[(cy+j)*w+cx+i])
+            if(err<best){second=best;best=err;result=cx to cy}else second=min(second,err)
+        }
+        return result.takeIf{best<81*24&&second>best*1.04+4}
+    }
+}

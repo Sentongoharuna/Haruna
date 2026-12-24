@@ -284,6 +284,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var requestIndex=0
     fun stop(){if(rolling&&!stopping){stopping=true;active?.stop();update()}}
     @Suppress("MissingPermission")
+    private fun temp()=if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else -1
+    private fun battery()=a.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
     fun record(nextPart:Boolean=false){
         val vc=video?:return
         val m=mode?:return
@@ -303,7 +305,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("isoRequested",iso).put("shutterRequestedNs",requested).put("isoObserved",live.iso).put("shutterObservedNs",live.ns)
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
             .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
-            .put("schema","DU.Cine.94.2").put("cameraGains",live.gains?.joinToString())
+            .put("schema","DU.Cine.94.3").put("cameraGains",live.gains?.joinToString())
+        j.put("heatAtStart",temp()).put("batteryStart",battery())
         j.put("series",sequence).put("part",part).put("limitSeconds",limitSeconds)
         j.put("monitorBypass",monitorBypass).put("transformVersion",Prism942.version).put("monitorLut",Prism942.names[lookId])
             .put("monitorMix",mix).put("shoulder",shoulder).put("squeeze",squeeze.toDouble())
@@ -318,7 +321,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             }.build()
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
-            started=0;gaps=0;bps=0;rolling=true;stopping=false
+            lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
             active=pending.start(main){e->
                 val duration=e.recordingStats.recordedDurationNanos
                 val bytes=e.recordingStats.numBytesRecorded
@@ -333,6 +336,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         !a.isFinishing&&!a.isDestroyed&&dir.usableSpace>512000000L&&
                         (Build.VERSION.SDK_INT<29||a.getSystemService(PowerManager::class.java).currentThermalStatus<2)
                     if(limit)stopReason="Duration limit"
+                    j.put("heatAtEnd",temp()).put("batteryEnd",battery())
                     j.put("stalled",slow).put("cameraFinalizeCode",e.error)
                     rolling=false;active=null;stopping=false;started=0
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)

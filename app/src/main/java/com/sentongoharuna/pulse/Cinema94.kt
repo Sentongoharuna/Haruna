@@ -135,6 +135,7 @@ class Cinema94:ComponentActivity(){
     override fun onUserInteraction(){super.onUserInteraction();lastUse=SystemClock.elapsedRealtime()}
     private fun park(reason:String){
         if(rig.rolling)return
+        if(::side.isInitialized)immersive(false)
         parked=reason
         if(!rig.suspended)rig.park()
         finder.visibility=View.INVISIBLE
@@ -157,6 +158,10 @@ class Cinema94:ComponentActivity(){
         val now=SystemClock.elapsedRealtime()
         val before=heat
         heat=level()
+        if(heat==2&&!warmEco&&!rig.rolling&&!rig.suspended&&rig.ready&&rig.previewWidth>640){
+            warmEco=true;rig.previewWidth=640;rig.bind()
+            note("Warm · switching this preview to Eco")
+        }
         if(heat<3)heatSince=0L else if(heatSince==0L)heatSince=now
         if(rig.rolling)lastUse=now
         val action=Heat942.action(heat,rig.rolling,idleSeconds>0&&now-lastUse>idleSeconds*1000L,tab==3)
@@ -209,6 +214,31 @@ class Cinema94:ComponentActivity(){
         val active=cube?:return
         if(Build.VERSION.SDK_INT>=33)shaderActive=runCatching{finder.setRenderEffect(active.effect());true}.getOrDefault(false)
     }
+    private val thumbs=mutableMapOf<Int,TextView>()
+    private var full=false
+    private lateinit var fly:LinearLayout
+    private lateinit var side:LinearLayout
+    private lateinit var fullRecord:TextView
+    private var warmEco=false
+    private fun immersive(value:Boolean){
+        full=value
+        side.visibility=if(value)View.GONE else View.VISIBLE
+        fly.visibility=if(value)View.VISIBLE else View.GONE
+    }
+    private fun thumbnails(pixels:IntArray,w:Int,h:Int){
+        if(heat>0||tab!=5||full)return
+        for((id,v) in thumbs){
+            if(!v.getLocalVisibleRect(Rect()))continue
+            val image=Bitmap.createBitmap(32,24,Bitmap.Config.ARGB_8888)
+            val data=IntArray(32*24){i->
+                val c=pixels[(i/32*h/24)*w+(i%32)*w/32]
+                Prism942.rgb(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0,id,100,0)
+            }
+            image.setPixels(data,0,32,0,0,32,24)
+            val d=android.graphics.drawable.BitmapDrawable(resources,image).apply{setBounds(0,0,unit(32),unit(24))}
+            v.setCompoundDrawables(d,null,null,null)
+        }
+    }
     private fun gradePanel(){
         val selected=Prism942.names[rig.lookId]
         val state=when{
@@ -227,8 +257,9 @@ class Cinema94:ComponentActivity(){
         },option("Highlights","${rig.shoulder}%","shoulder"){
             choose("Soft shoulder",listOf("Off","25%","50%","75%","100%")){rig.shoulder=it*25;grade(rig.lookId)}
         })
-        for(i in 1..12 step 2){
+        for(i in 1 until Prism942.names.size step 2){
             fun swatch(n:Int)=key(Prism942.names[n],"Lut$n",rig.lookId==n){grade(n)}.apply{
+                thumbs[n]=this
                 val col=Prism942.rgb(.66,.52,.39,n,100,0)
                 val lo=Prism942.rgb(.21,.29,.385,n,100,0)
                 val drawable=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(lo,col)).apply{
@@ -359,7 +390,7 @@ class Cinema94:ComponentActivity(){
     private fun sampleFrame(){
         if(heat>=2||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         if(tab !in listOf(2,4,5)&&!falseColour&&peak==0&&zebra==0&&!magnify)return
-        if(tab==5&&lab==null&&peak==0&&!falseColour&&zebra==0&&!magnify)return
+        if(full||tab==5&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
         try{
             val rect=contentRect()
@@ -370,6 +401,7 @@ class Cinema94:ComponentActivity(){
             val src=Rect(rect.left.toInt(),rect.top.toInt(),rect.right.toInt(),rect.bottom.toInt())
             Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
+            thumbnails(pixels,w,h)
             val raw=Frame942(pixels,w,h,"Preview · SDR")
             val post=if((graded||lab!=null)&&!bypass)raw.graded(cube)else raw
             feed=if(graded)post else raw
@@ -475,7 +507,7 @@ class Cinema94:ComponentActivity(){
         ffv=state?.getBoolean("ffv")==true;labOutput=state?.getBoolean("lab")==true
         zebra=rig.prefs.getInt("sdr.zebra",0);ceiling=rig.prefs.getInt("sdr.high",95)
         idleSeconds=rig.prefs.getInt("idle",90)
-        rig.previewWidth=rig.prefs.getInt("previewWidth",1280)
+        rig.previewWidth=rig.prefs.getInt("previewWidth",640)
         heat=level()
         layout()
         if(heat>=3){park("Cooling");refresh();return}
@@ -496,7 +528,7 @@ class Cinema94:ComponentActivity(){
     override fun onPause(){main.removeCallbacks(tick);rack.cancel();rig.stop();super.onPause()}
     override fun onDestroy(){main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
-    override fun onBackPressed(){if(rig.rolling)rig.stop() else finish()}
+    override fun onBackPressed(){if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     private fun layout(){
         val cfg=resources.configuration
         val wide=cfg.screenWidthDp>=620||cfg.screenWidthDp>cfg.screenHeightDp
@@ -509,7 +541,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   94.2",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   94.3",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",21,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -528,10 +560,18 @@ class Cinema94:ComponentActivity(){
         deck.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->resizePreview()}
         format=title("",12,ink,true).apply{background=plate(0xcc090e16.toInt(),9,0x55597485);setPadding(unit(9),unit(4),unit(9),unit(4))}
         deck.addView(format,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.START).apply{leftMargin=unit(10);topMargin=unit(10)})
+        val expand=key("⛶  Full","expand"){immersive(!full)}
+        deck.addView(expand,FrameLayout.LayoutParams(unit(74),unit(42),Gravity.TOP or Gravity.END).apply{rightMargin=unit(8);topMargin=unit(6)})
         monitor.put(deck,-1,0,1f)
         readout=title("",13,ink,true).apply{gravity=Gravity.CENTER;tag="cine94.readout"}
         monitor.put(readout,-1,36)
+        fly=row().apply{background=plate(0xcd0b141e.toInt(),34,0xbb465b6f.toInt())}
+        fly.put(key("Controls","collapse"){immersive(false)},102,46,0f,4)
+        fullRecord=key("Record","fullRecord",true){if(rig.rolling)rig.stop() else if(rig.suspended)wake() else begin()}
+        fly.put(fullRecord,108,46,0f,4)
+        deck.addView(fly,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(14)})
         val right=row(true)
+        side=right;immersive(full)
         controls=row()
         right.put(controls)
         report=title("",12,dim).apply{setPadding(unit(5),unit(5),unit(5),unit(5));maxLines=3}
@@ -606,7 +646,7 @@ class Cinema94:ComponentActivity(){
             maxLines=1
         },0,46,if(i==1)1.26f else 1f,1)}
         body.removeAllViews()
-        scope=null;lab=null;readSpot=null;lastSample=0
+        thumbs.clear();scope=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
             body.put(key(if(level()>=3)"Cooling · camera off" else "Resume camera","resume",true){wake()},m=3)
             overlay.invalidate()
@@ -907,7 +947,10 @@ class Cinema94:ComponentActivity(){
                 (if(rolling&&rig.bps>0)"  ·  "+CineMath94.text(rig.bps/1e6)+" Mb/s" else "  ·  Clean master")
         }}
         val bits=if(rolling&&rig.bps>0)rig.bps else if(rig.rate>0)rig.rate*1000000L else (if((m?.short?:0)>=2160)76000000L else 28000000L)
-        footer.text=CineMath94.text(available/1e9)+" GB free\n≈ "+CineMath94.minutes(available,bits)+" min"
+        val thermal=listOf("Normal","Light","Warm","Severe","Critical","Emergency","Shutdown").getOrNull(power)?:"—"
+        fullRecord.text=if(rolling)"Stop" else if(rig.suspended)"Resume" else "Record"
+        fullRecord.isEnabled=(rig.ready||rolling||rig.suspended&&power<3)&&!rig.stopping
+        footer.text=(if(Build.VERSION.SDK_INT>=29)"$thermal  ·  " else "")+CineMath94.text(available/1e9)+" GB free\n≈ "+CineMath94.minutes(available,bits)+" min"
         rec.contentDescription=if(rig.suspended)"Resume camera" else if(rolling)"Stop recording" else "Start clean recording"
         rec.isEnabled=(rig.ready||rolling||rig.suspended&&power<3)&&!rig.stopping
         rec.alpha=if(rec.isEnabled)1f else .45f
@@ -926,7 +969,7 @@ class Cinema94:ComponentActivity(){
     private val tick=object:Runnable{
         override fun run(){if(!isDestroyed&&!isFinishing){thermal()
             val now=SystemClock.elapsedRealtime()
-            if(now-lastSample>=(if(rig.previewWidth==640)1400L else 700L)){
+            if(now-lastSample>=(if(heat>0)2500L else if(rig.previewWidth==640||tab==5)1400L else 700L)){
                 lastSample=now
                 if(!rig.rolling&&!rig.suspended)runCatching{sampleFrame()}
             }
@@ -949,8 +992,8 @@ class Cinema94:ComponentActivity(){
         val imports=rig.prefs.getStringSet("uris",emptySet()).orEmpty().toList()
         for(u in imports)body.put(option("Linked original",rig.prefs.getString("name.$u",null)?:"Imported video","link"){
             val uri=Uri.parse(u)
-            choose("Imported video",listOf("Inspect and grade","Source scopes","Remove from list")){n->
-                if(n==0)inspectImport(uri) else if(n==1)sourceScopes(uri) else{
+            choose("Imported video",listOf("Inspect and grade","Source scopes","Remove from list","Colour Studio 94.3")){n->
+                if(n==3)Studio943.open(a,uri,rig.prefs.getString("name.$u","").orEmpty()) else if(n==0)inspectImport(uri) else if(n==1)sourceScopes(uri) else{
                     rig.prefs.edit().putStringSet("uris",imports.toSet()-u).remove("name.$u").apply()
                     refresh()
                 }
@@ -1000,7 +1043,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun take(f:File){
         val j=CineMedia94.data(f)
-        val actions=mutableListOf("File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
+        val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
         if(j.optBoolean("verifiedHlg")){
             actions.add("10-bit FFV1 intermediate")
             actions.add("DU Log Lab work copy")
@@ -1010,7 +1053,8 @@ class Cinema94:ComponentActivity(){
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
-                "File report"->message(f.name,j.optString("measured","Pending. Choose Recheck or recover.")+
+                "Colour Studio 94.3"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"))
+                "File report"->message(f.name,"Heat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
                     "\n\nRequested: "+j.optString("profile")+" "+j.optString("codec")+"  ·  "+j.optInt("fps").takeIf{it>0}.let{it?:"Auto"}+
                     " fps\nTimeline: "+j.optInt("projectFps")+" fps\nISO "+j.optInt("isoObserved")+"   WB "+j.optString("wb")+
                     "\nPart "+j.optInt("part",1)+"  ·  "+j.optString("stopReason")+"  ·  Recorder stalled "+j.optBoolean("stalled")+

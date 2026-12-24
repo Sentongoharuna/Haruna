@@ -5,8 +5,9 @@ import kotlin.math.*
 /** Linear Rec.2020, D65 throughout. Independent of Android so the distributed cubes
  * and the camera and editor use one implementation. Input RGB is already range-expanded. */
 internal object Prism942 {
-    const val version="DU 94.2 / 1"
-    val names=listOf("Off","Natural","Cinema","Blockbuster","Romance","Thriller","Africa Gold","Kampala","Documentary","Night","Vintage","Portrait","Monochrome")
+    const val version="DU 94.3 / 1"
+    val names=listOf("Off","Natural","Cinema","Blockbuster","Romance","Thriller","Africa Gold","Kampala","Documentary","Night","Vintage","Portrait","Monochrome",
+        "Neutral Film","Kampala Night","Lake Victoria","Pearl of Africa")
     private data class Tone(val contrast:Double,val saturation:Double,val bias:Double,val lowR:Double,val lowB:Double,val highR:Double,val highB:Double,val lift:Double=0.0)
     private val tone=listOf(
         Tone(1.0,1.0,0.0,0.0,0.0,0.0,0.0),
@@ -21,7 +22,11 @@ internal object Prism942 {
         Tone(1.02,.8,.12,-.04,.08,-.01,.037,.009),
         Tone(.90,.72,.021,.046,.006,.047,-.067,.064),
         Tone(.969,.93,.082,.026,.006,.036,-.026,.009),
-        Tone(1.225,0.0,-.028,0.0,0.0,0.0,0.0,.012)
+        Tone(1.225,0.0,-.028,0.0,0.0,0.0,0.0,.012),
+        Tone(1.05,1.0,0.0,0.0,0.0,0.0,0.0),
+        Tone(1.15,1.19,.06,-.035,.075,.045,-.012,.008),
+        Tone(1.08,1.08,.02,-.014,.026,.018,-.035),
+        Tone(1.07,1.02,.028,.018,-.004,.03,-.055)
     )
     fun linear(x:Double)=if(x<.081) x/4.5 else ((x+.099)/1.099).pow(1/.45)
     fun signal(x:Double)=if(x<.018) 4.5*x else 1.099*x.pow(.45)-.099
@@ -61,8 +66,8 @@ internal object Prism942 {
             b=.016392*x+.088013*y+.895595*z
         }
         val lum=.2627*r+.678*g+.0593*b
-        val y=if(inputHlg||shoulder>0){
-            val knee=if(inputHlg).45 else .97-.55*shoulder/100.0
+        val y=if(inputHlg||shoulder>0||look==13){
+            val knee=if(inputHlg).45 else if(look==13) .97-.35*mix/100.0-.15*shoulder/100.0 else .97-.55*shoulder/100.0
             if(lum<knee)lum else knee+(1-knee)*(1-exp(-(lum-knee)/(1-knee)))
         }else lum
         val scale=if(abs(lum)>1e-10)y/lum else 1.0
@@ -83,7 +88,7 @@ internal object Prism942 {
         val amount=if(look==0)0.0 else mix.coerceIn(0,100)*.01
         for(i in 0..2){
             val t=when(i){0->tr;1->-.23*tr-.1*tb;else->tb}
-            val sat=if(look==9)p.saturation*(.5+.5*min(1.0,l*4)) else p.saturation
+            val sat=if(look==9||look==14)p.saturation*(.5+.5*min(1.0,l*4)) else p.saturation
             val out=mid+(v[i]-l)*sat+t
             v[i]=(v[i]+(out-v[i])*amount).coerceIn(0.0,1.0)
         }

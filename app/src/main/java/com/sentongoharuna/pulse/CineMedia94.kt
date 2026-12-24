@@ -25,9 +25,9 @@ internal object CineMedia94 {
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
     fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
-                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject){
+                      val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String){
         val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
-            CineMath94.text(duration)+" s  ·  "+(if(audio)"Audio track present" else "No audio track")+"\n"+Signal942.text(signal)
+            CineMath94.text(duration)+" s  ·  "+(if(audio)"Audio track present" else "No audio track")+"\n"+Signal942.text(signal)+"\n"+sync
         val hlg get()=format.startsWith("HLG HDR")&&format.contains("header checked")&&codec=="HEVC"
         fun compare(m:JSONObject):String {
             val problems=mutableListOf<String>()
@@ -59,6 +59,14 @@ internal object CineMedia94 {
             require(pts.isNotEmpty()){"Empty video track"}
             val duration=runCatching{f.getLong(MediaFormat.KEY_DURATION)/1e6}.getOrDefault(0.0)
             val declared=runCatching{f.getInteger(MediaFormat.KEY_FRAME_RATE)}.getOrDefault(0)
+            val audio=formats.indexOfFirst{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true}
+            val sync=if(audio<0)"Silent" else runCatching{
+                ex.unselectTrack(vid);ex.selectTrack(audio);ex.seekTo(0,MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                val offset=ex.sampleTime-pts.first()
+                val delta=formats[audio].getLong(MediaFormat.KEY_DURATION)-f.getLong(MediaFormat.KEY_DURATION)
+                val warn=if(abs(offset)>80000||abs(delta+offset)>120000)" · check sync" else ""
+                "Audio start Δ ${offset/1000} ms · length Δ ${delta/1000} ms$warn"
+            }.getOrDefault("Audio offset unknown")
             return Report(HdrRecordingFile.inspect(c,u,true),codec,f.getInteger(MediaFormat.KEY_WIDTH),f.getInteger(MediaFormat.KEY_HEIGHT),
                 duration,if(bytes>0&&duration>0)bytes*8.0/1e6/duration else 0.0,CineMath94.timing(pts,hz),declared,
                 formats.any{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true},
@@ -66,7 +74,7 @@ internal object CineMedia94 {
                     MediaFormat.COLOR_RANGE_FULL->"Full range"
                     MediaFormat.COLOR_RANGE_LIMITED->"Limited range"
                     else->"Range unknown"
-                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()))
+                },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync)
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{

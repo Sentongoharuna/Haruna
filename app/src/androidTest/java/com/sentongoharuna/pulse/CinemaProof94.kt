@@ -116,6 +116,38 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             report.put("labFfv1",success)
             Log.i("Cinema94","FFV1 sample="+success)
         }finally{fixture.delete();lab.delete()}
+        check(report.getBoolean("previewShader")&&readable&&report.getBoolean("labFfv1"))
+        val source=CineMedia94.uri(app,file)
+        val grade=t.startActivitySync(Intent(app,Studio943::class.java).setData(source).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Studio943
+        try{
+            fun page(name:String){
+                ui{check(grade.window.decorView.findViewWithTag<View>("studio.$name").performClick())}
+                shot(name)
+            }
+            waitFor(35,"studio frame"){grade.after!=null}
+            shot("Studio")
+            val before=grade.after
+            ui{
+                val layer=grade.recipe.layers.first()
+                layer["Exposure"]=35;layer["Look"]=15;layer["Shape"]=1;layer["Animate"]=1;layer["End"]=30
+                layer.pin(0,40,45);layer.pin(1000,60,55)
+                grade.recipe.finish.apply{this["Noise"]=12;this["Halo"]=12;this["Bloom"]=10;this["Sharp"]=15;this["Grain"]=4}
+                grade.preview()
+            }
+            waitFor(40,"graded preview"){grade.after!==before}
+            check(!grade.after!!.sameAs(before))
+            for(n in listOf("Wheels","Curves","Windows","Layers","Finish"))page(n)
+            var copy:File?=null
+            ui{grade.renderCopy{copy=it}}
+            waitFor(125,"graded export"){!grade.exporting}
+            val saved=checkNotNull(copy)
+            val result=CineMedia94.inspect(app,CineMedia94.uri(app,saved.copyTo(File(file.parentFile,"test943.mp4"),true)),saved.length())
+            check(result.duration>1&&result.cadence.count>1)
+            report.put("studioRender",result.summary)
+            saved.delete()
+            File(file.parentFile,"test943.mp4").delete()
+            Log.i("Cinema94","Studio export "+result.summary)
+        }finally{ui{grade.finish()}}
         File(app.filesDir,"take94.json").writeText(j.toString(2))
     }finally{ui{a.finish()}}
 }

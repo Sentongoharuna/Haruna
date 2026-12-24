@@ -1971,7 +1971,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "Filters and colour grading" -> GradeControls(this,clip.style,{ change(it) },{
                 lutTarget=i to clip
                 lutPicker.launch(arrayOf("*/*"))
-            },{ editTimeline("Filters") }).open()
+            },{ editTimeline("Filters") },{ if(clip.style.photo) toast("Choose a video clip") else Studio943.open(this,clip.uri) }).open()
             "Filters" -> {
                 val names = arrayOf("Original", "Warm", "Cool", "Monochrome", "Vivid")
                 DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Clip filter").setSingleChoiceItems(names, names.indexOf(clip.style.filter)) { dialog, n ->
