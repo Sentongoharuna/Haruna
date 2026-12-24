@@ -51,7 +51,7 @@ internal object LiveCoach {
         }
     }
     private fun scan(a:Activity){
-        if(Build.VERSION.SDK_INT<29 || a.isDestroyed || a.isFinishing)return
+        if(Build.VERSION.SDK_INT<29 || a.isFinishing || a.isDestroyed || a.isFinishing)return
         val main=a.window.decorView
         for(v in android.view.inspector.WindowInspector.getGlobalWindowViews()){
             if(v !is FrameLayout || v===main || v.javaClass!=main.javaClass || !v.isAttachedToWindow || !v.hasWindowFocus())continue
@@ -110,8 +110,8 @@ internal object LiveCoach {
         if(root===a.window.decorView && root.findViewWithTag<View>(Beacon95.tag)==null && a is DevelopUgandaCameraActivity){
             root.findViewWithTag<View>(badgeTag)?.tag=Beacon95.tag
         }
-        if(listOf("guide87","coach95.panel",guideTag,Beacon95.tag,badgeTag).any{root.findViewWithTag<View>(it)!=null})return
         observeWindow(a,root)
+        if(listOf("guide87","coach95.panel",guideTag,Beacon95.tag,badgeTag).any{root.findViewWithTag<View>(it)!=null})return
         if(Guidance95.privatePage(a)&&root.findViewWithTag<View>("help87")!=null)return
         val badge=badge(a,root,false)
         if(a is DevelopUgandaCameraActivity && root===a.window.decorView)badge.tag=Beacon95.tag
@@ -144,6 +144,7 @@ internal object LiveCoach {
     private fun observeWindow(a: Activity, root: FrameLayout) {
         if (observedWindows.put(root, true) != null) return
         val focus=ViewTreeObserver.OnWindowFocusChangeListener { focused->
+            if(focused && root===a.window.decorView && root.isAttachedToWindow && !a.isDestroyed && !a.isFinishing)attachWindow(a,root)
             if(!focused){ root.post{scan(a)};root.postDelayed({scan(a)},160);root.postDelayed({if(!root.hasWindowFocus())scan(a)},550) }
         }
         root.viewTreeObserver.addOnWindowFocusChangeListener(focus)
@@ -181,7 +182,7 @@ internal object LiveCoach {
     private fun helper(v:View,title:String,action:Boolean):String {
         val settingsHelp = generateSequence(v) { it.parent as? View }
             .mapNotNull { it.getTag(R.id.du_coach_help) as? String }.firstOrNull()
-        val authored = settingsHelp ?: Steps952.describe(v,title) ?: LiveCoachCopy.authored(title) ?: Session951.describe(v,title).ifBlank{null}
+        val authored = settingsHelp ?: Atlas953.explain(v) ?: Steps952.describe(v,title) ?: LiveCoachCopy.authored(title) ?: Session951.describe(v,title).ifBlank{null}
         val state=when(v){is CompoundButton->if(v.isChecked)" Currently on." else " Currently off.";is SeekBar->" Current position ${v.progress} of ${v.max}."
             is Spinner->v.selectedItem?.toString()?.let{" Current choice: $it."}.orEmpty();else->""}
         val explanation=authored ?: when(v){
@@ -201,14 +202,14 @@ internal object LiveCoach {
         }
         val activity=owner(v.context)
         val blockedRecording=activity is Cinema94 && activity.rig.rolling && v is LinearLayout && (v.tag as? String)?.startsWith("cine94.")==true
-        val reason=if(blockedRecording)" Recording settings are locked until you stop and save the take." else if(v.isEnabled)"" else Steps952.disabled(v,activity)?.let{" "+it} ?: when{
+        val reason=if(blockedRecording)" Recording settings are locked until you stop and save the take." else if(v.isEnabled)"" else (Atlas953.blocker(v,activity)?:Steps952.disabled(v,activity))?.let{" "+it} ?: when{
             v.tag=="next87"->" Complete the current step first."
             title.equals("Back",true)->" Already at the first step."
             title.contains("record",true)->" Check the camera stream, thermal state and microphone permissions under Check."
             title.contains("tint",true)||title.contains("kelvin",true)->" This setting needs manual gain support and manual white balance."
             else->" Unavailable. Check the parent switch, permissions and selected format."
         }
-        return explanation+state+reason
+        return explanation+state+Atlas953.state(v)+reason
     }
     internal fun items(root:View):List<Item> {
         val list=mutableListOf<Item>()
@@ -259,7 +260,7 @@ internal object LiveCoach {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val host=FrameLayout(a).apply{tag=guideTag}
         val controls=all.filter{it.action}.ifEmpty{all}
-        var index=-1;var current:Item?=null
+        var practice=-1;var index=-1;var current:Item?=null
         val highlight=object:View(a){
             val paint=Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(canvas:Canvas){
@@ -317,8 +318,8 @@ internal object LiveCoach {
             scroll.layoutParams=lp;scroll.scrollTo(0,0);highlight.invalidate()
             heading.announceForAccessibility(heading.text.toString()+". "+detail.text)
         }
-        fun previous(){if(index>0){index--;update(controls[index])}else{index=-1;update(null)}}
-        val next=button("Tour"){if(controls.isNotEmpty()){index=(index+1)%controls.size;update(controls[index])}}
+        fun previous(){practice=-1;if(index>0){index--;update(controls[index])}else{index=-1;update(null)}}
+        val next=button("Tour"){practice=-1;if(controls.isNotEmpty()){index=(index+1)%controls.size;update(controls[index])}}
         val guide = button("Guide") {
                 val target = current?.target
                 if (a is DevelopUgandaEditorActivity && current == null) {
@@ -335,6 +336,8 @@ internal object LiveCoach {
                     target.overlay.add(outline)
                     target.postDelayed({ target.overlay.remove(outline) }, 5000)
                     target.announceForAccessibility("Ready. ${current?.title}")
+                } else if(target!=null&&target.isAttachedToWindow&&!target.isEnabled){
+                    dialog.dismiss();Atlas953.guide(a,target)
                 } else if (controls.isNotEmpty()) {
                     index = controls.indexOfFirst { it.target != null && it.target.isEnabled }.coerceAtLeast(0)
                     update(controls[index])
@@ -342,6 +345,7 @@ internal object LiveCoach {
         }
         guide.contentDescription = if (a is DevelopUgandaEditorActivity) a.trackingGuideLabel() else "Guide me to a control"
         fun tools(){
+            practice=-1
             val catalog=all.distinctBy{it.title}
             if(catalog.isNotEmpty()){
                 val picker=android.app.AlertDialog.Builder(a).setTitle("Tools and readouts on this screen").setItems(catalog.map{it.title}.toTypedArray()){_,n->
@@ -363,6 +367,20 @@ internal object LiveCoach {
             }
             moreOptions.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
         }
+        val targets=controls.filter{it.target?.isEnabled==true && it.target !is ScrollView && it.target !is HorizontalScrollView && it.target !is EditText && it.title.isNotBlank()}.distinctBy{it.title}.take(6)
+        fun askForTarget(){
+            val want=targets.getOrNull(practice)
+            if(want==null){
+                practice=-1;update(null);detail.text="Practice complete. No control was changed."
+                return
+            }
+            update(want)
+            heading.text="Find "+want.title+"    "+(practice+1)+" / "+targets.size
+            detail.text="Tap the highlighted control in this practice view. "+want.detail
+        }
+        if(targets.isNotEmpty())extraAction("Practise these controls"){
+            practice=0;askForTarget()
+        }
         extraAction("Ask Live Coach"){dialog.dismiss();Coach87.open(a,"Camera")}
         extraAction("Previous step", ::previous)
         extraAction("Tools on this screen", ::tools)
@@ -373,6 +391,17 @@ internal object LiveCoach {
         button("Done"){dialog.dismiss()}
         highlight.setOnTouchListener{_,e->
             if(e.actionMasked==MotionEvent.ACTION_UP){
+                val wanted=targets.getOrNull(practice)
+                if(wanted!=null){
+                    if(wanted.bounds.contains(e.rawX.toInt(),e.rawY.toInt())){
+                        practice++;askForTarget()
+                    }else{
+                        val found=targets.firstOrNull{it.bounds.contains(e.rawX.toInt(),e.rawY.toInt())}
+                        update(wanted)
+                        detail.text=(found?.let{"You tapped "+it.title+". "+it.detail}?: "That tap was outside the target.")+"\nTry "+wanted.title+". "+wanted.detail
+                    }
+                    return@setOnTouchListener true
+                }
                 val matches=all.filter{it.bounds.contains(e.rawX.toInt(),e.rawY.toInt())}
                 val item=matches.minWithOrNull(compareBy<Item>({it.bounds.width().toLong()*it.bounds.height()},{if(it.action)0 else 1}))
                 if(item!=null){index=controls.indexOf(item);update(item)}

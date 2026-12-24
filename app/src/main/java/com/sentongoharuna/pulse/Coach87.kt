@@ -1,6 +1,7 @@
 package com.sentongoharuna.pulse
 
 import android.app.*
+import kotlinx.coroutines.*
 import android.content.*
 import android.graphics.*
 import android.net.*
@@ -171,6 +172,7 @@ internal object Coach87{
     private val model95 by lazy{Search95(topics.map{it.name+" "+it.match+" "+it.steps.joinToString(" ")})}
     fun saved951(a:Activity)=topics.filter{a.duSharedPreferences("coach87",0).getBoolean("saved95/"+it.name,false)}.map{it.name}
     fun forget951(a:Activity){
+        Conversation953.clear();Progress953.clear()
         val p=a.duSharedPreferences("coach87",0)
         val e=p.edit().remove("last88")
         topics.forEach{e.remove(it.name).remove("use89."+it.name)}
@@ -267,8 +269,10 @@ internal object Coach87{
         val heard=a.type76("",12,sky76).apply{visibility=View.GONE;maxLines=3;pad76(4,4)}
         // Keep speech, its feedback and call checks directly below the question on both layouts.
         content.add76(voiceRow);content.add76(heard)
-        val conversation=Conversation952()
-        val response=a.type76("",15,mint76).apply{visibility=View.GONE;maxLines=20;pad76(6,6)}
+        val conversation=Conversation953.scope(a)
+        val tasks953=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+        var ask953:Job?=null
+        val response=a.type76("",15,mint76).apply{tag="reply953";visibility=View.GONE;maxLines=20;pad76(6,6)}
         content.add76(response)
         val languages=a.row76()
         content.add76(languages)
@@ -417,7 +421,8 @@ internal object Coach87{
         val follow951=followUps+listOf("why","why is that","how come","simpler","what does that mean","explain that","more detail","previous step","next step","how do i fix it")
         fun filter(s:String){
             val q=s.lowercase().trim().trimEnd('?','.')
-            val answer=if(language=="en-US")conversation.answer(q,android.os.SystemClock.elapsedRealtime()) else null
+            ask953?.cancel()
+            val answer=conversation.reply(q,language,SystemClock.elapsedRealtime(),Conversation953.rate(a))
             response.text=answer.orEmpty()
             response.visibility=if(answer==null)View.GONE else View.VISIBLE
             val last=topics.firstOrNull{it.name==lesson}?:topics.firstOrNull{it.name==prefs.getString("last88","")}
@@ -465,6 +470,37 @@ internal object Coach87{
             }.apply{isSelected=language==locales[i];textSize=13f;pad76(2);tag="lang89."+i}
             languages.add76(v,0,42,1f,2)
         }
+        val additional=a.row76()
+        additional.add76(a.btn76("Clear context"){
+            conversation.clear();Progress953.clear();search.text.clear();response.visibility=View.GONE
+        },0,46,1f,2)
+        if(Build.VERSION.SDK_INT>=31 && !Guidance95.privatePage(a)){
+            additional.add76(a.btn76("Ask on device"){
+                val prompt=search.text.toString().trim().take(380)
+                if(prompt.isBlank())return@btn76 a.notice20("Enter your question first.")
+                if(!Conversation953.allowed(a))return@btn76 a.notice20("Wait for a cool, idle phone.")
+                AlertDialog.Builder(a).setTitle("Use Android’s local model once?")
+                    .setMessage("Send only this question, the current page guide and selected camera settings to Android AI Core on this device. No chat contents or camera frames are included. An installed model is required.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Continue"){_,_->
+                        if(!dialog.isShowing||!Conversation953.allowed(a))return@setPositiveButton
+                        val facts=Conversation953.context(a,conversation)
+                        val languageName=when(language){"lg-UG"->"Luganda";"sw-KE"->"Kiswahili";else->"English"}
+                        val data="Coach a camera operator in $languageName in three short sentences. Use the supplied measurements. Say when uncertain. Do not invent controls or claim actions.\n$facts\nQuestion: $prompt"
+
+                        ask953?.cancel()
+                        response.visibility=View.VISIBLE;response.text="Checking on-device support…"
+                        ask953=tasks953.launch{
+                            val result=try{Nano953.ask(data)}
+                                catch(e:TimeoutCancellationException){"Local model timed out. Use the offline lesson."}
+                                catch(e:CancellationException){throw e}
+                                catch(_:Exception){"No local response available. Use the offline lesson."}
+                                catch(_:LinkageError){"This device does not support the local model."}
+                            if(isActive&&dialog.isShowing)response.text=result
+                        }
+                    }.show()
+            }.apply{tag="nano953"},0,46,1f,2)
+        }
+        content.addView(additional,content.indexOfChild(languages)+1)
         if(query.isNotBlank())search.setText(query)
         filter(query)
         search.addTextChangedListener(object:TextWatcher{
@@ -495,7 +531,7 @@ internal object Coach87{
         }
         val resize=View.OnLayoutChangeListener{_,l,t,r,b,ol,ot,oright,ob->if(r-l!=oright-ol||b-t!=ob-ot)fit()}
         a.window.decorView.addOnLayoutChangeListener(resize)
-        dialog.setOnDismissListener{a.window.decorView.removeOnLayoutChangeListener(resize);mic.release();status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
+        dialog.setOnDismissListener{tasks953.cancel();a.window.decorView.removeOnLayoutChangeListener(resize);mic.release();status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
         fit()
         refresh.run()
         if(voice)content.post{if(dialog.isShowing)start()}

@@ -79,6 +79,17 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             }
             shot("MainLater")
             ui{
+                val icon=camera.packageManager.getApplicationIcon(camera.packageName)
+                check(icon is android.graphics.drawable.AdaptiveIconDrawable)
+                val b=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
+                icon.setBounds(0,0,512,512)
+                icon.draw(android.graphics.Canvas(b))
+                check(android.graphics.Color.blue(b.getPixel(256,220))>android.graphics.Color.red(b.getPixel(256,220)))
+                File(app.filesDir,"Logo-16.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
+                b.recycle()
+                check(Atlas953.purpose(camera).contains("•"))
+            }
+            ui{
                 val button=checkNotNull(camera.window.decorView.findViewWithTag<View>(Beacon95.tag))
                 check(button.isShown && button.performClick())
             }
@@ -107,6 +118,10 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             }
             shot("DarkPanel")
             ui{
+                val items=LiveCoach.items(editor())
+                check(items.any{it.target?.tag=="lens16.shade" && it.detail.contains("viewfinder",true)})
+            }
+            ui{
                 fun bounds(v:View)=android.graphics.Rect().also{check(v.getGlobalVisibleRect(it))}
                 val help=bounds(editor().findViewWithTag<View>(LiveCoach.badgeTag))
                 val off=bounds(editor().findViewWithTag<View>("lens16.off"))
@@ -116,6 +131,16 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             waitFor("Save panel"){LensGlass16.editor==null}
             ui{check(alpha()==51 && LensGlass16.mix(camera).shade==75 && LensGlass16.controlFill(camera)==0)}
             shot("AfterPanel")
+            ui{Coach87.open(camera,"Camera",false,"Which shutter at 25 fps in low light?")}
+            waitFor("Coach reply"){Coach87.current.get()?.window?.decorView?.findViewWithTag<TextView>("reply953")?.text?.contains("1/50")==true}
+            shot("Dialogue")
+            ui{
+                val ask=checkNotNull(Coach87.current.get())
+                val pane=ask.window!!.decorView
+                pane.findViewWithTag<EditText>("ask87").setText("And 60 fps?")
+                check(pane.findViewWithTag<TextView>("reply953").text.contains("1/120"))
+                ask.dismiss()
+            }
             ui{
                 LensGlass16.show(camera)
                 editor().click("lens16.tab2")

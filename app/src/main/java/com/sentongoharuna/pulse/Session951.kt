@@ -140,7 +140,7 @@ internal object Session951 {
             " Receipt alone cannot prove audible or visible ringing. Test the other handset separately."
     }
     fun report(a:Activity):String=buildString{
-        append("DU Camera 95.2 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
+        append("DU Camera 95.3 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
         append(Guidance95.resources(a)+"\n"+load(a))
         append("\nRecent repeated fault count • "+faults(a))
         for((name,permission) in listOf("Camera" to android.Manifest.permission.CAMERA,"Microphone" to android.Manifest.permission.RECORD_AUDIO)){
@@ -151,7 +151,7 @@ internal object Session951 {
         append("\n"+conflicts(a).joinToString("\n"))
     }.trim()
     fun advice(a:Activity,key:String):List<Advice95> = buildList {
-        if(!Guidance95.busy(a))Steps952.intent(a)?.let{add(Advice95("Current task",it,"settings"))}
+        if(!Guidance95.busy(a)&&!Guidance95.privatePage(a))(Steps952.intent(a)?:Progress953.hint())?.let{add(Advice95("Current task",it,"settings"))}
         lastAction[a]?.takeIf{SystemClock.elapsedRealtime()-it.first<90000 && !Guidance95.busy(a)}?.let{add(it.second)}
         if(faults(a)>=2)add(Advice95("Repeated failures","Save work, restart DU and try clear rings without effects. If it repeats, review the private diagnostic summary under Check.","recovery",2))
         Guidance95.forecast?.let{add(Advice95("Heat trend",it,"overheating",2))}

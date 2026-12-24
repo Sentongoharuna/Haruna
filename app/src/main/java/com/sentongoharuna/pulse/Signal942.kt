@@ -33,7 +33,7 @@ internal object Signal942 {
         return "Matrix "+v("color_space")+"   ·   chroma "+v("chroma_location")+"\n"+v("pix_fmt")+"   /   "+v("color_transfer")+"   /   "+v("color_range")+"\n"+warning
     }
     data class Check(val raw:Frame942,val mapped:Frame942?,val detail:String,val values:IntArray)
-    fun inspect(c:Context,u:Uri,peak:Int=1000):Check{
+    fun inspect(c:Context,u:Uri,peak:Int=1000,second:Double=0.0):Check{
         val t=tags(c,u)
         val format=t.optString("pix_fmt")
         val bits=when(format){
@@ -53,7 +53,7 @@ internal object Signal942 {
         val kb=when(matrix){"bt2020nc"->.0593;"bt709"->.0722;else->.114}
         val f=File.createTempFile("scope942-",".raw",c.cacheDir)
         try{
-            val ff=FFmpegKit.executeWithArguments(arrayOf("-v","error","-nostdin","-threads","2","-noautorotate","-i",input(c,u),
+            val ff=FFmpegKit.executeWithArguments(arrayOf("-v","error","-nostdin","-threads","2","-noautorotate","-ss",String.format(java.util.Locale.US,"%.3f",second.coerceAtLeast(0.0)),"-i",input(c,u),
                 "-map","0:v:0","-frames:v","1","-pix_fmt",format,"-threads","1","-f","rawvideo","-y",f.path))
             require(ReturnCode.isSuccess(ff.returnCode)&&f.length()>0){"Decoder could not inspect this clip"}
             val ex=android.media.MediaExtractor()

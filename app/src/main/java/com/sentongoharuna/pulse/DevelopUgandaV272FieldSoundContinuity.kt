@@ -798,7 +798,7 @@ object DevelopUgandaV272FieldSoundContinuity {
     private fun dbfs(amplitude: Double): Double =
         (20.0 * log10(amplitude.coerceAtLeast(0.000001))).coerceAtLeast(-120.0)
 
-    fun runAudioTest(activity: DevelopUgandaCameraActivity, callback: (String) -> Unit) {
+    fun runAudioTest(activity: DevelopUgandaCameraActivity, roomCheck:Boolean=false, callback: (String) -> Unit) {
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             callback("MIC TEST • PERMISSION REQUIRED")
             return
@@ -861,6 +861,12 @@ object DevelopUgandaV272FieldSoundContinuity {
                     else -> "VOICE OK"
                 }
                 result = String.format(Locale.US, "MIC TEST • %s • RMS %.1fdBFS • PEAK %.1fdBFS", state, rmsDb, peakDb)+" • "+room.summary()
+                if(roomCheck&&samples>=8000){
+                    val data=prefs(activity)
+                    val last=data.getFloat("quiet953",Float.NaN).takeIf{it.isFinite()}
+                    result+="\n"+room.character()+"\n"+Room953.change(rmsDb,last)
+                    data.edit().putFloat("quiet953",rmsDb.toFloat()).apply()
+                }
             } catch (e: Exception) {
                 result = "MIC TEST • ${e.javaClass.simpleName.uppercase(Locale.US)}"
             } finally {

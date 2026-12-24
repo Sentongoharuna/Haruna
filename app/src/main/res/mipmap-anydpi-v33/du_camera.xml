@@ -1,0 +1,10 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <layer-list>
+            <item><shape><solid android:color="#FFBF00"/></shape></item>
+            <item><inset android:inset="18.5%" android:drawable="@drawable/du_lens953"/></item>
+        </layer-list>
+    </background>
+    <foreground android:drawable="@android:color/transparent"/>
+    <monochrome android:drawable="@drawable/du_mono953"/>
+</adaptive-icon>

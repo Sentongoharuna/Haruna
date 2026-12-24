@@ -1,0 +1,55 @@
+"""Inventory every manifest activity and flag missing source and coaching routes."""
+import re, sys, json, xml.etree.ElementTree as ET
+from pathlib import Path
+base=Path('app/src/main')
+tree=ET.parse(base/'AndroidManifest.xml')
+ns='{http://schemas.android.com/apk/res/android}'
+src=base/'java/com/sentongoharuna/pulse'
+pages={}
+for el in tree.iter('activity'):
+    key=el.get(ns+'name').split('.')[-1]
+    label=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',re.sub(r'V?\d+', '', key.replace('DevelopUganda','').replace('Activity','')))
+    pages[key]=label
+rules=[
+('Cinema94','Confirm the lens and frame rate, then check exposure and the meter before recording. Review the file in Takes.'),
+('Studio943|ColorStudio|ImagingLab','Confirm the source colour profile. Compare a small adjustment with bypass and save a separate copy.'),
+('GlassStudio|Settings','Change one setting, check its effect and use Apply to keep it. Review any restart prompt.'),
+('GeneralHub|RunSheet|Console','Start in Prepare. Keep a project under Tasks to resume from the next unfinished step.'),
+('Message|Chat|Inbox|VoiceNotes|Contacts|Centre','Choose your recipient and verify delivery. Coach uses status information only.'),
+('Blocked','Review the blocked list before changing who can reach you.'),
+('Backup','Keep the current backup until you have checked a restored copy.'),
+('Conference|Meeting','Check access and the microphone before inviting participants. Confirm who can join.'),
+('Call|Phone|Dial|DuRing|Incoming','Check voice or video, microphone route and notification access. Test both directions on a locked phone.'),
+('Delivery|Proxy|Pair','Verify the destination and available space. Keep the source until you confirm the copy.'),
+('Editor|Motion','Keep the original. Preview a short section before applying changes to the whole take.'),
+('Monitor|Director|Cut','Verify the connected view and delay before switching sources. Check the active recording indicator.'),
+('Stream|Live','Check the uplink, destination and sound with a private test before broadcasting.'),
+('Seal|Verified','Keep the unedited original and check its verification report before sharing.'),
+('Gallery|Vault|Recovery|Story|Player','Select an original and review picture and sound. Save edits to a new file.'),
+('Audio|Interview','Run the microphone check. Listen for room noise and check eye focus before the interview.'),
+('Light|Metering|Night','Meter the subject and check highlights. Add light before raising sensitivity.'),
+('Health|Thermal|Report','Check temperature, storage and battery trend. Pause heavy effects if heat rises.'),
+('Horizon|Steady','Level the horizon, brace your arms and compare a short moving take.'),
+('Photo','Check the frame edges, focus on the subject and review sharpness at full size.'),
+('Camera|Record|FieldStudio','Choose the lens and verify focus, exposure and sound before recording a short test.'),
+('Brand|Newsroom','Verify attribution, usage rights and destination before sharing the finished story.')]
+guide={}
+for key,label in pages.items():
+    guide[key]=next((label+' • '+v for r,v in rules if re.search(r,key)),None)
+assert all(guide.values()),[k for k,v in guide.items() if not v]
+asset=base/'assets/coach953.json'
+if '--generate' in sys.argv:
+    asset.write_text(json.dumps(guide,indent=2,ensure_ascii=False)+'\n')
+assert json.loads(asset.read_text())==guide
+sources={p.name:p.read_text() for p in src.glob('*.kt')}
+allcode='\n'.join(sources.values())
+classes=set(re.findall(r'\bclass\s+(\w+)',allcode))
+assert not set(pages)-classes, sorted(set(pages)-classes)
+assert 'LiveCoach.attach(activity)' in sources['DevelopUgandaFivemods8Theme.kt']
+for key in ['Incoming91','DuRing76']: assert 'Call controls help' in sources[key+'.kt']
+for name in ['icon','roundIcon']: assert tree.find('application').get(ns+name)=='@mipmap/du_camera'
+print(len(guide),'activities mapped,',len(sources),'Kotlin files scanned')
+for label,pattern in [('Disabled states',r'\.isEnabled\s*='),('Window dimming',r'setDimAmount\(|\.dimAmount\s*='),('Brightness overrides',r'\.screenBrightness\s*='),('Custom touch handlers',r'override fun onTouchEvent'),('Blocking sleep candidates',r'Thread\.sleep\(')]:
+    hits=[(p,i) for p,s in sources.items() for i,line in enumerate(s.splitlines(),1) if re.search(pattern,line)]
+    print(label,len(hits))
+    if '--detail' in sys.argv: print(' '.join('%s#L%d'%h for h in hits))

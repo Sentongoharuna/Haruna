@@ -69,7 +69,7 @@ internal object Assist951 {
         val still=Bitmap.createScaledBitmap(b,360,(360L*b.height/max(1,b.width)).toInt().coerceIn(1,720),true)
         if(still!==b)b.recycle()
         val column=a.row76(true)
-        val note=a.type76("Tap to compare nearby edges and monitor this region during live frame analysis. Reset with Follow face in Check.",15).apply{maxLines=8;pad76(14)}
+        val note=a.type76("Tap to compare nearby edges and follow small movements during live analysis. Reset with Follow face in Check.",15).apply{maxLines=8;pad76(14)}
         val image=ImageView(a).apply{setImageBitmap(still);scaleType=ImageView.ScaleType.FIT_CENTER;adjustViewBounds=true}
         fun contrast(cx:Int,cy:Int):Double{
             if(still.width<3||still.height<3)return 0.0

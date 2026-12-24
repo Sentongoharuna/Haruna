@@ -21,7 +21,8 @@ internal object Beacon95 {
         val prefs=Guidance95.prefs(a)
         var key=Guidance95.key(a,root)
         val dialogKey=if(key=="Options")Session951.dialogId(a,root) else null
-        fun position()="position/"+Steps952.placement(a,root,key,dialogKey?:key)
+        fun legacy()="position/"+Steps952.placement(a,root,key,dialogKey?:key)
+        fun position()="position/"+Steps952.stable(a,root,key)+(dialogKey?.let{"/"+it}?: "")
         var size=48
         var lastAppearance=""
         var dragging=false
@@ -69,8 +70,9 @@ internal object Beacon95 {
         fun place(force:Boolean=false){
             if(!floating || dragging || root.width==0||b.width<=0)return
             val area=limits()
-            val stored=prefs.getString(position(),prefs.getString("position/"+(dialogKey?:key),"")).orEmpty()
-            val layout="$key/$area/$stored/$size/${b.left}/${b.top}"
+            val slot=position()
+            val stored=prefs.getString(slot,null)?:prefs.getString(legacy(),null)?:prefs.getString("position/"+(dialogKey?:key),"").orEmpty()
+            val layout="$slot/$area/$stored/$size/${b.left}/${b.top}"
             if(!force&&layout==lastLayout)return
             lastLayout=layout
             val saved=stored.split(",").mapNotNull{it.toIntOrNull()?.takeIf{n->n in 0..1000}}

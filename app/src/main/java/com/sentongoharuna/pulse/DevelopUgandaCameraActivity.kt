@@ -9964,13 +9964,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun v272LastAudioTest(): String =
         DevelopUgandaV272FieldSoundContinuity.lastAudioTest(this)
 
-    internal fun v272RunAudioTest(): String {
+    internal fun v272RunAudioTest(roomCheck:Boolean=false): String {
         if (recording != null) return "STOP RECORDING BEFORE MIC TEST"
         val initial = "MIC TEST • LISTENING 1.4s"
         toast(initial)
-        DevelopUgandaV272FieldSoundContinuity.runAudioTest(this) { result ->
+        val mic953=if(roomCheck)null else Progress953.capture(this,Progress953.Event.Mic)
+        DevelopUgandaV272FieldSoundContinuity.runAudioTest(this,roomCheck) { result ->
             if(result.contains("RMS") && Guidance95.prefs(this).getBoolean("session",false))
-                Steps952.checked(this,0,3)
+                Progress953.complete(this,mic953)
             toast(result)
             DevelopUgandaV270Guidance.showFeature(
                 this,

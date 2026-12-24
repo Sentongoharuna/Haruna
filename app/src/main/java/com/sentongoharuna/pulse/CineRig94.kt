@@ -149,7 +149,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         },main)
     }
     private var validateSwitch20=false
-    fun select(m:Mode){
+    fun select(m:Mode,lens:Boolean=false){
         validateSwitch20=false
         if(rolling)return
         val before=mode
@@ -164,13 +164,24 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             rack.cancel()
             validateSwitch20=true
         }
-        bind()
+        bind(if(lens)Progress953.capture(a,Progress953.Event.Lens) else null)
+    }
+    private var pending953:Progress953.Ticket?=null
+    fun rateCheck953(){
+        if(ready && fps>0 && project==fps)Progress953.complete(a,Progress953.capture(a,Progress953.Event.Rate))
+    }
+    private fun confirm953(){
+        if(!ready)return
+        val t=pending953?:return
+        pending953=null
+        Progress953.complete(a,t,t.event==Progress953.Event.Lens || fps>0&&fps==project)
     }
     fun reset(commit:Boolean=true){
         lightingTrim=0;manualGains=null;wbName="Auto";mains=0;iso=0;aeLock=false;wbLock=false;angle=180;tint=0;kelvin=5500;requested=0
         if(commit)apply()
     }
     fun detach(){
+        pending953=null
         rack.cancel();rack.request=null
         generation++
         preview?.let{owner?.unbind(it)}
@@ -192,11 +203,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         suspended=false
         if(mode!=null&&owner!=null)bind() else start()
     }
-    fun bind(){
+    fun bind(check953:Progress953.Ticket?=null){
         if(rolling||suspended)return
         val p=owner?:return
         val m=mode?:return
         detach()
+        pending953=check953
         val ticket=generation
         issue="Opening "+m.name
         val info=Camera2CameraInfo.from(m.info)
@@ -232,7 +244,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         result[F.LENS_FOCUS_DISTANCE],result[F.SENSOR_ROLLING_SHUTTER_SKEW]?:0L,
                         result[F.CONTROL_VIDEO_STABILIZATION_MODE],result[F.LENS_OPTICAL_STABILIZATION_MODE],result[F.LENS_FOCAL_LENGTH])
                     if(rolling&&recordedLens!=null&&live.physical!=null&&recordedLens!=live.physical)lensChanged=true
-                    if(++frames==2)main.execute{if(ticket==generation)update()}
+                    if(++frames==2)main.execute{if(ticket==generation){confirm953();update()}}
                 }
             })
             view.implementationMode=if(m.hdr)PreviewView.ImplementationMode.PERFORMANCE else PreviewView.ImplementationMode.COMPATIBLE
@@ -304,6 +316,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         result.addListener({
             if(camera===device&&ticket==requestIndex){
                 applied=runCatching{result.get()}.isSuccess
+                if(applied)confirm953() else pending953=null
                 if(!applied)alert("Camera rejected settings. Reset to Auto.")
                 if(!rack.pulling)update()
             }
@@ -350,6 +363,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
             lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
+            val take953=Progress953.capture(a,Progress953.Event.Take)
             val sound951=Levels951()
             levels951=sound951
             active=pending.start(main){e->
@@ -381,7 +395,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                             require(f.length()>0)
                             val report=CineMedia94.review(app,f)
                             if(report.optInt("timestamps")>1 && report.optBoolean("fileAudio") && (!e.hasError()||limit))main.execute{
-                                if(!a.isDestroyed)Steps952.checked(a,1,3)
+                                if(!a.isDestroyed){Progress953.complete(a,take953);Progress953.record("record")}
                             }
                             report.optString("result")
                         }.getOrDefault("Incomplete take · inspect in Takes")

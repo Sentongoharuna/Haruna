@@ -189,6 +189,8 @@ internal object CoachPanel95{
             line(Session951.verification(a,key),13,hint76)
             val issues=Session951.conflicts(a)
             if(issues.isNotEmpty()&&first?.title!="Settings to check")line(issues.first(),14,warm76)
+            section("On this screen")
+            line(Atlas953.context(a,root,key),14,hint76)
             section("Ask Live Coach")
             row(action("Ask or search","ask"){learn("")},action(if(g.busy(a))"Call & mic help" else "Hold ? to speak","speak"){
                 if(g.busy(a))learn("microphone") else exit{Coach87.open(a,key,true)}
@@ -199,6 +201,10 @@ internal object CoachPanel95{
             }else{
                 line("Only connection and device status are checked. Chat text, names and numbers stay out of suggestions.",13,hint76)
                 row(action("Call check","calls"){exit{Check88.open(a)}},action("Locked screen","ring"){learn("ringing")})
+            }
+            if(!personal){
+                row(action("Controls and blockers","atlas953"){exit{root.post{if(root.isAttachedToWindow)Atlas953.inventory(a,root)}}})
+                line("For safe practice, open Explain controls → More → Practise these controls.",13,hint76)
             }
             row(action("Saved & history","history"){Assist951.lessons(a,key)},action("Device report","report"){Assist951.report(a)})
             if(a is Studio943){
@@ -247,6 +253,9 @@ internal object CoachPanel95{
                 })
             if(!g.busy(a))row(action("Call check","calls"){exit{Check88.open(a)}})
             if(a is DevelopUgandaCameraActivity && !g.busy(a)){
+                if(!g.busy(a))row(action("Compare quiet room","room953"){
+                    confirm("Measure room noise","Keep quiet for 1.4 seconds. Keep the same microphone and distance on both tests. DU saves the measured level and result, without audio."){exit{a.v272RunAudioTest(true)}}
+                })
                 row(action("Check subject detail","subject"){Assist951.target(a)},action("Follow face","follow952"){a.focus952(null);a.notice20("Face or centre during live analysis")})
                 row(toggle("Headwear","headwear952",false),toggle("Wide shot","wide952",false))
                 if(p.getBoolean("scene952",false))row(action("Analyse one frame on device","inspect952"){
@@ -270,21 +279,23 @@ internal object CoachPanel95{
             val job=Session951.job(a)
             val suggested=Session951.infer(a,key)
             val entries=Session951.tasks(a,stage)
+            val missing=entries.indices.firstOrNull{!Session951.done(a,stage,it)}
             fun set(n:Int){
                 stage=n;p.edit().putInt("resume/$job",n).putBoolean("session",true).apply();render(2)
             }
             section("Production   /   "+Rules951.jobs[job])
             row(action("Choose project","project"){
                 AlertDialog.Builder(a).setTitle("Production").setItems(Rules951.jobs.toTypedArray()){_,i->
-                    p.edit().putInt("production",i).putBoolean("session",true).apply()
+                    Progress953.invalidate(a);p.edit().putInt("production",i).putBoolean("session",true).apply()
                     stage=Session951.resume(a);render(2)
                 }.setNegativeButton("Cancel",null).show()
             },action(if(p.getBoolean("session",false))"End session" else "Keep session","keep"){
+                Progress953.invalidate(a);Progress953.clear()
                 val active=p.getBoolean("session",false)
                 p.edit().putBoolean("session",!active).putInt("resume/$job",stage).apply();again()
             })
             if(suggested!=0&&suggested!=job)row(action("Use "+Rules951.jobs[suggested]+" checklist","suggested"){
-                p.edit().putInt("production",suggested).putBoolean("session",true).apply()
+                Progress953.invalidate(a);p.edit().putInt("production",suggested).putBoolean("session",true).apply()
                 stage=Session951.resume(a);render(2)
             })
             if(stage==0){
@@ -295,20 +306,27 @@ internal object CoachPanel95{
             }
             row(action("‹  Back","prev"){set((stage+names.size-1)%names.size)},action("Next  ›","next"){set((stage+1)%names.size)})
             section(names[stage]+"   /   "+g.remaining(a,stage).size+" left")
+            p.getString("confirmed953/"+job,null)?.let{line("Last automatic check • "+it,13,mint76)}
+            if(missing!=null && (missing+1 until entries.size).any{Session951.done(a,stage,it)}){
+                line("Earlier step still open • "+entries[missing]+". If you changed the order deliberately, continue when ready.",14,warm76)
+                row(action("Show missed step","miss953"){
+                    body.findViewWithTag<View>("coach95.task"+missing)?.let{Walk95.point(a,it)}
+                })
+            }
             entries.forEachIndexed{i,item->
                 val id=Rules951.taskKey(job,stage,i)
                 body.add76(CheckBox(a).apply{
                     tag="coach95.task$i";text=item;textSize=16f;setTextColor(ice76);minHeight=a.dp76(49)
                     isChecked=p.getBoolean(id,false)
                     setOnCheckedChangeListener{_,on->
-                        Session951.mark(a,stage,i,on)
+                        Progress953.invalidate(a);Session951.mark(a,stage,i,on)
                         p.edit().putBoolean("session",true).apply()
                         again()
                     }
                 })
             }
             row(action("Learn this step","learn"){learn(names[stage])},action("Reset stage","resetStage"){
-                val e=p.edit();entries.indices.forEach{e.remove(Rules951.taskKey(job,stage,it))};e.apply();again()
+                Progress953.invalidate(a);val e=p.edit();entries.indices.forEach{e.remove(Rules951.taskKey(job,stage,it))};e.apply();again()
             })
             if(stage==0 && a is DevelopUgandaCameraActivity && !g.busy(a)){
                 row(action("Run microphone test","testTask"){
@@ -355,6 +373,13 @@ internal object CoachPanel95{
             slider("Floating size","size",48,72,48," dp")
             slider("Ring width","line",5,30,10," × 0.1 dp")
             slider("Fill","fill",0,100,0,"%")
+            row(action("Reset ring positions","positions953"){
+                confirm("Reset ring positions","Remove saved positions for all screens and layouts?"){
+                    val edit=p.edit()
+                    p.all.keys.filter{it.startsWith("position/")}.forEach{edit.remove(it)}
+                    edit.apply();again()
+                }
+            })
             row(action("Restore Coach appearance and tips","reset"){
                 val e=p.edit()
                 p.all.keys.filter{it.startsWith("voice/")||it=="depth"||it.startsWith("position/")||it.startsWith("level/")||it in setOf("tint","fill","size","line","level","tips","island","haptic","model")}.forEach{e.remove(it)}

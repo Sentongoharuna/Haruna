@@ -63,6 +63,7 @@ internal class Highlights952{
 
 // All input is the already downsized analysis bitmap. Keep only aggregate measurements.
 internal class Detail952{
+    private val tracker=Patch953()
     private var reference=0.0;private var drops=0
     private var oldX=-1f;private var oldY=-1f;private var last=0L
     @Volatile private var warning:Pair<Long,String>?=null
@@ -78,7 +79,8 @@ internal class Detail952{
     fun frame(b:Bitmap,x:Float,y:Float,now:Long){
         if(now-last<350L||b.width<10||b.height<10)return
         val at=target
-        val u=at?.first?:x;val v=at?.second?:y
+        val xy=tracker.track(b.width,b.height,at,now){i,j->b.getPixel(i,j) shr 8 and 255}
+        val u=xy?.first?:x;val v=xy?.second?:y
         val cx=(u*b.width).toInt();val cy=(v*b.height).toInt()
         var sum=0;var n=0
         for(j in max(0,cy-12)..min(b.height-2,cy+12) step 2)
@@ -86,7 +88,9 @@ internal class Detail952{
                 val g=b.getPixel(i,j) shr 8 and 255
                 sum+=abs(g-(b.getPixel(i+1,j) shr 8 and 255))+abs(g-(b.getPixel(i,j+1) shr 8 and 255));n++
             }
-        if(n>0)warning=if(measure(sum.toDouble()/n,u,v,now))now to
+        if(n==0)return
+        val loss=measure(sum.toDouble()/n,u,v,now)
+        warning=tracker.message?.let{now to it}?:if(loss)now to
             "Detail fell across several frames. Check motion and refocus on "+(if(at==null)"the face or centre." else "the selected region.") else null
     }
 }
@@ -94,15 +98,20 @@ internal class Detail952{
 // Short, authorised 16 kHz mic check. Statistics only, no audio is retained.
 internal class Noise952{
     private var n=0;private var power=0.0;private var low=0.0;private var slow=0.0
+    private var bursts=0;private var crossings=0;private var samples=0;private var prev=0.0;private var wasActive=false
     private var blocks=0;private var active=0;private var maxP=0.0;private var sum=0.0;private var rumble=0
     fun feed(data:ShortArray,length:Int){
         for(i in 0 until length){
             val v=data[i]/32768.0
+            if((v>=0)!=(prev>=0))crossings++
+            prev=v;samples++
             slow+=.055*(v-slow)
             low+=slow*slow;power+=v*v
             if(++n==640){
                 blocks++
-                if(power>.04){
+                if(power>.04&&!wasActive)bursts++
+                wasActive=power>.04
+                if(wasActive){
                     active++;sum+=power;maxP=max(maxP,power)
                     if(low>.52*power)rumble++
                 }
@@ -110,6 +119,7 @@ internal class Noise952{
             }
         }
     }
+    fun character()=Room953.pattern(blocks,active,rumble,bursts,crossings.toDouble()/max(1,samples),maxP*active/max(.001,sum))
     fun summary()=when{
         blocks<10->"Short sample. Repeat the room test."
         active*5<blocks->"Mostly quiet during this sample."

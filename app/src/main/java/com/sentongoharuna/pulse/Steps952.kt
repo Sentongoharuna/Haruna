@@ -13,7 +13,7 @@ internal object Steps952{
     fun register(root:View){
         val source=Throwable().stackTrace.firstOrNull{it.className.startsWith("com.sentongoharuna.")&&
             !it.className.contains("LiveCoach")&&!it.className.contains("DialogStyler")&&!it.className.contains("Steps952")}
-        if(source!=null)sites[root]=source.className+"."+source.methodName+source.lineNumber
+        if(source!=null)sites[root]=source.className+"."+source.methodName
     }
     fun name(a:Activity,root:View,page:String):String{
         if(page=="Options"){
@@ -49,9 +49,19 @@ internal object Steps952{
         }
         return a.javaClass.simpleName+"/"+base+"/"+(sites[root]?.hashCode()?:0)+"/"+sub+"/"+size.orientation+"/"+(size.screenWidthDp>=600)
     }
+    fun stable(a:Activity,root:View,page:String):String{
+        val size=a.resources.configuration
+        val lane=when(page){
+            "Options"->sites[root].orEmpty()+"/"+name(a,root,page)
+            "Camera glass"->Session20.currentOwner(a)?.page.toString()
+            else->name(a,root,page)
+        }
+        return "v3/"+a.javaClass.simpleName+"/"+page+"/"+lane+"/"+size.orientation+"/"+(size.screenWidthDp>=600)
+    }
     private val actions=WeakHashMap<Activity,Pair<Long,List<String>>>()
     fun remember(a:Activity,id:String){
         val now=SystemClock.elapsedRealtime()
+        Progress953.record(id.lowercase())
         val last=actions[a]?.takeIf{now-it.first<120000L}?.second.orEmpty()
         actions[a]=now to (last.filter{it!=id}+id).takeLast(5)
     }

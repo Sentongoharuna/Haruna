@@ -751,7 +751,7 @@ class Cinema94:ComponentActivity(){
                     option("Format",m?.let{it.name+"  "+it.profile}?:"Choose","format"){formats()})
                 pair(option("Capture",if(rig.fps==0)"Auto fps" else "${rig.fps} fps","fps"){speed()},
                     option("Project","${rig.project} fps","project"){choose("Timeline reference",listOf("24 fps","25 fps","30 fps")){i->
-                        rig.project=listOf(24,25,30)[i];if(rig.mode!=null&&rig.fps==rig.project)Steps952.checked(a,0,2);rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
+                        rig.project=listOf(24,25,30)[i];rig.rateCheck953();rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
                     }})
                 pair(option("Bitrate",if(rig.rate==0)"Auto" else "${rig.rate} Mb/s","rate"){bitrate()},
                     option("Sound",if(rig.audio)"Mic on" else "Silent","audio"){
@@ -802,22 +802,21 @@ class Cinema94:ComponentActivity(){
         choose("Exposed cameras",options.map{it.label+"  ·  "+it.name+" "+it.profile}){
             val l=options[it]
             val fit=rig.modes.firstOrNull{it.lens==l.lens&&it.name==rig.mode?.name&&it.mime==rig.mode?.mime&&it.hdr==rig.mode?.hdr}
-            if(fit!=null)select(fit) else confirm("Use ${l.profile} on ${l.label}?","This lens starts with ${l.name} ${l.codec}, auto fps and exposure.","Use format"){select(l)}
+            if(fit!=null)select(fit,true) else confirm("Use ${l.profile} on ${l.label}?","This lens starts with ${l.name} ${l.codec}, auto fps and exposure.","Use format"){select(l,true)}
         }
     }
     private fun formats(){
         val choices=rig.modes.filter{it.lens==rig.mode?.lens}
         choose("Capture format · resets exposure",choices.map{it.name+"    "+it.profile+"   /   "+it.codec}){select(choices[it])}
     }
-    private fun select(m:CineRig94.Mode){
+    private fun select(m:CineRig94.Mode,lens:Boolean=false){
         if(look)setLook(false)
-        clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m)
-        Steps952.checked(this,1,0)
+        clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m,lens)
     }
     private fun speed(){
         val list=listOf(0)+rig.rates
         choose("Session frame rates",list.map{if(it==0)"Auto · camera decides" else "$it fps   /   "+CineMath94.text(it.toDouble()/rig.project,2)+"× at ${rig.project} fps"}){
-            rig.fps=list[it];if(rig.mode!=null&&rig.fps==rig.project)Steps952.checked(a,0,2);rig.rate=0;rig.reset(false);rig.bind()
+            rig.fps=list[it];rig.rate=0;rig.reset(false);rig.bind(Progress953.capture(a,Progress953.Event.Rate))
         }
     }
     private fun bitrate(){
@@ -1089,37 +1088,67 @@ class Cinema94:ComponentActivity(){
     }
     internal var sourceDialog:AlertDialog?=null
     private var sourceBusy=false
-    internal fun sourceScopes(u:Uri,peakNits:Int=1000){
+    internal fun sourceScopes(u:Uri,peakNits:Int=1000,multi:Boolean=false){
         if(level()>=3)return note("Let the phone cool first")
         if(sourceBusy)return
         sourceBusy=true
         val app=applicationContext
         CineMedia94.worker.execute{
-            val result=runCatching{Signal942.inspect(app,u,peakNits)}
+            val extra=mutableListOf<Pair<Double,Signal942.Check>>()
+            val result=runCatching{
+                val head=Signal942.inspect(app,u,peakNits)
+                if(multi){
+                    val duration=runCatching{CineMedia94.inspect(app,u,0).duration}.getOrDefault(0.0)
+                    if(duration.isFinite()&&duration>.2)for(t in listOf(duration*.5,duration*.9)){
+                        if(isDestroyed||isFinishing||level()>=3)break
+                        runCatching{Signal942.inspect(app,u,peakNits,t)}.getOrNull()?.let{extra.add(t to it)}
+                    }
+                }
+                head
+            }
             main.post{
                 sourceBusy=false
                 if(isDestroyed||isFinishing||tab!=3)return@post
-                val sample=result.getOrNull()?:return@post message("Source unavailable",result.exceptionOrNull()?.message?.take(140)?:"No decoded frame. Check the source tags.")
+                val first953=result.getOrNull()?:return@post message("Source unavailable",result.exceptionOrNull()?.message?.take(140)?:"No decoded frame. Check the source tags.")
                 val panel=row(true).apply{setBackgroundColor(base);setPadding(unit(12),unit(12),unit(12),unit(12))}
+                val frames=listOf(0.0 to first953)+extra
+                var current=0
+                var sample=first953
                 val sc=Scope942(a)
                 val frame=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER}
                 val details=info("")
                 fun draw(f:Frame942){
                     sc.data=f;sc.invalidate()
                     frame.setImageBitmap(f.image())
-                    details.text=f.spot(.5f,.5f)+"\n"+sample.detail
+                    details.text="Source at "+CineMath94.text(frames[current].first)+" s   •   "+f.label+"\n"+Highlights953.zones(sample.raw)+"\n"+sample.detail
                 }
-                panel.put(title("First frame   /   tap the scope to cycle",14,mint,true))
+                panel.put(title("Source scopes   /   "+frames.size+" sampled   ·   tap scope to cycle",14,mint,true))
                 panel.put(sc,-1,166,0f,3)
                 sc.setOnClickListener{sc.kind=(sc.kind+1)%3;sc.invalidate()}
                 panel.put(frame,-1,120)
                 panel.put(details)
                 draw(sample.raw)
+                if(!multi)panel.put(key("Inspect start, middle and 90%","scan953"){
+                    sourceDialog?.dismiss();sourceScopes(u,peakNits,true)
+                },m=2)
+                if(frames.size>1)panel.put(key("Next sampled frame","next953"){
+                    current=(current+1)%frames.size;sample=frames[current].second;draw(sample.raw)
+                },m=2)
+                if(multi && frames.size<3)panel.put(info("Some samples unavailable. Check heat, duration and seek support."))
+                panel.put(key("Risk map   /   original","map953"){
+                    draw(if(sc.data===sample.raw)Highlights953.compare(sample.raw,true)else sample.raw)
+                },m=2)
+                panel.put(info("Yellow is near nominal white. Red is at or above it. The map uses source luma. Check RGB separately."))
+                panel.put(key("Preview softer highlights   /   original","preview953"){
+                    draw(if(sc.data?.label=="Highlight preview")sample.raw else Highlights953.compare(sample.mapped?:sample.raw,false))
+                },m=2)
+                panel.put(info(if(sample.mapped!=null)"Check HLG on an HDR screen. This preview softens the SDR simulation only."
+                    else "Preview softens bright tones without recreating clipped detail. Verify the input curve first."))
                 sample.mapped?.let{mapped->
-                    panel.put(key("HLG signal / SDR simulation","hdr"){draw(if(sc.data===mapped)sample.raw else mapped)},m=2)
+                    panel.put(key("HLG signal / SDR simulation","hdr"){draw(if(sc.data===sample.mapped)sample.raw else sample.mapped?:sample.raw)},m=2)
                     panel.put(key("Target · $peakNits nits","nits"){
                         choose("HLG reference display",listOf("600","1000","1500")){i->
-                            sourceDialog?.dismiss();sourceScopes(u,listOf(600,1000,1500)[i])
+                            sourceDialog?.dismiss();sourceScopes(u,listOf(600,1000,1500)[i],multi)
                         }
                     })
                 }

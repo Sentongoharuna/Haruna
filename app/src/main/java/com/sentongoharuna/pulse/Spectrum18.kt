@@ -456,7 +456,7 @@ internal object Spectrum18 {
         val win=requireNotNull(dialog.window)
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         if(!SignalLights.motion(a))win.setWindowAnimations(0)
-        win.setDimAmount(.66f)
+        win.setDimAmount(Controls952.panelDim(a,.66f))
         win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         val resize=View.OnLayoutChangeListener{_,_,_,r,b,_,_,oldR,oldB->

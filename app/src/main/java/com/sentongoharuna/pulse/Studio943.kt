@@ -356,6 +356,10 @@ class Studio943:Activity(){
         Bitmap.createBitmap(pixels,256,256,Bitmap.Config.ARGB_8888)
     }
     private inner class Wheel(val key:String):View(this@Studio943){
+        init {
+            contentDescription=key+" colour wheel"
+            setTag(R.id.du_coach_help,"Drag right to increase red or down to increase blue. The centre is neutral. Compare with bypass and watch the RGB parade.")
+        }
         val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c:Canvas){
             val x=width/2f;val y=height/2f;val r=min(x,y)-dp(10)
@@ -399,6 +403,10 @@ class Studio943:Activity(){
             selectedPoint=at;l[Refine943.key(c,at)]=v.coerceIn(-span,span);update()
         }
         body.add(object:View(this){
+            init {
+                contentDescription=label+" curve"
+                setTag(R.id.du_coach_help,"Select a point on the "+label+" curve. Left to right selects input. Raise or lower output. Check your change against bypass before resetting the channel.")
+            }
             override fun onDraw(canvas:Canvas){
                 val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=dp(1).toFloat()}
                 p.color=0xff274058.toInt()
@@ -838,13 +846,14 @@ class Studio943:Activity(){
             val f=output?:return
             output=null
             if(u==src){f.delete();return note("Choose a new filename")}
+            val save953=Progress953.capture(this,Progress953.Event.Export)
             worker.execute{
                 val ok=runCatching{
                     contentResolver.openOutputStream(u,"wt")!!.use{out->f.inputStream().use{check(it.copyTo(out)==f.length())}}
                 }.isSuccess
                 f.delete()
                 runOnUiThread{if(!closed){
-                    if(ok)Steps952.checked(this,4,2)
+                    if(ok){Progress953.complete(this,save953);Progress953.record("export")}
                     note(if(ok)"Graded copy saved" else "Could not save. Discard any incomplete copy.")
                 }}
             }
