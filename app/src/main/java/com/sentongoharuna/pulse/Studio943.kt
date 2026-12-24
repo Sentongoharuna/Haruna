@@ -903,14 +903,14 @@ class Studio943:Activity(){
             "    /    Monitor only\nAdaptive saves power when warm or at 20% battery. Exports keep full settings.",dim,12))
         buttons(pill("Play grade",true){movie964(4,true)},pill("Clear loop"){clear965();refresh()})
         body.add(txt(if(proofFile965==null)"Render a short loop for review." else "One temporary loop ready. Play again to reuse the same grade and range.",dim,12))
-        buttons(pill("Compare still"){pick965()},pill("Input"){open964(8)})
+        buttons(pill("Compare still"){pick965()},pill("Check input"){open964(8)})
         body.add(txt(comparison965.ifBlank{"Choose a matching Rec.709 PNG of the same frame and crop, such as a Samsung standard conversion. Compares against the converted input before film effects."},amber,13))
         body.add(txt("SIGNAL    /    "+declaration+"\n"+(report?.let{it.codec+"    "+it.width+" × "+it.height+"    "+it.signal.optString("pix_fmt")}?: "Reading source")+
             "\n16-bit processing · 8-bit monitor · 10-bit ProRes or 16-bit FFV1",ink,13))
         buttons(pill("Render tools"){open964(25)},pill("Report"){open964(26)})
         if(copy965.isNotBlank())body.add(txt(copy965,teal,12))
         retry965?.let{file->buttons(pill("Retry save"){retry965=null;save964(file,retryMime965,retryName965)},
-            pill("Discard copy"){file.delete();retry965=null;refresh()})}
+            pill("Discard copy"){file.delete();retry965=null;copy965="Temporary copy discarded";refresh()})}
     }
     private fun pick965(){
         if(clipFrame!=pos||ungraded==null)return note("Wait for the converted input")
@@ -950,13 +950,25 @@ class Studio943:Activity(){
         val dialog=AlertDialog.Builder(this).setTitle(title).setView(v)
             .setPositiveButton("Close",null).create()
         player965=dialog
-        dialog.setOnDismissListener{v.stopPlayback();player965=null}
+        val watch=object:Runnable{
+            override fun run(){
+                if(closed||!dialog.isShowing)return
+                if(Render943.hot(this@Studio943)){
+                    dialog.dismiss();note("Playback paused to cool the phone")
+                }else v.postDelayed(this,2000)
+            }
+        }
+        dialog.setOnDismissListener{
+            v.removeCallbacks(watch);v.stopPlayback()
+            if(player965===dialog)player965=null
+        }
         v.setOnPreparedListener{it.isLooping=true;v.start()}
         v.setOnErrorListener{_,_,_->dialog.dismiss();clear965();note("Preview decoder unavailable. Try Save proof.");true}
         v.setOnClickListener{if(v.isPlaying)v.pause() else v.start()}
         dialog.show()
         v.layoutParams=v.layoutParams.apply{height=(resources.displayMetrics.heightPixels*.58f).toInt()}
         v.setVideoPath(file.path)
+        v.postDelayed(watch,2000)
     }
     private fun movie964(kind:Int,play:Boolean){
         val j=report?:return

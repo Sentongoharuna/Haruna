@@ -103,6 +103,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: DU-Cinema-964-${{ matrix.kind }}-${{ github.run_number }}
+          name: DU-Cinema-965-${{ matrix.kind }}-${{ github.run_number }}
           path: proof94/
           retention-days: 14

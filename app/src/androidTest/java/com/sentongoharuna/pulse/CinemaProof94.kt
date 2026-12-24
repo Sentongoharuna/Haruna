@@ -167,7 +167,31 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }finally{retriever.release()}
             ui{r.setPrintFilm(false)}
             waitFor(32,"print off"){r.ready&&!r.printFilm}
-            tab("Camera");tab("cool");shot("Cooling")
+            tab("Camera")
+            val fixed=r.rates.minByOrNull{kotlin.math.abs(it-30)}
+            if(fixed!=null){
+                ui{r.reset(false);r.fps=fixed;r.bind()}
+                waitFor(40,"field test rate"){r.ready}
+            }
+            // The timed test must ignore a shorter segment preference and never restart.
+            ui{r.limitSeconds=10;r.segments=true}
+            tab("bench965")
+            waitFor(10,"field confirmation"){a.recordPrompt?.isShowing==true}
+            ui{checkNotNull(a.recordPrompt).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()}
+            waitFor(28,"field start"){r.started>0L}
+            waitFor(125,"field automatic finish"){!r.rolling}
+            val checkFile=checkNotNull(r.lastFile)
+            waitFor(35,"field test inspection"){CineMedia94.data(checkFile).optString("state")=="inspected"}
+            val checkData=CineMedia94.data(checkFile)
+            check(checkData.optBoolean("test965")&&checkData.getInt("limitSeconds")==30)
+            check(checkData.getDouble("durationSec") in 27.0..33.0)
+            check(r.limitSeconds==10&&r.segments)
+            report.put("field965",checkData)
+            tab("results965")
+            waitFor(12,"field results"){a.timingDialog965?.isShowing==true}
+            shot("Timing")
+            ui{a.timingDialog965?.dismiss()}
+            tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")
         val fixture=File(app.cacheDir,"lab942.yuv")

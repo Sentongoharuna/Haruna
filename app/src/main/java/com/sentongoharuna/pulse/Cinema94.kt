@@ -826,7 +826,9 @@ class Cinema94:ComponentActivity(){
     internal var recordPrompt:AlertDialog?=null
         private set
     private fun begin(test965:Boolean=false){
-        if(test965&&rig.fps==0){note("Choose a fixed Capture rate first");speed();return}
+        if(test965&&rig.fps==0&&rig.rates.isNotEmpty()){
+            note("Choose a fixed Capture rate first, then tap 30 s check");speed();return
+        }
         lastUse=SystemClock.elapsedRealtime()
         if(level()>=3)return note("Let the phone cool first")
         if(pending961)return note("Wait for the look to finish")
@@ -837,7 +839,7 @@ class Cinema94:ComponentActivity(){
         val label="Check this take" +
             (if(rig.fractional)" · manual frame period" else "")+
             "\n\n"+readiness961()
-        val limit=if(test965)"\n\n30 s timing check · one take only. Pan slowly and clap near the start and end to check sync. See Takes → Timing check." else if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
+        val limit=if(test965)(if(rig.fps==0)"\nAuto fps baseline · no fixed rate advertised." else "")+"\n\n30 s timing check · one take only. Pan slowly and clap near the start and end to check sync. See Takes → Timing check." else if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
         if(recordPrompt!=null)return
         recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label+limit)
             .setNegativeButton("Cancel",null).setPositiveButton("Record"){_,_->
@@ -1357,9 +1359,9 @@ class Cinema94:ComponentActivity(){
         fun temp(name:String)=Bench965.thermal(j.optInt(name,-1))
         timingDialog965=AlertDialog.Builder(this).setTitle("Timing check   /   "+j.optString("lens")).setMessage(listOf(
             j.optString("check965","Use Recheck or recover to analyse this take"),
-            "FILE    "+j.optString("fileWidth")+" × "+j.optString("fileHeight")+"   "+j.optString("fileCodec")+
+            "FILE    "+CineMath94.text(j.optDouble("fileFps",0.0),3)+" fps   ·   "+j.optString("fileWidth")+" × "+j.optString("fileHeight")+"   "+j.optString("fileCodec")+
                 "\n"+j.optString("fileDetail",j.optString("measured","Waiting for inspection")),
-            "SENSOR\n"+j.optString("sensorDetail","Fixed-rate callbacks unavailable"),
+            "SENSOR    "+(if(j.has("sensorFps"))CineMath94.text(j.getDouble("sensorFps"),3)+" fps" else "—")+"\n"+j.optString("sensorDetail","Fixed-rate callbacks unavailable"),
             j.optString("sync965","Check File report"),
             "Heat   "+temp("heatAtStart")+" → "+temp("heatAtEnd")+"   ·   peak "+temp("heatPeak")+
                 "\nBattery   "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%",
