@@ -27,6 +27,7 @@ internal data class GlassMix16(
     fun fill()=((100-clear.coerceIn(1,100))*255+50)/100
     fun blurRadius(density:Float)=blur.coerceIn(0,100)*.24f*density
     fun highlight()=when(accent){
+        in -16777216..-1->accent
         1->0xffffd38b.toInt()
         2->0xff93f4cb.toInt()
         3->0xffdac1ff.toInt()
@@ -43,7 +44,7 @@ internal data class GlassMix16(
     fun recall(raw:String):GlassMix16{
         val v=raw.split(",").map{it.toIntOrNull()?:return this}
         if(v.size!=7 || v[0] !in 1..100 || v[1] !in 0..100 || v[2] !in 0..85 ||
-            v[3] !in 0..3 || v[4] !in 0..2 || v[5] !in 0..2 || v[6] !in 0..100)return this
+            (v[3] !in 0..3 && !Rgb18.valid(v[3])) || v[4] !in 0..2 || v[5] !in 0..2 || v[6] !in 0..100)return this
         return copy(live=true,clear=v[0],blur=v[1],shade=v[2],accent=v[3],shape=v[4],weight=v[5],edge=v[6])
     }
     fun shadeAlpha()=shade.coerceIn(0,85)*255/100
@@ -59,7 +60,7 @@ internal object LensGlass16 {
         return GlassMix16(p.getBoolean("live",base.live),p.getInt("clear",base.clear).coerceIn(1,100),
             p.getInt("blur",base.blur).coerceIn(0,100),p.getInt("shade",base.shade).coerceIn(0,85),
             p.getInt("camera",base.camera).coerceIn(0,2),p.getBoolean("cinema",base.cinema),
-            p.getInt("accent",base.accent).coerceIn(0,3),p.getInt("shape",base.shape).coerceIn(0,2),
+            p.getInt("accent",base.accent).takeIf{it in 0..3 || Rgb18.valid(it)}?:base.accent,p.getInt("shape",base.shape).coerceIn(0,2),
             p.getInt("weight",base.weight).coerceIn(0,2),p.getInt("edge",base.edge).coerceIn(0,100))
     }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}
@@ -99,7 +100,7 @@ internal object LensGlass16 {
         val m=mix(a)
         if(!m.live)return
         val decor=w.decorView
-        w.setBackgroundDrawable(plate(a,m.fill(),false,m))
+        w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         w.setDimAmount(if(pane!=null)0f else m.shade/100f)
         if(Build.VERSION.SDK_INT>=31){
             w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -199,7 +200,7 @@ internal object LensGlass16 {
             val alpha=if(look.live)look.fill() else 255
             val paintChanged=lastPlate?.let{it.live!=look.live || it.clear!=look.clear || it.accent!=look.accent ||
                 it.weight!=look.weight || it.edge!=look.edge || it.shape!=look.shape}?:true
-            if(paintChanged)card.background=plate(a,alpha,false,look)
+            if(paintChanged)card.background=if(look.live)ColorDrawable(Color.TRANSPARENT) else plate(a,alpha,false,look)
             for((v,selected) in choices){
                 val active=selected()
                 if(paintChanged || active!=v.isSelected || lastTab!=tab){
@@ -331,6 +332,9 @@ internal object LensGlass16 {
         row(style).apply{
             for((i,n) in listOf("Ice","Gold","Mint","Lilac").withIndex())
                 key("tone$i",n,{m.accent==i}){change(m.copy(live=true,accent=i))}
+        }
+        row(style).key("spectrum","Custom accent  ·  Spectrum or picture",{Rgb18.valid(m.accent)}){
+            Spectrum18.open(a,"Accent",m.highlight()){change(m.copy(live=true,accent=it))}
         }
         section(style,"CORNERS")
         row(style).apply{
@@ -472,9 +476,9 @@ internal object GlassSurface16 {
                 val bg=when{
                     local!=null && slot!=null->Cards17.drawable(v,slot,local,m)
                     s.original==null->null
-                    !button && (s.original is ColorDrawable || v is ScrollView ||
-                        v.layoutParams?.height==ViewGroup.LayoutParams.MATCH_PARENT)->ColorDrawable(Color.TRANSPARENT)
-                    !button->LensGlass16.plate(v.context,m.fill()/2,false,m)
+                    // A group, scroll container or section is never a card.
+                    v is ViewGroup && slot==null->ColorDrawable(Color.TRANSPARENT)
+                    !button->ColorDrawable(Color.TRANSPARENT)
                     else->StateListDrawable().apply{
                         val active=LensGlass16.plate(v.context,m.fill(),true,m,true)
                         for(attr in intArrayOf(android.R.attr.state_pressed,android.R.attr.state_selected,android.R.attr.state_focused,android.R.attr.state_activated))

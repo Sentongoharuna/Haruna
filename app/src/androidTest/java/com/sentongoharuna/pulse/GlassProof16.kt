@@ -67,10 +67,21 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         ui{
             verifyFill(root.findViewWithTag<View>("wf59_live16"))
             verifyFill(root.findViewWithTag<View>("stage88"),61)
+            val group=LinearLayout(a).apply{
+                setBackgroundColor(android.graphics.Color.RED)
+                isClickable=true
+                addView(Button(a))
+                addView(Button(a))
+            }
+            GlassSurface16.paint(group,inherited.copy(clear=1))
+            check(Cards17.slot(group)==null && group.background.alpha==0)
+            root.findViewWithTag<View>("studio_home_card")?.let{check(Cards17.slot(it)==null)}
         }
         ui{LensGlass16.show(a,slot)}
         Thread.sleep(550)
         ui{
+            check(editor().findViewWithTag<View>("cards17.outline").isSelected)
+            editor().click("cards17.fill")
             editor().click("cards17.tone6")
             editor().click("cards17.outline")
             editor().click("cards17.tone3")
@@ -86,13 +97,92 @@ internal fun proveGlass16(t:Instrumentation,app:Context){
         shot("Cards")
         ui{editor().click("lens16.done")}
         shot("Personal")
+        fun picker()=checkNotNull(Spectrum18.editor?.window?.decorView)
+        fun touchColour(u:Float,v:Float){
+            val field=picker().findViewWithTag<ColourField18>("spectrum18.field")
+            val time=SystemClock.uptimeMillis()
+            for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)){
+                val event=MotionEvent.obtain(time,time,action,field.width*u,field.height*v,0)
+                try{check(field.dispatchTouchEvent(event))}finally{event.recycle()}
+            }
+        }
         ui{
             verifyFill(tip,91)
             verifyFill(root.findViewWithTag<View>("wf59_live16"))
             LensGlass16.show(a,slot)
-            editor().click("cards17.default")
+            editor().click("cards17.clear")
+            editor().click("cards17.spectrum")
+        }
+        Thread.sleep(600)
+        ui{
+            val code=picker().findViewWithTag<EditText>("spectrum18.hex")
+            code.setText("ABC")
+            check(!picker().findViewWithTag<View>("spectrum18.apply").isEnabled)
+            picker().findViewWithTag<SeekBar>("spectrum18.brightness").progress=255
+            touchColour(.54f,.22f)
+            check(android.graphics.Color.red(android.graphics.Color.parseColor(code.text.toString())) in 55..57)
+        }
+        shot("Spectrum")
+        ui{
+            picker().findViewWithTag<EditText>("spectrum18.hex").setText("#24EAC8")
+            picker().click("spectrum18.apply")
+            val style=checkNotNull(Cards17.custom(slot.id))
+            check(style.rim==Rgb18.parse("24EAC8") && style.amount==0)
+            editor().findViewWithTag<SeekBar>("cards17.edge").progress=100
+            editor().click("cards17.weight2")
             editor().click("lens16.done")
         }
+        shot("Ring")
+        // A deterministic picker response. Exercise the system result path, decoding,
+        // letterboxed coordinates and commit against a chart with known RGB data.
+        val file=File(app.cacheDir,"camera-reports/spectrum18.png")
+        file.parentFile!!.mkdirs()
+        val chart=Bitmap.createBitmap(960,480,Bitmap.Config.ARGB_8888)
+        val inks=listOf("#0C2646","#107C90","#35D2B4","#FFE480","#FB9952","#E45159")
+        val canvas=android.graphics.Canvas(chart)
+        val paint=android.graphics.Paint()
+        inks.forEachIndexed{i,c->
+            paint.color=android.graphics.Color.parseColor(c)
+            canvas.drawRect(i*160f,0f,(i+1)*160f,480f,paint)
+        }
+        file.outputStream().use{check(chart.compress(Bitmap.CompressFormat.PNG,100,it))}
+        chart.recycle()
+        val uri=androidx.core.content.FileProvider.getUriForFile(app,app.packageName+".camera.report",file)
+        val mock=object:Instrumentation.ActivityMonitor(){
+            override fun onStartActivity(intent:Intent):Instrumentation.ActivityResult?{
+                if(intent.type!="image/*" && intent.action?.contains("PICK_IMAGES")!=true)return null
+                return Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(uri))
+            }
+        }
+        t.addMonitor(mock)
+        try{
+            ui{
+                verifyFill(tip)
+                LensGlass16.show(a,slot)
+                editor().click("cards17.fill")
+                editor().click("cards17.picture")
+            }
+            waitFor("picture preview"){
+                Spectrum18.editor?.window?.decorView?.findViewWithTag<View>("spectrum18.field")
+                    ?.contentDescription?.startsWith("Drag on the picture")==true
+            }
+            ui{
+                touchColour(.75f,.5f)
+                check(picker().findViewWithTag<EditText>("spectrum18.hex").text.toString()=="#FB9952")
+            }
+            shot("Picture")
+            ui{
+                picker().click("spectrum18.apply")
+                val p=checkNotNull(Cards17.custom(slot.id))
+                check(p.tone==Rgb18.parse("FB9952") && p.rim==Rgb18.parse("24EAC8") && p.amount==24)
+                editor().click("cards17.copy")
+                editor().click("cards17.default")
+                editor().click("cards17.paste")
+                check(Cards17.custom(slot.id)==p)
+                editor().click("cards17.default")
+                editor().click("lens16.done")
+            }
+        }finally{t.removeMonitor(mock);file.delete()}
         Thread.sleep(450)
         ui{root.click("wf59_live16")}
         Thread.sleep(450)

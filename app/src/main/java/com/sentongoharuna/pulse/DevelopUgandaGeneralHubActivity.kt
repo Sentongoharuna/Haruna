@@ -512,7 +512,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         val hero = panelBlock().apply {
             tag = "studio_home_card"
-            Cards17.tag(this,Slot17("home/hero","All tools","Home"))
             val skin=InterfaceSkin.active(context)
             val compactTitle=resources.configuration.screenWidthDp<520
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {

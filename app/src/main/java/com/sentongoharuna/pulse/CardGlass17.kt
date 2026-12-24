@@ -34,13 +34,18 @@ internal data class CardPaint17(
 ){
     fun encode()=listOf(tone,amount,rim,strength,weight,corners).joinToString(",")
     fun colour(slot:Slot17)=if(tone==0)slot.colour else tone
+    fun rgb(slot:Slot17,ring:Boolean):Int{
+        val code=if(ring && rim!=0)rim else colour(slot)
+        return if(Rgb18.valid(code))code else colours[code] or Color.BLACK
+    }
     companion object{
+        private fun valid(n:Int)=n in colours.indices || Rgb18.valid(n)
         val labels=listOf("Auto","Azure","Teal","Amber","Mint","Coral","Violet","Blue","Rose","Lime","Lilac","Ice")
         val colours=intArrayOf(0x9cb6d4,0x3388db,0x00aaaf,0xdf8c16,0x1aab72,0xf76d51,
             0x9554e8,0x535de8,0xd94488,0x82b830,0xb97bef,0xaad3e6)
         fun decode(raw:String?):CardPaint17?{
             val v=raw?.split(",")?.map{it.toIntOrNull()?:return null}?:return null
-            if(v.size!=6 || v[0] !in colours.indices || v[1] !in 0..100 || v[2] !in colours.indices ||
+            if(v.size!=6 || !valid(v[0]) || v[1] !in 0..100 || !valid(v[2]) ||
                 v[3] !in 0..100 || v[4] !in 0..2 || v[5] !in 0..2)return null
             return CardPaint17(v[0],v[1],v[2],v[3],v[4],v[5])
         }
@@ -86,16 +91,16 @@ internal object Cards17 {
     fun stock(s:Slot17,m:GlassMix16)=pick(s,m)?:CardPaint17(amount=0,strength=m.edge,weight=m.weight,corners=m.shape)
     fun surface(c:Context,s:Slot17,p:CardPaint17,m:GlassMix16,pressed:Boolean=false):GradientDrawable{
         val d=c.resources.displayMetrics.density
-        val shade=CardPaint17.colours[p.colour(s)] or Color.BLACK
-        val border=if(p.rim==0)shade else CardPaint17.colours[p.rim] or Color.BLACK
+        val shade=p.rgb(s,false)
+        val border=p.rgb(s,true)
         val alpha=p.amount*255/100
-        // This gradient is clipped to the single card. The parent and gutters receive no colour.
-        fun tint(bias:Float)=ColorUtils.setAlphaComponent(ColorUtils.blendARGB(shade,0xff07152a.toInt(),bias),alpha)
-        return GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(tint(.02f),tint(.58f))).apply{
+        // Exact sRGB at full strength. Only the individual ring and its interior receive paint.
+        return GradientDrawable().apply{
+            setColor(ColorUtils.setAlphaComponent(shade,alpha))
             cornerRadius=d*when(p.corners){0->26f;1->14f;else->4f}
             val thickness=when(p.weight){0->.55f;2->1.7f;else->.95f}
             val line=if(pressed)m.highlight() else ColorUtils.setAlphaComponent(
-                ColorUtils.blendARGB(border,Color.WHITE,.46f),p.strength*255/100)
+                if(p.rim==0 && p.tone>=0)ColorUtils.blendARGB(border,Color.WHITE,.46f) else border,p.strength*255/100)
             setStroke(((thickness+if(pressed).6f else 0f)*d+.5f).toInt().coerceAtLeast(1),line)
         }
     }
@@ -167,7 +172,7 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
         fun filter(q:String){
             val matches=items.values.filter{it.title.contains(q,true)||it.group.contains(q,true)}
             val rows=matches.map{
-                val name=if(it.id==it.base)it.title else it.group+"   /   "+it.title
+                val name=if(it.id==it.base)it.title else (if(it.key)"Button" else "Card")+"  ·  "+it.group+"  /  "+it.title
                 if(Cards17.custom(it.id)!=null)"✓   "+name else name
             }
             list.adapter=ArrayAdapter(a,android.R.layout.simple_list_item_1,rows)
@@ -197,7 +202,16 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
             override fun onProgressChanged(b:SeekBar,n:Int,user:Boolean){if(!changing)save(write(current(),n))}
         })
     }
-    private var rim=false
+    private var rim=true
+    private fun colour(code:Int){
+        val p=current()
+        save(if(rim)p.copy(rim=code,strength=if(p.strength==0)68 else p.strength)
+             else p.copy(tone=code,amount=if(p.amount==0)24 else p.amount))
+    }
+    private fun spectrum(photo:Boolean){
+        val name=if(rim)"Ring" else "Fill"
+        Spectrum18.open(a,name+"  ·  "+target.title,current().rgb(target,rim),photo,::colour)
+    }
     init{
         Cards17.read(a)
         val preview=label("",16f).apply{
@@ -211,12 +225,19 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
             preview.text=target.title+"    ▾"
             val p=current()
             preview.background=android.graphics.drawable.LayerDrawable(arrayOf(Cards17.surface(a,target,p,mix()),GlassInk17(preview)))
-            hint.text=if(target.id==target.base)"Tap above to choose one item. Individual styles take priority."
+            hint.text=if(target.id==target.base)"A card is the ring around one item. Tap above to choose it. Groups stay clear."
                 else target.group+"    ·    "+if(Cards17.custom(target.id)!=null)"Custom style" else "Using defaults"
         }
         val lane=row()
-        lane.chip("fill","Card colour",{!rim}){rim=false;refresh()}
-        lane.chip("outline","Border colour",{rim}){rim=true;refresh()}
+        lane.chip("outline","Ring colour",{rim}){rim=true;refresh()}
+        lane.chip("fill","Inside fill",{!rim}){rim=false;refresh()}
+        val tools=row()
+        val spectrumKey=tools.chip("spectrum","Spectrum"){spectrum(false)}
+        tools.chip("picture","From picture"){spectrum(true)}
+        fields.add{
+            val p=current()
+            spectrumKey.text="Spectrum  "+Rgb18.hex(p.rgb(target,rim))
+        }
         for(j in 0..1){
             val r=row()
             for(i in 6*j until 6*j+6){
@@ -224,8 +245,7 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
                     tag="cards17.tone"+i;contentDescription=CardPaint17.labels[i];isFocusable=true
                     gravity=Gravity.CENTER;setPadding(0,0,0,0)
                     setOnClickListener{
-                        val p=current()
-                        save(if(rim)p.copy(rim=i) else p.copy(tone=i))
+                        colour(i)
                     }
                 }
                 r.addView(dot,LinearLayout.LayoutParams(0,px(48),1f))
@@ -244,12 +264,12 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
                 }
             }
         }
-        slider("amount","Colour strength",{it.amount}){p,n->p.copy(amount=n)}
-        slider("edge","Border strength",{it.strength}){p,n->p.copy(strength=n)}
+        slider("edge","Ring strength",{it.strength}){p,n->p.copy(strength=n)}
+        slider("amount","Fill strength",{it.amount}){p,n->p.copy(amount=n)}
         heading("CORNERS")
         row().apply{for((i,n) in listOf("Capsule","Soft","Square").withIndex())
             chip("shape$i",n,{current().corners==i}){save(current().copy(corners=i))}}
-        heading("BORDER WIDTH")
+        heading("RING WIDTH")
         row().apply{for((i,n) in listOf("Fine","Regular","Bold").withIndex())
             chip("weight$i",n,{current().weight==i}){save(current().copy(weight=i))}}
         val memory=row()
@@ -262,7 +282,7 @@ internal class CardEditor17(private val a:Activity,private val box:LinearLayout,
         fields.add{paste.isEnabled=Cards17.custom("clipboard")!=null;paste.alpha=if(paste.isEnabled)1f else .55f}
         memory.chip("default","Default"){save(null)}
         val clear=row()
-        clear.chip("clear","Clear fill"){save(current().copy(amount=0))}
+        clear.chip("clear","Ring only"){save(current().copy(amount=0));rim=true;refresh()}
         clear.chip("resetAll","Reset all styles"){
             AlertDialog.Builder(a).setTitle("Reset all card and button styles?")
                 .setMessage("This clears individual colours, corners and borders. Your camera and saved look stay the same.")
