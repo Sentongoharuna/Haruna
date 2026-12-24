@@ -133,7 +133,7 @@ internal object Render943 {
             if(still!=null)cmd+=listOf("-ss",(sec*still/1000).coerceAtMost((sec-.12).coerceAtLeast(0.0)).toString())
             cmd+=listOf("-i",FFmpegKitConfig.getSafParameterForRead(c,u),"-filter_complex",graph,"-map","[graded]","-threads","2")
             if(still!=null)cmd+=listOf("-frames:v","1","-c:v","png")
-            else cmd+=listOf("-map","0:a:0?","-c:v","mpeg4","-q:v","2","-pix_fmt","yuv420p",
+            else cmd+=listOf("-map","0:a:0?","-c:v","mpeg4","-fps_mode:v","passthrough","-enc_time_base:v","1:60000","-q:v","2","-pix_fmt","yuv420p",
                 "-colorspace","bt709","-color_trc","bt709","-color_primaries","bt709","-color_range","tv",
                 "-c:a","aac","-b:a","160k","-movflags","+faststart")
             cmd+=out.path

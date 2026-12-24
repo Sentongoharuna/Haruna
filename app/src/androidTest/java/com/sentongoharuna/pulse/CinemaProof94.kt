@@ -143,6 +143,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             val saved=checkNotNull(copy)
             val result=CineMedia94.inspect(app,CineMedia94.uri(app,saved.copyTo(File(file.parentFile,"test943.mp4"),true)),saved.length())
             check(result.duration>1&&result.cadence.count>1)
+            check(result.cadence.count.toLong()==j.getLong("timestamps")){"Graded frame count changed from ${j.getLong("timestamps")} to ${result.cadence.count}"}
             report.put("studioRender",result.summary)
             saved.delete()
             File(file.parentFile,"test943.mp4").delete()
