@@ -88,10 +88,59 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 panel.click("coach95.tab1")
             }
             shot("Readings")
+            var originalBrightness=0f
             ui{
+                originalBrightness=camera.window.attributes.screenBrightness
+                Assist951.adjust(camera)
                 checkNotNull(CoachPanel95.current.get()?.window).decorView.click("coach95.close")
                 check(LensGlass16.mix(camera)==GlassMix16())
             }
+            fun alpha()=(camera.studioPreview().foreground as android.graphics.drawable.ColorDrawable).alpha
+            waitFor("Temporary coach brightness restored"){!Assist951.dimmed(camera)}
+            ui{
+                check(camera.window.attributes.screenBrightness==originalBrightness)
+                LensGlass16.show(camera)
+                editor().findViewWithTag<SeekBar>("lens16.shade").progress=75
+                editor().findViewWithTag<SeekBar>("lens16.clear").progress=64
+                check(alpha()==51 && LensGlass16.controlFill(camera)==0)
+                check(LensGlass16.editor!!.window!!.attributes.dimAmount==.75f)
+            }
+            shot("DarkPanel")
+            ui{editor().click("lens16.done")}
+            waitFor("Save panel"){LensGlass16.editor==null}
+            ui{check(alpha()==51 && LensGlass16.mix(camera).shade==75 && LensGlass16.controlFill(camera)==0)}
+            shot("AfterPanel")
+            ui{
+                LensGlass16.show(camera)
+                editor().click("lens16.tab2")
+                editor().findViewWithTag<SeekBar>("lens16.finder").progress=0
+                editor().findViewWithTag<SeekBar>("lens16.keys").progress=45
+                check(alpha()==0 && LensGlass16.controlFill(camera)==114)
+            }
+            shot("Independent")
+            ui{editor().click("lens16.cancel")}
+            waitFor("Cancel camera"){LensGlass16.editor==null}
+            ui{
+                check(alpha()==51 && LensGlass16.controlFill(camera)==0)
+                LensGlass16.show(camera)
+                editor().click("lens16.tab2")
+                editor().findViewWithTag<SeekBar>("lens16.finder").progress=12
+                editor().click("lens16.done")
+            }
+            waitFor("Apply independent camera"){LensGlass16.editor==null}
+            ui{
+                check(alpha()==30 && Finder952.read(camera).dim==12 && LensGlass16.mix(camera).shade==75)
+                LensGlass16.show(camera)
+                editor().click("lens16.tab2")
+                editor().click("lens16.reset952")
+                editor().click("lens16.tab0")
+                editor().findViewWithTag<SeekBar>("lens16.shade").progress=20
+                editor().findViewWithTag<SeekBar>("lens16.clear").progress=99
+                editor().click("lens16.default19")
+                editor().click("lens16.done")
+            }
+            waitFor("Reset both surfaces"){LensGlass16.editor==null}
+            ui{check(alpha()==51 && LensGlass16.mix(camera)==GlassMix16())}
         }catch(e:Throwable){shot("Error");throw e}finally{
             t.removeMonitor(monitor)
             ui{launched?.finish()}

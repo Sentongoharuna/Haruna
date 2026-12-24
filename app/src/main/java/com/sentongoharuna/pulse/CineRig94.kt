@@ -379,7 +379,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         val state=runCatching{
                             CineMedia94.write(f,j)
                             require(f.length()>0)
-                            CineMedia94.review(app,f).optString("result")
+                            val report=CineMedia94.review(app,f)
+                            if(report.optInt("timestamps")>1 && report.optBoolean("fileAudio") && (!e.hasError()||limit))main.execute{
+                                if(!a.isDestroyed)Steps952.checked(a,1,3)
+                            }
+                            report.optString("result")
                         }.getOrDefault("Incomplete take · inspect in Takes")
                         main.execute{if(!a.isFinishing&&!a.isDestroyed){if(!rolling){alert(if(e.hasError()&&!limit)"Interrupted · $state" else state);update()}}}
                     }

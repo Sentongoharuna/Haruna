@@ -66,6 +66,7 @@ class Cinema94:ComponentActivity(){
     private val tabs=listOf("Camera","Exposure","Meter","Takes","Focus","Grade")
     internal fun section951()=tabs.getOrElse(tab){"Camera"}
     internal var scene951:String?=null
+    internal var balance952:String?=null
     private var tab=0
     private var copying:File?=null
     private var ffv=false
@@ -197,7 +198,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun clearSample(){
-        assist=null;zoomPatch=null;feed=null;rig.meter=null;scene951=null;scope?.data=null
+        assist=null;zoomPatch=null;feed=null;rig.meter=null;scene951=null;balance952=null;scope?.data=null
         scope?.invalidate();readSpot?.text="Paused";lab?.setImageDrawable(null)
         overlay.invalidate()
     }
@@ -423,6 +424,7 @@ class Cinema94:ComponentActivity(){
             val post=if((graded||lab!=null)&&!bypass)raw.graded(cube)else raw
             feed=if(graded)post else raw
             rig.meter=CineMath94.meter(pixels,w)
+            balance952=Insights952.balance(pixels,w,h)
             scene951=Session951.scene(pixels,Session951.job(this)==1)
             scope?.let{it.data=feed;it.invalidate()}
             readSpot?.text=feed?.spot(spotX,spotY)
@@ -749,7 +751,7 @@ class Cinema94:ComponentActivity(){
                     option("Format",m?.let{it.name+"  "+it.profile}?:"Choose","format"){formats()})
                 pair(option("Capture",if(rig.fps==0)"Auto fps" else "${rig.fps} fps","fps"){speed()},
                     option("Project","${rig.project} fps","project"){choose("Timeline reference",listOf("24 fps","25 fps","30 fps")){i->
-                        rig.project=listOf(24,25,30)[i];rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
+                        rig.project=listOf(24,25,30)[i];if(rig.mode!=null&&rig.fps==rig.project)Steps952.checked(a,0,2);rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
                     }})
                 pair(option("Bitrate",if(rig.rate==0)"Auto" else "${rig.rate} Mb/s","rate"){bitrate()},
                     option("Sound",if(rig.audio)"Mic on" else "Silent","audio"){
@@ -810,11 +812,12 @@ class Cinema94:ComponentActivity(){
     private fun select(m:CineRig94.Mode){
         if(look)setLook(false)
         clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m)
+        Steps952.checked(this,1,0)
     }
     private fun speed(){
         val list=listOf(0)+rig.rates
         choose("Session frame rates",list.map{if(it==0)"Auto · camera decides" else "$it fps   /   "+CineMath94.text(it.toDouble()/rig.project,2)+"× at ${rig.project} fps"}){
-            rig.fps=list[it];rig.rate=0;rig.reset(false);rig.bind()
+            rig.fps=list[it];if(rig.mode!=null&&rig.fps==rig.project)Steps952.checked(a,0,2);rig.rate=0;rig.reset(false);rig.bind()
         }
     }
     private fun bitrate(){

@@ -267,6 +267,9 @@ internal object Coach87{
         val heard=a.type76("",12,sky76).apply{visibility=View.GONE;maxLines=3;pad76(4,4)}
         // Keep speech, its feedback and call checks directly below the question on both layouts.
         content.add76(voiceRow);content.add76(heard)
+        val conversation=Conversation952()
+        val response=a.type76("",15,mint76).apply{visibility=View.GONE;maxLines=20;pad76(6,6)}
+        content.add76(response)
         val languages=a.row76()
         content.add76(languages)
         val panel=a.row76(true)
@@ -414,6 +417,9 @@ internal object Coach87{
         val follow951=followUps+listOf("why","why is that","how come","simpler","what does that mean","explain that","more detail","previous step","next step","how do i fix it")
         fun filter(s:String){
             val q=s.lowercase().trim().trimEnd('?','.')
+            val answer=if(language=="en-US")conversation.answer(q,android.os.SystemClock.elapsedRealtime()) else null
+            response.text=answer.orEmpty()
+            response.visibility=if(answer==null)View.GONE else View.VISIBLE
             val last=topics.firstOrNull{it.name==lesson}?:topics.firstOrNull{it.name==prefs.getString("last88","")}
             if(last!=null&&Teaching951.follow(q)!=null){
                 val delta=Teaching951.follow(q)?:0

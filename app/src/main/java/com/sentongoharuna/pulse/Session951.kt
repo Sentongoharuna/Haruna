@@ -25,6 +25,7 @@ internal object Session951 {
             "Focus","autofocus"->Advice95("Check your subject","Choose a high-contrast edge on the subject and check detail after refocusing.","focus")
             else->return
         }
+        Steps952.remember(a,id)
         lastAction[a]=SystemClock.elapsedRealtime() to suggestion
     }
     fun verification(a:Activity,key:String):String{
@@ -105,6 +106,7 @@ internal object Session951 {
             if(r.fps>0&&r.fps!=r.project)add("Capture and project rates differ. Match both for normal speed, or keep them different for conforming.")
             if(!r.ready&&!r.rolling)add(if(r.suspended)"Recording is paused. Return to Camera and resume after cooling." else "Record waits for the lens, stream and applied camera settings.")
         }
+        if(a is Studio943 && a.section951().contains("export",true))a.issue952()?.let{add(it)}
         if(a is Studio943 && a.blockMatch951())add("Chart matching needs a clean input. Turn off matte and finish effects, then unlink any scene.")
         if(a is Studio943 && !a.ready951())add("Source transform pending. Confirm the camera profile before grading or exporting.")
         val mix=LensGlass16.mix(a)
@@ -138,7 +140,7 @@ internal object Session951 {
             " Receipt alone cannot prove audible or visible ringing. Test the other handset separately."
     }
     fun report(a:Activity):String=buildString{
-        append("DU Camera 95.1 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
+        append("DU Camera 95.2 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
         append(Guidance95.resources(a)+"\n"+load(a))
         append("\nRecent repeated fault count • "+faults(a))
         for((name,permission) in listOf("Camera" to android.Manifest.permission.CAMERA,"Microphone" to android.Manifest.permission.RECORD_AUDIO)){
@@ -149,6 +151,7 @@ internal object Session951 {
         append("\n"+conflicts(a).joinToString("\n"))
     }.trim()
     fun advice(a:Activity,key:String):List<Advice95> = buildList {
+        if(!Guidance95.busy(a))Steps952.intent(a)?.let{add(Advice95("Current task",it,"settings"))}
         lastAction[a]?.takeIf{SystemClock.elapsedRealtime()-it.first<90000 && !Guidance95.busy(a)}?.let{add(it.second)}
         if(faults(a)>=2)add(Advice95("Repeated failures","Save work, restart DU and try clear rings without effects. If it repeats, review the private diagnostic summary under Check.","recovery",2))
         Guidance95.forecast?.let{add(Advice95("Heat trend",it,"overheating",2))}
@@ -156,7 +159,7 @@ internal object Session951 {
         if(conflicts.isNotEmpty())add(Advice95("Settings to check",conflicts.joinToString("\n"),"settings"))
         if(a is Cinema94){
             val m=a.rig.meter
-            if(m!=null && a.rig.ready)Rules951.cast(m.r,m.g,m.b)?.let{add(Advice95("Check colour balance",it,"white balance",target="cine94.Exposure"))}
+            if(m!=null && a.rig.ready)a.balance952?.let{add(Advice95("Check colour balance",it,"white balance",target="cine94.Exposure"))}
             if(a.rig.ready&&a.rig.mode?.hdr!=true)a.scene951?.let{add(Advice95("Scene suggestion",it,"Grade in order",target="cine94.Grade"))}
         }
         if(a is Studio943)add(Advice95("Input check",a.source951(),"Select a source transfer"))

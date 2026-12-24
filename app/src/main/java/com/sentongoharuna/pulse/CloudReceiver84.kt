@@ -34,6 +34,7 @@ class CloudReceiver84:Service(){
                 .putExtra("target",Cloud84.label(h)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),flag)
         fun dismiss(c:Context){Pulse87.prefs(c).edit().remove("ring").apply();requireNotNull(c.getSystemService(NotificationManager::class.java)).cancel(8481)}
         fun progress90(id:String,step:String){
+            Receipts952.event(id,step,false)
             val event=JSONObject().put("type","progress90").put("id",id).put("step",step)
             Cloud84.send(event,{},{})
         }

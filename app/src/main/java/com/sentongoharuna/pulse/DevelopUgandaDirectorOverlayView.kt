@@ -177,6 +177,9 @@ class DevelopUgandaDirectorOverlayView(
 
     @Volatile
     internal var headTop951:Pair<Long,Float>?=null
+    internal val detail952=Detail952()
+    @Volatile private var focusPoint952=.5f to .5f
+    @Volatile internal var faces952=0
     private var primaryFaceListener: ((Float, Float, Float) -> Unit)? =
         null
 
@@ -694,6 +697,8 @@ class DevelopUgandaDirectorOverlayView(
 
             inputHeight =
                 scaled.height
+            val focus=focusPoint952
+            detail952.frame(scaled,focus.first,focus.second,android.os.SystemClock.elapsedRealtime())
 
             calculateHistogram(
                 scaled
@@ -900,6 +905,8 @@ class DevelopUgandaDirectorOverlayView(
                     }
                     updateDetectionBoxes(faces)
 
+                    faces952=faces.size
+                    if(faces.isEmpty()){headTop951=null;focusPoint952=.5f to .5f}
                     val primary = if (interviewObservationsEnabled && interviewPinned) selected else faces.firstOrNull()
 
                     compositionMessage =
@@ -934,7 +941,13 @@ class DevelopUgandaDirectorOverlayView(
                             primary.trackingId, centerX, centerY, areaRatio,
                             primary.headEulerAngleY, primary.headEulerAngleX,
                         )
-                        headTop951=android.os.SystemClock.elapsedRealtime() to (box.top.toFloat()/inputHeight)
+                        focusPoint952=centerX to centerY
+                        val extra=Guidance95.prefs(context).getBoolean("headwear952",false)
+                        val top=faces.minOfOrNull{f->
+                            val b=f.boundingBox
+                            Insights952.margin(b.top.toFloat()/inputHeight,b.height().toFloat()/inputHeight,extra)
+                        }?:0f
+                        headTop951=android.os.SystemClock.elapsedRealtime() to top
                         primaryFaceListener?.invoke(
                             centerX.coerceIn(0f, 1f),
                             centerY.coerceIn(0f, 1f),

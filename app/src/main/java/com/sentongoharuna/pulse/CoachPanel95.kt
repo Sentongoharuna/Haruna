@@ -91,7 +91,7 @@ internal object CoachPanel95{
         val titles=a.row76(true)
         val label=a.type76("",12,mint76,true).apply{letterSpacing=.1f}
         titles.add76(label,h=22)
-        titles.add76(a.type76(key,21,ice76,true).apply{maxLines=2})
+        titles.add76(a.type76(Steps952.name(a,root,key),19,ice76,true).apply{maxLines=2})
         head.add76(titles,0,-2,1f,6)
         fun action(text:String,id:String,fn:()->Unit)=a.btn76(text,fn).apply{
             tag="coach95."+id
@@ -122,7 +122,8 @@ internal object CoachPanel95{
         fun learn(query:String)=exit{Coach87.open(a,key,false,query)}
         var stage=if(p.getBoolean("session",false))Session951.resume(a) else Session951.stage(a,key)
         val depth=Assist951.depth
-        val fixedPosition=Session951.position(a,root,key)
+        val legacyPosition=Session951.position(a,root,key)
+        val fixedPosition=Steps952.placement(a,root,key,legacyPosition)
         var paused=false
         var tab=initial
         var update:Runnable?=null
@@ -243,15 +244,20 @@ internal object CoachPanel95{
                 })
             if(!g.busy(a))row(action("Call check","calls"){exit{Check88.open(a)}})
             if(a is DevelopUgandaCameraActivity && !g.busy(a)){
-                row(action("Check subject detail","subject"){Assist951.target(a)})
+                row(action("Check subject detail","subject"){Assist951.target(a)},action("Follow face","follow952"){a.focus952(null);a.notice20("Face or centre during live analysis")})
+                row(toggle("Headwear","headwear952",false),toggle("Wide shot","wide952",false))
+                if(p.getBoolean("scene952",false))row(action("Analyse one frame on device","inspect952"){
+                    confirm("Check this scene","Use a single preview frame for offline suggestions. DU discards the frame after inspection."){Local952.scene(a)}
+                })
             }
+            if(personal)row(action("Clear call steps","clear952"){Receipts952.clear();again()})
             if(a is Studio943)line(a.scene951(),14)
             if(a is Cinema94 || a is DevelopUgandaCameraActivity || personal){
                 section("Audio route")
                 line(Session951.routing(a),14,hint76)
             }
             row(action("Device report","report"){Assist951.report(a)},action(if(Assist951.dimmed(a))"Restore screen" else "Dim screen","power"){
-                confirm("Screen brightness","Change only this window’s brightness. Use the same button to restore the previous value."){Assist951.adjust(a);again()}
+                confirm("Screen brightness","Temporarily change screen brightness. Closing Coach restores the previous value."){Assist951.adjust(a);again()}
             })
             section("Recommendations")
             body.add76(findings)
@@ -331,6 +337,7 @@ internal object CoachPanel95{
             row(toggle("Tips","tips"),toggle("Island","island"))
             row(toggle("Haptic","haptic"),toggle("Smart search","model",false))
             section("Learning")
+            row(toggle("Auto progress","track952"),toggle("Scene AI","scene952",false))
             val d=p.getInt("depth",1).coerceIn(0,2)
             row(action(depth[d],"depth"){p.edit().putInt("depth",(d+1)%3).apply();again()},
                 action("Offline voice","voice"){Assist951.voice(a)})
@@ -341,7 +348,7 @@ internal object CoachPanel95{
             section("Question mark")
             row(action("Ring colour","colour"){
                 Spectrum18.open(a,"Live Coach",p.getInt("tint",0xffa8e6ff.toInt())){p.edit().putInt("tint",it).apply();again()}
-            },action("Reset position","position"){p.edit().remove("position/$fixedPosition").apply();again()})
+            },action("Reset position","position"){p.edit().putString("position/$fixedPosition","").apply();again()})
             slider("Floating size","size",48,72,48," dp")
             slider("Ring width","line",5,30,10," × 0.1 dp")
             slider("Fill","fill",0,100,0,"%")
@@ -369,7 +376,8 @@ internal object CoachPanel95{
         }
         dialog.setContentView(surface)
         win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        win.setDimAmount(.22f)
+        win.setDimAmount(Finder952.sheet(LensGlass16.mix(a),LensGlass16.pane(a)!=null))
+        Controls952.install(a,win.decorView)
         val base=a.window.decorView
         fun fit(){
             val w=base.width.takeIf{it>0}?:base.resources.displayMetrics.widthPixels
@@ -379,6 +387,7 @@ internal object CoachPanel95{
         val sizeListener=View.OnLayoutChangeListener{_,l,t,r,b,ol,ot,oright,ob->if(r-l!=oright-ol||b-t!=ob-ot)fit()}
         base.addOnLayoutChangeListener(sizeListener)
         dialog.setOnDismissListener{
+            if(Assist951.dimmed(a))Assist951.adjust(a)
             base.removeOnLayoutChangeListener(sizeListener)
             update?.let{surface.removeCallbacks(it)}
             if(current.get()===dialog)current.clear()

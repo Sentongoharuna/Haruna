@@ -78,6 +78,7 @@ internal object Signal942 {
             val range=if(limited)224.0*(1 shl (bits-8)) else 2.0*neutral-1
             val codes=BooleanArray(1 shl bits)
             var low=0;var high=0
+            val highlights=Highlights952()
             for(i in pixels.indices){
                 val x=(i%w)*width/w;val row=(i/w)*height/h;val chroma=n+(row/sy)*wc+x/sx
                 val code=read(row*width+x);values[i]=code;codes[code]=true
@@ -86,6 +87,7 @@ internal object Signal942 {
                 val r=y+2*(1-kr)*(read(chroma+cn)-neutral)/range
                 val b=y+2*(1-kb)*(read(chroma)-neutral)/range
                 val g=(y-kr*r-kb*b)/(1-kr-kb)
+                highlights.feed(r,g,b)
                 pixels[i]=Prism942.rgb(r,g,b,0,100,0)
                 if(mapped!=null)mapped[i]=Prism942.rgb(r,g,b,0,100,0,true,peak)
             }
@@ -94,7 +96,7 @@ internal object Signal942 {
             val dist=codes.count{it}
             val desc=text(t)+"\nSampled Y′ codes "+values.minOrNull()+"–"+values.maxOrNull()+"  ·  $dist distinct\nAt or outside black / white   $low / $high"+
                 if(hlg)"\nHLG · 75% reference white · $peak nit model" else ""
-            return Check(source,mapped?.let{Frame942(it,w,h,"HLG → SDR")},desc,values)
+            return Check(source,mapped?.let{Frame942(it,w,h,"HLG → SDR")},desc+"\n"+highlights.report(),values)
         }finally{f.delete()}
     }
     fun rescue(c:Context,src:File):File{

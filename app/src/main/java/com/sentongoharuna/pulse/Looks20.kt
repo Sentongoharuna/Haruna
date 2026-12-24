@@ -48,7 +48,7 @@ internal data class Look20(val raw:GlassMix16,val steady:Boolean,val layout:Int,
     }
 }
 
-internal data class Draft20(val look:Look20,val quick:String,val library:Map<String,String>,val palette:Map<String,String>)
+internal data class Draft20(val look:Look20,val quick:String,val library:Map<String,String>,val palette:Map<String,String>,val finder:Finder952=Finder952())
 internal class Session20(a:Activity,initial:Draft20){
     val host=WeakReference(a)
     var selected:Slot17?=null
@@ -101,7 +101,7 @@ internal class Session20(a:Activity,initial:Draft20){
             val p=prefs(a)
             fun group(key:String)=p.all.mapNotNull{(k,v)->if(k.startsWith(key)&&v is String)k.removePrefix(key) to v else null}.toMap()
             val look=Look20(raw,steady,size(a),left(a),paused(a),Cards17.snapshot(a))
-            return Session20(a,Draft20(look,quick,group("look/"),group("swatch/"))).also{owner=it}
+            return Session20(a,Draft20(look,quick,group("look/"),group("swatch/"),Finder952.read(a))).also{owner=it}
         }
         fun size(c:Context)=current?.look?.layout?:prefs(c).getInt("size",0).coerceIn(0,2)
         fun left(c:Context)=current?.look?.left?:prefs(c).getBoolean("left",false)
@@ -111,6 +111,7 @@ internal class Session20(a:Activity,initial:Draft20){
             owner=null
             if(save){
                 val l=s.look
+                s.value.finder.write(a)
                 LensGlass16.persist(a,l.raw,l.steady,s.value.quick)
                 Cards17.replace(a,l.rings)
                 val e=prefs(a).edit().clear().putInt("size",l.layout).putBoolean("left",l.left).putBoolean("pause",l.pause)

@@ -30,6 +30,7 @@ class Studio943:Activity(){
     private val l get()=recipe.layers[layer]
     internal fun section951()=sections.getOrElse(tab){"Studio"}
     internal fun ready951()=inputReady
+    internal fun issue952()=if(exporting)"Render in progress. Tap the progress label to cancel." else Steps952.exportIssue(inputReady,matte,after!=null,Render943.hot(this),cacheDir.usableSpace)
     internal fun blockMatch951()=tab==6&&(matte||scene!=null||recipe.finish.on&&listOf("Noise","Sharp","Grain","Bloom","Halo").any{recipe.finish[it]>0})
     internal fun source951():String{
         val j=report?:return "Waiting for file inspection."
@@ -105,7 +106,7 @@ class Studio943:Activity(){
             cornerRadius=dp(24).toFloat();setColor(if(chosen)0xea123732.toInt() else 0xe613212e.toInt())
             setStroke(dp(1),if(chosen)teal else 0xff354a5d.toInt())
         }
-        setOnClickListener{if(!exporting){performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}}
+        setOnClickListener{if(!exporting){performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}else note("Render in progress. Tap the progress label to cancel.")}
         isFocusable=true
     }
     private fun buttons(vararg v:View){
@@ -842,7 +843,10 @@ class Studio943:Activity(){
                     contentResolver.openOutputStream(u,"wt")!!.use{out->f.inputStream().use{check(it.copyTo(out)==f.length())}}
                 }.isSuccess
                 f.delete()
-                runOnUiThread{if(!closed)note(if(ok)"Graded copy saved" else "Could not save. Discard any incomplete copy.")}
+                runOnUiThread{if(!closed){
+                    if(ok)Steps952.checked(this,4,2)
+                    note(if(ok)"Graded copy saved" else "Could not save. Discard any incomplete copy.")
+                }}
             }
         }
     }
@@ -884,7 +888,7 @@ class Studio943:Activity(){
     }
     private fun exportDialog(){
         Session951.action(this,"output")
-        if(!inputReady||matte)return note("Check Input and turn off Matte")
+        issue952()?.let{return note(it)}
         if(after==null)return note("Wait for a preview")
         ask("Export full source clip?","New SDR MPEG-4 copy up to 1080p with first audio track if present. Timeline trims and effects are separate. Keep DU open. Tap the progress label to cancel."){
             renderCopy{f->

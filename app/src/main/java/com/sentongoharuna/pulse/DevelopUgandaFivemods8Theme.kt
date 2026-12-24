@@ -187,12 +187,15 @@ class DevelopUgandaFivemods8Application : Application() {
             override fun onActivityResumed(activity: Activity) {
                 LensGlass16.resume(activity,true)
                 LensGlass16.restored(activity)
+                runOptionalStartupStep("Camera button rings"){
+                    Controls952.install(activity,activity.window.decorView)
+                }
                 // The notification reader owns its skin. Never collect its labels into Coach or live digits.
                 // The monitor uses its own responsive controls and an exact preview of the launcher.
                 // Private phone screens own their type, colour, controls and text.
                 // Never collect contact details or live text into the camera coach.
                 if(Guidance95.privatePage(activity) || activity is GlassStudio93 || activity is FieldMonitor58Activity)runOptionalStartupStep("Coach access"){LiveCoach.attach(activity)}
-                if(activity is GlassStudio93 || activity is DuPhone76 || activity is DuRing76 || activity is IslandLanCallActivity)return
+                if(activity is Incoming91 || activity is GlassStudio93 || activity is DuPhone76 || activity is DuRing76 || activity is IslandLanCallActivity)return
                 if(activity is IslandInboxActivity || activity is IslandCentreActivity || activity is FieldMonitor58Activity)return
                 val content = activity.findViewById<View>(android.R.id.content) ?: return
                 runOptionalStartupStep("PAGE CHROME") {

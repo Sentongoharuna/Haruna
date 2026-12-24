@@ -248,7 +248,10 @@ internal object Cloud84 {
             }
         },{r->
             if(kind=="bye")ending.remove(id)
-            if(owner==me)events(r,deliver)
+            if(owner==me){
+                if(kind=="offer"&&clone.optString("mode")=="call")Receipts952.event(id,"sent",true)
+                events(r,deliver)
+            }
         },{why->
             if(kind=="bye")ending.remove(id)
             failure(why)

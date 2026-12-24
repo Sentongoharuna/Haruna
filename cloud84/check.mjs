@@ -94,7 +94,7 @@ await c.send(progress,403)
 await a.send(progress,403)
 await b.send(progress)
 assert.deepEqual((await a.poll())[0],{type:'progress90',id:call,from:y.h,step:'alert'})
-for(const step of ['screen','wake91']){
+for(const step of ['received','ringing','screen','wake91','answering']){
  await c.send({...progress,step},403)
  await b.send({...progress,step})
  assert.deepEqual((await a.poll())[0],{type:'progress90',id:call,from:y.h,step})

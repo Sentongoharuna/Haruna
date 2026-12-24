@@ -826,6 +826,7 @@ class IslandLanCallActivity : Activity() {
             val current=link ?:return
             if(current.id!=id||current.handle!=e.optString("from")||current.connected||pending!=null)return
             val step=listOf("wake91","received","alert","ringing","screen","answering").indexOf(e.optString("step"))+1
+            if(step>0)Receipts952.event(id,e.optString("step"),true)
             if(step>progress90){
                 progress90=step
                 show(listOf("","Push received","Invitation received","Incoming alert posted","Ringing","Call screen opened","Answering…")[step])
@@ -2271,6 +2272,7 @@ class IslandLanCallActivity : Activity() {
             val outgoing=make(book.call,who,"call",!textOnly)
             clear76();ready76=screening76
             progress90=0
+            if(internet84)Receipts952.start(book.call)
             link=outgoing
             if(textOnly)outgoing.listenOnly()
             IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING,who)
@@ -2341,6 +2343,7 @@ class IslandLanCallActivity : Activity() {
         if(leg!==link)return
         if(leg.open && !wasOpen){
             if(internet84){
+                Receipts952.connected(leg.id)
                 started85.getOrPut(leg.id){
                     power93[leg.id]=SignalLights.read(this);SystemClock.elapsedRealtime()
                 }

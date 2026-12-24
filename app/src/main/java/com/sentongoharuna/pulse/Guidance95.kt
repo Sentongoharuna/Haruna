@@ -24,7 +24,7 @@ internal object Guidance95 {
     )
     fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.live95",0)
     fun level(c:Context,key:String)=prefs(c).run{getInt("level/$key",getInt("level",2)).coerceIn(0,4)}
-    fun privatePage(a:Activity)=a is Chat86Activity || a is DuPhone76 || a is DuRing76 ||
+    fun privatePage(a:Activity)=a is Chat86Activity || a is DuPhone76 || a is DuRing76 || a is Incoming91 ||
         a is IslandLanCallActivity || a is IslandInboxActivity || a is IslandCentreActivity ||
         Regex("Phone|Dial|Message|Contact|Meeting|Inbox|Chat|Call|Account|Login|People|Mail|Transfer").containsMatchIn(a.javaClass.simpleName)
     fun key(a:Activity,root:View):String{
@@ -215,7 +215,7 @@ internal object Guidance95 {
             a is DevelopUgandaCameraActivity->append("\n"+a.coachData95())
             privatePage(a)->{
                 append("\nInternet   "+Pulse87.route(a)+"\nIncoming   "+Pulse87.readiness(a))
-                append("\n"+Session951.delivery(a))
+                append("\n"+Session951.delivery(a)+"\n"+Receipts952.text(a))
                 if(IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE)
                     append("\n"+IslandAppCallState.current84()?.coachCall95().orEmpty())
             }

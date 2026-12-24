@@ -58,7 +58,7 @@ internal object LensGlass16 {
     private fun defaults(c:Context)=GlassMix16(live=Glass93.get(c,"opacity")!=2 &&
         Glass93.get(c,"contrast")==0 && Glass93.get(c,"power")!=2)
     fun mix(c:Context):GlassMix16 {
-        Session20.current?.let{return it.look.active}
+        owner(c)?.let{a->Session20.currentOwner(a)?.let{return it.look.active}}
         val p=prefs(c)
         return if(p.getBoolean("steady19",true))readCustom(c).fixed() else readCustom(c)
     }
@@ -78,23 +78,24 @@ internal object LensGlass16 {
             .putInt("accent",m.accent).putInt("shape",m.shape).putInt("weight",m.weight).putInt("edge",m.edge).apply()
     }
     fun recover(c:Context){
+        Finder952().write(c)
         prefs(c).edit().putBoolean("steady19",true).putBoolean("live",true).putBoolean("cinema",true).putInt("camera",0).apply()
         Session20.prefs(c).edit().remove("size").remove("left").remove("pause").apply()
     }
     fun remember(c:Context,front:Boolean){prefs(c).edit().putBoolean("lastFront",front).apply()}
     fun front(c:Context,m:GlassMix16)=m.camera==2 || m.camera==0 && prefs(c).getBoolean("lastFront",false)
     // Read once on resume or edit, never from disk during a viewfinder draw.
-    var controlFill=0
-        private set
-    private fun reloadFill(c:Context,m:GlassMix16){
-        controlFill=if(m.live)m.fill() else 0
+    private val fills=WeakHashMap<Activity,Int>()
+    fun controlFill(c:Context)=owner(c)?.let{fills[it]}?:0
+    private fun reloadFill(a:Activity,m:GlassMix16){
+        fills[a]=if(a is DevelopUgandaCameraActivity)Finder952.active(a).buttonAlpha else if(m.live)m.fill() else 0
     }
     private val resumed=WeakHashMap<Activity,Boolean>()
     fun active(a:Activity)=resumed[a]==true && !a.isFinishing && !a.isDestroyed
     fun pane(a:Activity)=a.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? LensPane16
     fun resume(a:Activity,on:Boolean){
         if(on)resumed[a]=true else resumed.remove(a)
-        if(on && CameraPreviewStyle.cameraContext(a))reloadFill(a,mix(a))
+        if(on)reloadFill(a,mix(a))
         pane(a)?.sync()
     }
 
@@ -119,7 +120,8 @@ internal object LensGlass16 {
         if(!m.live)return
         val decor=w.decorView
         w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        w.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && a.part10CameraPage()==DevelopUgandaCameraPage.MAIN)0f else m.shade/100f)
+        w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        w.setDimAmount(Finder952.sheet(m,pane!=null))
         if(Build.VERSION.SDK_INT>=31){
             w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             if(pane==null && m.blur>0 && Glass93.budget(a)!=2 &&
@@ -261,7 +263,8 @@ internal object LensGlass16 {
                 }
             }
             lastPlate=look;lastTab=tab
-            win.setDimAmount(if(pane!=null || a is DevelopUgandaCameraActivity && a.part10CameraPage()==DevelopUgandaCameraPage.MAIN)0f else look.shade/100f)
+            win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            win.setDimAmount(Finder952.sheet(look,pane!=null))
             status.setTextColor(look.highlight())
             refreshers.forEach{it()}
             state()
@@ -271,6 +274,7 @@ internal object LensGlass16 {
             m=session.look.active
             resize()
             reloadFill(a,m)
+            a.window.decorView.invalidate()
             pane?.sync(m)
             (a as? DevelopUgandaCameraActivity)?.applyFinderShade19()
             render()
@@ -354,7 +358,12 @@ internal object LensGlass16 {
                 override fun onStartTrackingTouch(s:SeekBar){session.begin()}
                 override fun onStopTrackingTouch(s:SeekBar){session.dragging=false}
                 override fun onProgressChanged(s:SeekBar,p:Int,user:Boolean){
-                    if(!updating)change(write(p+low).copy(live=true))
+                    if(updating)return
+                    if(id=="finder" || id=="keys"){
+                        val f=session.value.finder
+                        session.set(session.value.copy(finder=if(id=="finder")f.copy(dim=p+low) else f.copy(fill=p+low)))
+                        display()
+                    }else change(write(p+low).copy(live=true))
                 }
             })
         }
@@ -363,7 +372,7 @@ internal object LensGlass16 {
             key("default19","Default",{m.steady}){change(m.copy(live=true),true)}
             key("custom19","Custom",{!m.steady}){change(session.look.raw.copy(live=true))}
         }
-        view.addView(label("Default keeps clear rings and 20% dimming. Custom restores your colours.",13f))
+        view.addView(label("These settings affect open panels. For the viewfinder and camera buttons, choose Camera.",13f))
         section(view,"QUICK LOOKS")
         row(view).apply{
             for((i,n) in listOf("Clear","Studio","Sun","Frost").withIndex()){
@@ -371,7 +380,7 @@ internal object LensGlass16 {
             }
         }
         slider(view,"clear","Panel transparency",1,100,{m.clear}){m.copy(clear=it)}
-        slider(view,"shade","Background dimming",0,85,{m.shade}){m.copy(shade=it)}
+        slider(view,"shade","Panel background dimming",0,85,{m.shade}){m.copy(shade=it)}
         slider(view,"blur","Workflow blur",0,100,{m.blur}){m.copy(blur=it)}
         val compare=row(view).key("compare","Hold for clear view",{comparing}){}
         fun compareNow(on:Boolean){
@@ -418,6 +427,17 @@ internal object LensGlass16 {
         refreshers.add{recall.isEnabled=session.value.quick.isNotEmpty();recall.alpha=if(recall.isEnabled)1f else .55f}
         row(view).key("library","My looks   ·   Save, import or export"){library20(a,session,::display)}
         row(style).key("library2","My looks   ·   Save, import or export"){library20(a,session,::display)}
+        section(camera,"MAIN CAMERA")
+        camera.addView(label("The viewfinder keeps its own brightness when a panel closes. These controls only affect the display.",14f))
+        slider(camera,"finder","Viewfinder dimming",0,85,{session.value.finder.dim}){m}
+        slider(camera,"keys","Camera button fill",0,100,{session.value.finder.fill}){m}
+        row(camera).apply{
+            key("rings952","App rings",{session.value.finder.rings}){
+                val f=session.value.finder
+                session.set(session.value.copy(finder=f.copy(rings=!f.rings)));display()
+            }
+            key("reset952","Reset camera"){session.set(session.value.copy(finder=Finder952()));display()}
+        }
         section(camera,"WORKFLOW CONTROLS")
         row(camera).apply{
             listOf("Auto","Compact","Large").forEachIndexed{i,name->
@@ -496,6 +516,8 @@ internal object LensGlass16 {
             reloadFill(a,m)
             pane?.sync(m)
             (a as? DevelopUgandaCameraActivity)?.applyFinderShade19()
+            Controls952.paint(a.window.decorView,Controls952.enabled(a))
+            a.window.decorView.invalidate()
             if(accepted && baseline.layout!=session.look.layout)pane?.resizeKeys20()
             pane?.notifyStatus=null
             if(cinema!=null && previousAlpha!=null)cinema.alpha=previousAlpha

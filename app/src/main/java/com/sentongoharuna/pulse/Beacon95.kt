@@ -20,8 +20,8 @@ internal object Beacon95 {
         fun px(n:Int)=(n*d+.5f).toInt()
         val prefs=Guidance95.prefs(a)
         var key=Guidance95.key(a,root)
-        val positionPage=Session951.position(a,root,key)
-        fun position()="position/"+if(key=="Options")positionPage else key
+        val dialogKey=if(key=="Options")Session951.dialogId(a,root) else null
+        fun position()="position/"+Steps952.placement(a,root,key,dialogKey?:key)
         var size=48
         var lastAppearance=""
         var dragging=false
@@ -69,7 +69,7 @@ internal object Beacon95 {
         fun place(force:Boolean=false){
             if(!floating || dragging || root.width==0||b.width<=0)return
             val area=limits()
-            val stored=prefs.getString(position(),"").orEmpty()
+            val stored=prefs.getString(position(),prefs.getString("position/"+(dialogKey?:key),"")).orEmpty()
             val layout="$key/$area/$stored/$size/${b.left}/${b.top}"
             if(!force&&layout==lastLayout)return
             lastLayout=layout
@@ -164,7 +164,7 @@ internal object Beacon95 {
             override fun run(){
                 if(!b.isAttachedToWindow||a.isDestroyed||a.isFinishing)return
                 if(root.hasWindowFocus() && !blocked(a)&&b.isShown){
-                    if(a is DevelopUgandaCameraActivity && root===a.window.decorView)key=Guidance95.key(a,root)
+                    if(root===a.window.decorView)key=Guidance95.key(a,root)
                     val level=Guidance95.level(a,key)
                     val allowed=level>0 && (a !is DevelopUgandaCameraActivity || !a.quietInterviewCoach()) && DevelopUgandaV271LiveCoach.bool(a,"live_coach",true) && !Guidance95.busy(a)&&prefs.getBoolean("tips",true)
                     val tip=if(allowed)Guidance95.analyse(a,key).firstOrNull{it.priority>=if(level==1)3 else 1} else null

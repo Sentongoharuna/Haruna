@@ -9834,13 +9834,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(studioRecording())f9AudioPeakDbfs?.takeIf{it.isFinite()}?.let{append("   Peak "+it.roundToInt()+" dBFS")}
         else append("\n"+v272LastAudioTest())
     }
+    internal fun focus952(point:Pair<Float,Float>?){
+        if(::directorOverlayView.isInitialized)directorOverlayView.detail952.target=point
+    }
     internal fun coachFraming95():Advice95?{
         if(freshIrisFrame()==null)return null
+        if(::directorOverlayView.isInitialized)directorOverlayView.detail952.message(SystemClock.elapsedRealtime())?.let{
+            return Advice95("Detail falling",it,"focus",2,target="cam62_AF")
+        }
         if(coachAf95==android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED ||
             coachAf95==android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED)
             return Advice95("Focus uncertain","Aim at an edge with good contrast and tap to refocus. Check the eyes at full size.","focus",2,target="cam62_AF")
         if(::directorOverlayView.isInitialized)directorOverlayView.headTop951?.let{(at,top)->
-            if(SystemClock.elapsedRealtime()-at<1500L)Rules951.head(top)?.let{return Advice95("Headroom",it,"framing")}
+            if(SystemClock.elapsedRealtime()-at<1500L)Insights952.headroom(top,directorOverlayView.faces952,Guidance95.prefs(this).getBoolean("wide952",false))?.let{return Advice95("Headroom",it,"framing")}
         }
         if(SystemClock.elapsedRealtime()-v277LastFaceSeenMs<1800L){
             val y=v277PrimaryFaceY?:return null
@@ -9964,7 +9970,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         toast(initial)
         DevelopUgandaV272FieldSoundContinuity.runAudioTest(this) { result ->
             if(result.contains("RMS") && Guidance95.prefs(this).getBoolean("session",false))
-                Session951.mark(this,0,3,true)
+                Steps952.checked(this,0,3)
             toast(result)
             DevelopUgandaV270Guidance.showFeature(
                 this,
@@ -15881,8 +15887,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     // Presentation layer only. CameraX frames for recording and metering stay untouched.
     internal fun applyFinderShade19(){
         if(!::previewView.isInitialized || currentCameraPage()!=DevelopUgandaCameraPage.MAIN)return
-        val mix=LensGlass16.mix(this)
-        val shade=if(mix.live)mix.shadeAlpha() else 0
+        val shade=Finder952.active(this).shadeAlpha
         val color=Color.argb(shade,0,0,0)
         if((previewView.foreground as? ColorDrawable)?.color!=color)
             previewView.foreground=ColorDrawable(color)

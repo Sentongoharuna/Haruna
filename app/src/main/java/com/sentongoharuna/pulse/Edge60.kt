@@ -15,6 +15,7 @@ internal class ToolFace60(private val host:View):Drawable(){
     private var gradient:LinearGradient?=null
     private var previous=0f
     private var pressed=false
+    var buttonFill952:Int?=null
     var radius62=0
     private var alpha60=255
     override fun onStateChange(s:IntArray):Boolean{invalidateSelf();return true}
@@ -36,7 +37,7 @@ internal class ToolFace60(private val host:View):Drawable(){
             val rad=minOf(h*.48f,(if(radius62>0)radius62 else 10)*d)
             pen.shader=null
             // Keep all the preview pixels inside the frame unless a neutral tint was selected.
-            val wash=if(radius62>0)alpha60 else LensGlass16.controlFill*alpha60/255
+            val wash=if(radius62>0)alpha60 else (buttonFill952?:LensGlass16.controlFill(host.context))*alpha60/255
             if(wash>0){
                 pen.style=Paint.Style.FILL;pen.color=Color.argb(wash,12,12,12)
                 c.drawRoundRect(box,rad,rad,pen)

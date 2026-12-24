@@ -69,7 +69,7 @@ internal object Assist951 {
         val still=Bitmap.createScaledBitmap(b,360,(360L*b.height/max(1,b.width)).toInt().coerceIn(1,720),true)
         if(still!==b)b.recycle()
         val column=a.row76(true)
-        val note=a.type76("Touch the subject on this local still. The app compares edge detail with nearby areas.",15).apply{maxLines=8;pad76(14)}
+        val note=a.type76("Tap to compare nearby edges and monitor this region during live frame analysis. Reset with Follow face in Check.",15).apply{maxLines=8;pad76(14)}
         val image=ImageView(a).apply{setImageBitmap(still);scaleType=ImageView.ScaleType.FIT_CENTER;adjustViewBounds=true}
         fun contrast(cx:Int,cy:Int):Double{
             if(still.width<3||still.height<3)return 0.0
@@ -88,6 +88,7 @@ internal object Assist951 {
                 val x=((e.x-(v.width-still.width*s)*.5f)/s).toInt()
                 val y=((e.y-(v.height-still.height*s)*.5f)/s).toInt()
                 if(x in 0 until still.width && y in 0 until still.height){
+                    a.focus952(x.toFloat()/still.width to y.toFloat()/still.height)
                     val detail=contrast(x,y)
                     val other=maxOf(contrast(x-50,y),contrast(x+50,y),contrast(x,y+50),contrast(x,y-50))
                     note.text=when{

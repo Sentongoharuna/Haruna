@@ -43,10 +43,11 @@ internal object LiveCoach {
     fun attachDialogTitle(window: Window) {
         val root = window.decorView as? FrameLayout ?: return
         val activity = owner(window.context) ?: return
+        Steps952.register(root)
         root.doOnLayout {
             val title = root.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
                 ?: root.findViewById<TextView>(root.resources.getIdentifier("alertTitle", "id", "android"))
-            if (root.isAttachedToWindow && title?.isShown == true) attachWindow(activity, root)
+            if (root.isAttachedToWindow) attachWindow(activity, root)
         }
     }
     private fun scan(a:Activity){
@@ -104,7 +105,8 @@ internal object LiveCoach {
     }
 
     fun attachWindow(a:Activity,root:FrameLayout){
-        if(a is DuRing76 || a.isDestroyed || a.isFinishing)return
+        if(a is DuRing76 || a is Incoming91 || a.isDestroyed || a.isFinishing)return
+        if(root!==a.window.decorView)Controls952.install(a,root)
         if(root===a.window.decorView && root.findViewWithTag<View>(Beacon95.tag)==null && a is DevelopUgandaCameraActivity){
             root.findViewWithTag<View>(badgeTag)?.tag=Beacon95.tag
         }
@@ -142,7 +144,7 @@ internal object LiveCoach {
     private fun observeWindow(a: Activity, root: FrameLayout) {
         if (observedWindows.put(root, true) != null) return
         val focus=ViewTreeObserver.OnWindowFocusChangeListener { focused->
-            if(!focused){ root.post{scan(a)};root.postDelayed({scan(a)},160) }
+            if(!focused){ root.post{scan(a)};root.postDelayed({scan(a)},160);root.postDelayed({if(!root.hasWindowFocus())scan(a)},550) }
         }
         root.viewTreeObserver.addOnWindowFocusChangeListener(focus)
         root.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
@@ -160,6 +162,7 @@ internal object LiveCoach {
     private fun label(v:View):String {
         val bound=v.contentDescription?.toString()?.trim().orEmpty()
         if(bound.isNotEmpty())return bound.take(160)
+        Cards17.slot(v)?.let{return it.title}
         if(v is EditText)return v.hint?.toString()?.take(120) ?: "Text field"
         if(v is TextView && v.text.isNotBlank())return v.text.toString().trim().take(160)
         if(v is ViewGroup && v.isClickable){
@@ -178,7 +181,7 @@ internal object LiveCoach {
     private fun helper(v:View,title:String,action:Boolean):String {
         val settingsHelp = generateSequence(v) { it.parent as? View }
             .mapNotNull { it.getTag(R.id.du_coach_help) as? String }.firstOrNull()
-        val authored = settingsHelp ?: LiveCoachCopy.authored(title) ?: Session951.describe(v,title).ifBlank{null}
+        val authored = settingsHelp ?: Steps952.describe(v,title) ?: LiveCoachCopy.authored(title) ?: Session951.describe(v,title).ifBlank{null}
         val state=when(v){is CompoundButton->if(v.isChecked)" Currently on." else " Currently off.";is SeekBar->" Current position ${v.progress} of ${v.max}."
             is Spinner->v.selectedItem?.toString()?.let{" Current choice: $it."}.orEmpty();else->""}
         val explanation=authored ?: when(v){
@@ -198,7 +201,7 @@ internal object LiveCoach {
         }
         val activity=owner(v.context)
         val blockedRecording=activity is Cinema94 && activity.rig.rolling && v is LinearLayout && (v.tag as? String)?.startsWith("cine94.")==true
-        val reason=if(blockedRecording)" Recording settings are locked until you stop and save the take." else if(v.isEnabled)"" else when{
+        val reason=if(blockedRecording)" Recording settings are locked until you stop and save the take." else if(v.isEnabled)"" else Steps952.disabled(v,activity)?.let{" "+it} ?: when{
             v.tag=="next87"->" Complete the current step first."
             title.equals("Back",true)->" Already at the first step."
             title.contains("record",true)->" Check the camera stream, thermal state and microphone permissions under Check."
@@ -214,7 +217,7 @@ internal object LiveCoach {
             if(!v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==Beacon95.tag || v.tag==guideTag)return
             val rect=Rect()
             if(!v.getGlobalVisibleRect(rect) || rect.isEmpty)return
-            val action=v.isClickable || v.hasOnClickListeners() || v.isLongClickable || v is RadioGroup || v is NumberPicker || v is android.widget.CheckedTextView || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null
+            val action=v is ScrollView || v is HorizontalScrollView || v is AbsListView || v is android.widget.RatingBar || v.isClickable || v.hasOnClickListeners() || v.isLongClickable || v is RadioGroup || v is NumberPicker || v is android.widget.CheckedTextView || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null
             val custom=v !is ViewGroup && v.javaClass.name.startsWith("com.sentongoharuna")
             if(action || custom || v is TextView && v.text.isNotBlank() || v is ProgressBar){
                 val title=label(v).ifBlank{

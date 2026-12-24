@@ -83,7 +83,10 @@ class Incoming91 : Activity() {
         fun label(text:String,size:Int,color:Int=ice76){
             content.add76(type76(text,size,color,true).apply{gravity=Gravity.CENTER;maxLines=2},m=8)
         }
-        label("DU   /   INCOMING "+if(video)"VIDEO" else "VOICE",15,mint76)
+        val header=row76()
+        header.add76(type76("DU  /  INCOMING "+if(video)"VIDEO" else "VOICE",15,mint76,true),0,48,1f)
+        header.add76(btn76("?"){notice20("Answer joins by voice. Silence stops the ringtone. Decline ends the invitation.")}.apply{tag="help87";contentDescription="Call controls help"},48,48)
+        content.add76(header)
         val photo=if(redacted)null else runCatching {
             val bytes=android.util.Base64.decode(intent.getStringExtra("picture").orEmpty(),0)
             val o=BitmapFactory.Options().apply{inJustDecodeBounds=true}
