@@ -21,6 +21,7 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         "Threshold"->70
         "Grain size"->1
         "Grain tone"->65
+        "Shadow grain","Highlight grain"->100
         "Guard","Motion guard"->50
         "Width","Height","Feather","Band"->25
         else->Optics963.defaults[k]?:0

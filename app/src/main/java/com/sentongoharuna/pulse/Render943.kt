@@ -177,7 +177,10 @@ internal object Render943 {
                 val tone=end["Grain tone"]*.01
                 val mask=cube("grainMask"){v->
                     val y=.2126*v[0]+.7152*v[1]+.0722*v[2]
-                    v.fill(1-tone*(2*y-1)*(2*y-1))
+                    val low=end["Shadow grain"].coerceIn(0,100)*.01
+                    val high=end["Highlight grain"].coerceIn(0,100)*.01
+                    val weight=1-(1-low)*maxOf(0.0,1-2*y)-(1-high)*maxOf(0.0,2*y-1)
+                    v.fill(weight*(1-tone*(2*y-1)*(2*y-1)))
                 }
                 g.append(",format=${plane},split=5[baseG][origG][weightG][noiseG][refG];")
                 g.append("[noiseG]scale=w='max(2,trunc(iw/$step))':h='max(2,trunc(ih/$step))',")

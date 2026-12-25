@@ -32,24 +32,28 @@ internal object Beacon95 {
         var lastLesson=""
         var advisedAt=-60000L
         fun look(){
-            val colour=prefs.getInt("tint",0xffa8e6ff.toInt()).takeIf{Rgb18.valid(it)}?:0xffa8e6ff.toInt()
+            val dock=IconDock973.forHost(a)?.takeIf{prefs.getBoolean("solid32",true)}
+            val colour=dock?.let{when{it.rolling->SignalLights.RED;it.saved->SignalLights.MINT;else->it.hue}}?:prefs.getInt("tint",0xffa8e6ff.toInt()).takeIf{Rgb18.valid(it)}?:0xffa8e6ff.toInt()
             val opacity=prefs.getInt("fill",0).coerceIn(0,100)
             val width=prefs.getInt("line",10).coerceIn(5,30)
             val wanted=if(floating)prefs.getInt("size",48).coerceIn(48,72)else 48
-            val state="$colour/$opacity/$width/$wanted/$active"
+            val state="${dock!=null}/$colour/$opacity/$width/$wanted/$active"
             if(state==lastAppearance)return
             lastAppearance=state
             size=wanted
             if(floating && b.layoutParams!=null)b.layoutParams=b.layoutParams.apply{height=px(size);this.width=height}
-            b.text="?";b.gravity=Gravity.CENTER;b.setTextColor(Color.WHITE);b.textSize=size*.41f
+            b.text="?";b.gravity=Gravity.CENTER;b.setTextColor(if(dock!=null && FieldLevels9732.luma(colour)>132)0xff071724.toInt() else Color.WHITE);b.textSize=size*.41f
             b.typeface=Typeface.DEFAULT_BOLD
             val circle=GradientDrawable().apply{
                 shape=GradientDrawable.OVAL
-                setColor(Color.argb(opacity*255/100,6,19,33))
+                setColor(if(dock!=null)colour or Color.BLACK else Color.argb(opacity*255/100,6,19,33))
                 setStroke((d*width/10f).roundToInt().coerceAtLeast(1),colour)
             }
             val rim=android.graphics.drawable.InsetDrawable(circle,px(4))
             b.background=android.graphics.drawable.LayerDrawable(arrayOf(rim,GlassInk17(b)))
+            if(dock!=null && active && dock.animate && !dock.limited && !dock.access.has(4) && IconDock973.allowed()){
+                b.scaleX=.92f;b.scaleY=.92f;b.animate().scaleX(1f).scaleY(1f).setDuration(230).start()
+            }
             b.setPadding(0,0,0,0)
             b.foreground=if(active)android.graphics.drawable.InsetDrawable(GradientDrawable().apply{
                 shape=GradientDrawable.OVAL;setColor(0xff91f5cd.toInt());setStroke(px(1),0xff092133.toInt())

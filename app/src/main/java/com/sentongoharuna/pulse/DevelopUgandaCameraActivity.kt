@@ -1041,6 +1041,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     // Used only to sample the preview for exposure guidance; never written to media.
     private var v277PrimaryFaceX: Float? = null
     private var v277PrimaryFaceY: Float? = null
+    private var movingFace32 = 0L
+    private var faceSample32:Triple<Float,Float,Long>? = null
     private var v277PrimaryFaceArea: Float? = null
     private var v277LastFaceSeenMs: Long = 0L
 
@@ -4808,6 +4810,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
                 setPrimaryFaceListener { x, y, area ->
                     if (!cameraActivityResumed || !cameraPreviewStreaming) return@setPrimaryFaceListener
+                    val now32=SystemClock.elapsedRealtime()
+                    val last32=faceSample32
+                    if(last32==null || now32-last32.third>=120){
+                        if(last32!=null && now32-last32.third<=700 && kotlin.math.hypot(x-last32.first,y-last32.second)>.07f)
+                            movingFace32=now32+2800
+                        faceSample32=Triple(x,y,now32)
+                    }
                     if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
                         updateSubjectZoom(x, y, area)
                     }
@@ -9907,6 +9916,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
     internal fun coachFraming95():Advice95?{
         if(freshIrisFrame()==null)return null
+        if(SystemClock.elapsedRealtime()<movingFace32 && (f9ActualShutterNs?:0L)>5000000L && !studioRecording())
+            return Advice95("Movement in frame","For a sharp photograph of a moving subject, try 1/250 s and add light if needed.","shutter",2,target="cam62_Monitor")
         if(::directorOverlayView.isInitialized)directorOverlayView.detail952.message(SystemClock.elapsedRealtime())?.let{
             return Advice95("Detail falling",it,"focus",2,target="cam62_AF")
         }

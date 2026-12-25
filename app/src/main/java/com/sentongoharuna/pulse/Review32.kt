@@ -1,0 +1,135 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.media.*
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.media3.common.*
+import androidx.media3.effect.FrameDropEffect
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.*
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+internal object Review32 {
+    val names=listOf("Natural sound","Interview","Outdoor","Studio","Concert","Documentary")
+    val profiles=listOf(listOf(0,0,0),listOf(90,55,32),listOf(155,28,46),listOf(55,20,8),listOf(38,0,0),listOf(85,35,20))
+    val io=Executors.newSingleThreadExecutor()
+    fun route(c:Context):String=runCatching{
+        val config=c.getSystemService(AudioManager::class.java)?.activeRecordingConfigurations?.singleOrNull()
+        type(config?.audioDevice?.type)
+    }.getOrDefault("Route unknown")
+    fun type(id:Int?)=when(id){
+            AudioDeviceInfo.TYPE_BUILTIN_MIC->"Built-in"
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,AudioDeviceInfo.TYPE_BLE_HEADSET->"Bluetooth"
+            AudioDeviceInfo.TYPE_WIRED_HEADSET->"Headset"
+            AudioDeviceInfo.TYPE_USB_DEVICE,AudioDeviceInfo.TYPE_USB_HEADSET->"USB"
+            null->"Route unknown"
+            else->"External"
+        }
+    fun advice(db:Int,high:Int,quiet:Int,count:Int)=when{
+        count==0->"Waiting for authorised microphone samples"
+        high>0||db>=-2->"Peaks near full scale. Lower input gain by ${max(3,db+9)} dB or move the mic back."
+        db< -24&&quiet*2>count->"Low signal. Move closer, then test +3 dB if the input supports gain."
+        else->"Leave headroom for louder words."
+    }
+    fun sync(start:Long?,end:Long?,span:Long):String{
+        if(start==null||end==null)return "No audio offset available"
+        val tail=end-span
+        return "Audio minus video   ·   Start ${start/1000} ms   ·   End ${tail/1000} ms\n"+
+            (if(max(abs(start),abs(tail))>100000)"Review sync near both ends." else "Track timestamps within 100 ms.")+" Listen to confirm lip sync."
+    }
+    fun report(c:Context,u:Uri):String{
+        val s=TakeCheck28.inspect(c,u)
+        return s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLong intervals may include variable frame rate."
+    }
+    fun highlight(c:Context,u:Uri,t:JSONObject):Pair<Long,String>{
+        require(Build.VERSION.SDK_INT>=27)
+        val r=MediaMetadataRetriever()
+        try{
+            r.setDataSource(c,u)
+            val ms=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+            val levels=t.optJSONObject("levels")
+            fun read(time:Long):Vision32.Reading?{
+                val frame=r.getScaledFrameAtTime(time*1000,MediaMetadataRetriever.OPTION_CLOSEST,160,100)?:return null
+                return try{Vision32.read(frame)}finally{frame.recycle()}
+            }
+            val n=(ms/800).toInt().coerceIn(1,10)
+            return (0 until n).mapNotNull{i->
+                val time=ms*(2*i+1)/(2*n)
+                val v=read(time)?:return@mapNotNull null
+                val other=read(max(0L,time-160))?:return@mapNotNull null
+                val diff=v.change(other)
+                val audio=levels?.optInt((time/1000).toString(),-101)?:-101
+                val score=v.score(diff)+when(audio){in -30..-5->8;in -3..0->-9;else->0}
+                Triple(score,time,"Edge detail ${v.sharp}   ·   Change $diff   ·   Luma ${v.mean}   ·   "+if(audio>=-100)FieldMath9732.db(audio) else "No level sample")
+            }.maxByOrNull{it.first}!!.let{it.second to it.third}
+        }finally{r.release()}
+    }
+    fun estimate(ms:Long,mbps:Int,audio:Boolean)=ceil(ms*(mbps+if(audio).192 else .0)/8000.0).toLong()
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun export(a:Activity,u:Uri,s:FieldStore9732,info:ClarityExport.Info,done:(Uri)->Unit){
+        val mbps=s.read("mb",12)
+        val height=s.read("height",0).takeIf{it<info.h}?:0
+        val cap=s.read("cap",0).takeIf{it<info.fps}?:0
+        val hevc=s.on("hevc")
+        val hdr=s.on("keep")
+        val send=s.on("share")
+        // Force the encoder even when no downscale is requested so the selected rate takes effect.
+        val fx=mutableListOf<Effect>(object:androidx.media3.effect.GlEffect{
+            override fun toGlShaderProgram(context:Context,useHdr:Boolean)=
+                androidx.media3.effect.ScaleAndRotateTransformation.Builder().build().toGlShaderProgram(context,useHdr)
+            override fun isNoOp(inputWidth:Int,inputHeight:Int)=false
+        })
+        if(height>0&&height<info.h)fx.add(Presentation.createForHeight(height))
+        if(cap>0 && info.fps>cap)fx.add(FrameDropEffect.createDefaultFrameDropEffect(cap.toFloat()))
+        val cut=s.read("cut");val dialogue=s.read("speech");val noise=s.read("gate")
+        val filters=if(info.audio&&!s.on("dry")&&cut+dialogue+noise>0)listOf(Sound44(0,cut,dialogue,noise)) else emptyList()
+        val item=EditedMediaItem.Builder(MediaItem.fromUri(u)).setEffects(Effects(filters,fx)).build()
+        val seq=if(info.audio)EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item)) else EditedMediaItemSequence.withVideoFrom(listOf(item))
+        val composition=Composition.Builder(seq).setHdrMode(if(hdr)Composition.HDR_MODE_KEEP_HDR else Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
+        val path=File.createTempFile("delivery32",".mp4",a.cacheDir)
+        val window=AlertDialog.Builder(a).setTitle("Exporting a new copy").setMessage("The original stays in your library.").setCancelable(false)
+            .setNegativeButton("Cancel",null).show()
+        fun fail(){path.delete();if(!a.isDestroyed){window.dismiss();Toast.makeText(a,"Export failed. Check storage, codec and colour support.",Toast.LENGTH_LONG).show()}}
+        runCatching{
+            val encoder=DefaultEncoderFactory.Builder(a).setEnableFallback(false)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mbps*1000000).build()).build()
+            val transformer=Transformer.Builder(a).setEncoderFactory(encoder)
+                .setVideoMimeType(if(hevc)MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
+                .addListener(object:Transformer.Listener{
+                    override fun onError(composition:Composition,result:ExportResult,exception:ExportException)=fail()
+                    override fun onCompleted(composition:Composition,result:ExportResult){
+                        if(!a.isDestroyed)window.getButton(-2).isEnabled=false
+                        io.execute{
+                            val saved=runCatching{
+                                val meta=ClarityExport.info(a,Uri.fromFile(path))
+                                check(meta.duration>0 && abs(meta.duration-info.duration)<max(500L,info.duration/100) && (!info.audio||meta.audio))
+                                ClarityExport.publish(a,path,"DU_Delivery")
+                            }
+                            path.delete()
+                            a.runOnUiThread{
+                                if(!a.isDestroyed&&!a.isFinishing){
+                                    window.dismiss()
+                                    saved.fold({uri->
+                                        done(uri)
+                                        if(send)runCatching{a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{
+                                            type="video/mp4";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        },"Share delivery"))}
+                                    },{fail()})
+                                }
+                            }
+                        }
+                    }
+                }).build()
+            window.getButton(-2).setOnClickListener{transformer.cancel();path.delete();window.dismiss()}
+            transformer.start(composition,path.absolutePath)
+        }.onFailure{fail()}
+    }
+}

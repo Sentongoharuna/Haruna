@@ -192,6 +192,8 @@ internal object CoachPanel95{
             section("On this screen")
             line(Atlas953.context(a,root,key),14,hint76)
             section("Ask Live Coach")
+            if(a is DevelopUgandaCameraActivity || a is Cinema94)
+                row(action("Production assistant   ·   Live Coach 3.0","crew32"){exit{Coach32.open(a)}})
             row(action("Ask or search","ask"){learn("")},action(if(g.busy(a))"Call & mic help" else "Hold ? to speak","speak"){
                 if(g.busy(a))learn("microphone") else exit{Coach87.open(a,key,true)}
             })

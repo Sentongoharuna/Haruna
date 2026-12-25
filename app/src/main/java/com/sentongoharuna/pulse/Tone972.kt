@@ -34,7 +34,13 @@ internal object Tone972 {
         when(i){
             1,2,3->{
                 shape(0,11,45,25,128,128,191,209,255,237)
-                colour(24,28);this["Hue"]=96;this["Width"]=80;this["Shift"]=-66;this["Colour"]=-18
+                colour(24,28);this["Hue"]=96;this["Width"]=80;
+                if(i==1){
+                    this["Skin"]=79;this["Hue"]=106;this["Width"]=56
+                    this["Warm"]=32;this["Teal"]=18;this["Toe"]=16;this["Shoulder"]=24
+                    this[key(7,14)]=128;this[key(7,74)]=141;this[key(7,122)]=128
+                }
+                this["Shift"]=-66;this["Colour"]=-18
                 this[key(6,24)]=155;this[key(6,60)]=128;this[key(6,145)]=101
                 if(i==2){this["Amount"]=65;this["Skin"]=78}
                 if(i==3){this["Contrast"]=25;this["Warm"]=39;this["Teal"]=46}
@@ -100,6 +106,12 @@ internal object Tone972 {
             }
         }
         return result
+    }
+    fun morph(a:Map<String,Int>,b:Map<String,Int>,c:Int,amount:Int):Map<Int,Int>{
+        val l=table(a,c);val r=table(b,c)
+        return (knots(a,c).keys+knots(b,c).keys).associateWith{x->
+            (l[x]+(r[x]-l[x])*amount.coerceIn(0,100)/100.0).roundToInt().coerceIn(0,255)
+        }
     }
     fun readCube(file:File,slot:Char):Map<String,Int>{
         val size=Render943.validate(file)

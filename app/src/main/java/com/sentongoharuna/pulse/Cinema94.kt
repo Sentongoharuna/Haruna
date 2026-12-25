@@ -297,22 +297,44 @@ class Cinema94:ComponentActivity(){
                 if(!isDestroyed&&ticket==mixTicket){
                     pending961=false
                     if(rig.rolling||rig.printFilm)return@post
+                    val previous=cube
                     rig.tone972=null;rig.toneTable972=null;cube=result;rig.lookId=id
                     if(Film961.valid(id)&&amount>0)rig.prefs.edit().putInt("film961",id).putInt("mix961",amount).apply()
                     applyLook();refresh()
+                    if(previous!=null && Build.VERSION.SDK_INT>=33 && shaderActive && split972==0f &&
+                        !power971.slow && IconDock973.allowed() && rig.prefs.getBoolean("fade32",true)){
+                        val fade=runCatching{result.fadeFrom(previous)}.getOrNull()?:return@post
+                        val state=effectTicket
+                        fun frame(n:Int){
+                            if(state!=effectTicket||ticket!=mixTicket||isDestroyed||cube!==result)return
+                            if(n==10||rig.rolling||power971.slow||panel972!=null){applyLook();return}
+                            val t=n*.1f
+                            runCatching{finder.setRenderEffect(fade(t*t*(3-2*t)))}.onFailure{applyLook();return}
+                            main.postDelayed({frame(n+1)},28L)
+                        }
+                        frame(0)
+                    }
                 }
             }
         }
     }
+    private val depth32=Depth32()
+    private var effectTicket=0
     private var reduced9711=false
     private fun applyLook(){
+        effectTicket++
         rig.monitorBypass=bypass||power971.profile==2||reduced9711
         shaderActive=false
         if(Build.VERSION.SDK_INT>=31)finder.setRenderEffect(null)
         if(rig.monitorBypass||rig.mode?.hdr!=false)return
         if(look){setLook(true);return}
-        val active=cube?:return
-        if(Build.VERSION.SDK_INT>=33)shaderActive=runCatching{finder.setRenderEffect(active.effect(split972*finder.width));true}.getOrDefault(false)
+        val active=cube
+        if(Build.VERSION.SDK_INT>=33)shaderActive=runCatching{
+            val effect=active?.effect(split972*finder.width)
+            val useDepth=depth32.matte!=null && !power971.slow && !rig.rolling && !rig.printFilm && panel972==null
+            finder.setRenderEffect(if(useDepth)runCatching{depth32.compose(effect,contentRect())}.getOrDefault(effect) else effect)
+            active!=null
+        }.getOrDefault(false)
     }
     private val thumbs=mutableMapOf<Int,TextView>()
     private var full=false
@@ -653,7 +675,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun sampleFrame(){
         if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
-        if(tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
+        if(depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
         if(full||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
         try{
@@ -666,6 +688,9 @@ class Cinema94:ComponentActivity(){
             Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
             thumbnails(pixels,w,h)
+            if(depth32.radius>0&&!power971.slow&&panel972==null&&!rig.printFilm){
+                depth32.track(this,pixels,w,h){if(panel972==null&&!rig.rolling)applyLook()}
+            }
             val raw=Frame942(pixels,w,h,"Preview · SDR")
             val post=if((graded||lab!=null||rig.tone972!=null)&&!bypass)raw.graded(cube)else raw
             clip972=if(post===raw)"" else {
@@ -827,7 +852,7 @@ class Cinema94:ComponentActivity(){
         direct971?.finish("App interrupted")
         super.onPause()
     }
-    override fun onDestroy(){panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
+    override fun onDestroy(){depth32.shutdown();panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
     override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     internal fun restyle20(){
@@ -1586,6 +1611,7 @@ class Cinema94:ComponentActivity(){
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
         if(rig.mode==null)return
         if(ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true){note("Finish the active session first");return}
+        if(depth32.radius>0){depth32.clear();applyLook()}
         val label="Check this take" +
             (if(rig.fractional)" · manual frame period" else "")+
             "\n\n"+readiness961()
@@ -1685,6 +1711,15 @@ class Cinema94:ComponentActivity(){
                     })
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
+                pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
+                    if(Build.VERSION.SDK_INT<33||rig.mode?.hdr!=false||rig.printFilm)return@key note("Requires Android 13+ and clean SDR")
+                    choose("Person blur   ·   idle monitor only",listOf("Off","Light","Medium","Strong")){i->
+                        depth32.clear();depth32.radius=i*4
+                        if(look)setLook(false)
+                        applyLook();refresh()
+                        if(i>0)note("Stand in frame. Preview refreshes periodically and stops during recording.")
+                    }
+                })
                 pair(key("DU Engine","engine971"){engine971()},key("Thermal","thermal971"){thermal971()})
                 pair(key("Lens map","lenses971"){lenses971()},key("Performance lab","performance971"){lab971()})
                 pair(key("Recording checks","tests9711"){tests9711()},key("Compare tests","trend9711"){trend9711()})
@@ -1750,6 +1785,7 @@ class Cinema94:ComponentActivity(){
         choose("Capture format · resets exposure",choices.map{it.name+"    "+it.profile+"   /   "+it.codec}){select(choices[it])}
     }
     private fun select(m:CineRig94.Mode,lens:Boolean=false){
+        depth32.clear()
         if(look)setLook(false)
         clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m,lens)
     }
@@ -1785,6 +1821,69 @@ class Cinema94:ComponentActivity(){
         val values=listOf(0)+listOf(15,30,60,100,150).filter{limits?.contains(it*1000000)==true}
         choose("Encoder requests",values.map{if(it==0)"Automatic" else "$it Mb/s  ·  "+CineMath94.text(it*.45)+" GB per hour"}){
             rig.rate=values[it];rig.bind()
+        }
+    }
+    private fun shoot32(){
+        if(!rig.ready || rig.printFilm || pending961)return note("Wait for a ready clean master")
+        val mode=rig.mode?:return
+        val prefs=rig.prefs
+        val fade=prefs.getBoolean("fade32",true)
+        choose("Camera profiles   ·   ${mode.key}",Crew32.genres.mapIndexed{i,name->
+            name+if(prefs.contains("capture32.$i"))"    ·   saved" else ""
+        }+"Look transition   ·   "+(if(fade)"On" else "Off")){index->
+            if(index==6){prefs.edit().putBoolean("fade32",!fade).apply();return@choose}
+            val key="capture32.$index"
+            val saved=prefs.getString(key,null)
+            val name=Crew32.genres[index]
+            choose(name,listOf("Save current configuration","Recall","Clear slot","Shooting advice")){action->
+                if(!rig.ready||rig.mode!=mode||rig.printFilm)return@choose
+                when(action){
+                    0->confirm(name,"Save lens format, rates, exposure, sound, framing, monitor look and focus pull timing? This replaces this slot.","Save"){
+                        val row=org.json.JSONObject().put("mode",mode.key).put("project",rig.project).put("fps",rig.fps)
+                            .put("fractional",rig.fractional).put("rate",rig.rate).put("audio",rig.audio)
+                            .put("angle",rig.angle).put("iso",rig.iso).put("mains",rig.mains).put("trim",rig.lightingTrim)
+                            .put("guide",rig.guideRatio.toDouble()).put("squeeze",rig.squeeze.toDouble())
+                            .put("look",rig.lookId).put("mix",rig.mix).put("shoulder",rig.shoulder)
+                            .put("pull",rig.rack.time).put("ease",rig.rack.smooth).put("limit",rig.limitSeconds)
+                            .put("tone",rig.tone972?.let{Tone972.encode(it)}?:"")
+                        prefs.edit().putString(key,row.toString()).apply();note("Saved $name")
+                    }
+                    1->{
+                        if(saved==null)return@choose note("Save a configuration first")
+                        val row=org.json.JSONObject(saved)
+                        if(row.getString("mode")!=mode.key)return@choose note("Select "+row.getString("mode")+" before recall")
+                        if(row.getInt("fps")!=0&&row.getInt("fps") !in rig.rates)return@choose note("Frame rate unavailable")
+                        if(row.getBoolean("audio")&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+                            return@choose note("Enable microphone permission first")
+                        rig.project=row.getInt("project");rig.fps=row.getInt("fps");rig.fractional=row.getBoolean("fractional")
+                        rig.rate=row.getInt("rate");rig.audio=row.getBoolean("audio");rig.angle=row.getInt("angle")
+                        rig.iso=row.getInt("iso");rig.aeLock=false;rig.mains=row.getInt("mains");rig.lightingTrim=row.getInt("trim")
+                        rig.rack.time=row.getInt("pull");rig.rack.smooth=row.getBoolean("ease");rig.limitSeconds=row.getInt("limit")
+                        rig.guideRatio=row.getDouble("guide").toFloat();rig.squeeze=row.getDouble("squeeze").toFloat()
+                        resizePreview();if(look)setLook(false);clearGrade();rig.bind()
+                        val tone=row.optString("tone")
+                        if(tone.isNotBlank()){
+                            val ticket=++mixTicket;pending961=true
+                            CineMedia94.worker.execute{
+                                val built=runCatching{val m=Tone972.decode(tone);m to MonitorCube942(0,100,0,Tone972.Engine(m))}.getOrNull()
+                                main.post{if(!isDestroyed&&ticket==mixTicket){
+                                    pending961=false
+                                    if(built!=null&&!rig.rolling){
+                                        rig.tone972=built.first;rig.toneTable972=built.second;cube=built.second;applyLook()
+                                    }else note("Check the stored grade")
+                                    refresh()
+                                }}
+                            }
+                        }else if(!mode.hdr){
+                            rig.mix=row.getInt("mix");rig.shoulder=row.getInt("shoulder")
+                            if(row.getInt("look")!=0||rig.shoulder!=0)grade(row.getInt("look"))
+                        }
+                        refresh()
+                    }
+                    2->confirm(name,"Clear the saved configuration?","Clear"){prefs.edit().remove(key).apply()}
+                    else->message(name,Crew32.advice[index])
+                }
+            }
         }
     }
     private fun profiles(){

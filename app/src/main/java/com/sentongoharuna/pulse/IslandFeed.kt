@@ -75,6 +75,8 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         audioStall54->audioSource+" stalled. Check the saved file."
         else->audioSource+"    "+lastAudioValue
     }
+    var mic32="MIC"
+    private var routeAt32=-10000L
     var sound32=SoundLog9732()
         private set
     var slate32:org.json.JSONObject?=null
@@ -82,7 +84,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     fun begin(){
         val store32=FieldStore9732(app,page)
         sound32=SoundLog9732().also{it.risk=store32.read("risk",-2);it.floor=store32.read("floor",-42)}
-        slate32=store32.begin()
+        slate32=store32.begin().put("camera",listOf(page.name,format40,dimensions.orEmpty()).joinToString(" "))
         lastAudioValue=-1;advancedAt=0
         Setup45.record(app,page,2)
         serial20++
@@ -105,6 +107,10 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         level=peak?.coerceAtMost(1.0)
         peakAt=SystemClock.elapsedRealtime()
         sound32.add(level,duration)
+        if(peakAt-routeAt32>2000){
+            routeAt32=peakAt
+            mic32=if(level==null)"No level" else Review32.route(app)
+        }
         audioWarning=sound.sample(level,peakAt)
         System.arraycopy(history,1,history,0,history.size-1)
         history[history.lastIndex]=if(peak==null)0f else ((20*log10(peak.coerceAtLeast(.001))+60)/60).toFloat().coerceIn(0f,1f)

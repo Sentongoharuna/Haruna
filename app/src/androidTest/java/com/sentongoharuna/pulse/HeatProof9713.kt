@@ -145,12 +145,37 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         waitFor(25,"preview after saving"){streaming() && !main.studioRecording()}
         desk()
         action("tab5");action("take0");shot("Review32")
+        check(Review32.report(app,uri).contains("frames"))
+        action("deliver")
+        waitFor(20,"Delivery controls"){FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_render")!=null}
+        shot("Delivery32")
+        action("detail")
         action("tab3");shot("Sound32")
         action("tab2");action("sample");action("rgb");action("mask3");shot("Exposure32")
+        fun panel32(tag:String)=android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+            .firstOrNull{it.findViewWithTag<View>(tag)!=null}
+        action("photo")
+        waitFor(55,"Edited preview"){panel32("photo32_image")?.findViewWithTag<android.widget.ImageView>("photo32_image")?.drawable!=null}
+        shot("Photo32")
+        ui{check(panel32("photo32_image")!!.findViewById<View>(android.R.id.button2).performClick())}
         action("tab1");action("axis");action("frame.reserve");shot("Frame32")
         action("done")
         Thread.sleep(900)
         shot("Guides32")
+        ui{Coach32.open(main)}
+        waitFor(12,"Production assistant"){panel32("crew32_go")!=null}
+        ui{
+            val host=panel32("crew32_go")!!
+            val q=host.findViewWithTag<android.widget.EditText>("crew32_question")
+            val ask=host.findViewWithTag<View>("crew32_go")
+            q.setText("Filming an interview");ask.performClick()
+            check(host.findViewWithTag<TextView>("crew32_answer").text.contains("1/50"))
+            q.setText("What about sound?");ask.performClick()
+            check(host.findViewWithTag<TextView>("crew32_answer").text.contains("Interview"))
+        }
+        shot("Coach32")
+        ui{check(panel32("crew32_go")!!.findViewById<View>(android.R.id.button2).performClick())}
+        waitFor(15,"Camera after production assistant"){main.hasWindowFocus()&&streaming()}
         ui{
             val mode=main.window.decorView.findViewWithTag<View>("camera_tab_MAIN")
             check(mode.performClick())

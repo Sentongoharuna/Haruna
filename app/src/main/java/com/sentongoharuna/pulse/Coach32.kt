@@ -1,0 +1,110 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Color
+import android.view.View
+import android.widget.*
+import kotlin.math.*
+
+internal object Coach32 {
+    fun open(a:Activity){
+        val camera=a as? DevelopUgandaCameraActivity
+        val cinema=a as? Cinema94
+        if(camera==null && cinema==null)return
+        val dock=IconDock973.forHost(a)
+        val store=dock?.store
+        val prefs=Guidance95.prefs(a)
+        var genre=prefs.getInt("crew32",-1)
+        var topic="setup"
+        val box=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff09131e.toInt());setPadding(32,20,32,20)}
+        val q=EditText(a).apply{tag="crew32_question";hint="For example, filming an interview";setTextColor(Color.WHITE);setHintTextColor(0xffa8b7ce.toInt());maxLines=3}
+        val answer=TextView(a).apply{tag="crew32_answer";textSize=16f;setTextColor(Color.WHITE);setPadding(8,20,8,20)}
+        val context=TextView(a).apply{textSize=14f;setTextColor(0xff94e5d3.toInt())}
+        val d=AlertDialog.Builder(a).setTitle("Live Coach   /   Production").setView(ScrollView(a).apply{addView(box)})
+            .setNegativeButton("Done",null).create()
+        val go=Button(a).apply{tag="crew32_go";text="Ask Live Coach";isAllCaps=false}
+        val point=Button(a).apply{isAllCaps=false}
+        listOf(q,go,context,answer,point).forEach{box.addView(it,-1,-2)}
+        val history=prefs.getBoolean("remember32",true)
+        fun reply(input:String){
+            val text=input.lowercase()
+            val hit=Crew32.topic(text)
+            if(hit>=0)genre=hit
+            topic=when{
+                Regex("fail|won.t|stuck|problem|error|trouble").containsMatchIn(text)->"trouble"
+                Regex("colour|color|lut|grad|curve|look").containsMatchIn(text)->"grade"
+                Regex("light|exposure|iso|dark|shutter|bright").containsMatchIn(text)->"exposure"
+                Regex("focus|fram|position|headroom|horizon").containsMatchIn(text)->"frame"
+                Regex("sound|mic|audio|voice").containsMatchIn(text)->"sound"
+                Regex("last|take|result|clip|review").containsMatchIn(text)->"result"
+                Regex("next|stage|plan|shot").containsMatchIn(text)->"stage"
+                hit>=0||text.contains("setup")->"setup"
+                else->topic
+            }
+            val rig=cinema?.rig
+            val readings=camera?.studioReadings()
+            val iso=readings?.get("ISO / gain")?.toIntOrNull()?:rig?.live?.iso?:0
+            val intent=Crew32.genres.getOrNull(genre)
+            val meter=rig?.meter
+            val current=store?.active()
+            val last=store?.list("takes")?.firstOrNull()
+            val count=prefs.getInt("ask32.$topic",0)
+            if(prefs.getBoolean("remember32",true)&&input.isNotBlank())
+                prefs.edit().putInt("crew32",genre).putInt("ask32.$topic",count+1).apply()
+            val favourite=listOf("setup","grade","frame","exposure","sound","result","trouble","stage").maxByOrNull{prefs.getInt("ask32.$it",0)}
+            context.text=(intent?:"Describe a shoot")+"   /   "+topic+"   ·   ISO "+(iso.takeIf{it>0}?:"—")
+            if(favourite!=null && prefs.getInt("ask32.$favourite",0)>=2)context.append("\nFrequent topic   ·   "+favourite)
+            val extra=when(topic){
+                "sound"->{
+                    val s=IslandFeed.forHost(a).sound32
+                    "Try "+Review32.names[Crew32.audio.getOrNull(genre)?:0]+" for delivery. "+Review32.advice(s.ceiling,s.loud,s.quiet,s.samples)
+                }
+                "trouble"->camera?.performance973?.fault?:rig?.issue?.takeIf{rig.ready==false}?:camera?.let{Guidance95.camera(it)?.text}
+                    ?:"No current recording fault reported. Check recording space, camera availability and microphone access."
+                "stage"->if(current!=null)"Direct   ·   "+current.optString("title")+"\n"+current.optString("cue")+
+                    "\nCapture ${current.optInt("seconds")} seconds, then check the take and mark the shot complete."
+                    else "Open Plan in Field desk. Choose a production template or write a shot list, then set your slate."
+                "result"->last?.let{store.summary(it)}?:rig?.lastFile?.let{"Last cinematic take   ·   ${it.name}\nReview in Takes and inspect the recording report."}
+                    ?:"No take in this journal yet. Record a short test and check levels before the full take."
+                "frame"->camera?.coachFraming95()?.text?:camera?.let{
+                    val roll=it.v273RollDeg()
+                    if(roll!=null&&abs(roll-90*round(roll/90))>5)"Level the horizon and check headroom again."
+                    else "Place the eyes near the upper third, with space ahead of the gaze. Keep the head inside the safe area."
+                }?:"Use the thirds grid for the subject. Check the horizon, headroom and edge distractions."
+                "exposure"->(if(iso>=800)"Noise risk. Add light before raising ISO. " else "")+
+                    (cinema?.let{Guidance95.cinema(it).filter{r->r.lesson in listOf("shutter","shadows","highlights")}.joinToString("\n"){r->r.text}}?.ifBlank{null}
+                    ?:camera?.coachData95()?:"Inspect important highlights and shadow detail on Meter.")
+                "grade"->when{
+                    rig?.mode?.hdr==true->"Review HLG10 in Takes. Use a matched HDR transform before a creative SDR LUT."
+                    meter?.clipped?.any{it>3}==true->"Reduce exposure first. Lower the curve near input 220 for a softer shoulder. Clipped detail cannot be recovered."
+                    (meter?.grey?.toDouble()?:50.0)<15||iso>800->"Watch noise. Lift the 64 point about 5 codes and anchor 128. Compare before adding grain."
+                    genre==1||genre==2->"Preview Portrait at 30%. Hold neutral grey at 128. Reduce warmth if skin turns orange."
+                    else->"Compare Natural with Autumn Cinema at 35%. Try input 48 → 44 and 192 → 197 to add gentle contrast."
+                }
+                else->Crew32.advice.getOrNull(genre)?:"Try wedding, interview, music video, documentary, short film or social media. Follow up with sound, exposure, framing, grade, next shot, last take or troubleshooting."
+            }
+            answer.text=extra
+            val tag=if(cinema!=null)"cine94."+when(topic){"frame"->"Focus";"grade"->"Grade";"exposure"->"Exposure";"result"->"Takes";else->"Camera"}
+                else "cam62_"+when(topic){"frame"->"AF";"grade"->"LUT";"exposure"->"Monitor";else->"Q"}
+            val v=a.window.decorView.findViewWithTag<View>(tag)
+            point.visibility=if(v?.isShown==true)View.VISIBLE else View.GONE
+            point.text="Show "+tag.substringAfterLast('.').substringAfterLast('_')
+            point.setOnClickListener{d.dismiss();if(v?.isShown==true)Walk95.point(a,v)}
+        }
+        go.setOnClickListener{reply(q.text.toString());q.setText("");q.hint="Ask a follow-up, e.g. what about sound?"}
+        box.addView(CheckBox(a).apply{
+            setTextColor(Color.WHITE);text="Remember shoot type and topic counts locally";isChecked=history
+            setOnCheckedChangeListener{_,on->
+                val edit=prefs.edit().putBoolean("remember32",on)
+                if(!on){edit.remove("crew32");prefs.all.keys.filter{it.startsWith("ask32.")}.forEach{edit.remove(it)}}
+                edit.apply()
+            }
+        })
+        if(dock!=null)box.addView(CheckBox(a).apply{
+            text="Solid question mark with Island colours";setTextColor(Color.WHITE);isChecked=prefs.getBoolean("solid32",true)
+            setOnCheckedChangeListener{_,on->prefs.edit().putBoolean("solid32",on).apply()}
+        })
+        reply("");d.show()
+    }
+}

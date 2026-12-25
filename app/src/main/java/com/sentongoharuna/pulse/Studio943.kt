@@ -1317,6 +1317,8 @@ class Studio943:Activity(){
                 slider("Guard",0..100,f,"Edge guard")
                 slider("Grain size",1..5,f)
                 slider("Grain tone",0..100,f)
+                slider("Shadow grain",0..100,f)
+                slider("Highlight grain",0..100,f)
                 body.add(txt("Grain tone protects shadows and whites. Size uses output pixels. Guards limit strong differences around motion and edges.",dim,12))
                 body.add(txt("Temporal NR runs on export. Check motion and grain in a test copy. The smaller preview can exaggerate bloom.",dim,12))
             }

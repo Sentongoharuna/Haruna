@@ -130,6 +130,27 @@ internal class TonePanel972(
                 if(previewMode)sample()
             }
         })
+        tools.cell(chip("Point lock"){val id=Tone972.key(channel,selected)
+            if(!locked.remove(id)){
+                if(selected !in Tone972.knots(p,channel))return@chip toast("Select a point")
+                locked.add(id)
+            }
+            labels()
+        })
+        tools.cell(chip("Smooth"){change{
+            val points=Tone972.knots(p,channel).toList()
+            for((prev,point,next) in points.windowed(3)){
+                val y=prev.second+(next.second-prev.second)*(point.first-prev.first).toDouble()/(next.first-prev.first)
+                setIfFree(point.first,((point.second+y)/2).roundToInt())
+            }
+        }})
+        tools.cell(chip("Mark curve A"){reference32=p.toMap();toast("Edit the curve, then choose Blend A → B")})
+        tools.cell(chip("Blend A → B"){
+            val from=reference32?:return@chip toast("Mark curve A first")
+            adjust("Current channel   ·   Mix toward edit",0..100,50){mix->
+                change{for((x,y) in Tone972.morph(from,p,channel,mix))setIfFree(x,y)}
+            }
+        })
         tools.cell(chip("Reset all"){replace(Tone972.base())})
         strip(tools)
         root.addView(panel,FrameLayout.LayoutParams(-1,-2))
@@ -190,9 +211,19 @@ internal class TonePanel972(
         dst.add(p.toMap());p=src.removeAt(src.lastIndex).toMutableMap();refresh()
     }
     private fun change(fn:()->Unit){remember();fn();refresh()}
-    private fun replace(next:Map<String,Int>){change{p=next.toMutableMap();selected=0;channel=0;channels()}}
+    private fun replace(next:Map<String,Int>){change{locked.clear();p=next.toMutableMap();selected=0;channel=0;channels()}}
     private fun affected()=if(linked&&channel in 1..3)1..3 else channel..channel
+    private val locked=mutableSetOf<String>()
+    private var reference32:Map<String,Int>?=null
+    private fun fixed(c:Int,x:Int)=Tone972.key(c,x) in locked ||
+        c in 5..7 && (x==0||x==255) && Tone972.key(c,255-x) in locked
+    private fun setIfFree(x:Int,y:Int){
+        if(fixed(channel,x))return
+        p[Tone972.key(channel,x)]=y
+        if(channel in 5..7&&(x==0||x==255))p[Tone972.key(channel,255-x)]=y
+    }
     private fun set(x:Int,y:Int,old:Int?){
+        if(affected().any{fixed(it,x) || old!=null&&fixed(it,old)})return
         for(c in affected()){
             if(old!=null&&old!=x)p.remove(Tone972.key(c,old))
             p[Tone972.key(c,x)]=y
@@ -200,7 +231,7 @@ internal class TonePanel972(
         }
         selected=x
     }
-    private fun delete(){change{for(c in affected()){
+    private fun delete(){if(affected().any{fixed(it,selected)})return toast("Unlock the point first");change{for(c in affected()){
         p.remove(Tone972.key(c,selected))
         if(c in 5..7&&(selected==0||selected==255))p.remove(Tone972.key(c,255-selected))
     }}}
@@ -215,7 +246,7 @@ internal class TonePanel972(
     private fun labels(){
         badge.text=if(accepting)"Applying…" else "DU "+Tone972.names[n("Preset")]+"  ·  "+n("Amount")+"%"
         val y=Tone972.table(p,channel)[selected].roundToInt()
-        caption.text=Tone972.channels[channel]+"    /    IN  $selected     OUT  $y"+if(channel>=5)"    ·    128 neutral" else ""
+        caption.text=(if(fixed(channel,selected))"Locked   " else "")+Tone972.channels[channel]+"    /    IN  $selected     OUT  $y"+if(channel>=5)"    ·    128 neutral" else ""
         graph.invalidate()
     }
     private fun refresh(){

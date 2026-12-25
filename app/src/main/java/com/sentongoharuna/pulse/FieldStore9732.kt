@@ -29,6 +29,7 @@ internal class FieldStore9732(c:Context, val page:Cam19){
         return JSONObject().put("id",java.util.UUID.randomUUID().toString())
             .put("title",s?.optString("title").orEmpty()).put("project",text("project"))
             .put("scene",text("scene")).put("shot",s?.optString("key").orEmpty())
+            .put("director",text("director")).put("production",text("production")).put("equipment",s?.optString("equipment").orEmpty())
             .put("goal",s?.optInt("seconds")?:0).put("number",read("number",1))
             .put("at",System.currentTimeMillis()).put("cue",s?.optString("cue").orEmpty())
     }
@@ -37,6 +38,7 @@ internal class FieldStore9732(c:Context, val page:Cam19){
         val rows=list("takes")
         if(rows.any{it.optString("id")==take.optString("id") || it.optString("uri")==uri.toString()})return
         take.put("uri",uri.toString()).put("duration",duration).put("bytes",bytes)
+            .put("levels",JSONObject(sound.seconds.mapKeys{it.key.toString()}))
             .put("peak",sound.ceiling).put("samples",sound.samples).put("high",sound.loud)
             .put("quiet",sound.quiet).put("longest",sound.longest).put("riskTime",sound.firstRisk)
             .put("floor",sound.floor).put("risk",sound.risk).put("marks",JSONArray(marks))
@@ -63,6 +65,8 @@ internal class FieldStore9732(c:Context, val page:Cam19){
         return buildString{
             appendLine(listOf(t.optString("project"),t.optString("scene"),t.optString("title").ifBlank{page.name},"Take "+t.optInt("number")).filter{it.isNotBlank()}.joinToString("  /  "))
             appendLine("${FieldMath9732.clock(sec)}    ·    ${t.optLong("bytes")/100000/10.0} MB    ·    ${t.optInt("rating")}/5")
+            val labels=listOf("director","production","equipment","camera").map{t.optString(it)}.filter{it.isNotBlank()}
+            if(labels.isNotEmpty())appendLine(labels.joinToString("   ·   "))
             if(goal>0)appendLine("Target ${goal}s    ·    ${(sec-goal*1000)/1000.0}s from target")
             if(measured>0){
                 appendLine("Peak ${FieldMath9732.db(t.optInt("peak"))}    ·    ${t.optInt("high")} at or above ${t.optInt("risk")} dBFS")

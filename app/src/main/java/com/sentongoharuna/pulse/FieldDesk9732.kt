@@ -215,6 +215,9 @@ internal class FieldDesk9732(private val dock:IconDock973){
         val options=row()
         key(options,"Sample frame","sample"){guard{still=sample();draw()}}
         key(options,if(rgb)"RGB traces" else "Luma trace","rgb",rgb){rgb=!rgb;draw()}
+        key(row(),"Photo studio   ·   Portrait, burst and document","photo"){guard{
+            (a as? androidx.activity.ComponentActivity)?.let{PhotoStudio32(it).show(still)}
+        }}
         val b=still?:run{note("Sample a frame while idle. Readings use the displayed preview, including its colour conversion. They cannot establish sensor or Log clipping.");return}
         val image=FieldImage9732(a,b)
         body.addView(image,-1,dp(153))
@@ -265,7 +268,8 @@ internal class FieldDesk9732(private val dock:IconDock973){
                     if(s.firstRisk>=0)appendLine("First high reading    "+FieldMath9732.clock(s.firstRisk))
                     if(feed.recording)append(if(fresh && s.latest>=-80)"Now    "+FieldMath9732.db(s.latest) else "Waiting for audio")
                 }
-                if(feed.recording)body.postDelayed(this,240)
+                detail.append("\n"+(if(feed.recording)feed.mic32+"    ·    " else "")+Review32.advice(s.ceiling,s.loud,s.quiet,s.samples))
+                if(feed.recording)body.postDelayed(this,500)
             }
         }
         live=task;task.run()
@@ -273,11 +277,26 @@ internal class FieldDesk9732(private val dock:IconDock973){
         if(feed.recording){
             key(row(),"Mark this moment","mark"){toast(feed.mark()?.let{"Marked "+FieldMath9732.clock(it)}?:"Mark unavailable")}
         }else{
+            key(row(),"Stereo mic test   ·   8 s","stereo"){guard{(a as? androidx.activity.ComponentActivity)?.let{Stereo32.open(it)}}}
             title("Next take")
             slider("High level warning","risk",-2,-12,0," dBFS")
             slider("Quiet threshold","floor",-42,-60,-25," dBFS")
             key(row(),"Restore level thresholds","resetSound"){update("risk",-2);update("floor",-42);draw()}
         }
+        title("Sound for delivery")
+        val profile=store.read("soundPreset")
+        key(row(),Review32.names[profile]+"   ·   Choose profile","profile"){
+            pick("Sound profile",Review32.names,profile){i->
+                store.set("soundPreset",i)
+                listOf("cut","speech","gate").forEachIndexed{j,k->store.set(k,Review32.profiles[i][j])}
+                draw()
+            }
+        }
+        slider("Wind high-pass","cut",0,0,200," Hz")
+        slider("Speech presence","speech",0,0,100)
+        slider("Quiet noise attenuation","gate",0,0,95)
+        toggle(row(),"Bypass processing on export","dry")
+        note("These controls apply to new copies in Takes → Deliver. Compare with Play on the original. Bluetooth transport latency is unavailable. Check the recorded sync report.")
         note("The graph holds up to 72 peak samples. High levels indicate clipping risk. No microphone runs for this panel.")
     }
     private fun form(title:String,pairs:List<Pair<String,String>>,commit:(List<String>)->Unit){
@@ -305,23 +324,51 @@ internal class FieldDesk9732(private val dock:IconDock973){
             f.dismiss();commit(values);draw()
         }
     }
+    private var continuity:Pair<Bitmap,String>?=null
+    private fun readings()=(a as? DevelopUgandaCameraActivity)?.studioReadings()?.entries?.take(6)?.joinToString("   ·   "){it.key+" "+it.value}?:feed.format40
     private fun plan(){
         val rows=store.list("shots")
         val pos=store.read("index").coerceIn(0,max(0,rows.lastIndex))
         title(store.text("project").ifBlank{"Shot plan"}+"    /    "+store.text("scene").ifBlank{store.page.name})
+        val currentProject=store.list("takes").filter{it.optString("project")==store.text("project")}
+        val done=rows.count{it.optBoolean("complete")}
+        val ready=listOf(rows.isNotEmpty(),currentProject.isNotEmpty(),done>0&&done==rows.size,currentProject.any{it.optInt("rating")>0},currentProject.any{it.optString("id")==store.text("delivered")})
+        val stages=listOf("Prepare","Shoot","Direct $done/${rows.size}","Review","Deliver")
+        for(group in listOf(0..2,3..4)){
+            val line=row()
+            for(i in group)key(line,(if(ready[i])"✓ " else "")+stages[i],"phase$i",ready[i]){
+                when(i){
+                    0->AlertDialog.Builder(a).setTitle("Prepare").setMessage(Guidance95.resources(a)+"\n"+readings()+"\n"+store.active()?.optString("equipment").orEmpty()).setPositiveButton("Done",null).show()
+                    1->dialog.dismiss()
+                    2->scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}
+                    else->{
+                        val last=currentProject.firstOrNull()
+                        if(last==null)toast("Save a take for this project first")
+                        else{tab=5;selected=last.optString("id");draw();scroll.scrollTo(0,0)
+                            if(i==4)guard{delivery(last,Uri.parse(last.optString("uri")))}}
+                    }
+                }
+            }
+        }
+        if(rows.isEmpty())key(row(),"Start from a production template","genre"){guard{
+            pick("Choose the production",Crew32.genres,-1){i->
+                form("Create a shot plan",listOf("Project" to Crew32.genres[i])){Crew32.start(store,i,it[0])}
+            }
+        }}
         val top=row()
         key(top,"Set slate","slateEdit"){guard{
-            form("Production slate",listOf("Project" to store.text("project"),"Scene" to store.text("scene"))){
-                store.put("project",it[0]);store.put("scene",it[1]);store.set("number",1)
+            form("Production slate",listOf("Project" to store.text("project"),"Scene" to store.text("scene"),
+                "Director" to store.text("director"),"Production notes" to store.text("production"))){
+                store.put("project",it[0]);store.put("scene",it[1]);store.put("director",it[2]);store.put("production",it[3]);store.set("number",1)
             }
         }}
         fun edit(i:Int){
             val shot=rows.getOrNull(i)
             if(shot==null && rows.size>=60)return toast("This plan holds 60 shots")
             form(if(shot==null)"Add shot" else "Edit shot",listOf("Shot" to shot?.optString("title").orEmpty(),
-                "Seconds" to (shot?.optInt("seconds")?:15).toString(),"Continuity cue" to shot?.optString("cue").orEmpty())){
+                "Seconds" to (shot?.optInt("seconds")?:15).toString(),"Continuity cue" to shot?.optString("cue").orEmpty(),"Equipment" to shot?.optString("equipment").orEmpty())){
                 val entry=shot?:JSONObject().put("key",java.util.UUID.randomUUID().toString())
-                entry.put("title",it[0]).put("seconds",it[1].toInt()).put("cue",it[2])
+                entry.put("title",it[0]).put("seconds",it[1].toInt()).put("cue",it[2]).put("equipment",it[3])
                 if(shot==null)rows.add(entry)
                 store.save("shots",rows)
             }
@@ -344,6 +391,25 @@ internal class FieldDesk9732(private val dock:IconDock973){
         val current=rows[pos]
         note("Shot ${pos+1} of ${rows.size}    ·    Take ${store.read("number",1)}    ·    Total "+FieldMath9732.clock(rows.sumOf{it.optLong("seconds")}*1000),gold)
         note(current.optString("cue").ifBlank{"No continuity cue"},white)
+        if(current.optString("equipment").isNotBlank())note("Equipment    "+current.optString("equipment"))
+        val check=row()
+        key(check,if(current.optBoolean("complete"))"Reopen shot" else "Mark complete","complete"){guard{
+            current.put("complete",!current.optBoolean("complete"));store.save("shots",rows);draw()
+        }}
+        key(check,"Set reference","reference"){guard{sample()?.let{continuity=it to readings();draw()}}}
+        continuity?.let{(b,r)->
+            val pair=row()
+            pair.addView(ImageView(a).apply{setImageBitmap(b)},LinearLayout.LayoutParams(0,dp(96),1f))
+            val right=ImageView(a);pair.addView(right,LinearLayout.LayoutParams(0,dp(96),1f))
+            val changes=note("Reference kept until this desk closes")
+            key(row(),"Compare current frame","continuity"){guard{
+                sample()?.let{now->
+                    right.setImageBitmap(now)
+                    val v=Vision32.read(now);val before=Vision32.read(b)
+                    changes.text="Luma change ${v.mean-before.mean}   ·   Mean pixel change ${v.change(before)}/255\nThen   $r\nNow   "+readings()
+                }
+            }}
+        }
         val actions=row()
         key(actions,"Edit","edit"){guard{edit(pos)}}
         key(actions,"Move","move"){guard{
@@ -357,7 +423,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
             }.setNegativeButton("Cancel",null).show()
         }}
         rows.forEachIndexed{i,s->
-            key(row(),"${i+1}     ${s.optString("title")}    ·    ${s.optInt("seconds")} s","shot$i",i==pos){
+            key(row(),(if(s.optBoolean("complete"))"✓ " else "")+"${i+1}     ${s.optString("title")}    ·    ${s.optInt("seconds")} s","shot$i",i==pos){
                 guard{if(i!=pos){store.set("index",i);store.set("number",1);draw()}}
             }
         }
@@ -406,6 +472,30 @@ internal class FieldDesk9732(private val dock:IconDock973){
         ClarityExport.read(a,uri){result->
             if(file.isAttachedToWindow)file.text=result?.let{it.summary+if(it.audio)" · audio track" else " · no audio track"}?:"File unavailable. Check the original location."
         }
+        val review=row()
+        key(review,"Timeline","timeline"){guard{a.startActivity(Intent(a,DevelopUgandaEditorActivity::class.java).putExtra("develop_uganda_edit_uri",uri.toString()))}}
+        key(review,"Find highlight","highlight"){guard{
+            file.text="Comparing sharpness, motion and audio…"
+            Review32.io.execute{
+                val best=runCatching{Review32.highlight(a,uri,t)}.getOrNull()
+                a.runOnUiThread{if(file.isAttachedToWindow){
+                    if(best==null)file.text="Could not sample this file" else{
+                        file.text=best.second
+                        key(row(),"Play pick   ·   "+FieldMath9732.clock(best.first),"playBest"){play(best.first)}
+                        AlertDialog.Builder(a).setTitle("Pick   ·   "+FieldMath9732.clock(best.first)).setMessage(best.second)
+                            .setPositiveButton("Play"){_,_->play(best.first)}.setNegativeButton("Close",null).show()
+                    }
+                }}
+            }
+        }}
+        key(review,"Deliver","deliver"){guard{delivery(t,uri)}}
+        key(row(),"Inspect timestamps and audio sync","sync"){guard{
+            file.text="Inspecting tracks…"
+            Review32.io.execute{
+                val r=runCatching{Review32.report(a,uri)}.getOrDefault("Cannot read the audio and video timestamps")
+                a.runOnUiThread{if(file.isAttachedToWindow)file.text=r}
+            }
+        }}
         val tools=row()
         key(tools,"Rate","rate"){pick("Take rating",(0..5).map{if(it==0)"Unrated" else "★".repeat(it)},t.optInt("rating")){
             t.put("rating",it);store.update(t);draw()
@@ -430,5 +520,48 @@ internal class FieldDesk9732(private val dock:IconDock973){
             pick("Marked moments",marks.map{FieldMath9732.clock(it)},-1){play(marks[it])}
         }
         key(row(),"Share report as text","send"){send("Take report",store.summary(t)+"\n"+file.text)}
+    }
+    private fun delivery(t:JSONObject,uri:Uri){
+        ClarityExport.read(a,uri){info->
+            if(info==null){toast("Source unavailable");return@read}
+            if(!dialog.isShowing||tab!=5||selected!=t.optString("id"))return@read
+            fun showOptions(){
+                body.removeAllViews();scroll.scrollTo(0,0)
+                title("Deliver    /    "+info.summary)
+                val estimate=note("",white)
+                fun size(){estimate.text="About ${Review32.estimate(info.duration,store.read("mb",12),info.audio)} MB   ·   Movies / develop.uganda"}
+                size()
+                val opts=row()
+                fun choice(r:LinearLayout,k:String,name:String,values:List<Int>){
+                    val v=store.read(k).takeIf{it in values}?:0
+                    val labels=values.map{if(it==0)"Source" else "$it"}
+                    key(r,name+"   "+if(v==0)"Source" else "$v",k){
+                        pick(name,labels,values.indexOf(v)){store.set(k,values[it]);showOptions()}
+                    }
+                }
+                choice(opts,"height","Height",listOf(0,480,720,1080,1440,2160).filter{it<=info.h})
+                choice(opts,"cap","FPS cap",listOf(0,24,25,30,50,60).filter{it<=info.fps})
+                slider("Target bitrate","mb",12,2,80," Mb/s"){size()}
+                fun switch(r:LinearLayout,k:String,labels:List<String>){
+                    key(r,labels[store.read(k)],k){store.set(k,1-store.read(k));showOptions()}
+                }
+                val r=row()
+                switch(r,"hevc",listOf("AVC","HEVC"))
+                switch(r,"keep",listOf("SDR","Keep source range"))
+                switch(row(),"share",listOf("Save copy","Save and share"))
+                note("Downscale and limit frame rate only. HDR preservation requires compatible hardware and encoding. Test a short clip first.")
+                note(if(!info.audio)"Silent source" else if(store.on("dry"))"Original audio" else "Wind ${store.read("cut")} Hz   ·   Speech ${store.read("speech")}%   ·   Noise ${store.read("gate")}%")
+                val out=row()
+                key(out,"Back to take","detail"){draw()}
+                key(out,"Export copy","render",true){guard{
+                    runCatching{Review32.export(a,uri,store,info){output->
+                        toast("Delivery saved")
+                        store.put("delivered",t.optString("id"))
+                        if(estimate.isAttachedToWindow)key(row(),"Play saved export","exported"){IslandMarks.jump(a,output,0)}
+                    }}.onFailure{toast("Check storage and export settings")}
+                }}
+            }
+            showOptions()
+        }
     }
 }

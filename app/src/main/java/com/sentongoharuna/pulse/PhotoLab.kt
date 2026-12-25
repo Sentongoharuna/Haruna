@@ -153,6 +153,9 @@ internal object PhotoLab {
         }.apply {minHeight=a.dpPhoto(50); studioMark(listOf("clarity","frame_check","spot","Shoot")[i],skin.stage(WorkflowSetup.stages[i]))})
         engine.setOnClickListener { PhotoControls.show(a,page){engineTitle();update();if(!inside)changed()} }
         main.addView(engine);main.addView(header);main.addView(grid);main.addView(tip);main.addView(switches)
+        if(a is androidx.activity.ComponentActivity)main.addView(WorkflowSetup.button(a,"Photo studio   ·   Edit a copy","photo_studio32"){
+            if(!Guidance95.busy(a))PhotoStudio32(a).show(null,last(a,page))
+        })
         val history=previous(a)
         val uri=last(a,page)
         val blend=history.getString("$page.blend",null)?.let(Uri::parse)

@@ -16,6 +16,30 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private 
         }else Prism942.rgb(i%33/32.0,i/1089/32.0,i/33%33/32.0,id,intensity,roll)
     }
     // Media3 expects [red][green][blue], while our GPU atlas uses [green][blue][red].
+    @androidx.annotation.RequiresApi(33)
+    fun fadeFrom(previous:MonitorCube942): (Float)->RenderEffect{
+        val shader=RuntimeShader("""
+            uniform shader frame;
+            uniform shader prior;
+            uniform shader next;
+            uniform float amount;
+            half4 main(float2 pos){
+                half4 src=frame.eval(pos);
+                float3 p=clamp(float3(src.rgb),0.0,1.0)*32.0;
+                float z=floor(p.b);
+                float2 uv=float2(p.r+z*33.0,p.g)+0.5;
+                float2 uv2=uv+float2(z<32.0?33.0:0.0,0.0);
+                half3 a=mix(prior.eval(uv).rgb,prior.eval(uv2).rgb,half(p.b-z));
+                half3 b=mix(next.eval(uv).rgb,next.eval(uv2).rgb,half(p.b-z));
+                return half4(mix(a,b,half(amount)),src.a);
+            }
+        """)
+        for((key,source) in listOf("prior" to previous,"next" to this)){
+            shader.setInputShader(key,BitmapShader(Bitmap.createBitmap(source.cells,1089,33,Bitmap.Config.ARGB_8888),
+                Shader.TileMode.CLAMP,Shader.TileMode.CLAMP).apply{setFilterMode(BitmapShader.FILTER_MODE_LINEAR)})
+        }
+        return {v->shader.setFloatUniform("amount",v);RenderEffect.createRuntimeShaderEffect(shader,"frame")}
+    }
     fun mediaCube()=Array(33){r->Array(33){g->IntArray(33){b->cells[r+33*b+1089*g]}}}
     fun pixel(p:Int):Int{
         val r=((p shr 16) and 255)*(32f/255);val g=((p shr 8) and 255)*(32f/255);val b=((p shr 0) and 255)*(32f/255)

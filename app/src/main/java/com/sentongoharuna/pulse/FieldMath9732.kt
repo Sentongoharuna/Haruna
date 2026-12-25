@@ -43,6 +43,7 @@ internal class FieldLevels9732 {
 
 /** Summary of authorised CameraX peak samples only. Never opens a microphone. */
 internal class SoundLog9732 {
+    val seconds=mutableMapOf<Int,Int>()
     val trace=IntArray(72){-100}
     var samples=0;private set
     var ceiling=-100;private set
@@ -62,6 +63,8 @@ internal class SoundLog9732 {
         if(at<previous || at-previous>1500)quietStart=-1
         previous=at
         latest=(20*log10(value.coerceIn(.0001,1.0))).roundToInt()
+        val second=(at/1000).toInt()
+        if(second in 0..3599)seconds[second]=max(seconds[second]?:-100,latest)
         ceiling=max(ceiling,latest)
         trace[samples%trace.size]=latest
         samples++

@@ -105,7 +105,7 @@ internal class FieldOverlay9732(private val host:Activity,page:Cam19):View(host)
         if(n("meter")==1){
             val s=feed.sound32
             val current=if(android.os.SystemClock.elapsedRealtime()-feed.peakAt<=1500)s.latest else -100
-            chip(h*.63f,"MIC   "+FieldMath9732.db(current)+"    /    HOLD   "+FieldMath9732.db(s.ceiling),
+            chip(h*.63f,feed.mic32+"   "+FieldMath9732.db(current)+"    /    HOLD   "+FieldMath9732.db(s.ceiling),
                 if(current>=s.risk)0xffff805f.toInt() else mint)
         }
     }
