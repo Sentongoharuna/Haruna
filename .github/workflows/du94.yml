@@ -1,4 +1,4 @@
-name: DU Camera 97.2 · cinematic recording and screenshots
+name: DU Camera 97.2.1 · cinematic recording and screenshots
 on:
   push:
     branches: ['codex/du-camera94-3-grade']
@@ -26,8 +26,8 @@ jobs:
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
           python3 ci/audit953.py
-          grep -F 'versionCode = 29935' app/build.gradle.kts
-          grep -F 'versionName = "299.35-film97.2"' app/build.gradle.kts
+          grep -F 'versionCode = 29936' app/build.gradle.kts
+          grep -F 'versionName = "299.36-film97.2.1"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5

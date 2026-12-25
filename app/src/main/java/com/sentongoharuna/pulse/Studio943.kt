@@ -1770,7 +1770,10 @@ class Studio943:Activity(){
     internal fun renderCopy(mode:Render943.Delivery=Render943.Delivery.Share,review:Review964=Review964(),eco:Boolean=false,done:(File)->Unit){
         val j=report?:return
         if(saving965||retry965!=null)return note("Finish the previous save in Field first")
-        if(exporting||!inputReady||matte||Render943.hot(this))return note("Wait for the phone to cool and check input")
+        if(exporting)return note("A render is already in progress")
+        if(!inputReady)return note("Choose the clip’s colour profile under Input")
+        if(matte)return note("Close the matte preview before rendering")
+        if(Render943.hot(this))return note("Rendering paused · high device temperature")
         if(cacheDir.usableSpace<400000000L)return note("Free storage before rendering")
         val token=++ticket;val r=effective();val big=large
         val time965=SystemClock.elapsedRealtime()

@@ -71,4 +71,45 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
             for(key in listOf("durationSec","heatAtStart","heatAtEnd","fileWidth","fileHeight","timestamps","finalizeError","stopReason"))put(key,j.get(key))
         }.toString())
     }finally{ui{a.finish()}}
+    t.waitForIdleSync()
+    // Verify the actual main Video button and the recovered file in the same Activity.
+    val main=t.startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaAllProCameraActivity
+    try{
+        fun streaming()=main.window.decorView.findViewWithTag<View>("camera_open_workflow")?.isShown==true &&
+            main.studioPreview().previewStreamState.value==androidx.camera.view.PreviewView.StreamState.STREAMING
+        waitFor(40,"main preview"){streaming()}
+        ui{
+            val dial=main.viewfinderDials(3).first{it.name=="Capture mode"}
+            val video=dial.values.indexOf("VIDEO")
+            if(video>=0&&video!=dial.index)dial.apply?.invoke(video)
+        }
+        Thread.sleep(1800)
+        waitFor(25,"main video"){streaming()&&main.window.decorView.findViewWithTag<View>("gi4_professional_record_tally")?.isEnabled==true}
+        val settings=app.duSharedPreferences("studio_MAIN",Context.MODE_PRIVATE)
+        val before=settings.getString("original",null)
+        ui{main.pressStudioRecord()}
+        waitFor(5,"blocked main take"){main.pendingHeatCheck9721()&&!main.studioRecording()}
+        shot("MainHeat")
+        // check94 releases its emulator-only test condition on receipt of this marker.
+        File(app.filesDir,"waiting9721.txt").writeText("ready")
+        waitFor(25,"automatic thermal recovery"){power.currentThermalStatus in 0..2&&!main.pendingHeatCheck9721()&&streaming()}
+        ui{check(!main.studioRecording());main.pressStudioRecord()}
+        waitFor(25,"main recording after recovery"){
+            if(!main.studioRecording())android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+                .mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}
+                .firstOrNull{it.text.toString().equals("Use for this take",true)}?.performClick()
+            main.studioRecording()
+        }
+        Thread.sleep(3200)
+        shot("MainRecovered")
+        ui{check(main.studioRecording());main.pressStudioRecord()}
+        waitFor(35,"saved main take"){
+            settings.getString("original",null)?.let{it!=before&&ResolutionReceipt.read(app,android.net.Uri.parse(it))!=null}==true
+        }
+        val uri=android.net.Uri.parse(settings.getString("original",null)!!)
+        val info=ClarityExport.info(app,uri)
+        check(info.duration>0&&info.w>0&&info.h>0)
+        File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
+    }finally{ui{main.finish()}}
 }

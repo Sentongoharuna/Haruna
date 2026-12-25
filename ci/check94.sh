@@ -52,9 +52,24 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "$(adb get-serialno)" == emulator-* ]];th
   }
   trap finish_heat_check EXIT
   adb shell cmd thermalservice override-status 3
+  adb shell run-as "$app" rm -f files/waiting9721.txt
+  (
+    for _ in $(seq 1 260);do
+      if adb exec-out run-as "$app" cat files/waiting9721.txt 2>/dev/null | grep -q ready;then
+        adb shell cmd thermalservice reset
+        exit 0
+      fi
+      sleep 1
+    done
+    exit 1
+  ) &
+  reset_pid=$!
   timeout 300s adb shell am instrument -w -e duCheck heat9713 "$runner" | tee proof94/heat.txt
   grep -F 'OK (1 device tests)' proof94/heat.txt
-  for name in HotFilm HotReady HotRecording;do
+  wait "$reset_pid"
+  adb exec-out run-as "$app" cat files/main-recovery.txt | tee proof94/main-recovery.txt
+  grep -F 'durationMs=' proof94/main-recovery.txt
+  for name in HotFilm HotReady HotRecording MainHeat MainRecovered;do
     adb exec-out run-as "$app" cat "files/$name-94.png" > "proof94/$name.png"
     test -s "proof94/$name.png"
   done

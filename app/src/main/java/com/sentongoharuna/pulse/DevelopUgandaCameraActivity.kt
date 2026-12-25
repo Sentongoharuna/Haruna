@@ -1231,12 +1231,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 uiHandler.postDelayed(
                     this,
-                    when {
+                    RecordPressure9721.delay(thermalStatus, when {
                         proSensor.metersIso || objectTrackingActive() || viewfinderControls?.measuringHighlights == true -> 340L
                         lightScopeActive || stripExposure || headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
-                    }
+                    })
                 )
             }
         }
@@ -1376,6 +1376,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var imageCapture: ImageCapture? = null
     private var recording: Recording? = null
     private fun space9712()=android.os.Environment.getExternalStorageDirectory().usableSpace
+    private val recovery9721 by lazy {
+        RecordRecovery9721(android.os.Handler(android.os.Looper.getMainLooper()),
+            {RecordPressure9721.read(this)},
+            {!isFinishing&&!isDestroyed&&hasWindowFocus()&&recording==null && Safety9712.guard(this,space9712())==null}
+        ){android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show()}
+    }
     private val watch9712 by lazy { Guard9712(this,::space9712){reason->
         if(recording!=null){
             cancelCrashSafeContinuation();cancelStatusSegmentation();f12ProtectionStopRequested=true
@@ -1782,7 +1788,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 uiHandler.postDelayed(
                     this,
-                    700L
+                    RecordPressure9721.delay(thermalStatus,700L)
                 )
             }
         }
@@ -2560,6 +2566,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     internal fun applyDetail28(){ if(recording==null && !proPhotosPending)bindCamera() }
     internal fun studioRecording() = recording != null
+    internal fun pendingHeatCheck9721() = recovery9721.waiting
     internal fun studioRefreshable() = cameraActivityResumed && !isFinishing && !isDestroyed
     internal fun openStudioAudio() { viewfinderControls?.openAudio() }
     internal fun pressStudioRecord() { if (recordButton.isEnabled) recordButton.performClick() }
@@ -15970,6 +15977,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        recovery9721.cancel()
         LensGlass16.remember(this,useFront)
         cameraKeyDown.clear()
         closeCameraTools()
@@ -16933,7 +16941,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val oneMin=(coreDeliveredBitrateBps.coerceAtLeast(8000000).toLong()+32000000L)*60/8
             if(free in 1 until oneMin)android.widget.Toast.makeText(this,"Low storage · allow about "+(oneMin/1048576L)+" MB per minute for all copies and processing",android.widget.Toast.LENGTH_LONG).show()
         }
-        Safety9712.guard(this,space9712())?.let{toast(it);return}
+        if(!recovery9721.mayStart{Safety9712.guard(this,space9712())})return
         if(!exposureControl.beforeRecord(::toggleRecording)) return
         v273ExposureRampGeneration=-1L
         if(!resolution.mayRecord(::toggleRecording)) return

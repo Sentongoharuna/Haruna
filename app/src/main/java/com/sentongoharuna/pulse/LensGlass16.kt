@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.graphics.*
 import android.graphics.drawable.*
 import android.os.Build
-import android.os.PowerManager
 import android.view.*
 import android.widget.*
 import androidx.camera.core.CameraSelector
@@ -666,7 +665,6 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
     private var config=LensGlass16.mix(a)
     private var applied:GlassMix16?=null
     private var radius=0f
-    private val power=a.getSystemService(PowerManager::class.java)
     init{
         setBackgroundColor(0xff08121d.toInt())
         addView(lens,-1,-1);addView(tint,-1,-1);addView(page,-1,-1)
@@ -689,7 +687,6 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
     }
     fun retry(){direction=null;sync()}
     internal var callBusy:()->Boolean={ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true}
-    private var coolUntil=0L
     private val watch=object:Runnable{
         override fun run(){
             if(isAttachedToWindow && LensGlass16.active(a))sync(config)
@@ -766,12 +763,14 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
             return
         }
         postDelayed(watch,4000)
-        if(Build.VERSION.SDK_INT>=29 && (power?.currentThermalStatus?:0)>=PowerManager.THERMAL_STATUS_SEVERE){
-            coolUntil=android.os.SystemClock.elapsedRealtime()+30000
-        }
-        if(android.os.SystemClock.elapsedRealtime()<coolUntil){
-            if(direction!=null || !status.startsWith("Cooling"))stop("Cooling  ·  Camera paused")
-            return
+        // Restore the decorative view on a fresh, safe reading. Never rely on a timer alone.
+        if(Build.VERSION.SDK_INT>=29){
+            val level=RecordPressure9721.read(a)
+            val paused=status=="Preview paused · high device temperature"
+            if(RecordPressure9721.blocked(level)||(paused&&level<0)){
+                if(direction!=null||!paused)stop("Preview paused · high device temperature")
+                return
+            }
         }
         if(callBusy()){
             stop("Camera paused during a call or recording")
