@@ -75,6 +75,14 @@ internal object Beacon95 {
             val layout="$slot/$area/$stored/$size/${b.left}/${b.top}"
             if(!force&&layout==lastLayout)return
             lastLayout=layout
+            val reserved=if(root!==a.window.decorView && !prefs.contains(slot))root.findViewWithTag<View>("dock973_coach_space") else null
+            if(reserved!=null && reserved.isShown && reserved.width>0 && b.width<=reserved.width){
+                val anchor=IntArray(2);val origin=IntArray(2)
+                reserved.getLocationOnScreen(anchor);root.getLocationOnScreen(origin)
+                move((anchor[0]-origin[0]+(reserved.width-b.width)/2).toFloat(),
+                    (anchor[1]-origin[1]+(reserved.height-b.height)/2).toFloat(),area)
+                return
+            }
             val saved=stored.split(",").mapNotNull{it.toIntOrNull()?.takeIf{n->n in 0..1000}}
             val targetX=area.left+(saved.getOrNull(0)?:0)*area.width()/1000f
             val studio=a is Studio943 && root===a.window.decorView

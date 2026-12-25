@@ -91,7 +91,8 @@ internal class IconStudio973(private val dock:IconDock973) {
             setBackgroundColor(0xff0b131e.toInt())
         }
         val top=LinearLayout(a)
-        top.addView(text("Dock studio",21f),LinearLayout.LayoutParams(0,-1,1.2f))
+        top.addView(View(a).apply{tag="dock973_coach_space"},dp(52),dp(52))
+        top.addView(text("Dock studio",19f),LinearLayout.LayoutParams(0,-1,1.2f))
         key(top,"Recovery","health"){health()}
         root.addView(top)
         root.addView(icons,-1,dp(65));root.addView(tabs)
@@ -103,12 +104,20 @@ internal class IconStudio973(private val dock:IconDock973) {
             dock.look=work;dock.redraw();dialog.dismiss()
         }
         root.addView(footer)
-        dialog.setView(root)
+        dialog.setView(root,0,0,0,0)
         dialog.setOnDismissListener{files?.unregister();open.clear()}
         dialog.show()
         open=java.lang.ref.WeakReference(dialog)
         val metrics=a.resources.displayMetrics
-        dialog.window?.setLayout(min(dp(534),(metrics.widthPixels*.96).toInt()),(metrics.heightPixels*.88).toInt())
+        dialog.window?.apply{
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            root.background=GradientDrawable().apply{
+                cornerRadius=dp(23).toFloat()
+                setStroke(dp(1),0xff42596f.toInt())
+                setColor(0xff0b131e.toInt())
+            }
+            setLayout(min(dp(534),(metrics.widthPixels*.96).toInt()),min(dp(745),(metrics.heightPixels*.90).toInt()))
+        }
         draw()
     }
     private fun draw(){
@@ -337,6 +346,10 @@ internal class IconStudio973(private val dock:IconDock973) {
             val mode=camera.performance973
             builder.setView(CheckBox(a).apply{
                 text="Light preview analysis · recording format unchanged"
+                setTextColor(Color.WHITE)
+                setBackgroundColor(0xff1a3044.toInt())
+                buttonTintList=android.content.res.ColorStateList.valueOf(accent)
+                setPadding(dp(6),dp(10),dp(12),dp(10))
                 isChecked=mode.light
                 setOnCheckedChangeListener{_,on->mode.light=on;prefs.edit().putBoolean("light",on).apply()}
             })
