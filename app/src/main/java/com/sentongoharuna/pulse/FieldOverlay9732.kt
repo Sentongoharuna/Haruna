@@ -105,6 +105,17 @@ internal class FieldOverlay9732(private val host:Activity,page:Cam19):View(host)
         if(n("meter")==1){
             val s=feed.sound32
             val current=if(android.os.SystemClock.elapsedRealtime()-feed.peakAt<=1500)s.latest else -100
+            val tint=when{current< -80->0xff91a4b7.toInt();current>=s.risk->0xffff805f.toInt();else->mint}
+            val left=w*.5f;val top=h*.63f-15*d
+            pen.color=0xdf08121c.toInt();pen.style=Paint.Style.FILL
+            canvas.drawCircle(left,top,14*d,pen)
+            pen.color=tint
+            canvas.drawRoundRect(left-3*d,top-9*d,left+3*d,top+2*d,3*d,3*d,pen)
+            pen.style=Paint.Style.STROKE;pen.strokeWidth=1.6f*d
+            canvas.drawArc(left-6*d,top-6*d,left+6*d,top+5*d,0f,180f,false,pen)
+            canvas.drawLine(left,top+5*d,left,top+9*d,pen)
+            canvas.drawLine(left-4*d,top+9*d,left+4*d,top+9*d,pen)
+            if(feed.level==null)canvas.drawLine(left-8*d,top+8*d,left+8*d,top-8*d,pen)
             chip(h*.63f,feed.mic32+"   "+FieldMath9732.db(current)+"    /    HOLD   "+FieldMath9732.db(s.ceiling),
                 if(current>=s.risk)0xffff805f.toInt() else mint)
         }

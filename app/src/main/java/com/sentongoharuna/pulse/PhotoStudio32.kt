@@ -63,11 +63,11 @@ internal object Vision32 {
             FloatArray(m.width*m.height).also{m.buffer.apply{rewind()}.asFloatBuffer().get(it)}
         }finally{client.close()}
     }.getOrNull()
-    fun paper(b:Bitmap):Bitmap{
+    fun paper(b:Bitmap,corners:FloatArray?=null):Bitmap{
         val w=b.width;val h=b.height
-        val p=FloatArray(8);val best=IntArray(4){Int.MAX_VALUE}
+        val p=corners?:FloatArray(8);val best=IntArray(4){Int.MAX_VALUE}
         val minY=(read(b).mean+25).coerceIn(135,213)
-        for(y in 2 until h-2 step 2)for(x in 2 until w-2 step 2){
+        if(corners==null)for(y in 2 until h-2 step 2)for(x in 2 until w-2 step 2){
             val c=b.getPixel(x,y)
             if(FieldLevels9732.luma(c)<minY || abs(Color.red(c)-Color.blue(c))>52)continue
             if(FieldLevels9732.luma(b.getPixel(x-2,y))<minY||FieldLevels9732.luma(b.getPixel(x,y+2))<minY)continue
@@ -79,6 +79,11 @@ internal object Vision32 {
         fun length(i:Int,j:Int)=hypot(p[i]-p[j],p[i+1]-p[j+1])
         val u=max(length(0,2),length(6,4));val v=max(length(0,6),length(2,4))
         require(min(length(0,2),length(6,4))>w*.22 && min(length(0,6),length(2,4))>h*.22)
+        for(i in 0..3){
+            val j=(i+1)%4;val k=(i+2)%4
+            val cross=(p[j*2]-p[i*2])*(p[k*2+1]-p[i*2+1])-(p[j*2+1]-p[i*2+1])*(p[k*2]-p[i*2])
+            require(cross>w*h*.02f)
+        }
         val m=Matrix();require(m.setPolyToPoly(p,0,floatArrayOf(0f,0f,u,0f,u,v,0f,v),0,4))
         return Bitmap.createBitmap(u.toInt(),v.toInt(),Bitmap.Config.ARGB_8888).also{
             Canvas(it).drawBitmap(b,m,Paint(Paint.FILTER_BITMAP_FLAG))
@@ -92,6 +97,7 @@ internal class PhotoStudio32(private val a:ComponentActivity){
     private val body=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setPadding(24,12,24,18);setBackgroundColor(0xff091420.toInt())}
     private val image=ImageView(a).apply{tag="photo32_image";adjustViewBounds=true;maxHeight=a.resources.displayMetrics.heightPixels/3;contentDescription="Edited photograph"}
     private val status=TextView(a).apply{tag="photo32_status";setTextColor(0xff98e9d8.toInt());textSize=15f}
+    private var paperPoints:FloatArray?=null
     private var comparison:Button?=null
     private var original:Bitmap?=null
     private var copy:Bitmap?=null
@@ -122,6 +128,40 @@ internal class PhotoStudio32(private val a:ComponentActivity){
             image.setImageBitmap(if(before)copy else original)
             ab.isSelected=!before;ab.text=if(before)"Show original" else "Show edit"
         }
+        action("Set document corners"){
+            val page=original?:return@action message("Select a photo first")
+            val taps=mutableListOf<PointF>()
+            val editor=object:android.view.View(a){
+                val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                val box=RectF()
+                override fun onDraw(canvas:Canvas){
+                    val scale=min(width.toFloat()/page.width,height.toFloat()/page.height)
+                    val x=(width-page.width*scale)/2;val y=(height-page.height*scale)/2
+                    box.set(x,y,width-x,height-y);canvas.drawBitmap(page,null,box,paint)
+                    paint.color=0xff6feacd.toInt();paint.strokeWidth=4f
+                    taps.forEachIndexed{i,p->
+                        canvas.drawCircle(p.x,p.y,12f,paint)
+                        if(i>0 || taps.size==4){val t=taps[(i+3)%4];canvas.drawLine(p.x,p.y,t.x,t.y,paint)}
+                    }
+                }
+                override fun onTouchEvent(e:android.view.MotionEvent):Boolean{
+                    if(e.action==android.view.MotionEvent.ACTION_UP && box.contains(e.x,e.y)){
+                        if(taps.size==4)taps.clear()
+                        taps.add(PointF(e.x,e.y));invalidate();performClick()
+                    }
+                    return true
+                }
+                override fun performClick():Boolean{super.performClick();return true}
+            }
+            AlertDialog.Builder(a).setTitle("Tap four corners clockwise from top left").setView(editor)
+                .setNeutralButton("Auto"){_,_->paperPoints=null;mode=6;choose.text="Look   ·   Document";render()}
+                .setPositiveButton("Apply"){_,_->
+                    if(taps.size!=4)return@setPositiveButton message("Select all four corners")
+                    paperPoints=FloatArray(8){i->val p=taps[i/2];val box=editor.box
+                        if(i%2==0)(p.x-box.left)*page.width/box.width() else (p.y-box.top)*page.height/box.height()}
+                    mode=6;choose.text="Look   ·   Document";render()
+                }.setNegativeButton("Cancel",null).show()
+        }
         val sliders=mutableListOf<SeekBar>()
         for((i,name) in listOf("Portrait light / skin balance","Background blur","Mono red","Mono green","Mono blue","Contrast","Grain").withIndex()){
             val label=TextView(a).apply{setTextColor(Color.WHITE);text="$name   ${params[i]}"};body.addView(label)
@@ -146,7 +186,7 @@ internal class PhotoStudio32(private val a:ComponentActivity){
         if(seed!=null)load(emptyList(),seed) else if(uri!=null)load(listOf(uri),null)
     }
     private fun load(files:List<Uri>,seed:Bitmap?){
-        val id=++ticket;original=null;copy=null;image.setImageDrawable(null);message("Checking focus, exposure and faces…")
+        val id=++ticket;original=null;copy=null;paperPoints=null;image.setImageDrawable(null);message("Checking focus, exposure and faces…")
         io.execute{
             runCatching{
                 data class Result(val index:Int,val score:Int,val eyes:Int,val motion:Int)
@@ -213,12 +253,12 @@ internal class PhotoStudio32(private val a:ComponentActivity){
     }
     private fun render(){
         val input=original?:return
-        val id=++ticket;val controls=params.copyOf();val style=mode;val regions=faces;val mask=matte
+        val id=++ticket;val controls=params.copyOf();val style=mode;val corners=paperPoints;val regions=faces;val mask=matte
         copy=null;message("Developing…")
         io.execute{
             if(id!=ticket)return@execute
             runCatching{
-                val b=if(style==6)Vision32.paper(input) else input
+                val b=if(style==6)Vision32.paper(input,corners) else input
                 val w=b.width;val h=b.height
                 val pixels=IntArray(w*h);b.getPixels(pixels,0,w,0,0,w,h)
                 val blur=if(controls[1]>0 && mask!=null && style!=6){

@@ -1838,12 +1838,17 @@ class Cinema94:ComponentActivity(){
             choose(name,listOf("Save current configuration","Recall","Clear slot","Shooting advice")){action->
                 if(!rig.ready||rig.mode!=mode||rig.printFilm)return@choose
                 when(action){
-                    0->confirm(name,"Save lens format, rates, exposure, sound, framing, monitor look and focus pull timing? This replaces this slot.","Save"){
+                    0->confirm(name,"Save lens format, rates, exposure, sound, framing, monitor look, white balance, stabilisation and focus marks? This replaces this slot.","Save"){
                         val row=org.json.JSONObject().put("mode",mode.key).put("project",rig.project).put("fps",rig.fps)
                             .put("fractional",rig.fractional).put("rate",rig.rate).put("audio",rig.audio)
                             .put("angle",rig.angle).put("iso",rig.iso).put("mains",rig.mains).put("trim",rig.lightingTrim)
                             .put("guide",rig.guideRatio.toDouble()).put("squeeze",rig.squeeze.toDouble())
                             .put("look",rig.lookId).put("mix",rig.mix).put("shoulder",rig.shoulder)
+                            .put("physical",rig.rack.requestedPhysical?:rig.live.physical?:"group")
+                            .put("focusA",rig.rack.mark("A")?.toDouble()?:-1.0).put("focusB",rig.rack.mark("B")?.toDouble()?:-1.0)
+                            .put("focus",rig.rack.request?.toDouble()?:-1.0).put("stab",rig.rack.stabilization)
+                            .put("kelvin",rig.kelvin).put("tint",rig.tint).put("wbName",rig.wbName).put("wbLock",rig.wbLock)
+                            .put("gains",rig.manualGains?.joinToString(",")?:"").put("segments",rig.segments)
                             .put("pull",rig.rack.time).put("ease",rig.rack.smooth).put("limit",rig.limitSeconds)
                             .put("tone",rig.tone972?.let{Tone972.encode(it)}?:"")
                         prefs.edit().putString(key,row.toString()).apply();note("Saved $name")
@@ -1855,6 +1860,19 @@ class Cinema94:ComponentActivity(){
                         if(row.getInt("fps")!=0&&row.getInt("fps") !in rig.rates)return@choose note("Frame rate unavailable")
                         if(row.getBoolean("audio")&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                             return@choose note("Enable microphone permission first")
+                        if(row.has("physical")&&row.optString("physical")!=(rig.rack.requestedPhysical?:rig.live.physical?:"group"))
+                            return@choose note("Select the original physical lens for these marks")
+                        if(row.has("physical")){
+                            val gains=row.optString("gains").takeIf{it.isNotEmpty()}?.split(",")?.map{it.toFloat()}?.toFloatArray()
+                            if(gains!=null&&!rig.wbControl)return@choose note("Manual white balance unavailable")
+                            rig.manualGains=gains;rig.kelvin=row.getInt("kelvin");rig.tint=row.getInt("tint")
+                            rig.wbName=row.getString("wbName");rig.wbLock=row.getBoolean("wbLock")
+                            rig.rack.cancel()
+                            rig.rack.restore32(row.getDouble("focusA"),row.getDouble("focusB"))
+                            rig.rack.request=row.getDouble("focus").toFloat().takeIf{it in 0f..rig.rack.closest}
+                            rig.rack.stabilization=row.getString("stab")
+                            rig.segments=row.getBoolean("segments")
+                        }
                         rig.project=row.getInt("project");rig.fps=row.getInt("fps");rig.fractional=row.getBoolean("fractional")
                         rig.rate=row.getInt("rate");rig.audio=row.getBoolean("audio");rig.angle=row.getInt("angle")
                         rig.iso=row.getInt("iso");rig.aeLock=false;rig.mains=row.getInt("mains");rig.lightingTrim=row.getInt("trim")

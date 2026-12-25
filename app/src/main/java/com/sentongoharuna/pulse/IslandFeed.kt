@@ -84,6 +84,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     fun begin(){
         val store32=FieldStore9732(app,page)
         sound32=SoundLog9732().also{it.risk=store32.read("risk",-2);it.floor=store32.read("floor",-42)}
+        routeAt32=-10000L;mic32="MIC"
         slate32=store32.begin().put("camera",listOf(page.name,format40,dimensions.orEmpty()).joinToString(" "))
         lastAudioValue=-1;advancedAt=0
         Setup45.record(app,page,2)

@@ -251,6 +251,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)
         if(feed43.recording && !event.hasError()){
             feed43.finalStats32(event.recordingStats)
+            if(target>0&&frames>1)feed43.slate32?.put("captureGaps",gaps)
+            val label=runCatching{(host as? DevelopUgandaCameraActivity)?.studioReadings()?.values?.take(6)?.joinToString("   ")}.getOrNull()
+            if(label!=null)feed43.slate32?.put("settings",label)
         }
         IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {event.hasError()},file32?.takeUnless{event.hasError()})
         overlay32?.tick();overlay32=null

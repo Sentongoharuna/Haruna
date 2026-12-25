@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local, mode-scoped production state. Only successful saves can advance a shot. */
-internal class FieldStore9732(c:Context, val page:Cam19){
+internal class FieldStore9732(private val c:Context, val page:Cam19){
     val prefs=c.duSharedPreferences("du.field32."+page.name,0)
     fun read(key:String,fallback:Int=0)=prefs.getInt(key,fallback)
     fun set(key:String,value:Int){prefs.edit().putInt(key,value).apply()}
@@ -42,6 +42,7 @@ internal class FieldStore9732(c:Context, val page:Cam19){
             .put("peak",sound.ceiling).put("samples",sound.samples).put("high",sound.loud)
             .put("quiet",sound.quiet).put("longest",sound.longest).put("riskTime",sound.firstRisk)
             .put("floor",sound.floor).put("risk",sound.risk).put("marks",JSONArray(marks))
+        if(!take.optString("camera").startsWith("Cinematic"))Coach32.remember(c,take.optString("camera").substringBefore("   ISO"))
         rows.add(0,take)
         val editor=prefs.edit().putString("takes",JSONArray(rows.take(40)).toString())
         val index=read("index")
@@ -65,7 +66,8 @@ internal class FieldStore9732(c:Context, val page:Cam19){
         return buildString{
             appendLine(listOf(t.optString("project"),t.optString("scene"),t.optString("title").ifBlank{page.name},"Take "+t.optInt("number")).filter{it.isNotBlank()}.joinToString("  /  "))
             appendLine("${FieldMath9732.clock(sec)}    ·    ${t.optLong("bytes")/100000/10.0} MB    ·    ${t.optInt("rating")}/5")
-            val labels=listOf("director","production","equipment","camera").map{t.optString(it)}.filter{it.isNotBlank()}
+            if(t.has("captureGaps"))appendLine("Capture timing gaps    "+t.optInt("captureGaps")+"   ·   estimated")
+            val labels=listOf("director","production","equipment","camera","settings").map{t.optString(it)}.filter{it.isNotBlank()}
             if(labels.isNotEmpty())appendLine(labels.joinToString("   ·   "))
             if(goal>0)appendLine("Target ${goal}s    ·    ${(sec-goal*1000)/1000.0}s from target")
             if(measured>0){

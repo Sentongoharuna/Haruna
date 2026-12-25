@@ -47,7 +47,26 @@ internal object Review32 {
     }
     fun report(c:Context,u:Uri):String{
         val s=TakeCheck28.inspect(c,u)
-        return s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLong intervals may include variable frame rate."
+        val declared=ClarityExport.info(c,u)
+        val integrity=when{
+            s.count<=1||declared.duration<=0->"Very short or incomplete video"
+            abs(s.span/1000-declared.duration)>max(450L,declared.duration/50)->"Container duration differs from the video span"
+            s.audioEnd==null&&declared.audio->"No readable audio timestamps"
+            else->"Readable video track and consistent duration"
+        }
+        return integrity+"\n"+s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLong intervals may include variable frame rate."
+    }
+    fun reference(c:Context,u:Uri):android.graphics.Bitmap?{
+        val r=MediaMetadataRetriever()
+        try{
+            r.setDataSource(c,u)
+            val duration=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L
+            return if(Build.VERSION.SDK_INT>=27)r.getScaledFrameAtTime(duration*500,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,480,480)
+            else r.getFrameAtTime(duration*500,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let{b->
+                val k=min(1f,480f/max(b.width,b.height))
+                android.graphics.Bitmap.createScaledBitmap(b,max(1,(k*b.width).toInt()),max(1,(k*b.height).toInt()),true).also{if(it!==b)b.recycle()}
+            }
+        }finally{r.release()}
     }
     fun highlight(c:Context,u:Uri,t:JSONObject):Pair<Long,String>{
         require(Build.VERSION.SDK_INT>=27)

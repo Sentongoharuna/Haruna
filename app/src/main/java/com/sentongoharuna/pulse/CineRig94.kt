@@ -474,11 +474,20 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val take953=Progress953.capture(a,Progress953.Event.Take)
             var peak965=j.optInt("heatAtStart",-1)
             var next965=0L
+            val production32=FieldStore9732(ctx,Cam19.MAIN).takeIf{it.on("linkCinema") && !test965}
+            val slate32=production32?.begin()?.put("camera","Cinematic   "+m.key+"   "+rateText+" fps   ISO "+live.iso+"   "+live.shutter+"   WB "+wbName)
+            val readings32=SoundLog9732().also{meter->
+                if(production32!=null){
+                    meter.risk=production32.read("risk",-2)
+                    meter.floor=production32.read("floor",-42)
+                }
+            }
             val sound951=Levels951()
             levels951=sound951
             active=pending.start(main){e->
                 if(j.optBoolean("audio"))sound951.feed(e.recordingStats.audioStats.audioAmplitude)
                 val duration=e.recordingStats.recordedDurationNanos
+                if(production32!=null&&j.optBoolean("audio"))readings32.add(e.recordingStats.audioStats.audioAmplitude,duration/1000000)
                 if(duration>=next965){
                     peak965=maxOf(peak965,temp())
                     next965=duration+2_000_000_000L
@@ -514,6 +523,13 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         .put("reducedView9712",reducedView9712)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     lastFile=f
+                    if(!test965&&(!e.hasError()||limit)&&bytes>0&&duration>0)Coach32.remember(ctx,"Cinematic   "+m.key+"   "+rateText+" fps")
+                    if(production32!=null&&slate32!=null&&(!e.hasError()||limit)&&bytes>0&&duration>0){
+                        runCatching{
+                            slate32.put("captureGaps",gaps)
+                            production32.commit(slate32,CineMedia94.uri(ctx,f),duration/1000000,bytes,readings32,emptyList())
+                        }.onFailure{alert("Saved in Cinematic. Check the production journal.")}
+                    }
                     val finished=after9711
                     after9711=null
                     val (sensorTimes,periods)=synchronized(samples963){

@@ -8,12 +8,22 @@ import android.widget.*
 import kotlin.math.*
 
 internal object Coach32 {
+    fun remember(c:android.content.Context,mode:String){
+        if(mode.isBlank())return
+        val p=Guidance95.prefs(c)
+        if(!p.getBoolean("remember32",true))return
+        val key="capture32."+mode.take(96)
+        val sorted=p.all.keys.filter{it.startsWith("capture32.")}.sortedBy{p.getInt(it,0)}
+        val e=p.edit()
+        if(sorted.size>=30 && key !in sorted)e.remove(sorted.first())
+        e.putInt(key,p.getInt(key,0)+1).apply()
+    }
     fun open(a:Activity){
         val camera=a as? DevelopUgandaCameraActivity
         val cinema=a as? Cinema94
         if(camera==null && cinema==null)return
         val dock=IconDock973.forHost(a)
-        val store=dock?.store
+        val store=dock?.store?:if(cinema!=null)FieldStore9732(a,Cam19.MAIN).takeIf{it.on("linkCinema")} else null
         val prefs=Guidance95.prefs(a)
         var genre=prefs.getInt("crew32",-1)
         var topic="setup"
@@ -55,6 +65,8 @@ internal object Coach32 {
             val favourite=listOf("setup","grade","frame","exposure","sound","result","trouble","stage").maxByOrNull{prefs.getInt("ask32.$it",0)}
             context.text=(intent?:"Describe a shoot")+"   /   "+topic+"   ·   ISO "+(iso.takeIf{it>0}?:"—")
             if(favourite!=null && prefs.getInt("ask32.$favourite",0)>=2)context.append("\nFrequent topic   ·   "+favourite)
+            val preferred=prefs.all.keys.filter{it.startsWith("capture32.")}.maxByOrNull{prefs.getInt(it,0)}
+            if(preferred!=null && prefs.getInt(preferred,0)>1)context.append("\nFrequent setup   ·   "+preferred.removePrefix("capture32."))
             val extra=when(topic){
                 "sound"->{
                     val s=IslandFeed.forHost(a).sound32
@@ -94,10 +106,10 @@ internal object Coach32 {
         }
         go.setOnClickListener{reply(q.text.toString());q.setText("");q.hint="Ask a follow-up, e.g. what about sound?"}
         box.addView(CheckBox(a).apply{
-            setTextColor(Color.WHITE);text="Remember shoot type and topic counts locally";isChecked=history
+            setTextColor(Color.WHITE);text="Remember shoot type, formats and topics locally";isChecked=history
             setOnCheckedChangeListener{_,on->
                 val edit=prefs.edit().putBoolean("remember32",on)
-                if(!on){edit.remove("crew32");prefs.all.keys.filter{it.startsWith("ask32.")}.forEach{edit.remove(it)}}
+                if(!on){edit.remove("crew32");prefs.all.keys.filter{it.startsWith("ask32.")||it.startsWith("capture32.")}.forEach{edit.remove(it)}}
                 edit.apply()
             }
         })

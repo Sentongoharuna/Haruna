@@ -50,6 +50,14 @@ internal class Rack942(private val rig:CineRig94,private val note:(String)->Unit
         calibrated->CineMath94.text(1.0/v,2)+" m"
         else->CineMath94.text(v.toDouble(),2)+" units"
     }
+    fun restore32(a:Double,b:Double){
+        val edit=rig.prefs.edit()
+        for((id,v) in listOf("A" to a,"B" to b)){
+            if(v>=0 && v<=closest)edit.putFloat(key(id),v.toFloat())
+            else if(v<0)edit.remove(key(id))
+        }
+        edit.apply()
+    }
     fun remember(id:String){
         val measured=rig.live.distance?:request
         if(closest<=0||measured==null)return note("Manual lens readback unavailable")

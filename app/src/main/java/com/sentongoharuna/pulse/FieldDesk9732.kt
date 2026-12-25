@@ -377,6 +377,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         val opts=row()
         toggle(opts,"Slate timer","slate")
         toggle(opts,"Auto advance","advance")
+        if(store.page==Cam19.MAIN)toggle(row(),"Link new Cinematic takes to this plan","linkCinema")
         if(rows.isEmpty()){
             note("Add your own shots or start with a three-shot sequence. The timer never stops recording.")
             key(row(),"Use a three-shot sequence","quick"){guard{
@@ -397,6 +398,23 @@ internal class FieldDesk9732(private val dock:IconDock973){
             current.put("complete",!current.optBoolean("complete"));store.save("shots",rows);draw()
         }}
         key(check,"Set reference","reference"){guard{sample()?.let{continuity=it to readings();draw()}}}
+        if(currentProject.isNotEmpty())key(row(),"Reference a saved take","prior"){
+            guard{
+                pick("Choose a reference",currentProject.map{it.optString("scene")+"   "+it.optString("title")+"   T"+it.optInt("number")},-1){i->
+                    val prior=currentProject[i]
+                    Review32.io.execute{
+                        val b=runCatching{Review32.reference(a,Uri.parse(prior.optString("uri")))}.getOrNull()
+                        a.runOnUiThread{
+                            if(dialog.isShowing&&tab==4){
+                                if(b==null)toast("Cannot read a reference frame") else {
+                                    continuity=b to (prior.optString("camera")+"   "+prior.optString("settings"));draw()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         continuity?.let{(b,r)->
             val pair=row()
             pair.addView(ImageView(a).apply{setImageBitmap(b)},LinearLayout.LayoutParams(0,dp(96),1f))
@@ -521,6 +539,24 @@ internal class FieldDesk9732(private val dock:IconDock973){
         }
         key(row(),"Share report as text","send"){send("Take report",store.summary(t)+"\n"+file.text)}
     }
+    private fun saveAs32(source:Uri){
+        val owner=a as? androidx.activity.ComponentActivity?:return
+        val resolver=a.contentResolver
+        lateinit var picker:androidx.activity.result.ActivityResultLauncher<String>
+        picker=owner.activityResultRegistry.register("deliver32_"+java.util.UUID.randomUUID(),
+            androidx.activity.result.contract.ActivityResultContracts.CreateDocument("video/mp4")){target->
+            picker.unregister()
+            if(target!=null && target!=source)Review32.io.execute{
+                val saved=runCatching{
+                    resolver.openInputStream(source)!!.use{input->
+                        resolver.openOutputStream(target,"w")!!.use{out->check(input.copyTo(out)>0)}
+                    }
+                }
+                a.runOnUiThread{if(!a.isDestroyed)toast(if(saved.isSuccess)"Second copy saved" else "Copy failed. The first export is still in Movies.")}
+            }
+        }
+        runCatching{picker.launch("DU_${System.currentTimeMillis()}.mp4")}.onFailure{picker.unregister();toast("Document picker unavailable")}
+    }
     private fun delivery(t:JSONObject,uri:Uri){
         ClarityExport.read(a,uri){info->
             if(info==null){toast("Source unavailable");return@read}
@@ -557,7 +593,12 @@ internal class FieldDesk9732(private val dock:IconDock973){
                     runCatching{Review32.export(a,uri,store,info){output->
                         toast("Delivery saved")
                         store.put("delivered",t.optString("id"))
-                        if(estimate.isAttachedToWindow)key(row(),"Play saved export","exported"){IslandMarks.jump(a,output,0)}
+                        if(estimate.isAttachedToWindow){
+                            val available=row()
+                            key(available,"Play saved export","exported"){guard{IslandMarks.jump(a,output,0)}}
+                            key(available,"Save another copy to…","exportAs"){guard{saveAs32(output)}}
+                            scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}
+                        }
                     }}.onFailure{toast("Check storage and export settings")}
                 }}
             }

@@ -49,6 +49,7 @@ internal object Stereo32 {
                 if(stop.get())return@Thread
                 device.startRecording();check(device.recordingState==AudioRecord.RECORDSTATE_RECORDING)
                 val start=SystemClock.elapsedRealtime()
+                var previous=start;var stalls=0;var changes=0;var lastRoute=-1
                 var frames=0L;var peak=-100;var next=start;var same=true
                 val stamp=AudioTimestamp()
                 while(!stop.get() && SystemClock.elapsedRealtime()-start<8000){
@@ -59,10 +60,15 @@ internal object Stereo32 {
                     val (x,y)=peaks(data,n);peak=maxOf(peak,x,y)
                     if(same)for(i in 0 until n-1 step 2)if(data[i]!=data[i+1]){same=false;break}
                     val now=SystemClock.elapsedRealtime()
+                    if(now-previous>180)stalls++
+                    previous=now
                     if(now<next)continue
                     next=now+90
                     val ms=if(device.getTimestamp(stamp,AudioTimestamp.TIMEBASE_MONOTONIC)==AudioRecord.SUCCESS)
                         ((System.nanoTime()-stamp.nanoTime)/1000000+(stamp.framePosition-frames)*1000/hz).takeIf{it in 0..1000} else null
+                    val id=device.routedDevice?.id?:-1
+                    if(lastRoute!=-1&&lastRoute!=id)changes++
+                    lastRoute=id
                     val label=Review32.type(device.routedDevice?.type)
                     a.runOnUiThread{
                         if(dialog.isShowing){
@@ -74,7 +80,7 @@ internal object Stereo32 {
                     }
                 }
                 if(frames>0)summary=(if(same)"Channels match. Input may be mono." else "Distinct channel samples.")+
-                    " Peak $peak dBFS. "+Review32.advice(peak,0,if(peak< -25)1 else 0,1)
+                    " Peak $peak dBFS. $stalls input delays over 180 ms, $changes route changes. "+Review32.advice(peak,0,if(peak< -25)1 else 0,1)
             }catch(_:Exception){}finally{
                 runCatching{record?.stop()};record?.release()
                 a.runOnUiThread{if(dialog.isShowing)state.text=summary}
