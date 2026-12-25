@@ -110,6 +110,7 @@ internal object Paint943 {
     }
     class Table(l:Layer943,private val matte:Boolean=false){
         private val lab=Print962.create(l)
+        private val creative=Tone972.from(l).takeIf{it.isNotEmpty()}?.let{Tone972.Engine(it)}
         private val gain=DoubleArray(3){(l.p["gain$it"]?:1000)*.001}
         private val shape=Array(8){Refine943.Curve(l,it)}
         private val mat=if(l["Matrix"]==1)DoubleArray(9){l["M$it"]*.0001} else null
@@ -173,6 +174,7 @@ internal object Paint943 {
                 for(i in 0..2)v[i]+=(other[i]-v[i])*mix964
             }else Prism942.map(v,look,100,roll)
             lab?.after(v,r,g,b)
+            creative?.map(v)
             v[0]=r+weight*(v[0]-r);v[1]=g+weight*(v[1]-g);v[2]=b+weight*(v[2]-b)
         }
     }

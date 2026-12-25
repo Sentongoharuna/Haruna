@@ -133,6 +133,72 @@ class Cinema94:ComponentActivity(){
     private var skin=false
     private var kind=0
     private var graded=false
+    internal var panel972:TonePanel972?=null
+    private var split972=0f
+    private var clip972=""
+    private var toneLens972:String?=null
+    private fun loadLens972(){
+        val m=rig.mode?:return
+        if(toneLens972==m.lens||rig.rolling||rig.printFilm||!rig.ready)return
+        val previous=toneLens972
+        toneLens972=m.lens
+        if(previous!=null&&rig.tone972!=null)clearGrade()
+        if(m.hdr||rig.lookId!=0||rig.tone972!=null||panel972!=null)return
+        val saved=duSharedPreferences("du.curves972",0).getString("lens."+m.lens,null)?:return
+        val ticket=++mixTicket
+        CineMedia94.worker.execute{
+            val built=runCatching{
+                val p=Tone972.decode(saved)
+                p to MonitorCube942(0,100,0,Tone972.Engine(p))
+            }.getOrNull()?:return@execute
+            main.post{
+                if(!isDestroyed&&rig.mode==m&&ticket==mixTicket&&!rig.rolling&&panel972==null){
+                    rig.tone972=built.first;rig.toneTable972=built.second;cube=built.second
+                    bypass=false;applyLook();refresh()
+                }
+            }
+        }
+    }
+    private fun toneEditor(){
+        if(rig.mode?.hdr!=false)return note("Open recorded HLG under Takes → Film Studio → Input first.")
+        if(rig.printFilm)return note("Select Clean master before changing a printed look.")
+        if(!rig.ready&&!rig.rolling)return note("Wait for the lens")
+        if(panel972!=null)return
+        val snapshot=rig.tone972
+        if(power971.profile==2)return note("Use Standard or Endurance for live grading")
+        val prior=cube
+        val previous=bypass
+        val oldLook=look
+        if(look)setLook(false)
+        val lens=rig.mode?.lens.toString()
+        val start=snapshot?:Tone972.base().apply{put("Stock",rig.lookId);put("Mix",rig.mix)}
+        val lensKey="lens.$lens"
+        val prefs=duSharedPreferences("du.curves972",0)
+        val source=if(snapshot==null&&rig.lookId==0)runCatching{Tone972.decode(prefs.getString(lensKey,"")!!)}.getOrDefault(start) else start
+        mixTicket++;pending961=false
+        panel972=TonePanel972(this,source,lensKey,{
+            if(!finder.isAvailable972())null else runCatching{finder.bitmap}.getOrNull()
+        },{table,wipe->
+            split972=wipe
+            bypass=table==null
+            cube=table
+            applyLook()
+        }){p,table->
+            panel972=null;split972=0f
+            if(p!=null&&table!=null){
+                rig.tone972=p;rig.toneTable972=table
+                rig.lookId=0;rig.shoulder=0;rig.mix=100
+                cube=table;bypass=false
+            }else{
+                rig.tone972=snapshot;cube=prior;bypass=previous
+                if(oldLook)setLook(true)
+            }
+            applyLook();refresh()
+        }.also{it.show()}
+    }
+    private fun PreviewView.isAvailable972()=isShown&&previewStreamState.value==PreviewView.StreamState.STREAMING
+    private fun toneButton(id:String="tone972")=key("Tone curves",id,rig.tone972!=null){toneEditor()}
+    private fun toneLabel()=rig.tone972?.let{"DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
     private var mixTicket=0
     private var cube:MonitorCube942?=null
     private var bypass=false
@@ -173,10 +239,11 @@ class Cinema94:ComponentActivity(){
     }
     private fun thermal(){
         val now=SystemClock.elapsedRealtime()
+        loadLens972()
         val before=heat
         heat=level()
         power971.read(now,heat)
-        val reduce=rig.rolling&&!rig.printFilm&&(power971.loaded||power971.slow)
+        val reduce=rig.rolling&&panel972==null&&!rig.printFilm&&(power971.loaded||power971.slow)
         if(reduce!=reduced9711){reduced9711=reduce;applyLook()}
         adaptMonitor9712(reduce)
         if(rig.rolling&&!rig.stopping&&IslandAppCallState.current84()?.active()==true){
@@ -211,7 +278,8 @@ class Cinema94:ComponentActivity(){
         overlay.invalidate()
     }
     private fun clearGrade(){
-        pending961=false;mixTicket++;cube=null;rig.lookId=0;rig.shoulder=0;rig.mix=100;bypass=false;applyLook()
+        clip972=""
+        rig.tone972=null;rig.toneTable972=null;pending961=false;mixTicket++;cube=null;rig.lookId=0;rig.shoulder=0;rig.mix=100;bypass=false;applyLook()
     }
     private fun grade(id:Int){
         if(rig.printFilm||rig.rolling)return
@@ -229,7 +297,7 @@ class Cinema94:ComponentActivity(){
                 if(!isDestroyed&&ticket==mixTicket){
                     pending961=false
                     if(rig.rolling||rig.printFilm)return@post
-                    cube=result;rig.lookId=id
+                    rig.tone972=null;rig.toneTable972=null;cube=result;rig.lookId=id
                     if(Film961.valid(id)&&amount>0)rig.prefs.edit().putInt("film961",id).putInt("mix961",amount).apply()
                     applyLook();refresh()
                 }
@@ -244,7 +312,7 @@ class Cinema94:ComponentActivity(){
         if(rig.monitorBypass||rig.mode?.hdr!=false)return
         if(look){setLook(true);return}
         val active=cube?:return
-        if(Build.VERSION.SDK_INT>=33)shaderActive=runCatching{finder.setRenderEffect(active.effect());true}.getOrDefault(false)
+        if(Build.VERSION.SDK_INT>=33)shaderActive=runCatching{finder.setRenderEffect(active.effect(split972*finder.width));true}.getOrDefault(false)
     }
     private val thumbs=mutableMapOf<Int,TextView>()
     private var full=false
@@ -295,6 +363,7 @@ class Cinema94:ComponentActivity(){
         val active=Film961.valid(id)
         val stock=if(active)Film961.stock(id) else null
         val state=when{
+            rig.pair972->"PAIR  /  Clean + graded AVC"
             rig.printFilm->"PRINT  /  Permanent SDR colour"
             rig.mode?.hdr==true->"HLG10  /  Grade the saved original in Studio"
             rig.monitorBypass&&!bypass->"Preview effects paused  /  Clean master"
@@ -304,6 +373,7 @@ class Cinema94:ComponentActivity(){
             else->"30 STOCKS  /  Clean master"
         }
         body.put(title(state,12,if(rig.printFilm)coral else mint,true).apply{setPadding(unit(8),unit(3),0,unit(2))})
+        if(!rig.printFilm)body.put(toneButton(),m=3)
         val strip=row()
         for((family,name) in Film961.collections.withIndex()){
             strip.put(key(name,"family$family",family961==family){
@@ -336,11 +406,18 @@ class Cinema94:ComponentActivity(){
             bank.put(tile,0,86,1f,2)
         }
         body.put(bank)
-        body.put(title(if(stock!=null)"DU "+stock.name+"   /   "+stock.note else "Select a stock or start with Kampala Gold",13,ink,true).apply{
+        body.put(title(if(rig.tone972!=null)toneLabel()!! else if(stock!=null)"DU "+stock.name+"   /   "+stock.note else "Select a stock or start with Kampala Gold",13,ink,true).apply{
             setPadding(unit(8),unit(3),unit(4),unit(3))
         })
         pair(key(if(rig.printFilm)"Clean master" else "Print to video","printFilm",rig.printFilm){
             if(rig.printFilm)rig.setPrintFilm(false)
+            else if(rig.tone972!=null&&!bypass){
+                choose("SDR curve recording",listOf("Print only · permanent grade","Clean + graded AVC · experimental","Keep clean only")){i->
+                    if(i!=2)confirm("Enable curve output?",if(i==0)"This permanently grades the recording. No clean copy." else "The second encoder requires extra space and processing. Check both files and sound after recording. The clean take is primary.","Enable"){
+                        rig.setPrintFilm(true,i==1)
+                    }
+                }
+            }
             else if(!active||rig.shoulder!=0||rig.mix==0||bypass)note("Choose a film stock with mix above 0%, highlights off and bypass off.")
             else if(editable961())confirm("Print this stock to SDR?","DU "+stock?.name+" at "+rig.mix+"%. This changes the recorded pixels. There is no clean copy. Return to Clean master to change the look. Recording starts separately.","Enable print"){
                 rig.setPrintFilm(true)
@@ -366,7 +443,7 @@ class Cinema94:ComponentActivity(){
             })
         pair(key("Classic DU LUTs","classic"){tab=5;refresh()},key("Import Log / HDR","log961"){importVideo()})
         pair(key("Samsung Log","logSetup966"){log966()},key("Frame rates","ratesFilm966"){rates966()})
-        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1.3. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
+        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.2. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
         if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
@@ -383,7 +460,7 @@ class Cinema94:ComponentActivity(){
             "ISO "+rig.live.iso+"   ·   "+rig.live.shutter+"   ·   WB "+rig.wbName,
             (if(rig.fps==0)"Auto · project $hz" else "Requested "+rig.rateText)+" fps   ·   180° ≈ 1/"+(hz*2),
             if(rig.aeLock&&!rig.live.locked||rig.wbLock&&!rig.live.balanced)"Lock requested · verify sensor response" else "Check focus and framing",
-            if(rig.printFilm)"PERMANENT · "+Prism942.names[rig.lookId]+" ${rig.mix}%" else "Clean master · monitor only",
+            if(rig.pair972)"Clean + graded AVC" else if(rig.printFilm)"PERMANENT · "+(toneLabel()?:Prism942.names[rig.lookId])+" ${rig.mix}%" else "Clean master · monitor only",
             if(battery in 0..15)"Low battery · charge before long takes" else "",
             if(available<512000000)"Low storage" else ""
         ).filter{it.isNotEmpty()}.joinToString("\n")
@@ -405,11 +482,12 @@ class Cinema94:ComponentActivity(){
 
 
     private fun gradePanel(){
+        if(!rig.printFilm)body.put(toneButton(),m=3)
         if(rig.printFilm){
             body.put(key("Clean master to unlock grading","unprint"){rig.setPrintFilm(false)})
             return
         }
-        val selected=Prism942.names[rig.lookId]
+        val selected=toneLabel()?:Prism942.names[rig.lookId]
         val state=when{
             rig.mode?.hdr==true->"HDR capture · use the saved HLG viewer"
             rig.monitorBypass&&!bypass->"Preview effects paused"
@@ -546,9 +624,11 @@ class Cinema94:ComponentActivity(){
     }
     private fun scopes(){
         scope=Scope942(this).also{it.kind=kind;it.gain=gain;it.skin=skin;body.put(it,-1,if(multi)186 else 125,0f,3)}
-        val selectors=row()
-        Scope942.kinds.forEachIndexed{i,name->selectors.put(key(name,"scope$i",kind==i){kind=i;refresh()}.apply{textSize=11f},0,46,1f,2)}
-        body.put(selectors)
+        Scope942.kinds.withIndex().chunked(3).forEach{group->
+            val selectors=row()
+            for((i,name) in group)selectors.put(key(name,"scope$i",kind==i){kind=i;refresh()}.apply{textSize=11f},0,46,1f,2)
+            body.put(selectors)
+        }
         readSpot=info("Tap picture to read a spot").also{body.put(it)}
         if(kind==2)pair(key("Gain ×$gain","gain"){gain=if(gain==4)1 else gain*2;refresh()},
             key("Skin guide","skin",skin){skin=!skin;refresh()})
@@ -587,14 +667,22 @@ class Cinema94:ComponentActivity(){
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
             thumbnails(pixels,w,h)
             val raw=Frame942(pixels,w,h,"Preview · SDR")
-            val post=if((graded||lab!=null)&&!bypass)raw.graded(cube)else raw
+            val post=if((graded||lab!=null||rig.tone972!=null)&&!bypass)raw.graded(cube)else raw
+            clip972=if(post===raw)"" else {
+                var high=0;var low=0
+                for(i in pixels.indices){
+                    if(post.y(i)>.99f&&raw.y(i)<.99f)high++
+                    if(post.y(i)<.01f&&raw.y(i)>.01f)low++
+                }
+                when{high>pixels.size/100->" · White clip";low>pixels.size/100->" · Black clip";else->""}
+            }
             feed=if(graded)post else raw
             rig.meter=CineMath94.meter(pixels,w)
             balance952=Insights952.balance(pixels,w,h)
             scene951=Session951.scene(pixels,Session951.job(this)==1)
             scope?.let{it.data=feed;it.invalidate()}
             readSpot?.text=feed?.spot(spotX,spotY)
-            assist=raw.mask(peak,zebra,ceiling,falseColour)
+            assist=(feed?:raw).mask(peak,zebra,ceiling,falseColour)
             lab?.setImageBitmap(post.image())
             if(magnify){
                 val size=min(src.width(),src.height())/3
@@ -712,6 +800,7 @@ class Cinema94:ComponentActivity(){
     }
     override fun onConfigurationChanged(newConfig:Configuration){
         super.onConfigurationChanged(newConfig)
+        panel972?.close(false)
         if(!rig.rolling)layout() else bindAgain=true
     }
     override fun onResume(){super.onResume()
@@ -738,9 +827,9 @@ class Cinema94:ComponentActivity(){
         direct971?.finish("App interrupted")
         super.onPause()
     }
-    override fun onDestroy(){main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
+    override fun onDestroy(){panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
-    override fun onBackPressed(){if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
+    override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     internal fun restyle20(){
         val pos=scroll.scrollY
         layout()
@@ -760,7 +849,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.1.3",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   97.2",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -795,6 +884,7 @@ class Cinema94:ComponentActivity(){
         fly.put(key("Controls","collapse"){immersive(false)},102,46,0f,4)
         fullRecord=key("Record","fullRecord",true){if(rig.rolling)rig.stop() else if(rig.suspended)wake() else begin()}
         fly.put(fullRecord,108,46,0f,4)
+        fly.put(toneButton("toneFull972"),92,46,0f,4)
         deck.addView(fly,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(14)})
         val right=row(true)
         side=right;immersive(full)
@@ -1337,7 +1427,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   97.1.3     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   97.2     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -1491,6 +1581,7 @@ class Cinema94:ComponentActivity(){
             note("Choose a fixed Capture rate first, then reopen the check");speed();return
         }
         lastUse=SystemClock.elapsedRealtime()
+        if(panel972!=null)return note("Apply or close the curve panel first")
         if(pending961)return note("Wait for the look to finish")
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
         if(rig.mode==null)return
@@ -1535,6 +1626,7 @@ class Cinema94:ComponentActivity(){
         listOf(0,6,1,4,2,5,3).forEach{i->
             val name=tabs[i]
             controls.put(key(name,name,i==tab){
+            if(panel972!=null){note("Apply or close the curve panel first");return@key}
             if(rig.rolling&&i==3){note("Finish the take first");return@key}
             tab=i;scroll.scrollTo(0,0)
             Walk95.advance(this,window.decorView,name)
@@ -1569,7 +1661,8 @@ class Cinema94:ComponentActivity(){
         overlay.invalidate()
         val m=rig.mode
         if(rig.rolling){
-            body.put(info(if(rig.printFilm)"Printing "+Prism942.names[rig.lookId]+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
+            body.put(info(if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
+            if(!rig.printFilm)body.put(toneButton(),m=3)
             if(tab==4||rack.mark("A")!=null)pulls()
             meterPanel()
         }else when(tab){
@@ -1891,12 +1984,16 @@ class Cinema94:ComponentActivity(){
         status.setTextColor(if(rolling)coral else if(rig.ready)mint else gold)
         format.text=(m?.let{it.label+"   /   "+it.name+" "+it.profile}?: "No active lens")+(if(look)"  ·  Warm view" else "")
         if(rig.suspended)format.text="$parked   /   camera off"
-        else if(shaderActive)format.text=format.text.toString()+"  ·  "+Prism942.names[rig.lookId]
+        else if(shaderActive)format.text=format.text.toString()+"  ·  "+(toneLabel()?:Prism942.names[rig.lookId])
         readout.text=when{
             rig.suspended->"No live capture"
             Session20.paused(this)->"Readings paused"
             else->"ISO "+(r.iso.takeIf{it>0}?.toString()?:"—").padStart(5)+" "+r.shutter.padStart(7)+" "+
                 liveAngle.padStart(4)+" "+(if(r.fps>0)CineMath94.text(r.fps) else "—").padStart(5)+" fps  WB "+rig.wbName
+        }
+        if(shaderActive&&rig.tone972!=null&&!rolling&&!rig.suspended&&!rig.stopping&&rig.ready){
+            status.text="● "+Tone972.names[rig.tone972?.get("Preset")?:0]+" "+rig.tone972?.get("Amount")+"%"+clip972
+            status.setTextColor(if(clip972.isBlank())mint else gold)
         }
         if(full&&power>=2&&!rig.suspended)format.append(if(power>=4)"  ·  CRITICAL HEAT" else "  ·  HOT")
         format.setTextColor(if(power>=4)coral else if(power>=2)gold else ink)
@@ -1909,7 +2006,7 @@ class Cinema94:ComponentActivity(){
         val thermal=listOf("Normal","Light","Warm","Severe","Critical","Emergency","Shutdown").getOrNull(power)?:"—"
         fullRecord.text=if(rolling)"Stop" else if(rig.suspended)"Resume" else "Record"
         fullRecord.isEnabled=(rig.ready||rolling||rig.suspended)&&!rig.stopping
-        footer.text=(if(Build.VERSION.SDK_INT>=29)"$thermal  ·  " else "")+CineMath94.text(available/1e9)+" GB free\n≈ "+Engine971.minutes(available,projected971())+" min"
+        footer.text=(if(power>=2&&power<4&&budget!=Heat942.warning(power))"$thermal  ·  " else "")+CineMath94.text(available/1e9)+" GB free\n≈ "+Engine971.minutes(available,projected971())+" min"
         rec.contentDescription=if(rig.suspended)"Resume camera" else if(rolling)"Stop recording" else if(rig.printFilm)"Record permanent film colour" else "Start clean recording"
         rec.isEnabled=(rig.ready||rolling||rig.suspended)&&!rig.stopping
         rec.alpha=if(rec.isEnabled)1f else .45f
@@ -2059,7 +2156,8 @@ class Cinema94:ComponentActivity(){
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        actions.add(0,"Film Studio 97.1.3")
+        actions.add(0,"Film Studio 97.2")
+        if(j.has("tone972"))actions.add(0,"Develop with saved curves")
         if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
@@ -2072,9 +2170,10 @@ class Cinema94:ComponentActivity(){
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
+                "Develop with saved curves"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,false,j.optString("tone972"))
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
-                "Colour Studio 94.3","Film Studio 97.1.3"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1.3")
+                "Colour Studio 94.3","Film Studio 97.2"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
+                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.2")
                 "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
@@ -2217,6 +2316,7 @@ class Cinema94:ComponentActivity(){
     @Deprecated("Android result bridge")
     override fun onActivityResult(req:Int,result:Int,data:Intent?){
         super.onActivityResult(req,result,data)
+        if(panel972?.receive(req,result,data)==true)return
         val u=data?.data
         if(req==967){
             val contents=pendingReport966

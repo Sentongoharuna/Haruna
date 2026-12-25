@@ -74,15 +74,18 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var lightingTrim=0
     var squeeze=1f
     var lookId=0
+    var tone972:Map<String,Int>?=null
+    var toneTable972:MonitorCube942?=null
+    var pair972=false;private set
     private var videoFilm:FilmRecorder961?=null
     internal val printFailure get()=videoFilm?.failure
     var printFilm=false;private set
-    fun setPrintFilm(on:Boolean){
+    fun setPrintFilm(on:Boolean,pair:Boolean=false){
         if(rolling||on==printFilm)return
-        if(on && (!ready||mode?.hdr!=false||!Film961.valid(lookId)||mix==0||monitorBypass||shoulder!=0)){
+        if(on && (!ready||mode?.hdr!=false||(!Film961.valid(lookId)&&toneTable972==null)||mix==0||monitorBypass||shoulder!=0)){
             alert("Select an SDR film stock with Mix above 0% and highlights off. Check bypass.");return
         }
-        printFilm=on
+        printFilm=on;pair972=on&&pair&&toneTable972!=null
         bind()
     }
     var mix=100
@@ -183,7 +186,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     fun select(m:Mode,lens:Boolean=false){
         validateSwitch20=false
         if(rolling)return
-        printFilm=false
+        printFilm=false;pair972=false
         val before=mode
         val switch=before!=null && before.lens!=m.lens
         if(switch){rack.requestedPhysical=null;rack.stabilization="Auto"}
@@ -339,8 +342,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val vc=if(fps==0)probe else builder.setTargetFrameRate(Range(fps,fps)).build()
             video=vc
             camera=if(!printFilm)p.bindToLifecycle(a,selector,pv,vc) else {
-                require(!m.hdr&&Film961.valid(lookId)&&mix>0&&shoulder==0)
-                val processor=FilmRecorder961(lookId,mix){
+                require(!m.hdr&&(Film961.valid(lookId)||toneTable972!=null)&&mix>0&&shoulder==0)
+                val processor=FilmRecorder961(lookId,mix,toneTable972?.let{ToneOutput972(it,pair972)}){
                     main.execute{
                         if(generation==ticket&&!a.isDestroyed){
                             issue="Film processor unavailable. Choose Clean master."
@@ -433,8 +436,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("aeLock",live.locked).put("awbLock",live.balanced).put("mains",mains).put("created",System.currentTimeMillis())
             .put("gains",manualGains?.joinToString()).put("grade","clean camera output").put("masterTransform","none")
             .put("schema","DU.Cine.94.3").put("cameraGains",live.gains?.joinToString())
+        val secondary=if(pair972&&printFilm)videoFilm else null
+        if(secondary!=null&&dir.usableSpace<1200000000L){alert("Free at least 1.2 GB or select Clean master");return}
+        if(!m.hdr&&(!printFilm||secondary!=null))tone972?.let{j.put("tone972",Tone972.encode(it))}
         if(fractional)j.put("fractionalFps",Film961.rate(fps,true)).put("framePeriodNs",Film961.period(fps,true))
-        if(printFilm)j.put("masterTransform","DU Film 1.0").put("grade",Prism942.names[lookId]+" · "+mix+"% baked SDR")
+        if(printFilm&&secondary==null)j.put("masterTransform","DU Film 1.0").put("grade",if(tone972!=null)"DU Tone · baked SDR" else Prism942.names[lookId]+" · "+mix+"% baked SDR")
         if(Film961.valid(lookId))j.put("filmStockId",lookId).put("filmVersion",1)
         val dimensions=runCatching{QualitySelector.getResolution(m.info,m.quality)}.getOrNull()
         j.put("requestedWidth971",dimensions?.width).put("requestedHeight971",dimensions?.height)
@@ -483,8 +489,13 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 if(SystemClock.elapsedRealtime()-lastProgress>3500&&started>0)slow=true
                 if(bytes>lastBytes){lastBytes=bytes;lastProgress=SystemClock.elapsedRealtime()}
                 if(duration>0)bps=(e.recordingStats.numBytesRecorded*8e9/duration).toLong()
-                if(e is VideoRecordEvent.Start){started=SystemClock.elapsedRealtime();update()}
+                if(e is VideoRecordEvent.Start){
+                    started=SystemClock.elapsedRealtime()
+                    if(secondary!=null&&dimensions!=null)secondary.startPair(f,dimensions.width,dimensions.height,fps.takeIf{it>0}?:30)
+                    update()
+                }
                 if(e is VideoRecordEvent.Finalize){
+                    secondary?.endPair(ctx){ok->main.execute{if(!a.isDestroyed)alert(if(ok)"Graded companion saved" else "Graded companion unavailable. Check the clean take.")}}
                     j.put("sound951",if(j.optBoolean("audio"))sound951.summary() else "Sound off")
                     val limit=e.error==VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
                     val again=!test965&&limit&&segments&&!stopping&&stopReason.isBlank()&&part<60&&limitSeconds>0&&

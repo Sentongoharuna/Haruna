@@ -18,8 +18,8 @@ import kotlin.math.*
 
 class Studio943:Activity(){
     companion object{
-        fun open(c:Context,u:Uri,profile:String="",film:Boolean=false,auto:Boolean=false){
-            c.startActivity(Intent(c,Studio943::class.java).setData(u).putExtra("profile",profile).putExtra("film961",film).putExtra("auto963",auto))
+        fun open(c:Context,u:Uri,profile:String="",film:Boolean=false,auto:Boolean=false,tone:String=""){
+            c.startActivity(Intent(c,Studio943::class.java).setData(u).putExtra("profile",profile).putExtra("film961",film).putExtra("auto963",auto).putExtra("tone972",tone))
         }
     }
     private val src by lazy {requireNotNull(intent.data)}
@@ -196,13 +196,15 @@ class Studio943:Activity(){
             }
         }
     }
-    override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);layout()}
+    override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else super.onBackPressed()}
+    override fun onConfigurationChanged(c:Configuration){panel972?.close(false);super.onConfigurationChanged(c);layout()}
     override fun onStop(){
         if(exporting)ticket++
         player965?.dismiss()
         super.onStop()
     }
     override fun onDestroy(){
+        panel972?.dispose()
         closed=true;ticket++
         worker.execute{transform?.delete()}
         clear965();retry965?.delete();worker.shutdown();output?.delete();super.onDestroy()
@@ -216,7 +218,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   97.1.3    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   97.2    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -424,7 +426,24 @@ class Studio943:Activity(){
     private var selectedPoint=50
     private var drawing=false
     private val outline=mutableListOf<Pair<Int,Int>>()
+    private var panel972:TonePanel972?=null
+    private fun toneEditor(){
+        if(!inputReady||matte||exporting)return note("Confirm input and close the matte or render first")
+        if(panel972!=null)return
+        val target=l
+        val saved=Tone972.from(target)
+        val take=intent.getStringExtra("tone972").orEmpty()
+        val start=saved.ifEmpty{runCatching{Tone972.decode(take)}.getOrDefault(Tone972.base())}
+        panel972=TonePanel972(this,start,null,{ungraded},null){p,_->
+            panel972=null
+            if(p!=null){
+                Tone972.put(target,p)
+                target.on=true;intent.removeExtra("tone972");update()
+            }
+        }.also{it.show()}
+    }
     private fun curvePanel(){
+        buttons(pill("DU Tone curves",true){toneEditor()})
         val c=curveChannel
         val circular=c in 4..6
         val maxX=if(circular)360 else 100
@@ -770,7 +789,7 @@ class Studio943:Activity(){
     private fun scopes964(){
         val b=after?:return
         val a=ungraded?:return
-        buttons(*Scope942.kinds.mapIndexed{i,n->pill(n,i==zone964){zone964=i;refresh()}}.toTypedArray())
+        Scope942.kinds.mapIndexed{i,n->pill(n,i==zone964){zone964=i;refresh()}}.chunked(3).forEach{buttons(*it.toTypedArray())}
         for((name,bmp) in listOf("Rec.709" to a,"DU Film" to b)){
             body.add(Scope942(this).apply{kind=zone964;data=frame964(bmp,name)},-1,106)
         }
@@ -837,7 +856,7 @@ class Studio943:Activity(){
         }
     }
     private fun json964(){
-        val text=org.json.JSONObject().put("format","DU Camera 97.1.3").put("input",declaration)
+        val text=org.json.JSONObject().put("format","DU Camera 97.2").put("input",declaration)
             .put("inputRange",declaredRange).put("working","Rec.709").put("cube",if(large)65 else 33)
             .put("local",org.json.JSONArray(recipe.encode())).put("scene",scene?.let{prefs.getString(it,null)}?.let{org.json.JSONArray(it)})
             .put("inThousandths",head964).put("outThousandths",tail964).put("muted",muted964).toString(2)
@@ -1109,6 +1128,7 @@ class Studio943:Activity(){
     }
 
     private fun film961(){
+        buttons(pill(if(intent.getStringExtra("tone972").isNullOrEmpty())"DU Tone curves" else "Review take curves",true){toneEditor()})
         val look=l["Look"]
         val crop=recipe.finish["Frame961"].coerceIn(Film961.ratios.indices)
         val printed=intent.getStringExtra("profile").orEmpty().contains("PRINT")
@@ -1250,7 +1270,7 @@ class Studio943:Activity(){
                 }},
                     pill("Recall"){presets()})
                 body.add(txt("Save a grade for a scene, lens or phone. Recall copies the adjustments into this clip. Input transforms stay separate.",dim,12))
-                buttons(pill("Scopes · "+Scope942.kinds[scopes]){scopes=(scopes+1)%3;refresh()})
+                buttons(pill("Scopes · "+Scope942.kinds[scopes]){scopes=(scopes+1)%Scope942.kinds.size;refresh()})
                 for((label,b) in listOf("Grade" to after,"Reference" to (ref?:ungraded))){
                     if(b==null)continue
                     val thumb=Bitmap.createScaledBitmap(b,128,96,true)
@@ -1580,6 +1600,7 @@ class Studio943:Activity(){
     @Deprecated("Document result")
     override fun onActivityResult(req:Int,result:Int,data:Intent?){
         super.onActivityResult(req,result,data)
+        if(panel972?.receive(req,result,data)==true)return
         val u=data?.data
         if(result!=RESULT_OK||u?.scheme!="content"){
             if(req==44){output?.delete();output=null}

@@ -7,9 +7,13 @@ import android.view.View
 import kotlin.math.*
 
 /** A red-fastest 33³ cube. Same nodes as the editor and the downloadable .cube files. */
-internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int){
+internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private val tone:Tone972.Engine?=null){
     val cells=IntArray(33*33*33){i->
-        Prism942.rgb(i%33/32.0,i/1089/32.0,i/33%33/32.0,id,intensity,roll)
+        if(tone!=null){
+            val v=doubleArrayOf(i%33/32.0,i/1089/32.0,i/33%33/32.0)
+            tone.map(v)
+            0xff000000.toInt() or Tone972.pack(v)
+        }else Prism942.rgb(i%33/32.0,i/1089/32.0,i/33%33/32.0,id,intensity,roll)
     }
     fun pixel(p:Int):Int{
         val r=((p shr 16) and 255)*(32f/255);val g=((p shr 8) and 255)*(32f/255);val b=((p shr 0) and 255)*(32f/255)
@@ -24,10 +28,10 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int){
         return (255 shl 24) or (red.roundToInt() shl 16) or (green.roundToInt() shl 8) or blue.roundToInt()
     }
     @androidx.annotation.RequiresApi(33)
-    fun effect():RenderEffect {
+    fun effect(split:Float=0f):RenderEffect {
         // Evaluate the stock in float before conversion to the display. Fall back to the
         // sampled table on older shader compilers or when the separate shoulder is enabled.
-        if(Film961.valid(id)&&roll==0){
+        if(tone==null&&split==0f&&Film961.valid(id)&&roll==0){
             val direct=runCatching{
                 RenderEffect.createRuntimeShaderEffect(RuntimeShader(Film961.previewShader(id,intensity)),"frame")
             }.getOrNull()
@@ -35,6 +39,7 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int){
         }
         val s=RuntimeShader("""
             uniform shader frame;
+            uniform float divider;
             uniform shader table;
             half3 atSlice(float3 p,float slice) {
                 float2 a=float2(p.r+slice*33.0,p.g)+0.5;
@@ -42,6 +47,7 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int){
             }
             half4 main(float2 pos) {
                 half4 source=frame.eval(pos);
+                if(pos.x<divider)return source;
                 float3 p=clamp(float3(source.rgb),0.0,1.0)*32.0;
                 float b=floor(p.b);
                 return half4(mix(atSlice(p,b),atSlice(p,min(b+1.0,32.0)),half(p.b-b)),source.a);
@@ -49,6 +55,7 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int){
         """)
         val table=BitmapShader(Bitmap.createBitmap(cells,1089,33,Bitmap.Config.ARGB_8888),Shader.TileMode.CLAMP,Shader.TileMode.CLAMP)
         table.setFilterMode(BitmapShader.FILTER_MODE_LINEAR)
+        s.setFloatUniform("divider",split)
         s.setInputShader("table",table)
         return RenderEffect.createRuntimeShaderEffect(s,"frame")
     }
@@ -102,7 +109,7 @@ internal class Frame942(val pixels:IntArray,val w:Int,val h:Int,val label:String
 }
 
 internal class Scope942(c:Context):View(c){
-    companion object {val kinds=listOf("Waveform","RGB parade","Vectorscope")}
+    companion object {val kinds=listOf("Waveform","RGB parade","Vectorscope","Luma hist","RGB hist")}
     var kind=0
     var gain=1
     var skin=false
@@ -121,6 +128,23 @@ internal class Scope942(c:Context):View(c){
         if(f==null)return
         val x0=d*34;val x1=w-10*d;val y0=24*d;val y1=h-10*d
         val cw=x1-x0;val ch=y1-y0
+        if(kind>=3){
+            val bins=Array(if(kind==3)1 else 3){IntArray(256)}
+            for(i in f.pixels.indices){
+                if(kind==3)bins[0][(f.y(i)*255).roundToInt().coerceIn(0,255)]++
+                else for(j in 0..2)bins[j][(f.pixels[i] shr (16-j*8)) and 255]++
+            }
+            val peak=bins.maxOf{it.max()}.coerceAtLeast(1)
+            for((j,values) in bins.withIndex()){
+                pen.color=if(kind==3)Color.WHITE else colours[j]
+                pen.strokeWidth=max(1f,cw/256);pen.alpha=156
+                for(i in values.indices){
+                    val x=x0+cw*i/255
+                    c.drawLine(x,y1,x,y1-ch*sqrt(values[i]/peak.toFloat()),pen)
+                }
+            }
+            return
+        }
         val count=IntArray(3)
         pen.strokeWidth=.65f*d
         fun point(i:Int,x:Float,y:Float){

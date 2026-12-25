@@ -49,6 +49,49 @@ class GalleryActivity : AppCompatActivity() {
     private var lensCard: TextView?=null
     private var lensTimer: CameraOptionTimeout?=null
     private var saveBusy = false
+    private var panel972:TonePanel972?=null
+    private val recipes972 by lazy{duSharedPreferences("du.photo972",0)}
+    private var grade972:MonitorCube942?=null
+    private val jpeg972=registerForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")){u->
+        if(u!=null&&grade972!=null)saveCopy(u,grade972,true)
+        grade972=null
+    }
+    private val png972=registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")){u->
+        if(u!=null&&grade972!=null)saveCopy(u,grade972)
+        grade972=null
+    }
+    override fun onActivityResult(req:Int,result:Int,data:Intent?){
+        super.onActivityResult(req,result,data)
+        panel972?.receive(req,result,data)
+    }
+    private fun curves972(){
+        val u=item?:return
+        if(video){player?.pause();Studio943.open(this,u,film=true);return}
+        if(saveBusy||panel972!=null)return
+        val turns=quarterTurns
+        val key=android.net.Uri.encode(u.toString())
+        val old=runCatching{Tone972.decode(recipes972.getString(key,"")!!)}.getOrDefault(Tone972.base())
+        worker.execute{
+            val b=runCatching{rotated(decodePhoto(u,960),turns)}.getOrNull()
+            runOnUiThread{
+                if(isDestroyed||item!=u||panel972!=null)return@runOnUiThread
+                if(b==null){message("Could not decode image");return@runOnUiThread}
+                panel972=TonePanel972(this,old,null,{b},null){p,table->
+                    panel972=null
+                    if(p!=null&&table!=null){
+                        recipes972.edit().putString(key,Tone972.encode(p)).apply()
+                        android.app.AlertDialog.Builder(this).setTitle("Grade saved · copy up to 4096 px")
+                            .setItems(arrayOf("JPEG · 97%","PNG · lossless","Keep recipe only")){_,i->
+                                if(i!=2){
+                                    grade972=table
+                                    if(i==0)jpeg972.launch("DU-Grade.jpg")else png972.launch("DU-Grade.png")
+                                }
+                            }.show()
+                    }
+                }.also{it.show()}
+            }
+        }
+    }
     private var generation = 0
     private val worker = Executors.newSingleThreadExecutor()
     private var frameJob: Future<*>? = null
@@ -115,6 +158,7 @@ class GalleryActivity : AppCompatActivity() {
         photoX=state?.getFloat("photoX",.5f) ?: .5f; photoY=state?.getFloat("photoY",.5f) ?: .5f
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if(panel972!=null){panel972?.close(false);return}
                 if (saveBusy) return
                 if (comparing || action == Action.EDIT && !video) {
                     quarterTurns = 0
@@ -146,6 +190,7 @@ class GalleryActivity : AppCompatActivity() {
             WorkflowMenuStyle.heading(this, compact = true)
             setPadding(dp(8), 0, dp(4), 0)
         }, weight())
+        if(item!=null)header.addView(button("Curves"){curves972()})
         header.addView(button("Browse") { browse() })
         LiveCoach.addHelp(this, header)
         page.addView(header)
@@ -534,7 +579,7 @@ class GalleryActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveCopy(destination: Uri) {
+    private fun saveCopy(destination: Uri,table:MonitorCube942?=null,jpeg:Boolean=false) {
         val source = item ?: return
         if (destination == source) { message("Choose a different file for the copy"); return }
         val turns = quarterTurns
@@ -544,10 +589,19 @@ class GalleryActivity : AppCompatActivity() {
         val app = applicationContext
         worker.execute {
             val saved = runCatching {
-                val bitmap = rotated(app.decodePhoto(source, 4096), turns)
+                val original=rotated(app.decodePhoto(source,4096),turns)
+                val bitmap=if(table==null)original else original.copy(Bitmap.Config.ARGB_8888,true).also{original.recycle()}
                 try {
+                    if(table!=null){
+                        val line=IntArray(bitmap.width)
+                        for(y in 0 until bitmap.height){
+                            bitmap.getPixels(line,0,line.size,0,y,line.size,1)
+                            for(x in line.indices)line[x]=(line[x] and -0x1000000) or (table.pixel(line[x]) and 0xffffff)
+                            bitmap.setPixels(line,0,line.size,0,y,line.size,1)
+                        }
+                    }
                     requireNotNull(app.contentResolver.openOutputStream(destination, "wt")).use {
-                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                        check(bitmap.compress(if(jpeg)Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,97,it))
                     }
                 } finally { bitmap.recycle() }
             }
@@ -625,5 +679,5 @@ class GalleryActivity : AppCompatActivity() {
         out.putBoolean("wipePhotos", wipePhotos); out.putInt("wipePercent", wipePercent)
         out.putLong("comparisonMs", comparisonMs)
     }
-    override fun onDestroy() { generation++; frameJob?.cancel(true); releasePlayer(); worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() { panel972?.dispose();generation++; frameJob?.cancel(true); releasePlayer(); worker.shutdown(); super.onDestroy() }
 }

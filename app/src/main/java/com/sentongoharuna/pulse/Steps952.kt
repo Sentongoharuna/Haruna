@@ -97,7 +97,7 @@ internal object Steps952{
             "lens16.recall"->"Choose Save look on the Style tab first."
             "lens16.blur","lens16.look3"->"Blur requires Android 12 and a supported window."
             "cine94.record"->(a as? Cinema94)?.rig?.let{r->when{
-                r.suspended->"Return to Camera and resume after cooling."
+                r.suspended->"Choose Camera and tap Resume camera."
                 r.issue.isNotBlank()->"Return to Camera, check permission and retry the lens."
                 !r.ready->"Wait for lens and stream setup before recording."
                 else->null

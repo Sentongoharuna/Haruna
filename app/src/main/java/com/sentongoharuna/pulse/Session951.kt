@@ -104,7 +104,7 @@ internal object Session951 {
             if(!r.wbControl)add("Manual tint and Kelvin require camera gain control. Use Auto or hold current white balance on this lens.")
             if(r.mode?.hdr==true)add("HLG10 cannot take an SDR-only master look directly. Convert a copy in Colour Studio first.")
             if(r.fps>0&&r.fps!=r.project)add("Capture and project rates differ. Match both for normal speed, or keep them different for conforming.")
-            if(!r.ready&&!r.rolling)add(if(r.suspended)"Recording is paused. Return to Camera and resume after cooling." else "Record waits for the lens, stream and applied camera settings.")
+            if(!r.ready&&!r.rolling)add(if(r.suspended)"Recording is paused. Choose Camera and tap Resume camera." else "Record waits for the lens, stream and applied camera settings.")
         }
         if(a is Studio943 && a.section951().contains("export",true))a.issue952()?.let{add(it)}
         if(a is Studio943 && a.blockMatch951())add("Chart matching needs a clean input. Turn off matte and finish effects, then unlink any scene.")
@@ -140,7 +140,7 @@ internal object Session951 {
             " Receipt alone cannot prove audible or visible ringing. Test the other handset separately."
     }
     fun report(a:Activity):String=buildString{
-        append("DU Camera 97.1.3 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
+        append("DU Camera 97.2 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
         append(Guidance95.resources(a)+"\n"+load(a))
         append("\nRecent repeated fault count • "+faults(a))
         for((name,permission) in listOf("Camera" to android.Manifest.permission.CAMERA,"Microphone" to android.Manifest.permission.RECORD_AUDIO)){

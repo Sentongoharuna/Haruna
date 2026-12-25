@@ -1048,7 +1048,7 @@ internal class LiveIsland private constructor(
         if(enabled("zoom") && z!=null && oldZoom!=null && abs(z.zoomRatio-requireNotNull(oldZoom))>.001f)
             {top62.reveal();brief("Zoom  "+zoom,now)}
         if(enabled("ev") && ev!=null && oldEv!=null && ev!=oldEv){top62.reveal();brief("Light  "+value,now);modes57.pulse("Exposure   "+value)}
-        if(hot && !oldHeat)brief("Heat  ·  "+sample?.thermal,now,4000)
+        if(hot && !oldHeat && warning==null && modes57.alert==null)brief("Heat  ·  "+sample?.thermal,now,4000)
         if(low && !oldStorage)brief("Low storage",now,4000)
         if((hot && !oldHeat)||(low && !oldStorage))feedback("warn")
         if(event!=lastEvent){

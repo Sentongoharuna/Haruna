@@ -83,7 +83,19 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         shot("Meter")
         tab("scope1");Thread.sleep(900);shot("Parade")
         tab("scope2");Thread.sleep(900);shot("Vector")
-        tab("Film");tab("cinematic961")
+        tab("scope3");Thread.sleep(900);shot("Luma972")
+        tab("scope4");Thread.sleep(900);shot("RGB972")
+        tab("Film");tab("tone972")
+        waitFor(10,"curve editor"){a.panel972!=null}
+        ui{a.panel972!!.selectPreset(1)}
+        waitFor(18,"autumn shader"){a.shaderActive}
+        shot("Autumn972")
+        fun press972(name:String)=ui{check(a.window.decorView.findViewWithTag<View>("tone972.$name").performClick())}
+        press972("Undo");press972("Redo");press972("Apply")
+        waitFor(18,"applied curve"){a.panel972==null&&r.tone972?.get("Preset")==1&&a.shaderActive}
+        shot("Applied972")
+        tab("restore961")
+        tab("cinematic961")
         waitFor(14,"film monitor"){r.lookId==Film961.DEFAULT&&a.shaderActive}
         for(family in 0..9){
             tab("family"+family)
@@ -199,6 +211,35 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }finally{retriever.release()}
             ui{r.setPrintFilm(false)}
             waitFor(32,"print off"){r.ready&&!r.printFilm}
+            tab("restore961")
+            tab("tone972")
+            ui{a.panel972!!.selectPreset(10)}
+            press972("Apply")
+            waitFor(18,"noir curve"){a.panel972==null&&r.tone972?.get("Preset")==10&&a.shaderActive}
+            ui{r.setPrintFilm(true)}
+            waitFor(36,"curve output"){r.ready&&r.printFilm}
+            ui{r.record()}
+            waitFor(25,"curve start"){r.started>0}
+            Thread.sleep(2700)
+            ui{r.stop()}
+            waitFor(30,"curve stop"){!r.rolling&&r.lastFile!=film}
+            val baked=checkNotNull(r.lastFile)
+            waitFor(25,"curve file"){CineMedia94.data(baked).optString("state")=="inspected"}
+            val checkPixels=android.media.MediaMetadataRetriever()
+            try{
+                checkPixels.setDataSource(baked.path)
+                val picture=checkNotNull(checkPixels.getFrameAtTime(900000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                val pixels=mutableListOf<Int>()
+                for(y in 0 until picture.height step 10)for(x in 0 until picture.width step 10)pixels.add(picture.getPixel(x,y))
+                val spread=pixels.maxOf{Color.green(it)}-pixels.minOf{Color.green(it)}
+                val drift=pixels.map{kotlin.math.abs(Color.red(it)-Color.blue(it))}.average()
+                check(spread>60&&drift<6){"Curve output range $spread, drift $drift"}
+                report.put("tone972Range",spread).put("tone972Drift",drift)
+                picture.recycle()
+            }finally{checkPixels.release()}
+            ui{r.setPrintFilm(false)}
+            waitFor(32,"restore clean"){r.ready&&!r.printFilm}
+            tab("restore961")
             tab("Camera")
             val fixed=r.rates.minByOrNull{kotlin.math.abs(it-30)}
             if(fixed!=null){

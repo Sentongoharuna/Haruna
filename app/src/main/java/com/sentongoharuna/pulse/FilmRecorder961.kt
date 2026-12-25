@@ -14,12 +14,25 @@ import java.util.concurrent.Executor
  * CameraX 1.7.0's GL renderer owns EGL, timestamps and the encoder surfaces.
  * All GL and SurfaceTexture operations run on one thread. Do not use for HLG. */
 @Suppress("RestrictedApi")
-internal class FilmRecorder961(val stock:Int,val strength:Int,private val failed:()->Unit):SurfaceProcessor {
+internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:ToneOutput972?=null,private val failed:()->Unit):SurfaceProcessor {
     private val thread=HandlerThread("DU film output").apply{start()}
     private val gl=Handler(thread.looper)
     private val executor=Executor{task->gl.post(task)}
     private var renderer:OpenGlRenderer?=null
     private var retiring=false
+    private var paired:Pair972?=null
+    fun startPair(f:java.io.File,w:Int,h:Int,hz:Int){
+        gl.post{if(!broken&&!retiring&&tone?.pair==true)paired=Pair972(f,w,h,hz)}
+    }
+    fun endPair(c:android.content.Context,done:(Boolean)->Unit){
+        if(!gl.post{
+            val pair=paired;paired=null
+            if(pair==null)done(false) else{
+                renderer?.let{pair.release(it)}
+                CineMedia94.worker.execute{done(pair.finish(c))}
+            }
+        })done(false)
+    }
     private var inputs=0
     private var broken=false
     @Volatile internal var failure:String?=null
@@ -32,12 +45,13 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val failed
         renderer?.let{return it}
         val source=object:ShaderProvider{
             override fun createFragmentShader(samplerVarName:String,fragCoordsVarName:String)=
-                Film961.shader(stock,strength,samplerVarName,fragCoordsVarName)
+                tone?.shader(samplerVarName,fragCoordsVarName)?:Film961.shader(stock,strength,samplerVarName,fragCoordsVarName)
         }
         val r=OpenGlRenderer()
         r.init(DynamicRange.SDR,mapOf(InputFormat.DEFAULT to source,InputFormat.UNKNOWN to source))
         renderer=r
         r.setInputFormat(InputFormat.DEFAULT)
+        tone?.attach()
         return r
     }
     private fun reject(e:Throwable){
@@ -69,6 +83,7 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val failed
                     for((output,surface) in outputs){
                         output.updateTransformMatrix(matrix,camera)
                         r.render(frame.timestamp,matrix,surface)
+                        if(tone!=null&&output===outputs.keys.first())paired?.frame(r,tone,frame.timestamp,matrix)
                     }
                 }catch(e:Exception){reject(e)}
             },gl)
@@ -90,6 +105,8 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val failed
         if(!retiring||inputs!=0)return
         outputs.forEach{(o,s)->renderer?.unregisterOutputSurface(s);o.close()}
         outputs.clear()
+        renderer?.let{r->paired?.let{it.release(r)}}
+        paired=null
         renderer?.release();renderer=null
         thread.quitSafely()
     }

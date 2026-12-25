@@ -131,7 +131,7 @@ internal object Guidance95 {
         val r=a.rig
         val out=mutableListOf<Advice95>()
         val m=r.mode
-        if(r.suspended)return listOf(Advice95("Camera paused","Resume when cool to restore the viewfinder. You can review saved takes while the sensor is parked.","overheating",1,target="cine94.resume"))
+        if(r.suspended)return listOf(Advice95("Camera paused","Tap Resume camera to restore the viewfinder. You can review saved takes while the sensor is parked.","overheating",1,target="cine94.resume"))
         if(!r.ready && !r.rolling && r.issue.isNotBlank())out.add(Advice95("Camera status",r.issue,"formats",2))
         if(a.section951()=="Film"||r.printFilm)out.add(Advice95("Film output",
             if(r.printFilm)"The grade is permanent. Stop recording and choose Clean master to keep editing options open."
