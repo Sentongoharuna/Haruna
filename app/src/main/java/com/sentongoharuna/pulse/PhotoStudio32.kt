@@ -163,7 +163,7 @@ internal class PhotoStudio32(private val a:ComponentActivity){
                 }.setNegativeButton("Cancel",null).show()
         }
         val sliders=mutableListOf<SeekBar>()
-        for((i,name) in listOf("Portrait light / skin balance","Background blur","Mono red","Mono green","Mono blue","Contrast","Grain").withIndex()){
+        for((i,name) in listOf("Portrait light / per-face balance","Background blur","Mono red","Mono green","Mono blue","Contrast","Grain").withIndex()){
             val label=TextView(a).apply{setTextColor(Color.WHITE);text="$name   ${params[i]}"};body.addView(label)
             val bar=SeekBar(a).apply{
                 max=if(i==5)200 else 100;progress=params[i];contentDescription=name
@@ -203,21 +203,9 @@ internal class PhotoStudio32(private val a:ComponentActivity){
                 val rects=runCatching{Vision32.faces(b).map{it.boundingBox}}.getOrDefault(emptyList())
                 val mask=Vision32.mask(b)
                 if(mask!=null){
-                    val orig=mask.clone()
                     val pixels=IntArray(b.width*b.height)
                     b.getPixels(pixels,0,b.width,0,0,b.width,b.height)
-                    for(y in 1 until b.height-1)for(x in 1 until b.width-1){
-                        val p=y*b.width+x
-                        if(orig[p]<.03f || orig[p]>.97f)continue
-                        var norm=0f;var value=0f
-                        val luma=FieldLevels9732.luma(pixels[p])
-                        for(j in -1..1)for(k in -1..1){
-                            val z=p+j*b.width+k
-                            val weight=1f/(1+abs(luma-FieldLevels9732.luma(pixels[z]))*.1f)
-                            norm+=weight;value+=weight*orig[z]
-                        }
-                        mask[p]=((value/norm-.5f)*1.24f+.5f).coerceIn(0f,1f)
-                    }
+                    Portrait33.refine(mask,pixels,b.width)
                 }
                 val description=Vision32.scene(b,rects.isNotEmpty())+"   ·   ${b.width} × ${b.height}"+
                     (if(mask==null)"  ·  Depth unavailable" else "")+
@@ -262,6 +250,7 @@ internal class PhotoStudio32(private val a:ComponentActivity){
                 val b=if(style==6)Vision32.paper(input,corners) else input
                 val w=b.width;val h=b.height
                 val pixels=IntArray(w*h);b.getPixels(pixels,0,w,0,0,w,h)
+                val anchors=if(style<5)regions.map{Portrait33.sample(pixels,w,it.left,it.top,it.right,it.bottom)} else emptyList()
                 val blur=if(controls[1]>0 && mask!=null && style!=6){
                     val d=2+controls[1]/5
                     val small=Bitmap.createScaledBitmap(b,max(1,w/d),max(1,h/d),true)
@@ -275,9 +264,11 @@ internal class PhotoStudio32(private val a:ComponentActivity){
                     for(x in 0 until w){
                         val i=y*w+x;val c=pixels[i];val l=FieldLevels9732.luma(c)
                         val r=Color.red(c);val g=Color.green(c);val blue=Color.blue(c)
-                        val onFace=style<5&&regions.any{it.contains(x,y)}
+                        val face=if(style<5)regions.indexOfFirst{it.contains(x,y)} else -1
+                        val onFace=face>=0
+                        val anchor=anchors.getOrNull(face)
                         val subject=if(style==6)0f else mask?.get(i)?.coerceIn(0f,1f)?:if(onFace)1f else 0f
-                        val skin=if(onFace && r>blue && r>=g*.92f && g>=blue*.8f)k*(1f-abs(l-116)/150f) else 0f
+                        val skin=if(anchor==null)0f else k*anchor.weight(r,blue,l)
                         val dx=x.toFloat()/w-.5f;val dy=y.toFloat()/h-.42f
                         val light=when(style){
                             1->.23f*(255-l)
@@ -295,7 +286,11 @@ internal class PhotoStudio32(private val a:ComponentActivity){
                                 6->(l-145)*2.4f+155f
                                 5->mono
                                 else->value+(background.ushr(shift).and(255)-value)*blend+light+
-                                    skin*((l-value)*.18f+(144-l)*.1f)
+                                    (if(anchor==null||skin<=0)0f else skin*anchor.change(value,l,when(shift){
+                                        16->anchor.red
+                                        0->anchor.blue
+                                        else->-(54*anchor.red+19*anchor.blue)/183
+                                    }))
                             }
                             return (128f+(base-128f)*controls[5]*.01f+grain).roundToInt().coerceIn(0,255)
                         }

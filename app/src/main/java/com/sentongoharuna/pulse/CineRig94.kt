@@ -123,6 +123,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var seenPeriods=0
     private var badPeriods=0
     private var lensUnknown=false
+    var pcm33:Meter33?=null;private set
     private var failures9712=0
     private var buffers9712=0
     var reducedView9712=false
@@ -259,6 +260,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             }.build()
             val rec=Recorder.Builder().setVideoMimeType(m.mime).setQualitySelector(QualitySelector.from(m.quality))
                 .setRequiredFreeStorageBytes(Engine971.guard((rate.takeIf{it>0}?:Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L))
+            pcm33=Meter33.attach(rec)
             if(rate>0)rec.setTargetVideoEncodingBitRate(rate*1000000)
             val b=Preview.Builder()
             // Cap only the monitoring stream. The recorder has its own QualitySelector.
@@ -482,6 +484,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     meter.floor=production32.read("floor",-42)
                 }
             }
+            val observed33=pcm33
+            observed33?.begin()
             val sound951=Levels951()
             levels951=sound951
             active=pending.start(main){e->
@@ -522,6 +526,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         .put("captureInterrupted9712",stopReason.isNotBlank()&&stopReason!="Duration limit")
                         .put("reducedView9712",reducedView9712)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
+                    val summary33=observed33?.end().orEmpty()
+                    Meter33.write(slate32,summary33,failures9712,buffers9712)
+                    j.put("pcm33",summary33)
                     lastFile=f
                     if(!test965&&(!e.hasError()||limit)&&bytes>0&&duration>0)Coach32.remember(ctx,"Cinematic   "+m.key+"   "+rateText+" fps")
                     if(production32!=null&&slate32!=null&&(!e.hasError()||limit)&&bytes>0&&duration>0){

@@ -202,6 +202,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             {!isFinishing&&!isDestroyed&&hasWindowFocus()&&recording==null && Safety9712.guard(this,space9712())==null}
         ){android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show()}
     }
+    private val checkpoint33=Checkpoint33()
     private val watch9712 by lazy { Guard9712(this,::space9712){reason->
         if(recording!=null){
             f12ProtectionStopRequested=true
@@ -311,6 +312,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private val masterVideo by lazy { VideoRecorder(this,DevelopUgandaCameraPage.LIVE) }
     private val f9LiveCaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureFailed(session:android.hardware.camera2.CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,failure:android.hardware.camera2.CaptureFailure){
+                masterVideo.captureFault33(false)
+            }
+            override fun onCaptureBufferLost(session:android.hardware.camera2.CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,target:android.view.Surface,frameNumber:Long){
+                masterVideo.captureFault33(true)
+            }
             override fun onCaptureCompleted(
                 session: android.hardware.camera2.CameraCaptureSession,
                 request: android.hardware.camera2.CaptureRequest,
@@ -2575,7 +2582,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     for(profile in resolution.order(listOf(selectedQuality,Quality.FHD,Quality.HD)+available).filter { it in available }+Quality.HIGHEST) {
                         provider.unbindAll()
                         try {
-                            val builder=Recorder.Builder()
+                            val builder=Recorder.Builder().also{masterVideo.observe33(it)}
                             if(profile!=Quality.HIGHEST) builder.setQualitySelector(QualitySelector.from(profile))
                             val next=VideoCapture.withOutput(builder.build())
                             recovered=provider.bindToLifecycle(this,selector,preview,next)
@@ -5089,6 +5096,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     event
                 ) {
                     is VideoRecordEvent.Start -> {
+                        checkpoint33.reset()
                         if(!isDestroyed)watch9712.start()
                         masterVideo.begin(root)
                         Call76.capture(this,recording,DevelopUgandaCameraPage.LIVE,audioEnabled)
@@ -5143,7 +5151,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         exposureControl.progress(event.recordingStats.recordedDurationNanos)
                         captureLiveBrandTelemetry(event.recordingStats.recordedDurationNanos / 1_000_000L)
                         tabletop?.levels(event.recordingStats.audioStats)
-                        DevelopUgandaV276RecordingSafety.onRecordingStatus(
+                        if(checkpoint33.due(event.recordingStats.recordedDurationNanos))DevelopUgandaV276RecordingSafety.onRecordingStatus(
                             this@DevelopUgandaLiveActivity,
                             event.recordingStats.recordedDurationNanos,
                             event.recordingStats.numBytesRecorded,
@@ -5207,6 +5215,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
                     is VideoRecordEvent.Finalize -> {
                         watch9712.cancel()
+                        runCatching{DevelopUgandaV276RecordingSafety.onRecordingStatus(this@DevelopUgandaLiveActivity,
+                            event.recordingStats.recordedDurationNanos,event.recordingStats.numBytesRecorded,DevelopUgandaCameraPage.LIVE)}
                         masterVideo.finish(event)
                             Call76.finalise(this)
                         exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())

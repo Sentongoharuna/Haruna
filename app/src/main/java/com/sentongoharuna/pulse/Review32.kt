@@ -125,6 +125,9 @@ internal object Review32 {
         })
         if(height>0&&height<info.h)fx.add(Presentation.createForHeight(height))
         if(cap>0 && info.fps>cap)fx.add(FrameDropEffect.createDefaultFrameDropEffect(cap.toFloat()))
+        val depth=s.read("track33").coerceIn(0,3)
+        val track=if(!hdr&&depth>0&&Build.VERSION.SDK_INT>=29)Track33(depth) else null
+        if(track!=null)fx.add(androidx.media3.effect.ByteBufferGlEffect(track))
         val cut=s.read("cut");val dialogue=s.read("speech");val noise=s.read("gate")
         val filters=if(info.audio&&!s.on("dry")&&cut+dialogue+noise>0)listOf(Sound44(0,cut,dialogue,noise)) else emptyList()
         val item=EditedMediaItem.Builder(MediaItem.fromUri(u)).setEffects(Effects(filters,fx)).build()
@@ -133,7 +136,7 @@ internal object Review32 {
         val path=File.createTempFile("delivery32",".mp4",a.cacheDir)
         val window=AlertDialog.Builder(a).setTitle("Exporting a new copy").setMessage("The original stays in your library.").setCancelable(false)
             .setNegativeButton("Cancel",null).show()
-        fun fail(){path.delete();if(!a.isDestroyed){window.dismiss();Toast.makeText(a,"Export failed. Check storage, codec and colour support.",Toast.LENGTH_LONG).show()}}
+        fun fail(){path.delete();if(!a.isDestroyed){window.dismiss();Toast.makeText(a,"Export failed. Check storage, try AVC, or switch tracking off.",Toast.LENGTH_LONG).show()}}
         runCatching{
             val encoder=DefaultEncoderFactory.Builder(a).setEnableFallback(false)
                 .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mbps*1000000).build()).build()
@@ -154,7 +157,9 @@ internal object Review32 {
                                 if(!a.isDestroyed&&!a.isFinishing){
                                     window.dismiss()
                                     saved.fold({uri->
+                                        s.put("trackingReceipt33",track?.let{"Tracking ${it.subjects}/${it.processed} frames"}?:"Tracking off")
                                         done(uri)
+                                        if(track!=null)Toast.makeText(a,"People in ${track.subjects} of ${track.processed} frames. Other frames kept sharp.",Toast.LENGTH_LONG).show()
                                         if(send)runCatching{a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{
                                             type="video/mp4";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         },"Share delivery"))}

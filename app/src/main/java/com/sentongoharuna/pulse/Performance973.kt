@@ -37,17 +37,30 @@ internal class Cadence973 {
     fun stalled(now:Long)=samples>=10 && now-seen>6500 && interval in 1..250_000_000L
 }
 
+/** Throttle non-critical writes only. Recovery and byte watchdogs run independently. */
+internal class Checkpoint33 {
+    private var last=-1L
+    fun reset(){last=-1}
+    fun due(ns:Long):Boolean {
+        if(last>=0 && ns>=last && ns-last<500_000_000L)return false
+        last=ns
+        return true
+    }
+}
+
 internal class Performance973 {
     val cadence=Cadence973()
     var fault:String?=null
-    private var memoryUntil=0L
+    @Volatile private var memoryUntil=0L
     private val lastSample=LongArray(2)
-    var light=false
+    @Volatile var light=false
+    @Volatile var rolling33=false
     fun trim(){memoryUntil=SystemClock.elapsedRealtime()+15000;trimFaces973()}
     fun busy()=light || SystemClock.elapsedRealtime()<maxOf(cadence.until,memoryUntil)
     fun sample(channel:Int):Boolean{
         val now=SystemClock.elapsedRealtime()
-        if(busy() && now-lastSample[channel]<1100)return false
+        val minMs=when{busy()->1100L;rolling33->if(channel==0)240L else 420L;else->0L}
+        if(lastSample[channel]>0 && now-lastSample[channel]<minMs)return false
         lastSample[channel]=now;return true
     }
     companion object{

@@ -874,7 +874,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.3.2",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   97.3.3",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -2100,6 +2100,7 @@ class Cinema94:ComponentActivity(){
         }
         status.setTextColor(if(rolling)coral else if(rig.ready)mint else gold)
         format.text=(m?.let{it.label+"   /   "+it.name+" "+it.profile}?: "No active lens")+(if(look)"  ·  Warm view" else "")
+        if(rolling&&rig.audio)rig.pcm33?.label()?.takeIf{it.isNotEmpty()}?.let{format.text=it}
         if(rig.suspended)format.text="$parked   /   camera off"
         else if(shaderActive)format.text=format.text.toString()+"  ·  "+(toneLabel()?:Prism942.names[rig.lookId])
         readout.text=when{
@@ -2264,7 +2265,7 @@ class Cinema94:ComponentActivity(){
                 "\n"+j.optString("fileDetail",j.optString("measured","Waiting for inspection")),
             "SENSOR    "+(if(j.has("sensorFps"))CineMath94.text(j.getDouble("sensorFps"),3)+" fps" else "—")+"\n"+j.optString("sensorDetail","Fixed-rate callbacks unavailable"),
             j.optString("sync965","Check File report"),
-            "Heat   "+temp("heatAtStart")+" → "+temp("heatAtEnd")+"   ·   peak "+temp("heatPeak")+
+            j.optString("pcm33").let{if(it.isEmpty())"" else it+"\n"}+"Heat   "+temp("heatAtStart")+" → "+temp("heatAtEnd")+"   ·   peak "+temp("heatPeak")+
                 "\nBattery   "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%",
             "P99 is the spacing error below which 99% of frame intervals fall. Missing frames are estimates. Inspect motion and sound before delivery."
         ).joinToString("\n\n")).setPositiveButton("Close",null).setNeutralButton("Save report"){_,_->saveCheck966(j)}.show()

@@ -296,18 +296,26 @@ internal class FieldDesk9732(private val dock:IconDock973){
                 detail.text=if(s.samples==0)"" else buildString{
                     appendLine("Longest quiet stretch    ${s.longest/1000.0}s")
                     if(s.firstRisk>=0)appendLine("First high reading    "+FieldMath9732.clock(s.firstRisk))
-                    if(feed.recording)append(if(fresh && s.latest>=-80)"Now    "+FieldMath9732.db(s.latest) else "Waiting for audio")
+                    if(feed.recording)append(feed.pcm33?.label().orEmpty()+"   "+if(fresh && s.latest>=-80)"Now    "+FieldMath9732.db(s.latest) else "Waiting for audio")
                 }
                 detail.append("\n"+(if(feed.recording)feed.mic32+"    ·    " else "")+Review32.advice(s.ceiling,s.loud,s.quiet,s.samples))
                 if(feed.recording)body.postDelayed(this,500)
             }
         }
         live=task;task.run()
-        toggle(row(),"Show microphone and peak hold during recording","meter")
+        toggle(row(),"Live mic levels   ·   L / R on stereo inputs","meter")
         if(feed.recording){
             key(row(),"Mark this moment","mark"){toast(feed.mark()?.let{"Marked "+FieldMath9732.clock(it)}?:"Mark unavailable")}
         }else{
             key(row(),"Stereo mic test   ·   8 s","stereo"){guard{(a as? androidx.activity.ComponentActivity)?.let{Stereo32.open(it)}}}
+            key(row(),"Measure round trip   ·   3 audible chirps","chirp33"){
+                guard{
+                    AlertDialog.Builder(a).setTitle("Check speaker to mic delay?")
+                        .setMessage("Set a low media volume and place the output near the microphone. Take off headphones. Three short tones play through the current media route. No audio is saved.")
+                        .setPositiveButton("Play tones"){_,_->guard{(a as? androidx.activity.ComponentActivity)?.let{Stereo32.open(it,true)}}}
+                        .setNegativeButton("Cancel",null).show()
+                }
+            }
             title("Next take")
             slider("High level warning","risk",-2,-12,0," dBFS")
             slider("Quiet threshold","floor",-42,-60,-25," dBFS")
@@ -326,7 +334,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         slider("Speech presence","speech",0,0,100)
         slider("Quiet noise attenuation","gate",0,0,95)
         toggle(row(),"Bypass processing on export","dry")
-        note("These controls apply to new copies in Takes → Deliver. Compare with Play on the original. Bluetooth transport latency is unavailable. Check the recorded sync report.")
+        note("These controls apply to new copies in Takes → Deliver. Compare with Play on the original. The acoustic check includes output and mic buffers. Bluetooth radio statistics are unavailable. Check the recorded sync report.")
         note("The graph holds up to 72 peak samples. High levels indicate clipping risk. No microphone runs for this panel.")
     }
     private fun form(title:String,pairs:List<Pair<String,String>>,commit:(List<String>)->Unit){
@@ -612,6 +620,14 @@ internal class FieldDesk9732(private val dock:IconDock973){
                 val r=row()
                 switch(r,"hevc",listOf("AVC","HEVC"))
                 switch(r,"keep",listOf("SDR","Keep source range"))
+                val depth=store.read("track33").coerceIn(0,3)
+                val names=listOf("Off","Soft","Medium","Strong")
+                if(!store.on("keep") && android.os.Build.VERSION.SDK_INT>=29){
+                    key(row(),"Track people   ·   "+names[depth],"track33",depth>0){
+                        pick("Background blur on SDR copy",names,depth){i->store.set("track33",i);showOptions()}
+                    }
+                    if(depth>0)note("Slower export. Frames without a confident person stay sharp.")
+                }else note("People tracking requires SDR delivery and Android 10 or later.")
                 switch(row(),"share",listOf("Save copy","Save and share"))
                 note("Downscale and limit frame rate only. HDR preservation requires compatible hardware and encoding. Test a short clip first.")
                 note(if(!info.audio)"Silent source" else if(store.on("dry"))"Original audio" else "Wind ${store.read("cut")} Hz   ·   Speech ${store.read("speech")}%   ·   Noise ${store.read("gate")}%")

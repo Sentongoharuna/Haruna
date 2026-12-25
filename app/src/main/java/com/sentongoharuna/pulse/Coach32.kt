@@ -27,31 +27,25 @@ internal object Coach32 {
         val prefs=Guidance95.prefs(a)
         var genre=prefs.getInt("crew32",-1)
         var topic="setup"
+        val dialogue=Dialogue33()
         val box=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff09131e.toInt());setPadding(32,20,32,20)}
         val q=EditText(a).apply{tag="crew32_question";hint="For example, filming an interview";setTextColor(Color.WHITE);setHintTextColor(0xffa8b7ce.toInt());maxLines=3}
         val answer=TextView(a).apply{tag="crew32_answer";textSize=16f;setTextColor(Color.WHITE);setPadding(8,20,8,20)}
         val context=TextView(a).apply{textSize=14f;setTextColor(0xff94e5d3.toInt())}
         val d=AlertDialog.Builder(a).setTitle("Live Coach   /   Production").setView(ScrollView(a).apply{addView(box)})
             .setNegativeButton("Done",null).create()
-        val go=Button(a).apply{tag="crew32_go";text="Ask Live Coach";isAllCaps=false}
-        val point=Button(a).apply{isAllCaps=false}
+        val go=Button(a).apply{tag="crew32_go";text="Ask Live Coach";isAllCaps=false
+            setTextColor(Color.BLACK);background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=32f;setColor(0xff83e8d7.toInt())}}
+        val point=Button(a).apply{isAllCaps=false;setTextColor(Color.BLACK)}
         listOf(q,go,context,answer,point).forEach{box.addView(it,-1,-2)}
         val history=prefs.getBoolean("remember32",true)
         fun reply(input:String){
             val text=input.lowercase()
             val hit=Crew32.topic(text)
             if(hit>=0)genre=hit
-            topic=when{
-                Regex("fail|won.t|stuck|problem|error|trouble").containsMatchIn(text)->"trouble"
-                Regex("colour|color|lut|grad|curve|look").containsMatchIn(text)->"grade"
-                Regex("light|exposure|iso|dark|shutter|bright").containsMatchIn(text)->"exposure"
-                Regex("focus|fram|position|headroom|horizon").containsMatchIn(text)->"frame"
-                Regex("sound|mic|audio|voice").containsMatchIn(text)->"sound"
-                Regex("last|take|result|clip|review").containsMatchIn(text)->"result"
-                Regex("next|stage|plan|shot").containsMatchIn(text)->"stage"
-                hit>=0||text.contains("setup")->"setup"
-                else->topic
-            }
+            val inferred=dialogue.understand(text,hit,topic)
+            if(dialogue.reset)genre=-1
+            if(inferred!="clarify")topic=inferred
             val rig=cinema?.rig
             val readings=camera?.studioReadings()
             val iso=readings?.get("ISO / gain")?.toIntOrNull()?:rig?.live?.iso?:0
@@ -68,6 +62,15 @@ internal object Coach32 {
             val preferred=prefs.all.keys.filter{it.startsWith("capture32.")}.maxByOrNull{prefs.getInt(it,0)}
             if(preferred!=null && prefs.getInt(preferred,0)>1)context.append("\nFrequent setup   ·   "+preferred.removePrefix("capture32."))
             val extra=when(topic){
+                "compare"->{
+                    val pair=store?.list("takes")?.take(2).orEmpty()
+                    if(pair.size<2)"Record two takes in this journal to compare them." else pair.mapIndexed{i,t->
+                        (if(i==0)"Latest" else "Previous")+"   ·   "+t.optString("title")+"   ·   "+FieldMath9732.clock(t.optLong("duration"))+
+                            "   ·   "+(if(t.optInt("samples")>0)"Peak "+FieldMath9732.db(t.optInt("peak")) else "No level samples")+
+                            (if(t.has("captureGaps"))"   ·   "+t.optInt("captureGaps")+" timing gaps" else "")
+                    }.joinToString("\n")+"\nPlay both at the same volume and compare movement before rating."
+                }
+                "delivery"->"Open Field desk → Takes → Deliver. Try AVC and SDR for broad playback support."
                 "sound"->{
                     val s=IslandFeed.forHost(a).sound32
                     "Try "+Review32.names[Crew32.audio.getOrNull(genre)?:0]+" for delivery. "+Review32.advice(s.ceiling,s.loud,s.quiet,s.samples)
@@ -96,7 +99,7 @@ internal object Coach32 {
                 }
                 else->Crew32.advice.getOrNull(genre)?:"Try wedding, interview, music video, documentary, short film or social media. Follow up with sound, exposure, framing, grade, next shot, last take or troubleshooting."
             }
-            answer.text=extra
+            answer.text=dialogue.compose(input,inferred,extra,rig?.live?.fps?.toInt()?:0)
             val tag=if(cinema!=null)"cine94."+when(topic){"frame"->"Focus";"grade"->"Grade";"exposure"->"Exposure";"result"->"Takes";else->"Camera"}
                 else "cam62_"+when(topic){"frame"->"AF";"grade"->"LUT";"exposure"->"Monitor";else->"Q"}
             val v=a.window.decorView.findViewWithTag<View>(tag)
@@ -117,6 +120,7 @@ internal object Coach32 {
             text="Solid question mark with Island colours";setTextColor(Color.WHITE);isChecked=prefs.getBoolean("solid32",true)
             setOnCheckedChangeListener{_,on->prefs.edit().putBoolean("solid32",on).apply()}
         })
+        box.addView(TextView(a).apply{setTextColor(0xffc3d0de.toInt());text="Try 25 fps at 180°, then ‘at 50 instead?’ • Say ‘start over’ to clear this setup."})
         reply("");d.show()
     }
 }

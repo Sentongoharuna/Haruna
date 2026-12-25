@@ -110,7 +110,15 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         format=null;route=null
         notice="Camera declined combination · device SDR"
     }
+    private var pcm33:Meter33?=null
+    private var failures33=0
+    private var lost33=0
+    @Synchronized fun captureFault33(lost:Boolean){
+        if(running){if(lost)lost33++ else failures33++}
+    }
+    fun observe33(b:Recorder.Builder){pcm33=Meter33.attach(b)}
     fun configure(b:Recorder.Builder){
+        observe33(b)
         val reserve44=Studio41.on(app,page,78)
         route=VideoEngine.configure(app,b,plan,format)
         if(reserve44)b.setRequiredFreeStorageBytes(384_000_000L)
@@ -171,7 +179,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         initialHeat44=if(Build.VERSION.SDK_INT>=29)power.currentThermalStatus else 0
         features43=Studio41.options(app,page)
         ride43.begin()
-        IslandFeed.forHost(host).begin()
+        failures33=0;lost33=0
+        pcm33?.begin()
+        IslandFeed.forHost(host).apply{pcm33=this@VideoRecorder.pcm33;begin()}
         IslandFeed.forHost(host).picture31=Picture31.snapshot(host,page)
         IslandFeed.forHost(host).picture31?.let{
             Detail28.prefs(host,page).edit().putFloat("lens42",it.focus42).putFloat("zoom42",it.zoom42).apply()
@@ -247,6 +257,8 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Synchronized fun finish(event:VideoRecordEvent.Finalize,file32:android.net.Uri?=null){
         val ride=ride43.finish()
         val feed43=IslandFeed.forHost(host)
+        Meter33.write(feed43.slate32,pcm33?.end().orEmpty(),failures33,lost33)
+        feed43.pcm33=null
         feed43.picture31=feed43.picture31?.copy(ride43=ride)
         if(!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)
         if(feed43.recording && !event.hasError()){

@@ -23,7 +23,15 @@ internal class FieldOverlay9732(private val host:Activity,page:Cam19):View(host)
         values=store.prefs.all.filterKeys{it.startsWith("frame.")||it=="slate"||it=="meter"}
         invalidate()
     }
-    fun tick(){if(n("meter")==1 || n("slate")==1)invalidate()}
+    private var nextDraw33=0L
+    fun tick(){
+        if(n("meter")!=1 && n("slate")!=1)return
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(!feed.recording || now>=nextDraw33){
+            nextDraw33=now+if(n("meter")==1)75 else 250
+            postInvalidateOnAnimation()
+        }
+    }
     override fun onDraw(canvas:Canvas){
         if(width<2 || height<2)return
         val w=width.toFloat();val h=height.toFloat()
@@ -116,7 +124,24 @@ internal class FieldOverlay9732(private val host:Activity,page:Cam19):View(host)
             canvas.drawLine(left,top+5*d,left,top+9*d,pen)
             canvas.drawLine(left-4*d,top+9*d,left+4*d,top+9*d,pen)
             if(feed.level==null)canvas.drawLine(left-8*d,top+8*d,left+8*d,top-8*d,pen)
-            chip(h*.63f,feed.mic32+"   "+FieldMath9732.db(current)+"    /    HOLD   "+FieldMath9732.db(s.ceiling),
+            val pcm=feed.pcm33?.takeIf{feed.level!=null&&it.fresh()}
+            if(pcm?.stereo==true){
+                val widthBar=min(w*.54f,194*d)
+                val base=(w-widthBar)*.5f
+                for(i in 0..1){
+                    val db=if(i==0)pcm.left else pcm.right
+                    val y=top+(54+16*i)*d
+                    pen.style=Paint.Style.FILL
+                    pen.color=0xe008101b.toInt()
+                    canvas.drawRoundRect(base-22*d,y-6*d,base+widthBar+8*d,y+6*d,5*d,5*d,pen)
+                    pen.color=if(db>=s.risk)0xffff805f.toInt() else mint
+                    canvas.drawRoundRect(base,y-3*d,base+widthBar*((db+60)/60f).coerceIn(0f,1f),y+3*d,3*d,3*d,pen)
+                    pen.textSize=10*d
+                    canvas.drawText(if(i==0)"L" else "R",base-11*d,y+3.5f*d,pen)
+                }
+                pen.textSize=13*d
+                chip(h*.63f,feed.mic32+"   "+pcm.label(),tint)
+            }else chip(h*.63f,feed.mic32+"   "+FieldMath9732.db(current)+"    /    HOLD   "+FieldMath9732.db(s.ceiling),
                 if(current>=s.risk)0xffff805f.toInt() else mint)
         }
     }

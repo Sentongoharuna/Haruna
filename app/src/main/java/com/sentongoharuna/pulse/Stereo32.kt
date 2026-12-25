@@ -20,7 +20,7 @@ internal object Stereo32 {
         return db(left) to db(right)
     }
     @android.annotation.SuppressLint("MissingPermission")
-    fun open(a:ComponentActivity){
+    fun open(a:ComponentActivity,acoustic:Boolean=false){
         if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||Guidance95.busy(a)){
             Toast.makeText(a,"Allow microphone access and finish any call or recording",Toast.LENGTH_LONG).show();return
         }
@@ -38,6 +38,7 @@ internal object Stereo32 {
         dialog.setOnDismissListener{stop.set(true);a.lifecycle.removeObserver(observer)}
         Thread({
             val hz=48000;val mode=AudioFormat.CHANNEL_IN_STEREO;val pcm=AudioFormat.ENCODING_PCM_16BIT
+            val delay=if(acoustic)Delay33() else null
             var record:AudioRecord?=null
             var summary="Stereo input unavailable. Try a two-channel USB microphone."
             try{
@@ -60,6 +61,8 @@ internal object Stereo32 {
                     val (x,y)=peaks(data,n);peak=maxOf(peak,x,y)
                     if(same)for(i in 0 until n-1 step 2)if(data[i]!=data[i+1]){same=false;break}
                     val now=SystemClock.elapsedRealtime()
+                    if(stop.get())break
+                    delay?.input(data,n,now)
                     if(now-previous>180)stalls++
                     previous=now
                     if(now<next)continue
@@ -79,9 +82,11 @@ internal object Stereo32 {
                         }
                     }
                 }
-                if(frames>0)summary=(if(same)"Channels match. Input may be mono." else "Distinct channel samples.")+
+                if(frames>0)summary=(delay?.let{it.result(changes)+"\n"}.orEmpty())+
+                    (if(changes>0||stalls>0)"Input unstable" else "Input reads stable")+"   ·   "+(if(same)"Channels match. Input may be mono." else "Distinct channel samples.")+
                     " Peak $peak dBFS. $stalls input delays over 180 ms, $changes route changes. "+Review32.advice(peak,0,if(peak< -25)1 else 0,1)
             }catch(_:Exception){}finally{
+                delay?.close()
                 runCatching{record?.stop()};record?.release()
                 a.runOnUiThread{if(dialog.isShowing)state.text=summary}
             }

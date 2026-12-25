@@ -150,11 +150,12 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(candidates.size in 1..3 && candidates.all{it.first in 0 until info.duration})
         field.set("mb",3);field.set("height",480)
         field.set("speech",36);field.set("cut",80);field.set("gate",30)
+        field.set("track33",1)
         action("deliver")
         waitFor(20,"Delivery controls"){FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_render")!=null}
         shot("Delivery32")
         action("render")
-        waitFor(115,"Delivery saved and checked"){
+        waitFor(230,"Delivery saved and checked"){
             field.text("delivered")==entry.optString("id")&&
                 FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_exported")!=null
         }
@@ -189,6 +190,19 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
             check(host.findViewWithTag<TextView>("crew32_answer").text.contains("Interview"))
         }
         shot("Coach32")
+        ui{
+            val host=panel32("crew32_go")!!
+            val q=host.findViewWithTag<android.widget.EditText>("crew32_question")
+            val ask=host.findViewWithTag<View>("crew32_go")
+            val out=host.findViewWithTag<TextView>("crew32_answer")
+            q.setText("25 fps and 180°");ask.performClick()
+            check(out.text.contains("1/50"))
+            q.setText("at 50 instead?");ask.performClick()
+            check(out.text.contains("1/100"))
+            q.setText("why?");ask.performClick()
+            check(out.text.contains("frame rate"))
+        }
+        shot("Coach33")
         ui{check(panel32("crew32_go")!!.findViewById<View>(android.R.id.button2).performClick())}
         waitFor(15,"Camera after production assistant"){main.hasWindowFocus()&&streaming()}
         ui{
@@ -200,7 +214,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(field.read("dock")==0)
         action("tab1");action("resetFrame");action("done")
         check(!field.on("frame.on"))
-        File(app.filesDir,"desk32.txt").writeText("Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved")
+        File(app.filesDir,"desk32.txt").writeText("Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
     }finally{ui{main.finish()}}
 }

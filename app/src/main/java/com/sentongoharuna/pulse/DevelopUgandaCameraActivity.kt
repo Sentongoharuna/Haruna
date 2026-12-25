@@ -834,6 +834,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private val f9CaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureFailed(session:android.hardware.camera2.CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,failure:android.hardware.camera2.CaptureFailure){
+                masterVideo.captureFault33(false)
+            }
+            override fun onCaptureBufferLost(session:android.hardware.camera2.CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,target:android.view.Surface,frameNumber:Long){
+                masterVideo.captureFault33(true)
+            }
             override fun onCaptureCompleted(
                 session: android.hardware.camera2.CameraCaptureSession,
                 request: android.hardware.camera2.CaptureRequest,
@@ -1436,6 +1442,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             {!isFinishing&&!isDestroyed&&hasWindowFocus()&&recording==null && Safety9712.guard(this,space9712())==null}
         ){android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show()}
     }
+    private val checkpoint33=Checkpoint33()
     private val watch9712 by lazy { Guard9712(this,::space9712){reason->
         if(recording!=null){
             cancelCrashSafeContinuation();cancelStatusSegmentation();f12ProtectionStopRequested=true
@@ -13767,7 +13774,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 tikTokSessionFps = null
                 coreDeliveredBitrateBps = 0
                 masterVideo.fallBack()
-                VideoCapture.withOutput(Recorder.Builder().build()).also {
+                VideoCapture.withOutput(Recorder.Builder().also{masterVideo.observe33(it)}.build()).also {
                     coreDeliveredProfileLabel = "DEVICE AUTO"
                     activeVideoFpsLabel = "AUTO FPS"
                     activeVideoStabilizationLabel = "STAB OFF"
@@ -13865,7 +13872,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     for (profile in (preferredQualities + sdrProfiles).distinct().filter { it in sdrProfiles } + Quality.HIGHEST) {
                         p.unbindAll()
                         try {
-                            val builder = Recorder.Builder()
+                            val builder = Recorder.Builder().also{masterVideo.observe33(it)}
                             if (profile != Quality.HIGHEST) builder.setQualitySelector(QualitySelector.from(profile))
                             val attempt = VideoCapture.withOutput(builder.build())
                             bound = p.bindToLifecycle(this, selector, preview, attempt)
@@ -17158,6 +17165,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            performance973.rolling33=true; checkpoint33.reset()
                             if(!isDestroyed)watch9712.start()
                             masterVideo.begin(root)
                             Call76.capture(this,recording,currentCameraPage(),!(mainControlsEnabled() && !proMic) && !(viewfinderControlsEnabled() && studioMuted))
@@ -17261,7 +17269,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             captureBrandTelemetry(v255RecordedDurationNs / 1_000_000L)
 
                             runCatching {
-                                DevelopUgandaV276RecordingSafety.onRecordingStatus(
+                                if(checkpoint33.due(event.recordingStats.recordedDurationNanos))DevelopUgandaV276RecordingSafety.onRecordingStatus(
                                     this@DevelopUgandaCameraActivity,
                                     v255RecordedDurationNs,
                                     v255RecordedBytes,
@@ -17270,19 +17278,18 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
                             crashSafeTake?.onSegmentProgress(v255RecordedDurationNs, v255RecordedBytes)
 
-                            val fieldProtection = DevelopUgandaFivemods12RecordingProtection.state(
-                                this@DevelopUgandaCameraActivity,
-                                cameraPage,
-                            )
-                            if (!f12ProtectionStopRequested && fieldProtection.stopReason != null) {
+                            // The per-event stop condition is storage exhaustion. Avoid recomputing
+                            // estimates, battery and thermal labels on every encoder callback.
+                            val full33=runCatching{android.os.StatFs(android.os.Environment.getExternalStorageDirectory().path).availableBytes==0L}.getOrDefault(false)
+                            if (!f12ProtectionStopRequested && full33) {
                                 f12ProtectionStopRequested = true
                                 cancelCrashSafeContinuation()
                                 cancelStatusSegmentation()
-                                statusView.text = "${fieldProtection.stopReason} • FINALISING CLEAN"
+                                statusView.text = "STORAGE FULL • FINALISING CLEAN"
                                 statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
                                 DevelopUgandaV276RecordingSafety.addEvent(
                                     this@DevelopUgandaCameraActivity,
-                                    "PROTECTION STOP • ${fieldProtection.stopReason} • CLEAN FINALISE REQUESTED",
+                                    "PROTECTION STOP • STORAGE FULL • CLEAN FINALISE REQUESTED",
                                 )
                                 runCatching { recording?.stop() }
                             }
@@ -17341,7 +17348,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Finalize -> {
+                            performance973.rolling33=false
                             watch9712.cancel()
+                            runCatching{DevelopUgandaV276RecordingSafety.onRecordingStatus(this@DevelopUgandaCameraActivity,
+                                event.recordingStats.recordedDurationNanos,event.recordingStats.numBytesRecorded,cameraPage)}
                             masterVideo.finish(event,original27?.let { Uri.fromFile(it) })
                             Call76.finalise(this)
                             exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),

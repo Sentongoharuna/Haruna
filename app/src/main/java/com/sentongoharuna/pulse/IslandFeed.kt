@@ -75,6 +75,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         audioStall54->audioSource+" stalled. Check the saved file."
         else->audioSource+"    "+lastAudioValue
     }
+    var pcm33:Meter33?=null
     var mic32="MIC"
     private var routeAt32=-10000L
     var sound32=SoundLog9732()
