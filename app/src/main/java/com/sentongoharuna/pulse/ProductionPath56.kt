@@ -247,6 +247,13 @@ internal class ProductionPath56(
         val history=recent()
         val scoped=all.filter{target(it)==stage}
         val doneTotal=scoped.count(::done)
+        val groups=all.groupBy(::target)
+        var completed=0
+        for((i,phase) in listOf("Prepare","Shoot","Review","Deliver").withIndex()){
+            val steps=groups[phase].orEmpty()
+            if(steps.isNotEmpty() && steps.all(::done))completed=completed or (1 shl i)
+        }
+        IconDock973.prefs(a).edit().putInt("checks.${project.length}.$project",completed).apply()
         (guidance88.getChildAt(0) as? Stage88)?.checked89=if(flag("progress"))"$doneTotal / ${scoped.size}" else ""
         status.text=buildString{
             append(stage+"   /   "+DevelopUgandaModeProfiles.selected(a).shortName)

@@ -125,7 +125,8 @@ object DevelopUgandaCameraModeNavigator {
                 .setSingleChoiceItems(labels.toTypedArray(), destinations.indexOfFirst { it.page == current }) { dialog, index ->
                     dialog.dismiss()
                     if (destinations[index].page != current) strip.getChildAt(index).performClick()
-                }.setNegativeButton("Close", null).show()
+                }.setNeutralButton("Dock studio"){_,_->IconStudio973(strip.icons).show()}
+                .setNegativeButton("Close", null).show()
         }
         destinations.forEach { destination ->
             val active = destination.page == current
@@ -163,6 +164,7 @@ object DevelopUgandaCameraModeNavigator {
                             // later. Starting the next mode in the same tap can
                             // leave its PreviewView holding the last frame.
                             WorkflowTouch.action(this, HapticFeedbackConstants.CONFIRM)
+                            strip.icons.glide(this)
                             handoffInFlight = true
                             isEnabled = false
                             DevelopUgandaFiveModesDiagnostics.markSwitchRequested(
@@ -190,7 +192,8 @@ object DevelopUgandaCameraModeNavigator {
         val workflow = DevelopUgandaCameraModeGlyphView(
             activity, null, false, "camera_open_workflow", "Workflow"
         ).apply {
-            contentDescription = "Open Workflow"
+            contentDescription = "Open Workflow · Hold for Dock studio and recovery"
+            setOnLongClickListener { IconStudio973(strip.icons).show();true }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = "Workflow"
             isFocusable = true
             WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
@@ -218,13 +221,18 @@ object DevelopUgandaCameraModeNavigator {
 
 /** Each icon uses the same 24-unit coordinate system, independent of the
  * width of the phone or unfolded screen. The surrounding hit area stays large. */
-private class DevelopUgandaCameraModeGlyphView(
+internal class DevelopUgandaCameraModeGlyphView(
     activity: Activity,
     glyph: DevelopUgandaModeGlyph?,
     private val active: Boolean,
     tagName: String,
     private val label: String,
 ) : View(activity) {
+    private val slot=glyph?.ordinal?:5
+    private val artist=Glyph973(this,slot)
+    private val dock get()=(parent as? FoldDock63)?.icons
+    fun feedback973()=dock?.look?.slots?.get(slot)?.get(15)?:1
+    override fun drawableStateChanged(){super.drawableStateChanged();invalidate()}
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -292,6 +300,10 @@ private class DevelopUgandaCameraModeGlyphView(
         if (measured > available) caption.textSize *= available / measured
     }
 
+    fun classic973(c:Canvas){
+        c.save();c.translate(width*.5f,height*.405f);c.scale(height/36f,height/36f);c.translate(-12f,-12f)
+        ink.color=android.graphics.Color.WHITE;ink.strokeWidth=1.85f;c.drawPath(symbol,ink);c.restore()
+    }
     override fun onDraw(canvas: Canvas) {
         val unit = minOf(width, height).toFloat()
         if (unit <= 0f) return
@@ -304,11 +316,14 @@ private class DevelopUgandaCameraModeGlyphView(
         val keyline = if (spec.tint==0) 1.04f else if (edge==ControlOutline.DARK) minOf(1.17f,edge.widthDp*.8f) else .40f
         val scale = unit / 48f
         val mid = width * .5f
-        val z=scale*Pro59.zoom(spec)
-        if(active && spec.mark!=2){
+        val host=dock
+        val row=host?.look?.slots?.get(slot)
+        val upgraded=row!=null && row[0]!=4
+        val z=scale*Pro59.zoom(spec)*(if(upgraded)1.16f else 1f)
+        if(active && spec.mark!=2 && host?.travelling()!=true){
             val span=if(spec.mark==0)8f else 1f
             for(pass in 0..1){
-                ink.color=if(pass==0)0xb20a0f15.toInt() else hue
+                ink.color=if(pass==0)0xb20a0f15.toInt() else if(upgraded && row!![3]==1)host!!.hue else hue
                 ink.strokeWidth=scale*(if(spec.mark==0)1.7f else 3.5f)+if(pass==0)scale*1.2f else 0f
                 canvas.drawLine(mid-span*scale,4*scale,mid+span*scale,4*scale,ink)
             }
@@ -326,8 +341,13 @@ private class DevelopUgandaCameraModeGlyphView(
                 canvas.drawLine(5f, -4.5f, 19f, -4.5f, ink)
             }
         }
-        if (keyline > 0f) symbolPass(0xff10151b.toInt(), 2f * keyline)
-        symbolPass(hue, 0f)
+        if(upgraded){
+            artist.draw(canvas,row!!,host!!,active)
+            if(isFocused){ink.color=android.graphics.Color.WHITE;ink.strokeWidth=1.5f;canvas.drawLine(4f,-3f,20f,-3f,ink)}
+        }else{
+            if (keyline > 0f) symbolPass(0xff10151b.toInt(), 2f * keyline)
+            symbolPass(hue, 0f)
+        }
         canvas.restore()
         if(!names)return
         val baseline = height - caption.descent() - 1.5f * scale

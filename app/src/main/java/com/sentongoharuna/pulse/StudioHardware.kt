@@ -80,6 +80,7 @@ private data class CeramicFace(
     val pressed:Boolean,val focused:Boolean
 )
 
+internal fun trimFaces973(){CeramicFaces.evictAll()}
 private object CeramicFaces:android.util.LruCache<CeramicFace,Bitmap>(6*1024*1024) {
     override fun sizeOf(key:CeramicFace,value:Bitmap)=value.allocationByteCount
 }

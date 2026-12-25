@@ -155,6 +155,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     private lateinit var preview: SurfaceView
     private lateinit var clock54:TextView
     @Volatile private var streamAt54=0L
+    private val wave973=Broadcast973()
     private lateinit var stateView: TextView
     private lateinit var detailView: TextView
     private lateinit var bitrateView: DevelopUgandaLiveMetricTextView
@@ -806,6 +807,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     private fun stopBroadcast(message: String) {
+        IconDock973.transmit(0);wave973.stop()
         broadcasting = false
         adapting = false
         runCatching { if (stream?.isStreaming == true) stream?.stopStream() }
@@ -871,6 +873,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     override fun onConnectionFailed(reason: String) {
+        IconDock973.transmit(0);wave973.stop()
         streamAt54=0L
         if(broadcasting && interrupted53==0L){outages53++;interrupted53=SystemClock.elapsedRealtime()}
         val safe = DevelopUgandaSecureStreamConfig.redactedFailure(reason)
@@ -976,9 +979,17 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         }
     }
 
-    override fun onNewBitrate(bitrate: Long) = Unit
+    override fun onNewBitrate(bitrate: Long) {
+        runOnUiThread {
+            if(isFinishing || isDestroyed || stream?.isStreaming!=true)return@runOnUiThread
+            IconDock973.transmit(bitrate)
+            if(!::stateView.isInitialized)return@runOnUiThread
+            if(bitrate>0)wave973.signal(stateView)
+        }
+    }
 
     override fun onDisconnect() {
+        IconDock973.transmit(0);wave973.stop()
         streamAt54=0L
         runOnUiThread{if(::clock54.isInitialized)clock54.text="OFF AIR"}
         if (!adapting && broadcasting) {

@@ -104,7 +104,9 @@ internal object WorkflowTouch {
             } else if (kind == HapticFeedbackConstants.CLOCK_TICK && Build.VERSION.SDK_INT >= 34)
                 HapticFeedbackConstants.SEGMENT_TICK else kind
         }
-        view.performHapticFeedback(if(Glass93.on(view.context)&&Glass93.get(view.context,"touch")==1)HapticFeedbackConstants.LONG_PRESS else pattern)
+        val strength=(view as? DevelopUgandaCameraModeGlyphView)?.feedback973()
+        if(strength==0)return
+        view.performHapticFeedback(if(strength==2 || Glass93.on(view.context)&&Glass93.get(view.context,"touch")==1)HapticFeedbackConstants.LONG_PRESS else pattern)
     }
 
     /** The native pressed state handles scrolling, cancellation, keyboard and list rows.

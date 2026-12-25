@@ -783,6 +783,55 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(mainControlsEnabled()) androidx.camera.camera2.interop.Camera2Interop.Extender(builder).setSessionCaptureCallback(stillLensCallback)
     }
 
+    internal val performance973=Performance973()
+    private var automaticRetries973=0
+    private fun idle973()=cameraUiReady && cameraActivityResumed && !isFinishing && !isDestroyed &&
+        recording==null && !proPhotosPending && !statusSegmentRestartPending && !crashSafeRestartPending &&
+        !exposureControl.betweenSegments && !exposureControl.filming && !operatorLocked &&
+        !cameraBindInProgress && !cameraProviderRequestInFlight && !zoomBurstCapturing && !releaseAfterRecordingFinalizes &&
+        ModeFaces.session()==null && !recovery9721.waiting && !RecordPressure9721.blocked(RecordPressure9721.read(this))
+    private val sensorWatch973=object:Runnable{
+        override fun run(){
+            if(!cameraActivityResumed || isFinishing || isDestroyed)return
+            if(cameraPreviewStreaming && hasWindowFocus() && automaticRetries973<1 &&
+                performance973.cadence.stalled(SystemClock.elapsedRealtime()) && idle973()){
+                automaticRetries973++
+                performance973.fault="Sensor updates stopped · retried once"
+                bindCamera()
+            }
+            uiHandler.postDelayed(this,2200)
+        }
+    }
+    internal fun retry973(){
+        if(!idle973() || !Performance973.granted(this,Manifest.permission.CAMERA)){
+            toast("Retry from an idle camera with permission");return
+        }
+        cameraPreviewRecoveryAttempts=0
+        if(provider==null)startCamera() else bindCamera()
+    }
+    private fun deviceIssue973()=Performance973.cameraError(camera?.cameraInfo?.cameraState?.value?.error?.code)
+    internal fun report973():String=buildString {
+        appendLine(Performance973.permissions(this@DevelopUgandaCameraActivity))
+        appendLine("Preview  ·  "+if(cameraPreviewStreaming)"streaming" else "waiting")
+        val video=videoCapture?.resolutionInfo?.resolution
+        appendLine("Video profile  ·  "+(video?.toString()?:"unbound or photo mode"))
+        val formats=camera?.cameraInfo?.let { info->runCatching{Recorder.getVideoCapabilities(info)
+            .getSupportedQualities(if(wantsVideoHdr()) DynamicRange.HLG_10_BIT else DynamicRange.SDR).size}.getOrNull() }
+        appendLine("Advertised encoder profiles  ·  "+(formats?:"unknown"))
+        appendLine("Storage  ·  ${space9712()/1048576L} MB free")
+        val stats=performance973.cadence
+        appendLine("Sensor samples  ·  ${stats.samples}     Gaps  ·  ${stats.gaps}")
+        appendLine("Preview analysis  ·  "+if(performance973.busy())"reduced" else "normal")
+        appendLine("Automatic stall retries  ·  $automaticRetries973 / 1")
+        deviceIssue973()?.let{appendLine(it)}
+        performance973.fault?.let{appendLine("Last issue  ·  $it")}
+        append("Retry keeps your format. Active takes are protected.")
+    }
+    override fun onTrimMemory(level:Int){
+        super.onTrimMemory(level)
+        performance973.trim()
+    }
+
     private val f9CaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(
@@ -790,6 +839,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 request: android.hardware.camera2.CaptureRequest,
                 result: android.hardware.camera2.TotalCaptureResult
             ) {
+                result[android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP]?.let {
+                    performance973.cadence.frame(it,SystemClock.elapsedRealtime())
+                }
                 val physical = if (android.os.Build.VERSION.SDK_INT >= 29)
                     result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) else null
                 val isStill=request[CaptureRequest.CONTROL_CAPTURE_INTENT]==CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE
@@ -1180,7 +1232,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     ::previewView.isInitialized &&
                     ::directorOverlayView.isInitialized &&
                     previewView.width > 0 &&
-                    previewView.height > 0
+                    previewView.height > 0 && performance973.sample(0)
                 ) {
                     val bitmap =
                         try {
@@ -1770,7 +1822,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     (studioFocusAssist || shotAssistModeIndex !=
                         DevelopUgandaShotAssistView.MODE_OFF) &&
                     ::previewView.isInitialized &&
-                    ::shotAssistView.isInitialized
+                    ::shotAssistView.isInitialized && performance973.sample(1)
                 ) {
                     val bitmap =
                         try {
@@ -2005,7 +2057,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
                 if (!started) {
                     started = true
-                    launchRoot.postDelayed({ safelyCompleteCameraStartup() }, 180L)
+                    launchRoot.post { safelyCompleteCameraStartup() }
                 }
                 return true
             }
@@ -13270,7 +13322,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 failure,
             )
             showCameraRecoveryState(
-                "CAMERA UNAVAILABLE • TAP TO RETRY",
+                deviceIssue973()?:"CAMERA UNAVAILABLE • TAP TO RETRY",
                 actionable = true,
             )
             return
@@ -13344,7 +13396,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun cameraStartFailure(area: String, failure: Throwable) {
         releaseIdleCameraOwnership(clearProvider = true)
-        toast("Camera could not start")
+        performance973.fault=Performance973.opening(failure)
+        toast(Performance973.opening(failure))
         DevelopUgandaV28012RuntimeGuard.recordUiFault(
             this,
             area,
@@ -13413,6 +13466,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true && viewfinderControls?.showingNight != true)
             viewfinderControls?.hideExposure()
         exposureControl.detach()
+        performance973.cadence.clear()
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
@@ -13885,7 +13939,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 uiHandler.post { bindCamera() }
             } else {
                 toast(
-                    "Selected camera is unavailable"
+                    Performance973.opening(e).also{performance973.fault=it}
                 )
                 DevelopUgandaV28012RuntimeGuard.recordUiFault(
                     this,
@@ -15896,6 +15950,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         super.onResume()
         syncFieldFocusAssistant()
         cameraActivityResumed = true
+        performance973.cadence.clear()
+        performance973.light=IconDock973.prefs(this).getBoolean("light",false)
+        automaticRetries973=0
+        uiHandler.removeCallbacks(sensorWatch973)
+        uiHandler.postDelayed(sensorWatch973,2200)
         if (!cameraUiReady) return
         resumeCameraRuntime()
     }
@@ -15977,6 +16036,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        uiHandler.removeCallbacks(sensorWatch973)
         recovery9721.cancel()
         LensGlass16.remember(this,useFront)
         cameraKeyDown.clear()
@@ -16942,6 +17002,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if(free in 1 until oneMin)android.widget.Toast.makeText(this,"Low storage · allow about "+(oneMin/1048576L)+" MB per minute for all copies and processing",android.widget.Toast.LENGTH_LONG).show()
         }
         if(!recovery9721.mayStart{Safety9712.guard(this,space9712())})return
+        if(!crashSafeSegmentContinuation && !statusSegmentRestartPending){
+            val issue=when{
+                !Performance973.granted(this,Manifest.permission.CAMERA)->"Allow camera access in Android settings"
+                camera==null || vc.resolutionInfo==null->"Video profile binding · wait for preview or hold Workflow for Recovery"
+                else->deviceIssue973()
+            }
+            if(issue!=null){performance973.fault=issue;toast(issue);return}
+            if((!mainControlsEnabled() || proMic) && !Performance973.granted(this,Manifest.permission.RECORD_AUDIO)){
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),7107)
+                toast("Allow microphone, then press REC again")
+                return
+            }
+        }
         if(!exposureControl.beforeRecord(::toggleRecording)) return
         v273ExposureRampGeneration=-1L
         if(!resolution.mayRecord(::toggleRecording)) return
@@ -17027,7 +17100,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     android.Manifest.permission.RECORD_AUDIO
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-            if (!hasMicPermission) {
+            if (!hasMicPermission && (!mainControlsEnabled() || proMic)) {
                 requestPermissions(
                     arrayOf(android.Manifest.permission.RECORD_AUDIO),
                     7107
@@ -17360,7 +17433,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 cancelStatusSegmentation()
                                 statusView.text = "CLEAN MISSING • REC ERROR ${event.error}"
                                 statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
-                                toast("CameraX error ${event.error}")
+                                toast(Performance973.recording(event.error).also{performance973.fault=it})
                             } else {
                                 statusView.text =
                                     safetyResult?.label
@@ -17487,7 +17560,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 releaseIdleCameraOwnership(clearProvider = true)
             }
             exposureControl.end()
+            performance973.fault=if(failure is SecurityException)"Check microphone and camera permissions" else "Recorder start failed · check storage and video format"
             recorderCoreFailure("START", failure)
+            toast(performance973.fault.orEmpty())
             recordButton.text = "● RECORD"
             recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = true
             if (::reportRecordState.isInitialized) reportRecordState.setRecordingState(false)

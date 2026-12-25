@@ -1160,6 +1160,9 @@ internal class LiveIsland private constructor(
             tracking==displayed || item==displayed || voice.listening ->0xffc69aff.toInt()
             else->hue30
         }
+        IconDock973.forHost(a)?.update(meter.hue,rolling,meter.loading,event?.saved,meter.fraction,
+            statusLimit?.let{((if(feed.recording)feed.elapsed() else time*1000L)%it).toFloat()/it},
+            if(page==Cam19.INTERVIEW)peak else null,meter.motion && (!rolling || meter.pulse),hot || EngineTrace.relieve(a))
         val range=engine?.limits?.ev
         meter.aim=when{
             (displayed.startsWith("Zoom") || channel=="zoom") && z!=null->z.linearZoom

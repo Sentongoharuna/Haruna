@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29936' in gradle and 'versionName = "299.36-film97.2.1"' in gradle,
+need('versionCode = 29937' in gradle and 'versionName = "299.37-film97.3.1"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -852,6 +852,8 @@ need('<android.widget.ImageView android:id="@+id/widget21_lamps"' in signal_phas
      "Android widget lamps require a framework ImageView even in an AppCompat host")
 hardware_shaders = {
     # Two cached axes for the interactive hue and saturation picker.
+    "IconDock973.kt": {"LinearGradient": 4, "RadialGradient": 1},
+    "IconStudio973.kt": {"RadialGradient": 1, "SweepGradient": 1},
     "Spectrum18.kt": {"LinearGradient": 2},
     "Edge60.kt": {"LinearGradient": 2},
     # Ceramic reflections are restricted to these cached UI shaders.
@@ -870,7 +872,10 @@ for src in PACKAGE.rglob("*.kt"):
     for effect in ("LinearGradient", "RadialGradient", "SweepGradient"):
         allowed = hardware_shaders.get(src.relative_to(PACKAGE).as_posix(), {}).get(effect, 0)
         need(body.count(effect) == allowed, f"unexpected {effect} use in {src.name}")
-need("glow" not in instrument_source.lower(), "animated glow chrome returned")
+# Custom glow is opt-in per dock icon. Keep the original instrument check everywhere else.
+for path in PACKAGE.rglob("*.kt"):
+    if path.name not in {"IconDock973.kt","IconLook973.kt","IconStudio973.kt"}:
+        need("glow" not in path.read_text(encoding="utf-8").lower(), f"unexpected glow outside dock in {path.name}")
 need(re.search(r"\belevation\s*=\s*(?:dp\(|if\s*\(|[1-9]\d*(?:\.\d+)?f)", instrument_source) is None,
      "positive view elevation returned")
 need("<gradient" not in "\n".join(
@@ -916,7 +921,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du-camera93-glass", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "299.36-film97.2.1", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du-camera93-glass", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "299.37-film97.3.1", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -930,7 +935,7 @@ need('if(large93)" of 12" else " of 8"' in read("MeetingStage79.kt") and
      'e.optBoolean("large93") && e.optBoolean("audio93"))12 else 8' in read("GroupMesh79.kt"),
      "Standard and voice-only meeting limits must match the displayed capacity")
 need('applicationIdSuffix = ".camera90"'  in gradle and
-     'DU Camera 97.2.1' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
+     'DU Camera 97.3.1' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
      "Camera 90 must install beside Camera 31")
 for anchor in (
     "      - 'codex/du29873-regression'",
@@ -1435,6 +1440,6 @@ for src, items in {
     "Workflow59.kt":["connect86(stage)", "DU shortcuts"],
 }.items():
     for item in items:
-        need(item in read(src), "Missing DU Camera 97.2.1 integration "+src+" / "+item)
+        need(item in read(src), "Missing DU Camera 97.3.1 integration "+src+" / "+item)
 need("android.appwidget.action.APPWIDGET_UPDATE" in phone_manifest,"Missing phone widget")
 print("PASS: committed-source contracts verified")

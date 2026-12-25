@@ -6,6 +6,9 @@ import android.widget.LinearLayout
 /** The same six native buttons keep their original accessibility order and actions.
  * Use the width the window actually gives us, including after multi-window resize. */
 internal class FoldDock63(private val a:Activity,private val cam:Cam19):LinearLayout(a) {
+    val icons=IconDock973(a,this)
+    override fun onAttachedToWindow(){super.onAttachedToWindow();icons.attach()}
+    override fun dispatchDraw(canvas:android.graphics.Canvas){super.dispatchDraw(canvas);icons.drawTravel(canvas)}
     companion object {
         val choices=listOf("Full bottom row","Left half","Right half","Split 3 + 3","Five left · Workflow right","Workflow left · five right")
     }

@@ -78,6 +78,45 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
                 }
             }
             shot("MainLater")
+            fun studio()=checkNotNull(IconStudio973.open.get()?.window).decorView
+            fun enter(){
+                val v=checkNotNull(camera.window.decorView.findViewWithTag<View>("camera_open_workflow"))
+                check(v.performLongClick())
+            }
+            val saved=IconDock973.load(camera).encode()
+            ui{
+                check(camera.report973().contains("streaming"))
+                enter()
+            }
+            shot("Icons973")
+            ui{studio().click("dock973_health")}
+            shot("Recovery973")
+            ui{checkNotNull(IconStudio973.recovery.get()).dismiss()}
+            ui{
+                for(i in 0..5)studio().click("dock973_icon$i")
+                studio().click("dock973_icon0")
+                studio().click("dock973_page1")
+            }
+            shot("Spectrum973")
+            ui{studio().click("dock973_page3")}
+            shot("Presets973")
+            ui{
+                studio().click("dock973_preset3")
+                studio().click("dock973_apply")
+                check(IconDock973.load(camera).encode()==IconLook973.preset(3).encode())
+            }
+            shot("Golden973")
+            ui{
+                check((camera.studioPreview().foreground as android.graphics.drawable.ColorDrawable).alpha==51)
+                enter()
+                studio().click("dock973_page3")
+                studio().click("dock973_preset0")
+                studio().click("dock973_cancel")
+                check(IconDock973.load(camera).encode()==IconLook973.preset(3).encode())
+                IconDock973.prefs(camera).edit().putString("current",saved).apply()
+                IconDock973.forHost(camera)?.let{it.look=IconLook973.decode(saved);it.redraw()}
+            }
+            Thread.sleep(650)
             ui{
                 val icon=camera.packageManager.getApplicationIcon(camera.packageName)
                 check(icon is android.graphics.drawable.AdaptiveIconDrawable)
