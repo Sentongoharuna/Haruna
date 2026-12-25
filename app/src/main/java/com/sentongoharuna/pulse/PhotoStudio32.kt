@@ -175,10 +175,11 @@ internal class PhotoStudio32(private val a:ComponentActivity){
             };body.addView(bar);sliders.add(bar)
         }
         action("Reset adjustments"){sliders.forEachIndexed{i,b->b.progress=defaults[i]};render()}
-        action("Save edited JPEG"){
+        val saveButton=action("Save edited JPEG"){
             val result=copy?:return@action message("Wait for a finished edit")
             io.execute{runCatching{save(result)}.fold({message("Saved a new JPEG in Pictures")},{message("Could not save. Check storage and photo permissions.")})}
         }
+        saveButton.tag="photo32_save"
         window.setView(ScrollView(a).apply{addView(body)})
         window.setButton(AlertDialog.BUTTON_NEGATIVE,"Close"){_,_->}
         window.setOnDismissListener{ticket++;open.unregister();io.shutdownNow()}

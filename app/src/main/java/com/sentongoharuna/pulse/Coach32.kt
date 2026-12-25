@@ -101,7 +101,7 @@ internal object Coach32 {
                 else "cam62_"+when(topic){"frame"->"AF";"grade"->"LUT";"exposure"->"Monitor";else->"Q"}
             val v=a.window.decorView.findViewWithTag<View>(tag)
             point.visibility=if(v?.isShown==true)View.VISIBLE else View.GONE
-            point.text="Show "+tag.substringAfterLast('.').substringAfterLast('_')
+            point.text=if(tag=="cam62_Q")"Show quick controls" else "Show "+tag.substringAfterLast('.').substringAfterLast('_')
             point.setOnClickListener{d.dismiss();if(v?.isShown==true)Walk95.point(a,v)}
         }
         go.setOnClickListener{reply(q.text.toString());q.setText("");q.hint="Ask a follow-up, e.g. what about sound?"}

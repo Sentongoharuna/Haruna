@@ -146,9 +146,19 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         desk()
         action("tab5");action("take0");shot("Review32")
         check(Review32.report(app,uri).contains("frames"))
+        val candidates=Review32.highlights(app,uri,entry)
+        check(candidates.size in 1..3 && candidates.all{it.first in 0 until info.duration})
+        field.set("mb",3);field.set("height",480)
+        field.set("speech",36);field.set("cut",80);field.set("gate",30)
         action("deliver")
         waitFor(20,"Delivery controls"){FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_render")!=null}
         shot("Delivery32")
+        action("render")
+        waitFor(115,"Delivery saved and checked"){
+            field.text("delivered")==entry.optString("id")&&
+                FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_exported")!=null
+        }
+        shot("Export32")
         action("detail")
         action("tab3");shot("Sound32")
         action("tab2");action("sample");action("rgb");action("mask3");shot("Exposure32")
@@ -157,6 +167,10 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         action("photo")
         waitFor(55,"Edited preview"){panel32("photo32_image")?.findViewWithTag<android.widget.ImageView>("photo32_image")?.drawable!=null}
         shot("Photo32")
+        ui{check(panel32("photo32_save")!!.findViewWithTag<View>("photo32_save").performClick())}
+        waitFor(25,"Saved photo copy"){
+            panel32("photo32_status")?.findViewWithTag<TextView>("photo32_status")?.text?.contains("Saved a new JPEG")==true
+        }
         ui{check(panel32("photo32_image")!!.findViewById<View>(android.R.id.button2).performClick())}
         action("tab1");action("axis");action("frame.reserve");shot("Frame32")
         action("done")
@@ -166,6 +180,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         waitFor(12,"Production assistant"){panel32("crew32_go")!=null}
         ui{
             val host=panel32("crew32_go")!!
+            check(a.rig.fps!=0||a.rig.rateText=="Auto")
             val q=host.findViewWithTag<android.widget.EditText>("crew32_question")
             val ask=host.findViewWithTag<View>("crew32_go")
             q.setText("Filming an interview");ask.performClick()
@@ -185,7 +200,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(field.read("dock")==0)
         action("tab1");action("resetFrame");action("done")
         check(!field.on("frame.on"))
-        File(app.filesDir,"desk32.txt").writeText("Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples"))
+        File(app.filesDir,"desk32.txt").writeText("Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved")
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
     }finally{ui{main.finish()}}
 }

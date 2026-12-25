@@ -381,7 +381,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="launch19") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="glass16") future.get(200L,TimeUnit.SECONDS)
                         // Includes a sustained 120-second take on the unfolded emulator before Studio.
-                        else if(name=="heat9713") future.get(365L,TimeUnit.SECONDS)
+                        else if(name=="heat9713") future.get(510L,TimeUnit.SECONDS)
                         else if(name=="cinema94") future.get(730L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)

@@ -68,7 +68,7 @@ internal object Review32 {
             }
         }finally{r.release()}
     }
-    fun highlight(c:Context,u:Uri,t:JSONObject):Pair<Long,String>{
+    fun highlights(c:Context,u:Uri,t:JSONObject):List<Pair<Long,String>>{
         require(Build.VERSION.SDK_INT>=27)
         val r=MediaMetadataRetriever()
         try{
@@ -79,16 +79,33 @@ internal object Review32 {
                 val frame=r.getScaledFrameAtTime(time*1000,MediaMetadataRetriever.OPTION_CLOSEST,160,100)?:return null
                 return try{Vision32.read(frame)}finally{frame.recycle()}
             }
-            val n=(ms/800).toInt().coerceIn(1,10)
-            return (0 until n).mapNotNull{i->
-                val time=ms*(2*i+1)/(2*n)
+            val n=(ms/800).toInt().coerceIn(1,24)
+            val times=(0 until n).map{i->ms*(2*i+1)/(2*n)}.toMutableSet()
+            if(levels!=null){
+                val peaks=levels.keys().asSequence().mapNotNull{it.toLongOrNull()}
+                    .filter{levels.optInt(it.toString(),-100) in -28..-5}
+                    .sortedBy{abs(levels.optInt(it.toString())+12)}.take(6)
+                for(second in peaks)times.add(min(ms-1,second*1000+500))
+            }
+            t.optJSONArray("marks")?.let{marks->for(i in 0 until min(marks.length(),6)){
+                val mark=marks.optLong(i,-1)
+                if(mark in 0 until ms)times.add(mark)
+            }}
+            val chosen=mutableListOf<Pair<Long,String>>()
+            val candidates=times.mapNotNull{time->
+                if(Thread.currentThread().isInterrupted)return emptyList()
                 val v=read(time)?:return@mapNotNull null
                 val other=read(max(0L,time-160))?:return@mapNotNull null
                 val diff=v.change(other)
                 val audio=levels?.optInt((time/1000).toString(),-101)?:-101
                 val score=v.score(diff)+when(audio){in -30..-5->8;in -3..0->-9;else->0}
                 Triple(score,time,"Edge detail ${v.sharp}   ·   Change $diff   ·   Luma ${v.mean}   ·   "+if(audio>=-100)FieldMath9732.db(audio) else "No level sample")
-            }.maxByOrNull{it.first}!!.let{it.second to it.third}
+            }.sortedByDescending{it.first}
+            for((_,time,line) in candidates){
+                if(chosen.none{abs(it.first-time)<1200})chosen.add(time to line)
+                if(chosen.size==3)break
+            }
+            return chosen
         }finally{r.release()}
     }
     fun estimate(ms:Long,mbps:Int,audio:Boolean)=ceil(ms*(mbps+if(audio).192 else .0)/8000.0).toLong()

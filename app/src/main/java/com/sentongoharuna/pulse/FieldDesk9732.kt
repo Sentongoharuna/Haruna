@@ -118,7 +118,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         for(j in 0..1){
             val r=row(nav)
             for(i in j*3..j*3+2)key(r,names[i],"tab$i",tab==i){
-                if(tab!=i)scroll.scrollTo(0,0)
+                if(tab!=i){sceneActive32=false;scroll.scrollTo(0,0)}
                 tab=i;draw()
             }
         }
@@ -210,6 +210,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         if(copy!==b)b.recycle()
         return copy
     }
+    private var sceneActive32=false
     private fun exposure(){
         title("Preview exposure")
         val options=row()
@@ -218,6 +219,35 @@ internal class FieldDesk9732(private val dock:IconDock973){
         key(row(),"Photo studio   ·   Portrait, burst and document","photo"){guard{
             (a as? androidx.activity.ComponentActivity)?.let{PhotoStudio32(it).show(still)}
         }}
+        key(row(),if(sceneActive32)"Stop scene recognition" else "Recognise live scene","recognise",sceneActive32){
+            guard{sceneActive32=!sceneActive32;draw()}
+        }
+        if(sceneActive32){
+            val caption=note("Checking the preview…",mint)
+            val task=object:Runnable{
+                override fun run(){
+                    if(!caption.isAttachedToWindow||!dialog.isShowing||!sceneActive32)return
+                    val busy=Guidance95.busy(a)||feed.recording||!caption.hasWindowFocus()||
+                        (a as? DevelopUgandaCameraActivity)?.performance973?.busy()==true||StackingPipeline.hot(a)
+                    if(busy){caption.text="Analysis paused";body.postDelayed(this,2500);return}
+                    val frame=sample()
+                    if(frame==null){caption.text="Waiting for preview";body.postDelayed(this,5000);return}
+                    val next=this
+                    Review32.io.execute{
+                        val result=runCatching{
+                            val face=runCatching{Vision32.faces(frame).isNotEmpty()}.getOrDefault(false)
+                            Vision32.scene(frame,face)
+                        }.getOrDefault("Scene uncertain")
+                        frame.recycle()
+                        a.runOnUiThread{if(caption.isAttachedToWindow&&dialog.isShowing&&sceneActive32){
+                            caption.text="Scene   ·   "+result
+                            body.postDelayed(next,4500)
+                        }}
+                    }
+                }
+            }
+            live=task;body.post(task)
+        }
         val b=still?:run{note("Sample a frame while idle. Readings use the displayed preview, including its colour conversion. They cannot establish sensor or Log clipping.");return}
         val image=FieldImage9732(a,b)
         body.addView(image,-1,dp(153))
@@ -495,13 +525,11 @@ internal class FieldDesk9732(private val dock:IconDock973){
         key(review,"Find highlight","highlight"){guard{
             file.text="Comparing sharpness, motion and audio…"
             Review32.io.execute{
-                val best=runCatching{Review32.highlight(a,uri,t)}.getOrNull()
+                val best=runCatching{Review32.highlights(a,uri,t)}.getOrNull()
                 a.runOnUiThread{if(file.isAttachedToWindow){
-                    if(best==null)file.text="Could not sample this file" else{
-                        file.text=best.second
-                        key(row(),"Play pick   ·   "+FieldMath9732.clock(best.first),"playBest"){play(best.first)}
-                        AlertDialog.Builder(a).setTitle("Pick   ·   "+FieldMath9732.clock(best.first)).setMessage(best.second)
-                            .setPositiveButton("Play"){_,_->play(best.first)}.setNegativeButton("Close",null).show()
+                    if(best.isNullOrEmpty())file.text="Could not sample this file" else{
+                        file.text=best.first().second
+                        pick("Highlight candidates",best.mapIndexed{i,(time,line)->"${i+1}   "+FieldMath9732.clock(time)+"\n"+line},-1){play(best[it].first)}
                     }
                 }}
             }

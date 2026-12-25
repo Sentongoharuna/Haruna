@@ -62,7 +62,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var mode:Mode?=null
     var fps=0
     var fractional=false
-    val rateText get()=if(fractional)CineMath94.text(Film961.rate(fps,true),3) else fps.toString()
+    val rateText get()=if(fps==0)"Auto" else if(fractional)CineMath94.text(Film961.rate(fps,true),3) else fps.toString()
     fun shutter961(hz:Int,angle:Int)=Film961.exposure(hz,fractional,angle)
     var rates=listOf<Int>()
     val power971=Thermal971(ctx)
