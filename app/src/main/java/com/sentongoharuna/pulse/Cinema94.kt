@@ -140,8 +140,7 @@ class Cinema94:ComponentActivity(){
     internal val scopeReady get()=feed!=null
     private var lastSample=0L
     private var lastUse=SystemClock.elapsedRealtime()
-    private var heatSince=0L
-    private var idleSeconds=90
+    private var idleSeconds=0
     private var returning965=false
     private var parked=""
     private var heat=0
@@ -162,7 +161,6 @@ class Cinema94:ComponentActivity(){
         clearSample()
     }
     private fun wake(){
-        if(level()>=3){note("Camera paused. Let the phone cool.");return}
         if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941);return
         }
@@ -188,21 +186,17 @@ class Cinema94:ComponentActivity(){
             rig.stopReason="No recorder progress";rig.stop();note("Recorder stopped responding. Check the last file.")
         }
         val desired=Engine971.width(rig.prefs.getInt("previewWidth",640),power971.profile>0,power971.risk)
-        if(!rig.rolling&&!rig.suspended&&rig.ready&&heat<3&&rig.previewWidth!=desired){
+        if(!rig.rolling&&!rig.suspended&&rig.ready&&rig.previewWidth!=desired){
             rig.previewWidth=desired;rig.bind()
         }
         if(rig.rolling&&!rig.stopping&&CineMedia94.dir(a).usableSpace<=Engine971.guard(projected971())){
             rig.stopReason="Storage reserve";rig.stop();note("Saving before storage runs out")
         }
-        if(heat<3)heatSince=0L else if(heatSince==0L)heatSince=now
         if(rig.rolling)lastUse=now
         val action=Heat942.action(heat,rig.rolling,idleSeconds>0&&now-lastUse>idleSeconds*1000L,tab==3)
         when{
-            action==Heat942.Action.FINISH||rig.rolling&&heat>=3&&now-heatSince>=15000->{
-                if(!rig.stopping){rig.stopReason="Thermal protection";rig.stop();note("Saving take to cool the phone")}
-            }
             action==Heat942.Action.PAUSE&&!rig.suspended->{
-                park(if(heat>=3)"Cooling" else if(tab==3)"Library" else "Idle")
+                park(if(tab==3)"Library" else "Idle")
                 refresh()
             }
             before!=heat->{
@@ -222,7 +216,7 @@ class Cinema94:ComponentActivity(){
     private fun grade(id:Int){
         if(rig.printFilm||rig.rolling)return
         if(rig.mode?.hdr!=false){note("Choose SDR for live looks. Review saved HLG in Takes.");return}
-        if(heat>=2||rig.suspended||power971.profile==2){note("Live effects paused. Check cooling and battery saver.");return}
+        if(rig.suspended||power971.profile==2){note("Resume the camera and check Battery saver.");return}
         if(look)setLook(false)
         bypass=false
         pending961=true
@@ -244,7 +238,7 @@ class Cinema94:ComponentActivity(){
     }
     private var reduced9711=false
     private fun applyLook(){
-        rig.monitorBypass=bypass||heat>=2||power971.profile==2||reduced9711
+        rig.monitorBypass=bypass||power971.profile==2||reduced9711
         shaderActive=false
         if(Build.VERSION.SDK_INT>=31)finder.setRenderEffect(null)
         if(rig.monitorBypass||rig.mode?.hdr!=false)return
@@ -291,8 +285,8 @@ class Cinema94:ComponentActivity(){
     private fun editable961():Boolean{
         if(rig.printFilm){note("Choose Clean master in Film to change your stock or preview.");return false}
         if(rig.rolling||pending961){note("Wait for the current operation");return false}
-        if(heat>=2||rig.suspended||rig.mode?.hdr!=false){
-            note("Live film requires a cool SDR camera. Grade saved HLG in Colour Studio.");return false
+        if(rig.suspended||rig.mode?.hdr!=false){
+            note("Live film requires an active SDR camera. Grade saved HLG in Colour Studio.");return false
         }
         return true
     }
@@ -303,7 +297,7 @@ class Cinema94:ComponentActivity(){
         val state=when{
             rig.printFilm->"PRINT  /  Permanent SDR colour"
             rig.mode?.hdr==true->"HLG10  /  Grade the saved original in Studio"
-            heat>=2->"COOLING  /  Live looks paused"
+            rig.monitorBypass&&!bypass->"Preview effects paused  /  Clean master"
             bypass->"BYPASS  /  Original view"
             shaderActive->"LIVE  /  Clean master"
             active->"SAMPLE  /  Clean master"
@@ -372,7 +366,7 @@ class Cinema94:ComponentActivity(){
             })
         pair(key("Classic DU LUTs","classic"){tab=5;refresh()},key("Import Log / HDR","log961"){importVideo()})
         pair(key("Samsung Log","logSetup966"){log966()},key("Frame rates","ratesFilm966"){rates966()})
-        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1.2. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
+        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1.3. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
         if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
@@ -418,7 +412,7 @@ class Cinema94:ComponentActivity(){
         val selected=Prism942.names[rig.lookId]
         val state=when{
             rig.mode?.hdr==true->"HDR capture · use the saved HLG viewer"
-            heat>=2->"Paused for cooling"
+            rig.monitorBypass&&!bypass->"Preview effects paused"
             bypass->"Original · bypass"
             shaderActive->"Live view · clean recording"
             cube!=null->"Sample view only · clean recording"
@@ -578,7 +572,7 @@ class Cinema94:ComponentActivity(){
         assist=null;refresh()
     }
     private fun sampleFrame(){
-        if(!finder.isShown||!hasWindowFocus()||heat>=2||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
+        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         if(tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
         if(full||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
@@ -621,12 +615,12 @@ class Cinema94:ComponentActivity(){
                 val x=width/2f;val y=height/2f
                 pen.strokeWidth=unit(1).toFloat()
                 pen.color=0xff263d4b.toInt();c.drawCircle(x,y-unit(13),unit(44).toFloat(),pen)
-                pen.color=if(heat>=3)gold else mint
+                pen.color=mint
                 c.drawCircle(x,y-unit(13),unit(32).toFloat(),pen)
                 pen.strokeWidth=unit(6).toFloat()
                 for(i in listOf(-1,1))c.drawLine(x+i*unit(7),y-unit(24),x+i*unit(7),y-unit(2),pen)
                 pen.style=Paint.Style.FILL;pen.textAlign=Paint.Align.CENTER;pen.textSize=unit(13).toFloat()
-                c.drawText(if(heat>=3)"LET PHONE COOL" else "PREVIEW PAUSED",x,y+unit(61),pen)
+                c.drawText("PREVIEW PAUSED",x,y+unit(61),pen)
                 pen.style=Paint.Style.STROKE;pen.strokeWidth=unit(1).toFloat()
                 return
             }
@@ -636,7 +630,7 @@ class Cinema94:ComponentActivity(){
             c.save()
             c.translate(box.left,box.top)
             c.clipRect(0f,0f,w,h)
-            if(!rig.rolling&&heat<2){
+            if(!rig.rolling){
                 assist?.let{c.drawBitmap(it,null,RectF(0f,0f,w,h),null)}
                 if(magnify)zoomPatch?.let{
                     val edge=min(w,h)*.42f
@@ -702,12 +696,11 @@ class Cinema94:ComponentActivity(){
         state?.getString("destination")?.let{copying=File(it)}
         ffv=state?.getBoolean("ffv")==true;labOutput=state?.getBoolean("lab")==true
         zebra=rig.prefs.getInt("sdr.zebra",0);ceiling=rig.prefs.getInt("sdr.high",95)
-        idleSeconds=rig.prefs.getInt("idle",90)
+        idleSeconds=rig.prefs.getInt("idle",0)
         rig.previewWidth=Engine971.width(rig.prefs.getInt("previewWidth",640),power971.profile>0,level()>=2)
         if(intent.getBooleanExtra("film961",false))tab=6
         heat=level()
         layout()
-        if(heat>=3){park("Cooling");refresh();return}
         if(checkSelfPermission(android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)rig.start()
         else requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941)
     }
@@ -767,7 +760,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.1.2",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   97.1.3",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -807,7 +800,7 @@ class Cinema94:ComponentActivity(){
         side=right;immersive(full)
         controls=row()
         right.put(controls)
-        report=title("",12,dim).apply{setPadding(unit(5),unit(5),unit(5),unit(5));maxLines=3}
+        report=title("",12,dim).apply{tag="cine94.notice";setPadding(unit(5),unit(5),unit(5),unit(5));maxLines=3}
         report.minLines=if(large20)2 else 1
         right.put(report)
         body=row(true)
@@ -881,7 +874,7 @@ class Cinema94:ComponentActivity(){
         restoreRate9711=null
         if(restore&&!rig.rolling){
             rig.fps=rate;rig.rate=restoreBits9711
-            if(!rig.suspended&&level()<3&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&hasWindowFocus())rig.bind()
+            if(!rig.suspended&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&hasWindowFocus())rig.bind()
             else if(!rig.suspended){restoreBind9712=true;refresh()}else refresh()
         }
         if(message.isNotBlank())note(message)
@@ -899,8 +892,8 @@ class Cinema94:ComponentActivity(){
             (if(rig.audio)"The microphone will be on." else "Sound is off.")+
             "\n\nAllow about ${CineMath94.text(bytes/1e9,1)} GB. Stay on this screen. Stop cancels the remaining tests."
         confirm("Test this format?",prompt,"Start sweep"){
-            if(!rig.ready||rig.mode!=m||level()>=2||CineMedia94.dir(a).usableSpace<bytes){
-                note("Check camera readiness, cooling and free space.");return@confirm
+            if(!rig.ready||rig.mode!=m||CineMedia94.dir(a).usableSpace<bytes){
+                note("Check camera readiness and free space.");return@confirm
             }
             restoreRate9711=rig.fps;restoreBits9711=rig.rate
             queue9711=rates
@@ -908,7 +901,7 @@ class Cinema94:ComponentActivity(){
             fun next(){
                 if(ticket!=sweepGeneration9711)return
                 if(queue9711.isEmpty()){cancelSweep9711("Sweep complete · see Test history");return}
-                if(rig.rolling||rig.mode!=m||rig.suspended||level()>=2||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                if(rig.rolling||rig.mode!=m||rig.suspended||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
                     cancelSweep9711("Sweep stopped");return
                 }
                 rig.fps=queue9711.first();queue9711=queue9711.drop(1);rig.rate=0
@@ -917,14 +910,14 @@ class Cinema94:ComponentActivity(){
                 val poll=object:Runnable{
                     override fun run(){
                         if(ticket!=sweepGeneration9711)return
-                        if(SystemClock.elapsedRealtime()>deadline||level()>=2||rig.mode!=m||rig.suspended||
+                        if(SystemClock.elapsedRealtime()>deadline||rig.mode!=m||rig.suspended||
                             rig.rolling||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
                             cancelSweep9711("Sweep interrupted");return
                         }
                         if(!rig.ready||!hasWindowFocus()){main.postDelayed(this,250);return}
                         rig.after9711={result->
                             if(ticket==sweepGeneration9711){
-                                if(result==null||!Safety9712.eligible(result)||result.optInt("finalizeError")!=0||result.optString("stopReason")!="Duration limit"||
+                                if(result==null||!Safety9712.canContinue(result)||result.optInt("finalizeError")!=0||result.optString("stopReason")!="Duration limit"||
                                     result.optBoolean("stalled")||result.optBoolean("lensChanged")||!hasWindowFocus())
                                     cancelSweep9711("Sweep ended. Review the last file.")
                                 else main.postDelayed({next()},1200)
@@ -1108,7 +1101,8 @@ class Cinema94:ComponentActivity(){
         val status=if(Build.VERSION.SDK_INT>=29)listOf("Normal","Light","Moderate","Severe","Critical","Emergency","Shutdown").getOrNull(level()) else null
         panel966("Thermal engine 3.0","Monitor workload   /   Recording format stays fixed"){d->
             box966(status?:"Thermal status unavailable",power971.summary()+"\n"+
-                if(power971.risk)"Pressure rising or high. Pause between takes." else "No early warning from available readings.")
+                if(power971.risk)"Heat warning · reduce load and take a cooling break." else "No early warning from available readings.")
+            put(info("Heat warnings keep the camera available. Android can still slow or stop capture. Stop filming if the phone feels hot."))
             put(info(power971.eta?.let{"At this trend, severe pressure in about $it s. Allow a cooling break."}
                 ?:"100% forecast means severe pressure. Battery temperature is separate."))
             if(Build.VERSION.SDK_INT>=31&&power971.gpuMs>0)put(info("Last UI GPU frame   ·   "+power971.gpuMs+" ms"))
@@ -1238,8 +1232,8 @@ class Cinema94:ComponentActivity(){
     }
 
     private fun openDirect971(spec:Engine971.Direct){
-        if(!rig.ready||direct971!=null||level()>=3||ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true)
-            return note("Wait for the camera to be ready and cool")
+        if(!rig.ready||direct971!=null||ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true)
+            return note("Check camera availability and active calls")
         park("Direct capture")
         val surface=TextureView(a)
         val status=title("Opening camera…",13,mint)
@@ -1263,7 +1257,7 @@ class Cinema94:ComponentActivity(){
             directSheet971=null
             d.dismiss()
             note(reason)
-            if(!isDestroyed&&!isFinishing&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&level()<3)wake()
+            if(!isDestroyed&&!isFinishing&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))wake()
         }
         direct971=task
         surface.surfaceTextureListener=object:TextureView.SurfaceTextureListener{
@@ -1286,7 +1280,10 @@ class Cinema94:ComponentActivity(){
                 if(task.since!=0L){
                     button.text="Stop";button.setTextColor(coral)
                     status.text="REC   ·   "+((SystemClock.elapsedRealtime()-task.since)/1000)+" s"
-                }
+                }else if(button.isEnabled)status.text="Ready   /   Clean SDR"
+                val pressure=level()
+                if(pressure>=2&&button.isEnabled)status.append("   ·   "+Heat942.warning(pressure))
+                status.setTextColor(if(pressure>=4)coral else if(pressure>=2)gold else mint)
                 main.postDelayed(this,500)
             }
         }
@@ -1340,7 +1337,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   97.1.2     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   97.1.3     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -1494,9 +1491,7 @@ class Cinema94:ComponentActivity(){
             note("Choose a fixed Capture rate first, then reopen the check");speed();return
         }
         lastUse=SystemClock.elapsedRealtime()
-        if(level()>=3)return note("Let the phone cool first")
         if(pending961)return note("Wait for the look to finish")
-        if(rig.printFilm && level()>=2)return note("Let the phone cool or choose Clean master")
         if(!rig.ready){if(rig.issue.isNotBlank())note(rig.issue);return}
         if(rig.mode==null)return
         if(ModeFaces.session()!=null||IslandAppCallState.current84()?.active()==true){note("Finish the active session first");return}
@@ -1543,7 +1538,7 @@ class Cinema94:ComponentActivity(){
             if(rig.rolling&&i==3){note("Finish the take first");return@key}
             tab=i;scroll.scrollTo(0,0)
             Walk95.advance(this,window.decorView,name)
-            if(tab==3)park("Library") else if(rig.suspended&&level()<3){wake();return@key}
+            if(tab==3)park("Library") else if(rig.suspended){wake();return@key}
             refresh()
         }.apply{
             textSize=if(resources.configuration.screenWidthDp>=820)13f else 11f
@@ -1562,10 +1557,10 @@ class Cinema94:ComponentActivity(){
         }
         thumbs.clear();scope=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
-            body.put(key(if(level()>=3)"Cooling · camera off" else "Resume camera","resume",true){wake()},m=3)
+            body.put(key("Resume camera","resume",true){wake()},m=3)
             overlay.invalidate()
             if(tab==3)library() else {
-                body.put(info("Camera paused. Choose a lower preview load after cooling. The original recording format is preserved."))
+                body.put(info("Tap Resume camera to return to the viewfinder. Your recording format is preserved."))
                 budgetControls()
             }
             indicators();return
@@ -1645,7 +1640,7 @@ class Cinema94:ComponentActivity(){
                 val v=listOf(0,10,60,180,300,600,1200,1800)
                 choose("Take length",v.map{when(it){0->"Off";10->"10 seconds";else->"${it/60} minutes"}}){n->
                     rig.limitSeconds=v[n];rig.segments=false;refresh()
-                    if(n>0)confirm("Restart after saving each part?","A short audio and video gap is possible between files. Auto restart ends after 60 parts, a manual stop, heat, low space or leaving the screen. Cancel keeps a single timed take.","Enable segments"){rig.segments=true;refresh()}
+                    if(n>0)confirm("Restart after saving each part?","A short audio and video gap is possible between files. Auto restart ends after 60 parts, a manual stop, low space or leaving the screen. Cancel keeps a single timed take.","Enable segments"){rig.segments=true;refresh()}
                 }
             })
     }
@@ -1712,7 +1707,6 @@ class Cinema94:ComponentActivity(){
         if(power971.profile==2)return note("Use Standard to show live effects")
         if(rig.printFilm)return note("Choose Clean master before changing preview")
         if(Build.VERSION.SDK_INT<31||rig.mode?.hdr!=false)return note("Warm monitoring requires Android 12+ with SDR")
-        if(heat>=2)return note("Preview effects paused for cooling")
         clearGrade();setLook(!look);refresh()
     }
     private fun exposure(){
@@ -1848,7 +1842,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun sample():CineMath94.Meter?{
-        if(heat>=2||rig.suspended||rig.mode?.hdr!=false||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return null
+        if(rig.suspended||rig.mode?.hdr!=false||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return null
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return null
         return try{
             val scaled=Bitmap.createScaledBitmap(bitmap,96,72,true)
@@ -1871,16 +1865,14 @@ class Cinema94:ComponentActivity(){
             rig.fps>0&&r.fps>0&&abs(r.fps-rig.fps)>1.2->"Frame rate differs from request"
             else->""
         }
-        val power=if(Build.VERSION.SDK_INT>=29)getSystemService(PowerManager::class.java)?.currentThermalStatus?:0 else 0
+        val power=level()
         val available=CineMedia94.dir(a).usableSpace
         val budget=when{
-            power>=3&&rolling->"Heat · saving in "+max(0,15-(t-heatSince)/1000)+" s"
-            power>=3->"High temperature · cool before restarting"
             rig.suspended->"$parked · camera released"
             rolling&&rig.lensChanged->"Physical lens changed"
             rack.requestedPhysical!=null&&r.physical!=null&&r.physical!=rack.requestedPhysical->"Physical ID differs from request"
             rolling&&rig.started>0&&t-rig.lastProgress>3500->"No new recorder bytes · check storage"
-            power>=2->"Warm · scopes and effects paused"
+            power>=2->Heat942.warning(power)
             power971.risk->power971.eta?.let{"Rising pressure · about $it s to severe if trend holds"}?:"Thermal pressure rising · allow a cooling break"
             rolling&&reduced9711->"Saving power · monitor effects paused"
             power971.profile==2&&!rolling->"Battery saver · monitor effects paused"
@@ -1889,7 +1881,7 @@ class Cinema94:ComponentActivity(){
             else->""
         }
         status.text=when{
-            rig.suspended->if(power>=3)"COOLING" else "●   PAUSED"
+            rig.suspended->"●   PAUSED"
             rig.stopping->"SAVING"
             rolling&&rig.checking966>0->"TEST   "+(rig.checking966-elapsed).coerceAtLeast(0)+" s"
             rolling->"●  REC  "+String.format(Locale.US,"%02d:%02d",elapsed/60,elapsed%60)
@@ -1906,7 +1898,9 @@ class Cinema94:ComponentActivity(){
             else->"ISO "+(r.iso.takeIf{it>0}?.toString()?:"—").padStart(5)+" "+r.shutter.padStart(7)+" "+
                 liveAngle.padStart(4)+" "+(if(r.fps>0)CineMath94.text(r.fps) else "—").padStart(5)+" fps  WB "+rig.wbName
         }
-        report.setTextColor(if(budget.isNotBlank())gold else dim)
+        if(full&&power>=2&&!rig.suspended)format.append(if(power>=4)"  ·  CRITICAL HEAT" else "  ·  HOT")
+        format.setTextColor(if(power>=4)coral else if(power>=2)gold else ink)
+        report.setTextColor(if(power>=4)coral else if(budget.isNotBlank())gold else dim)
         report.text=rig.issue.ifBlank{budget.ifBlank{
             if(tab==3)"Private masters  /  Save copies before uninstalling"
             else (m?.codec?:"")+"  ·  "+(if(rig.fps>0)"${rig.rateText} fps requested" else "Auto fps")+"  ·  "+(if(rig.audio)"Mic on" else "Silent")+
@@ -1914,10 +1908,10 @@ class Cinema94:ComponentActivity(){
         }}
         val thermal=listOf("Normal","Light","Warm","Severe","Critical","Emergency","Shutdown").getOrNull(power)?:"—"
         fullRecord.text=if(rolling)"Stop" else if(rig.suspended)"Resume" else "Record"
-        fullRecord.isEnabled=(rig.ready||rolling||rig.suspended&&power<3)&&!rig.stopping
+        fullRecord.isEnabled=(rig.ready||rolling||rig.suspended)&&!rig.stopping
         footer.text=(if(Build.VERSION.SDK_INT>=29)"$thermal  ·  " else "")+CineMath94.text(available/1e9)+" GB free\n≈ "+Engine971.minutes(available,projected971())+" min"
         rec.contentDescription=if(rig.suspended)"Resume camera" else if(rolling)"Stop recording" else if(rig.printFilm)"Record permanent film colour" else "Start clean recording"
-        rec.isEnabled=(rig.ready||rolling||rig.suspended&&power<3)&&!rig.stopping
+        rec.isEnabled=(rig.ready||rolling||rig.suspended)&&!rig.stopping
         rec.alpha=if(rec.isEnabled)1f else .45f
         dot.background=if(rig.suspended)plate(0xff23423e.toInt(),44,mint) else plate(coral,if(rolling)6 else 44,coral)
         dot.scaleX=if(rolling).60f else 1f;dot.scaleY=dot.scaleX
@@ -1934,7 +1928,7 @@ class Cinema94:ComponentActivity(){
     private val tick=object:Runnable{
         override fun run(){if(!isDestroyed&&!isFinishing){thermal()
             val now=SystemClock.elapsedRealtime()
-            if(restoreBind9712&&hasWindowFocus()&&!rig.rolling&&!rig.suspended&&heat<3){
+            if(restoreBind9712&&hasWindowFocus()&&!rig.rolling&&!rig.suspended){
                 restoreBind9712=false;rig.bind()
             }
             if(!rig.rolling && !hasWindowFocus()){
@@ -2065,7 +2059,7 @@ class Cinema94:ComponentActivity(){
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        actions.add(0,"Film Studio 97.1.2")
+        actions.add(0,"Film Studio 97.1.3")
         if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
@@ -2079,8 +2073,8 @@ class Cinema94:ComponentActivity(){
         choose(f.name,actions){i->
             when(actions[i]){
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
-                "Colour Studio 94.3","Film Studio 97.1.2"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1.2")
+                "Colour Studio 94.3","Film Studio 97.1.3"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
+                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1.3")
                 "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+

@@ -274,6 +274,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             else if(grid55=="deny20")listOf<Pair<String,()->Unit>>(Pair("deny20",{proveGlass16(this,app,denied=true)}))
             else if(grid55=="launch19")listOf<Pair<String,()->Unit>>(Pair("launch19",{proveGlass16(this,app,true)}))
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
+            else if(grid55=="heat9713")listOf<Pair<String,()->Unit>>(Pair("heat9713",{heatProof9713(this,app)}))
             else if(grid55=="cinema94")listOf<Pair<String,()->Unit>>(Pair("cinema94",{proveCinema94(this,app)}))
             else if(grid55=="maintenance09")listOf<Pair<String,()->Unit>>(Pair("maintenance09",{proveMaintenance09(this,app)}))
             else if(grid55=="chat86")listOf<Pair<String,()->Unit>>(Pair("chat86",{proof86(this,app)}))
@@ -380,6 +381,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="launch19") future.get(100L,TimeUnit.SECONDS)
                         else if(name=="glass16") future.get(200L,TimeUnit.SECONDS)
                         // Includes a sustained 120-second take on the unfolded emulator before Studio.
+                        else if(name=="heat9713") future.get(270L,TimeUnit.SECONDS)
                         else if(name=="cinema94") future.get(730L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)

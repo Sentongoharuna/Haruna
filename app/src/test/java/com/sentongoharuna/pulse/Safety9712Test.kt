@@ -48,6 +48,14 @@ class Safety9712Test{
         assertTrue(Safety9712.interrupted(take))
         assertFalse(Safety9712.eligible(take))
     }
+    @Test fun warmTakeCanContinueWithoutACertification(){
+        for(level in 3..6){
+            val j=JSONObject().put("heatPeak",level)
+            assertTrue(Safety9712.canContinue(j))
+            assertFalse(Safety9712.eligible(j))
+            assertFalse(Safety9712.canContinue(j.put("stalled",true)))
+        }
+    }
     @Test fun noPassForIncompleteEvidence(){
         assertTrue(Safety9712.eligible(JSONObject().put("audio",true).put("fileAudio",true)))
         for(key in listOf("audio","stalled","captureInterrupted9712"))

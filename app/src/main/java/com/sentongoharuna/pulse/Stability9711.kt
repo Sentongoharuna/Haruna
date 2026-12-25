@@ -52,11 +52,11 @@ internal class Timeline9711(val hz:Double){
 
 /** Common preflight for the normal, cinematic and direct paths. */
 internal object Stability9711{
+    fun callConflict()=if(IslandAppCallState.current84()?.active()==true)"Finish the call first" else null
     fun blocked(ctx:Context):String?=when{
         Build.VERSION.SDK_INT>=29&&ctx.getSystemService(PowerManager::class.java).currentThermalStatus>=3->
             "Let the phone cool before recording"
-        IslandAppCallState.current84()?.active()==true->"Finish the call first"
-        else->null
+        else->callConflict()
     }
     fun planned(seconds:Int,mbps:Int)=Engine971.guard(mbps*1000000L)+(seconds*mbps.toLong()*150000L)
     fun rate(bps:Long,recent:Long)=max(bps,(recent*1.15).toLong())

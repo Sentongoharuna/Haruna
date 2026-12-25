@@ -66,9 +66,12 @@ class Studio942Test {
         assertEquals(Heat942.Action.PAUSE,Heat942.action(0,false,true,false))
         assertEquals(Heat942.Action.RUN,Heat942.action(0,true,true,false))
         assertEquals(Heat942.Action.THROTTLE,Heat942.action(2,false,false,false))
-        assertEquals(Heat942.Action.PAUSE,Heat942.action(3,false,false,false))
-        assertEquals(Heat942.Action.THROTTLE,Heat942.action(3,true,false,false))
-        assertEquals(Heat942.Action.FINISH,Heat942.action(4,true,false,false))
+        for(level in 2..6){
+            assertEquals(Heat942.Action.THROTTLE,Heat942.action(level,false,false,false))
+            assertEquals(Heat942.Action.THROTTLE,Heat942.action(level,true,true,false))
+            assertEquals(Heat942.Action.PAUSE,Heat942.action(level,false,true,false))
+            assertTrue(Heat942.warning(level).isNotEmpty())
+        }
     }
     @Test fun previewCubeParity(){
         val c=MonitorCube942(3,100,0)

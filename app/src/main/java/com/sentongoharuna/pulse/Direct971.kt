@@ -33,7 +33,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
     private val watts=ctx.getSystemService(PowerManager::class.java)
     private fun heat()=if(Build.VERSION.SDK_INT>=29)watts.currentThermalStatus else -1
     private fun charge()=ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    private fun safe()=heat()<3&&file.parentFile!!.usableSpace>Engine971.guard(mode.mbps*1000000L)
+    private fun safe()=file.parentFile!!.usableSpace>Engine971.guard(mode.mbps*1000000L)
     private var peak=-1
     private var crops=0
     private var cropped=0
@@ -61,14 +61,14 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
         }
         peak=max(peak,heat())
         if(IslandAppCallState.current84()?.active()==true)return finish("Call interrupted recording")
-        if(!safe())finish(if(heat()>=3)"Thermal protection" else "Storage reserve")
+        if(!safe())finish("Storage reserve")
     }
     @SuppressLint("MissingPermission")
     fun open(tex:SurfaceTexture){
         if(closed)return
         val mgr=ctx.getSystemService(CameraManager::class.java)
         runCatching{
-            require(safe()&&Stability9711.blocked(ctx)==null)
+            require(safe()&&Stability9711.callConflict()==null)
             val c=mgr.getCameraCharacteristics(mode.id)
             val orient=c[CameraCharacteristics.SENSOR_ORIENTATION]?:0
             val front=c[CameraCharacteristics.LENS_FACING]==CameraCharacteristics.LENS_FACING_FRONT
@@ -158,7 +158,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
                 override fun onDisconnected(cam:CameraDevice){finish("Camera disconnected");cam.close()}
                 override fun onError(cam:CameraDevice,error:Int){finish("Camera error $error");cam.close()}
             },main)
-        }.onFailure{finish("Could not open this mode. Check heat, permissions, storage and encoder.")}
+        }.onFailure{finish("Could not open this mode. Check permissions, storage and encoder.")}
     }
     fun start(){
         if(closed||session==null||since!=0L)return

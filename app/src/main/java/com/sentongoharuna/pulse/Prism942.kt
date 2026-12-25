@@ -120,10 +120,16 @@ internal object Prism942 {
 }
 
 internal object Heat942 {
-    enum class Action { RUN, THROTTLE, PAUSE, FINISH }
+    // DU reports Android pressure and scales monitoring. Only operator choices park the viewfinder.
+    enum class Action { RUN, THROTTLE, PAUSE }
+    fun warning(level:Int)=when{
+        level>=4 -> "Critical heat · stop and let the phone cool now"
+        level==3 -> "High heat · Android may limit capture"
+        level==2 -> "Warm · lower preview load"
+        else -> ""
+    }
     fun action(level:Int,rolling:Boolean,idle:Boolean,library:Boolean):Action = when{
-        rolling && level>=4->Action.FINISH
-        !rolling && (idle||library||level>=3)->Action.PAUSE
+        !rolling && (idle||library)->Action.PAUSE
         level>=2->Action.THROTTLE
         else->Action.RUN
     }

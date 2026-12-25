@@ -30,9 +30,10 @@ internal object Safety9712 {
         return copy.put("created",created).put("recoveryOf",name).put("state","saved")
             .put("test965",false).put("stopReason","Rescued copy · review sound and timing")
     }
-    fun eligible(j:JSONObject)=!j.has("recoveryOf")&&!j.optBoolean("captureInterrupted9712")&&
+    fun eligible(j:JSONObject)=j.optInt("heatPeak")<3&&canContinue(j)
+    fun canContinue(j:JSONObject)=!j.has("recoveryOf")&&!j.optBoolean("captureInterrupted9712")&&
         j.optInt("captureFailures9712")==0&&j.optInt("lostBuffers9712")==0&&
-        !j.optBoolean("stalled")&&j.optInt("heatPeak")<3&&
+        !j.optBoolean("stalled")&&
         (!j.optBoolean("audio")||j.optBoolean("fileAudio"))
 }
 

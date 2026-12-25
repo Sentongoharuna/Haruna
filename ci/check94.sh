@@ -42,3 +42,21 @@ for name in Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Fi
   test -s "proof94/$name.png"
 done
 adb exec-out run-as "$app" cat files/take94.json > proof94/take94.json
+
+# Test severe thermal warnings only on a disposable CI emulator.
+if [[ "${GITHUB_ACTIONS:-}" == true && "$(adb get-serialno)" == emulator-* ]];then
+  adb shell am force-stop "$app"
+  function finish_heat_check() {
+    adb shell cmd thermalservice reset
+    adb logcat -d -s Cinema94 AndroidRuntime CameraX | tail -50
+  }
+  trap finish_heat_check EXIT
+  adb shell cmd thermalservice override-status 3
+  timeout 300s adb shell am instrument -w -e duCheck heat9713 "$runner" | tee proof94/heat.txt
+  grep -F 'OK (1 device tests)' proof94/heat.txt
+  for name in HotFilm HotReady HotRecording;do
+    adb exec-out run-as "$app" cat "files/$name-94.png" > "proof94/$name.png"
+    test -s "proof94/$name.png"
+  done
+  adb exec-out run-as "$app" cat files/heat-proof.json >proof94/heat-proof.json
+fi

@@ -79,8 +79,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var printFilm=false;private set
     fun setPrintFilm(on:Boolean){
         if(rolling||on==printFilm)return
-        if(on && (!ready||mode?.hdr!=false||!Film961.valid(lookId)||mix==0||monitorBypass||shoulder!=0||temp()>=2)){
-            alert("Select an SDR film stock with Mix above 0% and highlights off. Check cooling and bypass.");return
+        if(on && (!ready||mode?.hdr!=false||!Film961.valid(lookId)||mix==0||monitorBypass||shoulder!=0)){
+            alert("Select an SDR film stock with Mix above 0% and highlights off. Check bypass.");return
         }
         printFilm=on
         bind()
@@ -409,13 +409,13 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val vc=video?:return
         val m=mode?:return
         if(!ready)return
-        Stability9711.blocked(a)?.let{alert(it);return}
+        Stability9711.callConflict()?.let{alert(it);return}
         if(ModeFaces.session()!=null){alert("Finish the active session first");return}
         if(rack.requestedPhysical!=null&&live.physical!=null&&rack.requestedPhysical!=live.physical){
             alert("Requested lens differs from active ID. Choose Automatic or retry the lens.");return
         }
-        if(printFilm && (videoFilm?.stock!=lookId||videoFilm?.strength!=mix||temp()>=2||monitorBypass)){
-            alert("Film output paused. Check the stock, bypass and heat.");return
+        if(printFilm && (videoFilm?.stock!=lookId||videoFilm?.strength!=mix||monitorBypass)){
+            alert("Film output paused. Check the stock and bypass.");return
         }
         if(!nextPart){sequence=System.currentTimeMillis();part=1}else part++
         slow=false;lastBytes=0;lastProgress=SystemClock.elapsedRealtime()
@@ -489,8 +489,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     val limit=e.error==VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
                     val again=!test965&&limit&&segments&&!stopping&&stopReason.isBlank()&&part<60&&limitSeconds>0&&
                         a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
-                        !a.isFinishing&&!a.isDestroyed&&dir.usableSpace>512000000L&&
-                        (Build.VERSION.SDK_INT<29||a.getSystemService(PowerManager::class.java).currentThermalStatus<2)
+                        !a.isFinishing&&!a.isDestroyed&&dir.usableSpace>512000000L
                     if(limit&&stopReason.isBlank())stopReason="Duration limit"
                     j.put("heatPeak",maxOf(peak965,temp())).put("heatAtEnd",temp()).put("batteryEnd",battery())
                     load9711.write(j)
