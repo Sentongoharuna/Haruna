@@ -110,7 +110,7 @@ internal object CineMedia94 {
             Field966.assess(j)
         }
         if(j.has("requestedWidth971")){
-            val match=j.optInt("requestedWidth971")==report.width&&j.optInt("requestedHeight971")==report.height
+            val match=Engine971.matches(j)
             j.put("dimensions971",when{
                 !match->"Requested and saved sizes differ"
                 Engine971.eight(report.width,report.height)->"8K size confirmed"

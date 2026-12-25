@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Engine971Test {
+    @Test fun rotatedRasterKeepsResolution(){
+        assertTrue(Engine971.matches(1280,720,720,1280))
+        assertTrue(Engine971.matches(1280,720,1280,720))
+        assertFalse(Engine971.matches(1280,720,720,1278))
+        assertFalse(Engine971.matches(3840,2160,1920,1080))
+        assertFalse(Engine971.matches(0,0,0,0))
+    }
     @Test fun ratioDoesNotImplyEightK(){
         assertTrue(Engine971.gate(4032,3024,4080,3060))
         assertFalse(Engine971.gate(3840,2160,4080,3060))

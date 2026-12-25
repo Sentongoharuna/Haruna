@@ -16,6 +16,11 @@ internal object Engine971 {
     fun minutes(bytes:Long,bps:Long)=((bytes-guard(bps)).coerceAtLeast(0)/(max(1L,bps/8)))/60
     fun gate(w:Int,h:Int,x:Int,y:Int)=minOf(w,h,x,y)>0 && w>=1280 &&
         abs((w.toDouble()*y)/(h.toDouble()*x)-1)<.01
+    // Camera effects may rotate the encoded raster instead of writing a rotation tag.
+    fun matches(w:Int,h:Int,fileW:Int,fileH:Int)=w>0&&h>0&&
+        (w==fileW&&h==fileH||w==fileH&&h==fileW)
+    fun matches(j:JSONObject)=matches(j.optInt("requestedWidth971"),j.optInt("requestedHeight971"),
+        j.optInt("fileWidth"),j.optInt("fileHeight"))
     fun eight(w:Int,h:Int)=max(w,h)>=7680&&min(w,h)>=4320
     fun pressure(status:Int,forecast:Float,previous:Int)=status>=2||
         (forecast.isFinite()&&forecast>=.82f)||status>previous&&previous>=0
@@ -95,8 +100,7 @@ internal object Engine971 {
         val observed=j.optString("physical")
         val pass=j.optString("verdict966")=="Rate measured for this take"&&
             j.optString("result")=="File inspected"&&(expected.isBlank()||expected==observed)&&
-            j.optString("stopReason")=="Duration limit"&&j.optInt("requestedWidth971")>0&&
-            j.optInt("requestedWidth971")==j.optInt("fileWidth")&&j.optInt("requestedHeight971")==j.optInt("fileHeight")
+            j.optString("stopReason")=="Duration limit"&&matches(j)
         val rate=CineMath94.text(j.optDouble("fractionalFps",j.optInt("fps").toDouble()),3)
         val key=listOf(j.optString("lens"),expected.ifEmpty{observed.ifEmpty{"Auto"}},j.optInt("requestedWidth971").toString()+"×"+j.optInt("requestedHeight971"),
             j.optString("profile"),j.optString("codec"),"$rate fps",j.optString("grade"),if(j.optBoolean("audio"))"Mic" else "Silent",
