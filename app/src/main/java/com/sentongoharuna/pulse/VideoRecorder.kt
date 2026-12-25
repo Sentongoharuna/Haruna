@@ -164,7 +164,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             start=now;samples=1
         }
     }
+    private var overlay32:FieldOverlay9732?=null
     @Synchronized fun begin(root:FrameLayout) {
+        overlay32=root.findViewWithTag("field9732_overlay")
+        IslandFeed.forHost(host).page=page
         initialHeat44=if(Build.VERSION.SDK_INT>=29)power.currentThermalStatus else 0
         features43=Studio41.options(app,page)
         ride43.begin()
@@ -196,6 +199,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     fun progress(stats:RecordingStats){
         IslandFeed.forHost(host).also{
             it.sample(stats)
+            overlay32?.tick()
             it.fps=actualFps.takeIf{v->v>0}
             it.gaps=gaps.takeIf{target>0 && frames>1}
         }
@@ -240,12 +244,16 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             }
         }
     }
-    @Synchronized fun finish(event:VideoRecordEvent.Finalize){
+    @Synchronized fun finish(event:VideoRecordEvent.Finalize,file32:android.net.Uri?=null){
         val ride=ride43.finish()
         val feed43=IslandFeed.forHost(host)
         feed43.picture31=feed43.picture31?.copy(ride43=ride)
         if(!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)
-        IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {event.hasError()})
+        if(feed43.recording && !event.hasError()){
+            feed43.finalStats32(event.recordingStats)
+        }
+        IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {event.hasError()},file32?.takeUnless{event.hasError()})
+        overlay32?.tick();overlay32=null
         running=false
         live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null

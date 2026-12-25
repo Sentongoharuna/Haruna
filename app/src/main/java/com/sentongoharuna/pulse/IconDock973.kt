@@ -34,6 +34,8 @@ internal class IconDock973(val a:Activity, val strip:FoldDock63) {
         fun transmitting()=SystemClock.elapsedRealtime()<sentUntil
         fun allowed()=android.os.Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled()
     }
+    val store=FieldStore9732(a,strip.cam)
+    val access=Access9732(store)
     var look=load(a)
     var hue=CameraPreviewStyle.accent(a)
     var rolling=false
@@ -67,17 +69,26 @@ internal class IconDock973(val a:Activity, val strip:FoldDock63) {
     fun redraw(){strip.invalidate();for(i in 0 until strip.childCount)strip.getChildAt(i).invalidate()}
     fun update(color:Int,rec:Boolean,loading:Boolean,save:Any?,amount:Float?,segment:Float?,level:Double?,motion:Boolean,slow:Boolean){
         if(save!=lastSave && save!=null)until=SystemClock.uptimeMillis()+850
+        if(access.has(9) && strip.isShown && strip.hasWindowFocus() && !rec && ModeFaces.session()==null){
+            val report=when{
+                save!=null && save!=lastSave->"Take saved"
+                !saving && loading->"Saving"
+                rolling && !rec->"Recording stopped"
+                else->null
+            }
+            if(report!=null)strip.announceForAccessibility(report)
+        }
         lastSave=save
         saved=save!=null && SystemClock.uptimeMillis()<until
         hue=color;rolling=rec;saving=loading;progress=amount;status=segment
         mic=if(rec && level!=null && level.isFinite())sqrt(level.coerceIn(0.0,1.0)).toFloat() else 0f
         limited=rec || slow || a.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode==true ||
             (a as? DevelopUgandaCameraActivity)?.performance973?.busy()==true
-        animate=motion && allowed()
+        animate=motion && allowed() && !access.has(4)
         redraw()
     }
     fun glide(v:View){
-        if(selected<0 || !animate || limited || look.slots[selected][MOTION]==0 || Pro59.spec(a).mark==2)return
+        if(access.has(4) || selected<0 || !animate || limited || look.slots[selected][MOTION]==0 || Pro59.spec(a).mark==2)return
         end=strip.indexOfChild(v);departure=SystemClock.uptimeMillis();strip.invalidate()
     }
     fun drawTravel(c:Canvas){
@@ -115,7 +126,7 @@ internal class Glyph973(private val v:View,private val index:Int) {
     private var press=1f
     fun draw(c:Canvas,r:IntArray,state:IconDock973,active:Boolean){
         val now=SystemClock.uptimeMillis()
-        val moving=state.animate && r[MOTION]>0 && v.hasWindowFocus()
+        val moving=!state.access.has(4) && state.animate && r[MOTION]>0 && v.hasWindowFocus()
         val slow=state.limited
         val t=now*r[SPEED].toDouble()/100000
         val power=if(moving)r[MOTION]/100f else 0f
@@ -124,9 +135,9 @@ internal class Glyph973(private val v:View,private val index:Int) {
         press=if(abs(press-target)<.006f || !moving)target else press+(target-press)*.42f
         val z=press*r[SIZE]/100f*(if(active)1.12f else 1f)*(1+if(active&&!slow)beat.toFloat()*.032f*power else 0f)
         c.save();c.translate(12f,12f);c.scale(z,z);c.translate(-12f,-12f)
-        val fg=if(r[SYNC]==1)state.hue else r[FIRST] or Color.BLACK
+        val fg=if(state.access.has(2))Color.WHITE else if(r[SYNC]==1)state.hue else r[FIRST] or Color.BLACK
         val bg=r[SECOND] or Color.BLACK
-        val alpha=r[ALPHA]*255/100
+        val alpha=if(state.access.has(2))255 else r[ALPHA]*255/100
         val style=r[STYLE]
         val key=(fg.toLong() shl 32) or ((bg and 0xffffff).toLong() shl 8) or (r[MIX]+style*8).toLong()
         if(hash!=key){
@@ -140,7 +151,7 @@ internal class Glyph973(private val v:View,private val index:Int) {
             }
         }
         fun ink(col:Int=fg,width:Float=0f,opacity:Int=alpha,shade:Boolean=false){
-            p.shader=if(shade)gradient else null
+            p.shader=if(shade && !state.access.has(2))gradient else null
             p.color=col;p.alpha=opacity;p.style=if(width>0)Paint.Style.STROKE else Paint.Style.FILL;p.strokeWidth=width
         }
         val light=if(active && state.saved)SignalLights.MINT else if(active && state.rolling)SignalLights.RED else r[GLOW] or Color.BLACK

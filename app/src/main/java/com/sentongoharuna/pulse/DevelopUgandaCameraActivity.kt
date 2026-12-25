@@ -4642,6 +4642,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        root.addView(FieldOverlay9732(this,currentCameraPage()),FrameLayout.LayoutParams(-1,-1))
 
         applyFinderShade19()
         if (isTikTokCam()) updateFlowerPreview()
@@ -17330,7 +17331,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                         is VideoRecordEvent.Finalize -> {
                             watch9712.cancel()
-                            masterVideo.finish(event)
+                            masterVideo.finish(event,original27?.let { Uri.fromFile(it) })
                             Call76.finalise(this)
                             exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),
                                 crashSafeRestartPending && cameraActivityResumed && !releaseAfterRecordingFinalizes)

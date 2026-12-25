@@ -757,6 +757,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        root.addView(FieldOverlay9732(this,Cam19.LIVE),FrameLayout.LayoutParams(-1,-1))
         focusAssist = DevelopUgandaShotAssistView(this).apply {
             bindFraming(DevelopUgandaCameraPage.LIVE,previewView,this@DevelopUgandaLiveActivity)
             isClickable = false

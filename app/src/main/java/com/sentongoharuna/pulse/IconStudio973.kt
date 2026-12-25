@@ -99,6 +99,7 @@ internal class IconStudio973(private val dock:IconDock973) {
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val footer=LinearLayout(a)
         key(footer,"Cancel","cancel"){dialog.dismiss()}
+        key(footer,"Field desk","field"){dialog.dismiss();FieldDesk9732(dock).show()}
         key(footer,"Apply icons","apply",true){
             prefs.edit().putString("current",work.encode()).apply()
             dock.look=work;dock.redraw();dialog.dismiss()

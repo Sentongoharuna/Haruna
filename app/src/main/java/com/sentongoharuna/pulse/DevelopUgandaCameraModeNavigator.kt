@@ -128,6 +128,7 @@ object DevelopUgandaCameraModeNavigator {
                 }.setNeutralButton("Dock studio"){_,_->IconStudio973(strip.icons).show()}
                 .setNegativeButton("Close", null).show()
         }
+        var approved32:Cam19?=null
         destinations.forEach { destination ->
             val active = destination.page == current
             val tab =
@@ -146,6 +147,9 @@ object DevelopUgandaCameraModeNavigator {
                     isFocusable = true
                     androidx.core.view.ViewCompat.setStateDescription(this, if (active) "Current mode" else null)
                     setOnLongClickListener { chooseMode(); true }
+                    if(active)setOnClickListener{
+                        if(strip.icons.access.has(8)) FieldDesk9732(strip.icons).show() else chooseMode()
+                    }
                     if (!active) {
                         WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
                         setOnClickListener {
@@ -159,6 +163,25 @@ object DevelopUgandaCameraModeNavigator {
                                 return@setOnClickListener
                             }
 
+                            if(approved32!=destination.page && strip.icons.access.flags and 192!=0){
+                                if(strip.icons.access.has(7)){
+                                    val list=destinations.filter{it.page!=current}
+                                    android.app.AlertDialog.Builder(activity).setTitle("Switch camera")
+                                        .setItems(list.map{it.displayName+"\n"+DevelopUgandaCameraModeRoutes.guidance(it.page).first}.toTypedArray()){_,i->
+                                            val target=list[i]
+                                            fun go(){
+                                                approved32=target.page
+                                                strip.getChildAt(destinations.indexOf(target)).performClick()
+                                                approved32=null
+                                            }
+                                            if(strip.icons.access.has(6))android.app.AlertDialog.Builder(activity).setMessage("Open "+target.displayName+"?")
+                                                .setPositiveButton("Switch"){_,_->go()}.setNegativeButton("Cancel",null).show() else go()
+                                        }.setNegativeButton("Cancel",null).show()
+                                }else android.app.AlertDialog.Builder(activity).setMessage("Open "+destination.displayName+"?")
+                                    .setPositiveButton("Switch"){_,_->approved32=destination.page;performClick();approved32=null}
+                                    .setNegativeButton("Cancel",null).show()
+                                return@setOnClickListener
+                            }
                             // CameraX releases the use cases immediately, but
                             // the physical camera/device surface closes a beat
                             // later. Starting the next mode in the same tap can
@@ -231,7 +254,7 @@ internal class DevelopUgandaCameraModeGlyphView(
     private val slot=glyph?.ordinal?:5
     private val artist=Glyph973(this,slot)
     private val dock get()=(parent as? FoldDock63)?.icons
-    fun feedback973()=dock?.look?.slots?.get(slot)?.get(15)?:1
+    fun feedback973()=if(dock?.access?.has(5)==true)0 else dock?.look?.slots?.get(slot)?.get(15)?:1
     override fun drawableStateChanged(){super.drawableStateChanged();invalidate()}
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
@@ -308,8 +331,15 @@ internal class DevelopUgandaCameraModeGlyphView(
         val unit = minOf(width, height).toFloat()
         if (unit <= 0f) return
         val spec=Pro59.spec(context)
-        val hue = if(spec.tint==0) android.graphics.Color.WHITE else if(spec.tint==1) CameraPreviewStyle.accent(context) else Pro59.ink(context,spec,active)
-        val names=Pro59.caption(spec,active)
+        val hue = if(dock?.access?.has(2)==true || spec.tint==0) android.graphics.Color.WHITE else if(spec.tint==1) CameraPreviewStyle.accent(context) else Pro59.ink(context,spec,active)
+        val access=dock?.access
+        val names=access?.has(0)==true || Pro59.caption(spec,active)
+        val bold=access?.has(1)==true
+        if(caption.isFakeBoldText!=bold){
+            caption.isFakeBoldText=bold
+            caption.textSize=minOf((if(bold)13f else 11f)*resources.displayMetrics.scaledDensity,height*(if(bold).30f else .26f))
+            caption.textSize*=minOf(1f,(width-4*resources.displayMetrics.density).coerceAtLeast(1f)/caption.measureText(label).coerceAtLeast(1f))
+        }
         val edge = CameraControlInk.edge(this)
         // A fine dark keyline only over bright footage. Never paint a light
         // underlay, blur, shadow or halo on a dark scene.
@@ -319,6 +349,11 @@ internal class DevelopUgandaCameraModeGlyphView(
         val host=dock
         val row=host?.look?.slots?.get(slot)
         val upgraded=row!=null && row[0]!=4
+        if(active && access?.has(3)==true){
+            ink.color=0xff99f6dc.toInt();ink.strokeWidth=1.6f*scale
+            val half=minOf(mid-2f*scale,35f*scale)
+            canvas.drawRoundRect(mid-half,scale,mid+half,height-scale,11*scale,11*scale,ink)
+        }
         val z=scale*Pro59.zoom(spec)*(if(upgraded)1.16f else 1f)
         if(active && spec.mark!=2 && host?.travelling()!=true){
             val span=if(spec.mark==0)8f else 1f

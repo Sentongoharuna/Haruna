@@ -75,7 +75,14 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         audioStall54->audioSource+" stalled. Check the saved file."
         else->audioSource+"    "+lastAudioValue
     }
+    var sound32=SoundLog9732()
+        private set
+    var slate32:org.json.JSONObject?=null
+        private set
     fun begin(){
+        val store32=FieldStore9732(app,page)
+        sound32=SoundLog9732().also{it.risk=store32.read("risk",-2);it.floor=store32.read("floor",-42)}
+        slate32=store32.begin()
         lastAudioValue=-1;advancedAt=0
         Setup45.record(app,page,2)
         serial20++
@@ -97,12 +104,21 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         val peak=audio.audioAmplitude.takeIf {audio.audioState==AudioStats.AUDIO_STATE_ACTIVE && it.isFinite() && it>=0.0}
         level=peak?.coerceAtMost(1.0)
         peakAt=SystemClock.elapsedRealtime()
+        sound32.add(level,duration)
         audioWarning=sound.sample(level,peakAt)
         System.arraycopy(history,1,history,0,history.size-1)
         history[history.lastIndex]=if(peak==null)0f else ((20*log10(peak.coerceAtLeast(.001))+60)/60).toFloat().coerceIn(0f,1f)
     }
     fun saving(){event=Event("Saving video",null,SystemClock.elapsedRealtime()+30000L)}
-    fun video(uri:Uri?){
+    fun finalStats32(stats:RecordingStats){
+        bytes=stats.numBytesRecorded
+        duration=stats.recordedDurationNanos/1_000_000L
+    }
+    fun video(uri:Uri?,file32:Uri?=null){
+        if(recording)slate32?.let{entry->
+            runCatching{FieldStore9732(app,page).commit(entry,file32?:uri,duration,bytes,sound32,moments)}
+        }
+        slate32=null
         val completed=recording
         if(completed)engine20?.get()?.end20(uri)
         StudioLive19.finish(app,page,uri,duration);roll19.end(uri)

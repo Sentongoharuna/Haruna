@@ -88,9 +88,37 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         waitFor(25,"main video"){streaming()&&main.window.decorView.findViewWithTag<View>("gi4_professional_record_tally")?.isEnabled==true}
         val settings=app.duSharedPreferences("studio_MAIN",Context.MODE_PRIVATE)
         val before=settings.getString("original",null)
+        val field=FieldStore9732(app,Cam19.MAIN)
+        fun desk(){
+            ui{
+                val opener=checkNotNull(main.window.decorView.findViewWithTag<View>("camera_open_workflow"))
+                check(opener.performLongClick())
+            }
+            Thread.sleep(500)
+            ui{
+                val studio=checkNotNull(IconStudio973.open.get()?.window?.decorView)
+                check(studio.findViewWithTag<View>("dock973_field").performClick())
+            }
+            Thread.sleep(500)
+        }
+        fun action(id:String)=ui{
+            val panel=checkNotNull(FieldDesk9732.open.get()?.window?.decorView)
+            val button=checkNotNull(panel.findViewWithTag<View>("fd32_"+id)){"Missing "+id}
+            check(button.performClick()){id}
+        }
+        desk()
+        action("access1");action("access3");action("access8")
+        check(field.read("dock")==266)
+        shot("Access32")
+        action("tab4");action("quick");action("advance");action("slate")
+        check(field.list("shots").size==3 && field.on("advance"))
+        shot("Plan32")
+        action("tab3");action("meter");action("done")
+        waitFor(20,"main after setup"){main.hasWindowFocus()&&streaming()}
         ui{main.pressStudioRecord()}
         waitFor(5,"blocked main take"){main.pendingHeatCheck9721()&&!main.studioRecording()}
         shot("MainHeat")
+        check(field.read("index")==0 && field.list("takes").isEmpty())
         // check94 releases its emulator-only test condition on receipt of this marker.
         File(app.filesDir,"waiting9721.txt").writeText("ready")
         waitFor(25,"automatic thermal recovery"){power.currentThermalStatus in 0..2&&!main.pendingHeatCheck9721()&&streaming()}
@@ -110,6 +138,29 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         val uri=android.net.Uri.parse(settings.getString("original",null)!!)
         val info=ClarityExport.info(app,uri)
         check(info.duration>0&&info.w>0&&info.h>0)
+        val entry=field.list("takes").single()
+        check(entry.optLong("duration")>0 && entry.optLong("bytes")>0)
+        check(entry.optString("title")=="Wide establishing shot" && field.read("index")==1)
+        check(entry.optString("uri")==uri.toString())
+        waitFor(25,"preview after saving"){streaming() && !main.studioRecording()}
+        desk()
+        action("tab5");action("take0");shot("Review32")
+        action("tab3");shot("Sound32")
+        action("tab2");action("sample");action("rgb");action("mask3");shot("Exposure32")
+        action("tab1");action("axis");action("frame.reserve");shot("Frame32")
+        action("done")
+        Thread.sleep(900)
+        shot("Guides32")
+        ui{
+            val mode=main.window.decorView.findViewWithTag<View>("camera_tab_MAIN")
+            check(mode.performClick())
+        }
+        Thread.sleep(500)
+        action("reset")
+        check(field.read("dock")==0)
+        action("tab1");action("resetFrame");action("done")
+        check(!field.on("frame.on"))
+        File(app.filesDir,"desk32.txt").writeText("Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples"))
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
     }finally{ui{main.finish()}}
 }
