@@ -120,6 +120,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var seenPeriods=0
     private var badPeriods=0
     private var lensUnknown=false
+    private var failures9712=0
+    private var buffers9712=0
+    var reducedView9712=false
+    private var firstVideoNs9712=0L
     var load9711=Load9711();private set
     var after9711:((JSONObject?)->Unit)?=null
     private val samples963=ArrayList<Long>()
@@ -260,6 +264,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             b.setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(strategy).build())
             Camera2Interop.Extender(b).setSessionCaptureCallback(object:CameraCaptureSession.CaptureCallback(){
                 var stamp=0L;var count=0;var hz=0.0;var lastReading=0L
+                override fun onCaptureFailed(session:CameraCaptureSession,request:R,failure:android.hardware.camera2.CaptureFailure){
+                    synchronized(samples963){if(ticket==generation&&rolling)failures9712++}
+                }
+                override fun onCaptureBufferLost(session:CameraCaptureSession,request:R,target:android.view.Surface,frameNumber:Long){
+                    synchronized(samples963){if(ticket==generation&&rolling)buffers9712++}
+                }
                 override fun onCaptureCompleted(session:CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,result:TotalCaptureResult){
                     if(ticket!=generation)return
                     val t=result[F.SENSOR_TIMESTAMP]?:return
@@ -269,16 +279,18 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     if(t-stamp>=400000000L){hz=count*1e9/(t-stamp);count=0;stamp=t}
                     if(rolling&&lastNs>0&&fps>0&&t-lastNs>1.6e9/fps)gaps++
                     val physical=if(Build.VERSION.SDK_INT>=28)result[F.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID] else null
-                    if(rolling&&fps>0)synchronized(samples963){
+                    if(rolling)synchronized(samples963){
                         if(ticket!=generation||!rolling)return
-                        timeline9711.add(t/1000)
-                        if(period>0){
+                        if(recordedLens==null)recordedLens=physical
+                        if(firstVideoNs9712==0L)firstVideoNs9712=t
+                        if(fps>0)timeline9711.add(t/1000)
+                        if(period>0&&fps>0){
                             seenPeriods++
                             if(abs(1e9/period-timeline9711.hz)>timeline9711.hz*.00045)badPeriods++
                         }
                         if(rack.requestedPhysical!=null&&physical==null)lensUnknown=true
                         if(recordedLens!=null&&physical!=null&&recordedLens!=physical)lensChanged=true
-                        if(samples963.size<36001){
+                        if(fps>0&&samples963.size<36001){
                             samples963.add(t/1000)
                             if(period>0)periods966.add(period)
                         }
@@ -449,6 +461,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 samples963.clear();periods966.clear()
                 timeline9711=Timeline9711(if(fps>0)Film961.rate(fps,fractional) else 0.0)
                 seenPeriods=0;badPeriods=0;lensUnknown=false
+                firstVideoNs9712=0;buffers9712=0;failures9712=0;reducedView9712=false
             }
             checking966=if(test965)limit965 else 0
             lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
@@ -465,7 +478,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     next965=duration+2_000_000_000L
                 }
                 val bytes=e.recordingStats.numBytesRecorded
-                load9711.observe(duration/1000000,bytes,peak965,power971.batteryC,battery())
+                load9711.observe(duration/1000000,bytes,temp(),power971.batteryC,battery())
                 power971.cpu=load9711.cpu
                 if(SystemClock.elapsedRealtime()-lastProgress>3500&&started>0)slow=true
                 if(bytes>lastBytes){lastBytes=bytes;lastProgress=SystemClock.elapsedRealtime()}
@@ -487,6 +500,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     j.put("stalled",slow).put("cameraFinalizeCode",e.error)
                     rolling=false;active=null;stopping=false;started=0;checking966=0
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)
+                        .put("captureInterrupted9712",stopReason.isNotBlank()&&stopReason!="Duration limit")
+                        .put("reducedView9712",reducedView9712)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     lastFile=f
                     val finished=after9711
@@ -494,6 +509,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     val (sensorTimes,periods)=synchronized(samples963){
                         val all=timeline9711
                         all.finish()
+                        j.put("captureFailures9712",failures9712).put("lostBuffers9712",buffers9712)
+                            .put("physical",recordedLens).put("comparisonNs9712",maxOf(0L,lastNs-firstVideoNs9712))
                         j.put("sensorAll9711",all.measured).put("sensorMissing9711",all.omitted)
                             .put("sensorN9711",all.count).put("lensUnknown9711",lensUnknown)
                             .put("sensorClean9711",all.clean(limit965)&&seenPeriods>=all.count*.95&&badPeriods==0)

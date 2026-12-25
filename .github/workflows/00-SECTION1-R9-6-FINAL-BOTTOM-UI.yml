@@ -105,34 +105,34 @@ jobs:
           anchor="recordButton = makeRecordButton()"
           if anchor not in s: raise SystemExit("record button missing")
           s=s.replace(anchor, anchor + """
-        recordButton.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            cornerRadius = dp(10).toFloat()
-            setColor(DevelopUgandaFivemods8Theme.record)
-            setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
-        }
-        recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
-""",1)
+                  recordButton.background = android.graphics.drawable.GradientDrawable().apply {
+                      shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                      cornerRadius = dp(10).toFloat()
+                      setColor(DevelopUgandaFivemods8Theme.record)
+                      setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
+                  }
+                  recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
+          """,1)
 
           # Completely remove Lens and Light from the visible action row.
           s=s.replace("""        actionRow.addView(
-            lensButton,
-            wrap(82, 46)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-""","",1)
+                      lensButton,
+                      wrap(82, 46)
+                  )
+                  actionRow.addView(
+                      space(dp(8)),
+                      wrap(8, 1)
+                  )
+          ""","",1)
           s=s.replace("""        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-        actionRow.addView(
-            torchButton,
-            wrap(82, 46)
-        )
-""","",1)
+                      space(dp(8)),
+                      wrap(8, 1)
+                  )
+                  actionRow.addView(
+                      torchButton,
+                      wrap(82, 46)
+                  )
+          ""","",1)
 
           # Remove navigator blue backing and separator; preserve all five click targets.
           nav=nav.replace("setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceScrim(240))",
@@ -142,10 +142,10 @@ jobs:
           nav=nav.replace("translationY = dp(10).toFloat()","translationY = 0f",1)
           nav=nav.replace("setPadding(dp(8), dp(4), dp(8), dp(4))","setPadding(dp(8), 0, dp(8), 0)",1)
           nav=nav.replace("""if (active) {
-                DevelopUgandaFivemods8Theme.surfaceRaised
-            } else {
-                DevelopUgandaFivemods8Theme.transparent
-            }""","DevelopUgandaFivemods8Theme.transparent",1)
+                          DevelopUgandaFivemods8Theme.surfaceRaised
+                      } else {
+                          DevelopUgandaFivemods8Theme.transparent
+                      }""","DevelopUgandaFivemods8Theme.transparent",1)
           nav=nav.replace("canvas.drawText(code, width * 0.5f, height * 0.98f, codePaint)",
                           "// R9-6 icons only",1)
 

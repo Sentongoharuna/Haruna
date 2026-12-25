@@ -238,7 +238,7 @@ internal class MotionCapture(
             if(closed || !recording)return
             val free=space()
             val heat=if(Build.VERSION.SDK_INT>=29)app.getSystemService(PowerManager::class.java).currentThermalStatus else 0
-            if(free in 0..96000000L || heat>=4){stop(if(heat>=4)"Thermal stop" else "Storage stop");return}
+            Safety9712.guard(app,free)?.let{stop(it);return}
             val seconds=(SystemClock.elapsedRealtime()-at)/1000
             val output=if(slow)seconds*(current?.rate?.upper ?: 30)/30 else seconds/multiplier.coerceAtLeast(1)
             if(!slow && lapse44>0 && seconds>=lapse44*multiplier){stop("Timed hyperlapse complete");return}
@@ -252,7 +252,7 @@ internal class MotionCapture(
     }
     fun start(){
         if(!ready || closed || recording)return
-        if(space() in 0..150000000L){announce("Free up space to record");return}
+        Safety9712.guard(app,space())?.let{announce(it);return}
         try{
             repeatRequest(true)
             requireNotNull(recorder).start()

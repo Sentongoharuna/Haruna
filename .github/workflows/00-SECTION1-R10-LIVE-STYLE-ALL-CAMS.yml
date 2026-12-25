@@ -52,95 +52,95 @@ jobs:
           end=s.find("    private fun space(width: Int): View {",start)
           if start<0 or end<0: raise SystemExit("R10 makeRecordButton missing")
           new_record='''    private fun makeRecordButton(): Button {
-        return Button(this).apply {
-            tag = "r10_live_style_record"
-            text = "●"
-            textSize = 20f
-            isAllCaps = false
-            setTextColor(DevelopUgandaFivemods8Theme.content)
-            minWidth = dp(76)
-            minHeight = dp(76)
-            minimumWidth = dp(76)
-            minimumHeight = dp(76)
-            setPadding(0, 0, 0, 0)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(DevelopUgandaFivemods8Theme.transparent)
-                setStroke(dp(2), DevelopUgandaFivemods8Theme.record)
-            }
-            contentDescription = "Record"
-        }
-    }
+                  return Button(this).apply {
+                      tag = "r10_live_style_record"
+                      text = "●"
+                      textSize = 20f
+                      isAllCaps = false
+                      setTextColor(DevelopUgandaFivemods8Theme.content)
+                      minWidth = dp(76)
+                      minHeight = dp(76)
+                      minimumWidth = dp(76)
+                      minimumHeight = dp(76)
+                      setPadding(0, 0, 0, 0)
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          setColor(DevelopUgandaFivemods8Theme.transparent)
+                          setStroke(dp(2), DevelopUgandaFivemods8Theme.record)
+                      }
+                      contentDescription = "Record"
+                  }
+              }
 
-'''
+          '''
           s=s[:start]+new_record+s[end:]
 
           old='''        if (
-            ::recordButton.isInitialized &&
-            recording == null
-        ) {
-            recordButton.text =
-                if (
-                    captureModes[
-                        captureModeIndex
-                    ] == "PHOTO"
-                ) {
-                    "● PHOTO"
-                } else {
-                    "● RECORD"
-                }
-        }
-'''
+                      ::recordButton.isInitialized &&
+                      recording == null
+                  ) {
+                      recordButton.text =
+                          if (
+                              captureModes[
+                                  captureModeIndex
+                              ] == "PHOTO"
+                          ) {
+                              "● PHOTO"
+                          } else {
+                              "● RECORD"
+                          }
+                  }
+          '''
           new='''        if (::recordButton.isInitialized) {
-            recordButton.text = "●"
-            recordButton.contentDescription =
-                if (captureModes[captureModeIndex] == "PHOTO") "Photo shutter"
-                else if (recording != null) "Stop recording"
-                else "Record"
-        }
-'''
+                      recordButton.text = "●"
+                      recordButton.contentDescription =
+                          if (captureModes[captureModeIndex] == "PHOTO") "Photo shutter"
+                          else if (recording != null) "Stop recording"
+                          else "Record"
+                  }
+          '''
           one(old,new,"record refresh")
 
           old='''        listOf(
-            modeRow,
-            reportToolsRow,
-            reportAdvancedRow,
-            reportDisplayRow,
-            reportOutputRow,
-            reportDirectorRow,
-            zoomRow,
-            exposureRow
-        ).forEach {
-            it.visibility =
-                visibility
-        }
-'''
+                      modeRow,
+                      reportToolsRow,
+                      reportAdvancedRow,
+                      reportDisplayRow,
+                      reportOutputRow,
+                      reportDirectorRow,
+                      zoomRow,
+                      exposureRow
+                  ).forEach {
+                      it.visibility =
+                          visibility
+                  }
+          '''
           new='''        listOf(
-            reportToolsRow,
-            reportAdvancedRow,
-            reportDisplayRow,
-            reportOutputRow,
-            reportDirectorRow
-        ).forEach { it.visibility = visibility }
-        modeRow.visibility = View.GONE
-        zoomRow.visibility = View.GONE
-        exposureRow.visibility = View.GONE
-'''
+                      reportToolsRow,
+                      reportAdvancedRow,
+                      reportDisplayRow,
+                      reportOutputRow,
+                      reportDirectorRow
+                  ).forEach { it.visibility = visibility }
+                  modeRow.visibility = View.GONE
+                  zoomRow.visibility = View.GONE
+                  exposureRow.visibility = View.GONE
+          '''
           one(old,new,"operator restore")
 
           marker="        f12CameraShell?.updateBroadcastStatus(f12Status)\n"
           addition='''        f12CameraShell?.updateBroadcastStatus(f12Status)
 
-        // SECTION1-R10: F12 status strip is the single owner of top telemetry.
-        if (::previewNarrationPanel.isInitialized) previewNarrationPanel.visibility = View.GONE
-        if (::brandView.isInitialized) brandView.visibility = View.GONE
-        if (::statusView.isInitialized) statusView.visibility = View.GONE
-        if (::timecodeView.isInitialized) timecodeView.visibility = View.GONE
-        if (::formatView.isInitialized) formatView.visibility = View.GONE
-        if (::locationView.isInitialized) locationView.visibility = View.GONE
-        if (::weatherView.isInitialized) weatherView.visibility = View.GONE
-        if (::systemView.isInitialized) systemView.visibility = View.GONE
-'''
+                  // SECTION1-R10: F12 status strip is the single owner of top telemetry.
+                  if (::previewNarrationPanel.isInitialized) previewNarrationPanel.visibility = View.GONE
+                  if (::brandView.isInitialized) brandView.visibility = View.GONE
+                  if (::statusView.isInitialized) statusView.visibility = View.GONE
+                  if (::timecodeView.isInitialized) timecodeView.visibility = View.GONE
+                  if (::formatView.isInitialized) formatView.visibility = View.GONE
+                  if (::locationView.isInitialized) locationView.visibility = View.GONE
+                  if (::weatherView.isInitialized) weatherView.visibility = View.GONE
+                  if (::systemView.isInitialized) systemView.visibility = View.GONE
+          '''
           one(marker,addition,"single owner")
           f.write_text(s)
           PY

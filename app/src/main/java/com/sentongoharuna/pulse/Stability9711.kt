@@ -78,7 +78,7 @@ internal object Stability9711{
         (!j.has("lensLock")||j.optString("lensLock")==j.optString("physical"))&&
         !j.optBoolean("lensChanged")&&!j.optBoolean("lensUnknown9711")
     fun record(ctx:Context,j:JSONObject){
-        if(!j.optBoolean("test965")||j.optString("build971")!=Build.FINGERPRINT)return
+        if(j.has("recoveryOf")||!j.optBoolean("test965")||j.optString("build971")!=Build.FINGERPRINT)return
         val key=listOf("created","lens","physical","lensLock","fileWidth","fileHeight","profile","codec","fps","fractionalFps",
             "fileFps","fileMbps","heatAtStart","heatPeak","pressureAt9711","power971","batteryStart","batteryEnd","audio",
             "limitSeconds","durationSec","bitrateMbps","fileGaps","grade","lag9711","previewWidth","stabilization","mode9711")
@@ -87,7 +87,7 @@ internal object Stability9711{
         row.put("passed",match(j))
         val db=store(ctx)
         val id=j.optLong("created").toString()
-        val keys=(db.all.keys+id).sortedDescending()
+        val keys=(db.all.keys+id).sortedByDescending{it.toLongOrNull()?:0L}
         val edit=db.edit().putString(id,row.toString())
         for(k in keys.drop(120))edit.remove(k)
         edit.apply()

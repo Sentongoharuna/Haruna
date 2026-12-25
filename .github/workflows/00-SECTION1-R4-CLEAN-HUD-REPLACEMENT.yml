@@ -44,9 +44,9 @@ jobs:
           if b < 0:
               raise SystemExit("R4 legacy rail end not found")
           replacement='''            // SECTION1-R4: remove permanent legacy preview rail.
-            // Existing Activity recordButton remains the recording control.
-            controlRail.visibility = View.GONE
-'''
+                      // Existing Activity recordButton remains the recording control.
+                      controlRail.visibility = View.GONE
+          '''
           s=s[:a]+replacement+s[b:]
           s=s.replace('visibility = if (prefs.getBoolean("guides", false)) View.VISIBLE else View.GONE','visibility = View.GONE',1)
           p.write_text(s)

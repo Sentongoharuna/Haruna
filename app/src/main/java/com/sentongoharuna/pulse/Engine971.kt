@@ -111,7 +111,7 @@ internal object Engine971 {
 
     // Store only the last sustained result per exact combination on this OS build.
     fun register(ctx:Context,j:JSONObject){
-        if(!j.optBoolean("test965")||j.optInt("limitSeconds")<120||j.optInt("fps")<=0||
+        if(j.has("recoveryOf")||!j.optBoolean("test965")||j.optInt("limitSeconds")<120||j.optInt("fps")<=0||
             j.optString("build971")!=Build.FINGERPRINT)return
         val expected=j.optString("lensLock")
         val observed=j.optString("physical")

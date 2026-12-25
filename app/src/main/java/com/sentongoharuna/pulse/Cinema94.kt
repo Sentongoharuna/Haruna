@@ -180,7 +180,11 @@ class Cinema94:ComponentActivity(){
         power971.read(now,heat)
         val reduce=rig.rolling&&!rig.printFilm&&(power971.loaded||power971.slow)
         if(reduce!=reduced9711){reduced9711=reduce;applyLook()}
-        if(rig.rolling&&!rig.stopping&&rig.started>0&&now-rig.lastProgress>10000L){
+        adaptMonitor9712(reduce)
+        if(rig.rolling&&!rig.stopping&&IslandAppCallState.current84()?.active()==true){
+            rig.stopReason="Call interruption";rig.stop();note("Saving before the call")
+        }
+        if(rig.rolling&&!rig.stopping&&Safety9712.progressExpired(now,rig.started,rig.lastProgress)){
             rig.stopReason="No recorder progress";rig.stop();note("Recorder stopped responding. Check the last file.")
         }
         val desired=Engine971.width(rig.prefs.getInt("previewWidth",640),power971.profile>0,power971.risk)
@@ -368,7 +372,7 @@ class Cinema94:ComponentActivity(){
             })
         pair(key("Classic DU LUTs","classic"){tab=5;refresh()},key("Import Log / HDR","log961"){importVideo()})
         pair(key("Samsung Log","logSetup966"){log966()},key("Frame rates","ratesFilm966"){rates966()})
-        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1.1. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
+        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1.2. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
         if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
@@ -457,12 +461,26 @@ class Cinema94:ComponentActivity(){
             }
         })
     }
+    internal fun adaptMonitor9712(reduce:Boolean){
+        val deck=finder.parent as? FrameLayout?:return
+        if(deck.width<=0||deck.height<=0)return
+        val small=reduce&&rig.rolling&&rig.mode?.hdr==false&&!rig.printFilm
+        val size=Safety9712.monitor(deck.width,deck.height,small)
+        val w=if(small)size.first else -1
+        val h=if(small)size.second else -1
+        val lp=finder.layoutParams
+        if(lp.width==w&&lp.height==h)return
+        if(small&&w<deck.width)rig.reducedView9712=true
+        finder.layoutParams=FrameLayout.LayoutParams(w,h,Gravity.CENTER)
+    }
     private fun resizePreview(){
         val stretch=rig.squeeze
         if(finder.width<=0)return
         val box=contentRect()
-        finder.scaleX=min(stretch,finder.width/box.width().coerceAtLeast(1f))
-        finder.scaleY=finder.scaleX/stretch
+        val deck=finder.parent as? FrameLayout?:return
+        val x=min(stretch,finder.width/box.width().coerceAtLeast(1f))
+        finder.scaleX=x*deck.width/finder.width
+        finder.scaleY=x*deck.height/max(1,finder.height)/stretch
         overlay.invalidate()
     }
     private fun contentRect():RectF{
@@ -473,7 +491,8 @@ class Cinema94:ComponentActivity(){
     }
     private fun picture():RectF{
         val b=contentRect();val x=b.width()*finder.scaleX/2;val y=b.height()*finder.scaleY/2
-        return RectF(b.centerX()-x,b.centerY()-y,b.centerX()+x,b.centerY()+y)
+        val cx=finder.left+b.centerX();val cy=finder.top+b.centerY()
+        return RectF(cx-x,cy-y,cx+x,cy+y)
     }
     private fun motionPanel(){
         val ss=rig.live
@@ -674,6 +693,7 @@ class Cinema94:ComponentActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
         finder=PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;tag="cine94.preview"}
+        finder.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(::overlay.isInitialized)resizePreview()}
         rig=CineRig94(this,finder,{refresh()},::note)
         if(state==null)detect9711()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -711,7 +731,10 @@ class Cinema94:ComponentActivity(){
         }
     }
     override fun onPause(){
-        if(!rig.rolling)cancelSweep9711() else queue9711=emptyList()
+        if(!rig.rolling)cancelSweep9711() else{
+            queue9711=emptyList()
+            if(restoreRate9711!=null)rig.after9711={cancelSweep9711()}
+        }
         power971.cpu=0
         main.removeCallbacks(tick)
         window.removeOnFrameMetricsAvailableListener(metrics971)
@@ -744,7 +767,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.1.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   97.1.2",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -847,6 +870,7 @@ class Cinema94:ComponentActivity(){
     private var recoveryCount9711=0
     private var queue9711:List<Int> = emptyList()
     private var sweepGeneration9711=0
+    private var restoreBind9712=false
     private var restoreRate9711:Int?=null
     private var restoreBits9711=0
     private fun cancelSweep9711(message:String="",restore:Boolean=true){
@@ -857,7 +881,8 @@ class Cinema94:ComponentActivity(){
         restoreRate9711=null
         if(restore&&!rig.rolling){
             rig.fps=rate;rig.rate=restoreBits9711
-            if(!rig.suspended&&level()<3)rig.bind() else refresh()
+            if(!rig.suspended&&level()<3&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&hasWindowFocus())rig.bind()
+            else if(!rig.suspended){restoreBind9712=true;refresh()}else refresh()
         }
         if(message.isNotBlank())note(message)
     }
@@ -899,7 +924,7 @@ class Cinema94:ComponentActivity(){
                         if(!rig.ready||!hasWindowFocus()){main.postDelayed(this,250);return}
                         rig.after9711={result->
                             if(ticket==sweepGeneration9711){
-                                if(result==null||result.optInt("finalizeError")!=0||result.optString("stopReason")!="Duration limit"||
+                                if(result==null||!Safety9712.eligible(result)||result.optInt("finalizeError")!=0||result.optString("stopReason")!="Duration limit"||
                                     result.optBoolean("stalled")||result.optBoolean("lensChanged")||!hasWindowFocus())
                                     cancelSweep9711("Sweep ended. Review the last file.")
                                 else main.postDelayed({next()},1200)
@@ -919,7 +944,7 @@ class Cinema94:ComponentActivity(){
         CineMedia94.worker.execute{
             val pending=CineMedia94.takes(ctx).filter{file->
                 val j=CineMedia94.data(file)
-                j.optString("state")!="inspected"||j.optInt("finalizeError")!=0
+                Safety9712.interrupted(j)
             }
             main.post{
                 if(!isDestroyed&&!isFinishing&&pending.isNotEmpty()&&!rig.rolling){
@@ -1019,12 +1044,16 @@ class Cinema94:ComponentActivity(){
             box966("TIMING   /   "+j.optString("fileCodec","—"),
                 "Estimated missing frames   ·   "+j.optString("missing9711","—")+"\n"+
                 "Peak output lag   ·   "+j.optString("lag9711","—")+" ms\nLongest progress gap   ·   "+j.optString("ioGap9711","—")+" ms\n"+
-                "Peak output   ·   "+(j.optLong("peakBits9711")/1000000)+" Mb/s\n"+j.optString("sync965","Sync unmeasured"))
+                "Peak output   ·   "+(if(j.has("peakBits9711"))(j.optLong("peakBits9711")/1000000).toString() else "—")+" Mb/s\n"+j.optString("sync965","Sync unmeasured"))
+            if(j.has("captureFailures9712"))box966("CAMERA REPORT",
+                "Capture failures   ·   "+j.optInt("captureFailures9712")+"\nLost buffers   ·   "+j.optInt("lostBuffers9712")+
+                (if(j.has("encoderBufferLoss9712"))"\nEncoder buffers lost   ·   "+j.optInt("encoderBufferLoss9712") else "   /   all outputs")+
+                (if(j.optBoolean("reducedView9712"))"\nPreview scaled during recording" else ""))
             if(j.has("gpuMs9711")&&j.optLong("gpuMs9711")>0)box966("UI GPU","Last measured frame   ·   "+j.optLong("gpuMs9711")+" ms")
             if(j.has("coverage9711"))box966("SENSOR AREA",j.optString("coverage9711"))
-            put(info("Output lag includes encoder, storage and Android scheduling. Frame loss is estimated from timing. CPU use is per core."))
+            put(info("Lost buffers can include preview frames. Timing gaps estimate missing frames. Output lag includes encoding, storage and scheduling. CPU use is per core."))
             if(data.isNotEmpty()){
-                val high=data.maxOf{it[1].toIntOrNull()?:0}
+                val high=j.optInt("heatPeak",data.maxOf{it[1].toIntOrNull()?:0})
                 box966("THERMAL HISTORY   /   PEAK $high","Each point is sampled about every 11 s. Levels range from 0 to 6.")
                 put(object:View(a){
                     override fun onDraw(c:Canvas){
@@ -1267,7 +1296,7 @@ class Cinema94:ComponentActivity(){
     private fun lab971(){
         CineMedia94.worker.execute{
             val list=CineMedia94.takes(applicationContext).map{it to CineMedia94.data(it)}
-            val pending=list.filter{it.second.optString("state")!="inspected"||it.second.optInt("finalizeError")!=0}
+            val pending=list.filter{Safety9712.interrupted(it.second)}
             main.post{
                 if(isFinishing||isDestroyed||rig.rolling||direct971!=null||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return@post
                 panel966("Performance lab","Recent takes   /   File and monitor measurements"){d->
@@ -1311,7 +1340,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   97.1.1     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   97.1.2     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -1505,6 +1534,7 @@ class Cinema94:ComponentActivity(){
             if(!isDestroyed && side.isAttachedToWindow)GlassSurface16.paint(side,mix)
         }
         if(isDestroyed||isFinishing||!::body.isInitialized)return
+        if(!rig.rolling)adaptMonitor9712(false)
         if(bindAgain&&!rig.rolling){bindAgain=false;layout();return}
         controls.removeAllViews()
         listOf(0,6,1,4,2,5,3).forEach{i->
@@ -1904,6 +1934,9 @@ class Cinema94:ComponentActivity(){
     private val tick=object:Runnable{
         override fun run(){if(!isDestroyed&&!isFinishing){thermal()
             val now=SystemClock.elapsedRealtime()
+            if(restoreBind9712&&hasWindowFocus()&&!rig.rolling&&!rig.suspended&&heat<3){
+                restoreBind9712=false;rig.bind()
+            }
             if(!rig.rolling && !hasWindowFocus()){
                 main.postDelayed(this,800);return
             }
@@ -2032,7 +2065,7 @@ class Cinema94:ComponentActivity(){
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        actions.add(0,"Film Studio 97.1.1")
+        actions.add(0,"Film Studio 97.1.2")
         if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
@@ -2040,14 +2073,14 @@ class Cinema94:ComponentActivity(){
             actions.add("DU Log Lab work copy")
             actions.add("Play HLG original")
         }
-        if(j.optInt("finalizeError")!=0||j.optString("state")!="inspected")actions.add("Rescue readable streams")
+        if(Safety9712.interrupted(j))actions.add("Rescue readable streams")
         actions.add("Timing check")
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
-                "Colour Studio 94.3","Film Studio 97.1.1"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1.1")
+                "Colour Studio 94.3","Film Studio 97.1.2"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
+                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1.2")
                 "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
@@ -2058,12 +2091,12 @@ class Cinema94:ComponentActivity(){
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
                     "\nDU checks saved timing across the whole recording. Gaps indicate timing issues. Variable frame rate can cause these.")
                 "Source scopes"->sourceScopes(CineMedia94.uri(a,f))
-                "Rescue readable streams"->confirm("Try a new copy?","Only readable streams can be recovered. The original stays in Takes. An MP4 without a usable index may be unreadable.","Try recovery"){
+                "Rescue readable streams"->confirm("Try a new copy?","DU first copies readable video and audio. If that fails, DU tries video alone. The original remains in Takes. Missing MP4 indexes may prevent recovery.","Try recovery"){
                     if(level()>=3)return@confirm note("Wait for the phone to cool")
                     val app=applicationContext
                     CineMedia94.worker.execute{
-                        val ok=runCatching{Signal942.rescue(app,f)}.isSuccess
-                        main.post{if(!isDestroyed){refresh();note(if(ok)"New copy ready. Check sound and timing." else "Could not recover streams. Keep the original.")}}
+                        val copy=runCatching{CineMedia94.data(Signal942.rescue(app,f))}.getOrNull()
+                        main.post{if(!isDestroyed){refresh();note(when{copy==null->"Could not recover streams. Keep the original.";!copy.optBoolean("fileAudio")->"Video recovered without sound · original preserved";else->"New copy ready. Check sound and timing."})}}
                     }
                 }
                 "Grade in editor"->edit(CineMedia94.uri(a,f))

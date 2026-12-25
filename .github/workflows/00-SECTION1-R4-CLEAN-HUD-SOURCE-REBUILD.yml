@@ -35,9 +35,9 @@ jobs:
           b=s.find('            applyChromeColor()',a)
           if b<0: raise SystemExit("legacy rail end not found")
           replacement='''            // SECTION1-R4: permanent legacy rail removed from preview.
-            // The existing Activity recordButton remains the real record control.
-            controlRail.visibility = View.GONE
-'''
+                      // The existing Activity recordButton remains the real record control.
+                      controlRail.visibility = View.GONE
+          '''
           s=s[:a]+replacement+s[b:]
           s=s.replace('visibility = if (prefs.getBoolean("guides", false)) View.VISIBLE else View.GONE','visibility = View.GONE',1)
           p.write_text(s)

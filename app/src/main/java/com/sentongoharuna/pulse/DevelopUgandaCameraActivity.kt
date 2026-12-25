@@ -1375,6 +1375,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var videoCapture: VideoCapture<Recorder>? = null
     private var imageCapture: ImageCapture? = null
     private var recording: Recording? = null
+    private fun space9712()=android.os.Environment.getExternalStorageDirectory().usableSpace
+    private val watch9712 by lazy { Guard9712(this,::space9712){reason->
+        if(recording!=null){
+            cancelCrashSafeContinuation();cancelStatusSegmentation();f12ProtectionStopRequested=true
+            Toast.makeText(this,"$reason · saving take",Toast.LENGTH_SHORT).show()
+            runCatching{recording?.stop()}
+        }
+    } }
     private var overlayEffect: OverlayEffect? = null
     private var automaticSocialTransformer: Transformer? = null
     private var automaticSocialExportActive = false
@@ -16925,7 +16933,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val oneMin=(coreDeliveredBitrateBps.coerceAtLeast(8000000).toLong()+32000000L)*60/8
             if(free in 1 until oneMin)android.widget.Toast.makeText(this,"Low storage · allow about "+(oneMin/1048576L)+" MB per minute for all copies and processing",android.widget.Toast.LENGTH_LONG).show()
         }
-        Stability9711.blocked(this)?.let{toast(it);return}
+        Safety9712.guard(this,space9712())?.let{toast(it);return}
         if(!exposureControl.beforeRecord(::toggleRecording)) return
         v273ExposureRampGeneration=-1L
         if(!resolution.mayRecord(::toggleRecording)) return
@@ -17057,6 +17065,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            if(!isDestroyed)watch9712.start()
                             masterVideo.begin(root)
                             Call76.capture(this,recording,currentCameraPage(),!(mainControlsEnabled() && !proMic) && !(viewfinderControlsEnabled() && studioMuted))
                             exposureControl.begin(diagnosticName,protectedTake.takeId)
@@ -17142,6 +17151,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Status -> {
+                            watch9712.update(event.recordingStats.numBytesRecorded)
                             masterVideo.progress(event.recordingStats)
                             exposureControl.progress(event.recordingStats.recordedDurationNanos)
                             v255RecordedDurationNs =
@@ -17238,6 +17248,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Finalize -> {
+                            watch9712.cancel()
                             masterVideo.finish(event)
                             Call76.finalise(this)
                             exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),
@@ -24366,6 +24377,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onDestroy() {
+        watch9712.cancel()
         readings27?.release()
         exposureControl.end();exposureControl.detach()
         proCopy?.cancel(); proCopy=null; proCopyFile?.delete(); proCopyFile=null

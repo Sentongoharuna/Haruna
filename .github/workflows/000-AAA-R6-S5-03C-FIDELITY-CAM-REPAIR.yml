@@ -148,63 +148,63 @@ jobs:
           cs=cs.replace(old,new,1)
 
           old='''val isStatus =
-            request.profile.deliveryProfile ==
-                DevelopUgandaDeliveryProfile.WHATSAPP_STATUS
-        val friendlyName = if (isStatus) "STATUS" else "TIKTOK"
-        val outputFolder =
-            if (isStatus) "Movies/develop.uganda/Status Ready" else "Movies/develop.uganda/TikTok Ready"
-        val outputPrefix =
-            if (isStatus) "DEVELOP_UGANDA_STATUS_READY" else "DEVELOP_UGANDA_TIKTOK_READY"
-        val audioBitrate = if (isStatus) 128_000 else 192_000'''
+                      request.profile.deliveryProfile ==
+                          DevelopUgandaDeliveryProfile.WHATSAPP_STATUS
+                  val friendlyName = if (isStatus) "STATUS" else "TIKTOK"
+                  val outputFolder =
+                      if (isStatus) "Movies/develop.uganda/Status Ready" else "Movies/develop.uganda/TikTok Ready"
+                  val outputPrefix =
+                      if (isStatus) "DEVELOP_UGANDA_STATUS_READY" else "DEVELOP_UGANDA_TIKTOK_READY"
+                  val audioBitrate = if (isStatus) 128_000 else 192_000'''
           new='''val isFidelity =
-            request.profile.deliveryProfile ==
-                DevelopUgandaDeliveryProfile.FIDELITY_SOCIAL
-        val friendlyName = if (isFidelity) "FIDELITY" else "TIKTOK"
-        val outputFolder =
-            if (isFidelity) "Movies/develop.uganda/Fidelity Ready" else "Movies/develop.uganda/TikTok Ready"
-        val outputPrefix =
-            if (isFidelity) "DEVELOP_UGANDA_FIDELITY_READY" else "DEVELOP_UGANDA_TIKTOK_READY"
-        val audioBitrate = 192_000'''
+                      request.profile.deliveryProfile ==
+                          DevelopUgandaDeliveryProfile.FIDELITY_SOCIAL
+                  val friendlyName = if (isFidelity) "FIDELITY" else "TIKTOK"
+                  val outputFolder =
+                      if (isFidelity) "Movies/develop.uganda/Fidelity Ready" else "Movies/develop.uganda/TikTok Ready"
+                  val outputPrefix =
+                      if (isFidelity) "DEVELOP_UGANDA_FIDELITY_READY" else "DEVELOP_UGANDA_TIKTOK_READY"
+                  val audioBitrate = 192_000'''
           assert cs.count(old)==1
           cs=cs.replace(old,new,1)
           old='''if (isStatus) {
-                                    offerWhatsAppStatusShare(deliveryUri)
-                                }'''
+                                              offerWhatsAppStatusShare(deliveryUri)
+                                          }'''
           new='''if (isFidelity) {
-                                    offerFidelityShare(deliveryUri)
-                                }'''
+                                              offerFidelityShare(deliveryUri)
+                                          }'''
           assert cs.count(old)==1
           cs=cs.replace(old,new,1)
 
           old='''private fun isStatusCamera(): Boolean =
-        additiveModeProfile()?.deliveryProfile ==
-            DevelopUgandaDeliveryProfile.WHATSAPP_STATUS'''
+                  additiveModeProfile()?.deliveryProfile ==
+                      DevelopUgandaDeliveryProfile.WHATSAPP_STATUS'''
           new='''private fun isStatusCamera(): Boolean = false
 
-    private fun isFidelityCamera(): Boolean =
-        additiveModeProfile()?.deliveryProfile ==
-            DevelopUgandaDeliveryProfile.FIDELITY_SOCIAL'''
+              private fun isFidelityCamera(): Boolean =
+                  additiveModeProfile()?.deliveryProfile ==
+                      DevelopUgandaDeliveryProfile.FIDELITY_SOCIAL'''
           assert cs.count(old)==1
           cs=cs.replace(old,new,1)
 
           fs=cs.index("    private fun offerWhatsAppStatusShare(uri: Uri) {")
           fe=cs.index("\n    private fun verifyAutomaticSocialMaster(",fs)
           funtext='''    private fun offerFidelityShare(uri: Uri) {
-        AlertDialog.Builder(this)
-            .setTitle("FIDELITY COPY READY")
-            .setMessage("Share the separate compression-resistant Fidelity copy. Your clean original remains in the gallery.")
-            .setNegativeButton("LATER", null)
-            .setPositiveButton("SHARE") { _, _ ->
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = "video/mp4"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(share, "Share Fidelity video"))
-            }
-            .show()
-    }
-'''
+                  AlertDialog.Builder(this)
+                      .setTitle("FIDELITY COPY READY")
+                      .setMessage("Share the separate compression-resistant Fidelity copy. Your clean original remains in the gallery.")
+                      .setNegativeButton("LATER", null)
+                      .setPositiveButton("SHARE") { _, _ ->
+                          val share = Intent(Intent.ACTION_SEND).apply {
+                              type = "video/mp4"
+                              putExtra(Intent.EXTRA_STREAM, uri)
+                              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                          }
+                          startActivity(Intent.createChooser(share, "Share Fidelity video"))
+                      }
+                      .show()
+              }
+          '''
           cs=cs[:fs]+funtext+cs[fe:]
           c.write_text(cs)
 

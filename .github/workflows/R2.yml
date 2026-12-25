@@ -108,20 +108,20 @@ jobs:
           if "lensButton" not in block or "torchButton" not in block or "reportRecordArea" not in block:
               raise SystemExit("R2 STOP: unexpected action-row runtime structure")
           replacement = """        // R2: only shutter is attached to visible action row.
-        recordButton.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14).toFloat()
-            setColor(DevelopUgandaFivemods8Theme.record)
-            setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
-        }
-        recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
-        recordButton.text = "●"
-        actionRow.addView(
-            reportRecordArea,
-            wrap(150, 62)
-        )
+                  recordButton.background = GradientDrawable().apply {
+                      shape = GradientDrawable.RECTANGLE
+                      cornerRadius = dp(14).toFloat()
+                      setColor(DevelopUgandaFivemods8Theme.record)
+                      setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
+                  }
+                  recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
+                  recordButton.text = "●"
+                  actionRow.addView(
+                      reportRecordArea,
+                      wrap(150, 62)
+                  )
 
-"""
+          """
           s=s[:p]+replacement+s[q:]
 
           # Remove the entire visual panel behind the five functional icons.
@@ -134,10 +134,10 @@ jobs:
           nav=nav.replace("canvas.drawText(code, width * 0.5f, height * 0.98f, codePaint)",
                           "// R2: glyph + selection dot only.")
           nav=nav.replace("""if (active) {
-                DevelopUgandaFivemods8Theme.surfaceRaised
-            } else {
-                DevelopUgandaFivemods8Theme.transparent
-            }""",
+                          DevelopUgandaFivemods8Theme.surfaceRaised
+                      } else {
+                          DevelopUgandaFivemods8Theme.transparent
+                      }""",
                           "DevelopUgandaFivemods8Theme.transparent")
 
           a.write_text(s)

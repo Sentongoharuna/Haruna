@@ -37,40 +37,40 @@ jobs:
           nav=n.read_text()
 
           old="""        actionRow.addView(
-            lensButton,
-            wrap(82, 46)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-        actionRow.addView(
-            reportRecordArea,
-            wrap(150, 62)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-        actionRow.addView(
-            torchButton,
-            wrap(82, 46)
-        )
-"""
+                      lensButton,
+                      wrap(82, 46)
+                  )
+                  actionRow.addView(
+                      space(dp(8)),
+                      wrap(8, 1)
+                  )
+                  actionRow.addView(
+                      reportRecordArea,
+                      wrap(150, 62)
+                  )
+                  actionRow.addView(
+                      space(dp(8)),
+                      wrap(8, 1)
+                  )
+                  actionRow.addView(
+                      torchButton,
+                      wrap(82, 46)
+                  )
+          """
           new="""        // R1: shutter alone above bottom mode icons.
-        recordButton.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14).toFloat()
-            setColor(DevelopUgandaFivemods8Theme.record)
-            setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
-        }
-        recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
-        recordButton.text = "●"
-        actionRow.addView(
-            reportRecordArea,
-            wrap(150, 62)
-        )
-"""
+                  recordButton.background = GradientDrawable().apply {
+                      shape = GradientDrawable.RECTANGLE
+                      cornerRadius = dp(14).toFloat()
+                      setColor(DevelopUgandaFivemods8Theme.record)
+                      setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
+                  }
+                  recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
+                  recordButton.text = "●"
+                  actionRow.addView(
+                      reportRecordArea,
+                      wrap(150, 62)
+                  )
+          """
           if old not in s:
               raise SystemExit("R1 STOP: current Lens/shutter/Light block not found")
           s=s.replace(old,new,1)
@@ -91,10 +91,10 @@ jobs:
               nav=nav.replace(before,after,1)
 
           active="""if (active) {
-                DevelopUgandaFivemods8Theme.surfaceRaised
-            } else {
-                DevelopUgandaFivemods8Theme.transparent
-            }"""
+                          DevelopUgandaFivemods8Theme.surfaceRaised
+                      } else {
+                          DevelopUgandaFivemods8Theme.transparent
+                      }"""
           if active in nav:
               nav=nav.replace(active,"DevelopUgandaFivemods8Theme.transparent",1)
 

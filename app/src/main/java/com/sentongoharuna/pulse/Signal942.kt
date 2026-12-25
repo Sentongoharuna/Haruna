@@ -101,16 +101,27 @@ internal object Signal942 {
     }
     fun rescue(c:Context,src:File):File{
         require(src.length()>0&&src.parentFile!!.usableSpace>src.length()+256000000)
-        val dest=File(src.parentFile,"DU_"+System.currentTimeMillis()+"_recovered.mp4")
+        // Never overwrite evidence or inherit a pass from the original.
+        val now=System.currentTimeMillis()
+        val dest=File(src.parentFile,"DU_"+now+"_recovered.mp4")
+        val tmp=File.createTempFile("restore-", ".partial",src.parentFile)
         try{
-            val r=FFmpegKit.executeWithArguments(arrayOf("-v","error","-nostdin","-err_detect","ignore_err","-i",src.path,
-                "-map","0:v:0","-map","0:a?","-c","copy","-movflags","+faststart","-n",dest.path))
-            require(ReturnCode.isSuccess(r.returnCode))
-            val info=CineMedia94.data(src)
-            info.put("recoveryOf",src.name).put("state","pending").remove("finalizeError")
-            CineMedia94.write(dest,info)
-            require(CineMedia94.review(c,dest).optInt("timestamps")>1)
-            return dest
-        }catch(t:Exception){dest.delete();CineMedia94.meta(dest).delete();throw t}
+            for(videoOnly in listOf(false,true)){
+                val flags=if(videoOnly)arrayOf("-fflags","+discardcorrupt+genpts") else emptyArray()
+                val sound=if(videoOnly)arrayOf("-an") else arrayOf("-map","0:a?")
+                val r=FFmpegKit.executeWithArguments(arrayOf("-v","error","-nostdin",*flags,"-err_detect","ignore_err","-i",src.path,
+                    "-map","0:v:0",*sound,"-c","copy","-movflags","+faststart","-f","mp4","-y",tmp.path))
+                if(!ReturnCode.isSuccess(r.returnCode)||tmp.length()==0L)continue
+                val report=runCatching{CineMedia94.inspect(c,CineMedia94.uri(c,tmp),tmp.length())}.getOrNull()?:continue
+                if(report.cadence.count<2||report.width<1||report.height<1)continue
+                check(!dest.exists()&&!CineMedia94.meta(dest).exists()&&tmp.renameTo(dest))
+                val info=Safety9712.asCopy(CineMedia94.data(src),src.name,now)
+                info.put("silentFallback9712",videoOnly)
+                CineMedia94.write(dest,info)
+                CineMedia94.review(c,dest)
+                return dest
+            }
+            error("No readable video")
+        }finally{tmp.delete()}
     }
 }

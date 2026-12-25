@@ -195,6 +195,14 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var camera: Camera? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
+    private fun space9712()=android.os.Environment.getExternalStorageDirectory().usableSpace
+    private val watch9712 by lazy { Guard9712(this,::space9712){reason->
+        if(recording!=null){
+            f12ProtectionStopRequested=true
+            Toast.makeText(this,"$reason · saving take",Toast.LENGTH_SHORT).show()
+            runCatching{recording?.stop()}
+        }
+    } }
     private var overlayEffect: OverlayEffect? = null
     private var liveBindGeneration = 0L
     private var liveGraphicsThread: android.os.HandlerThread? = null
@@ -500,6 +508,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        watch9712.cancel()
         clipReview?.dismiss()
         clipReview = null
         exposureControl.end();exposureControl.detach()
@@ -4924,6 +4933,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             return
         }
 
+        Safety9712.guard(this,space9712())?.let{Toast.makeText(this,it,Toast.LENGTH_SHORT).show();return}
         if(!exposureControl.beforeRecord(::toggleRecording)) return
         if(!resolution.mayRecord(::toggleRecording)) return
         val resolutionRequest=resolution.snapshot()
@@ -5071,6 +5081,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     event
                 ) {
                     is VideoRecordEvent.Start -> {
+                        if(!isDestroyed)watch9712.start()
                         masterVideo.begin(root)
                         Call76.capture(this,recording,DevelopUgandaCameraPage.LIVE,audioEnabled)
                         exposureControl.begin(liveRecordingName)
@@ -5119,6 +5130,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Status -> {
+                        watch9712.update(event.recordingStats.numBytesRecorded)
                         masterVideo.progress(event.recordingStats)
                         exposureControl.progress(event.recordingStats.recordedDurationNanos)
                         captureLiveBrandTelemetry(event.recordingStats.recordedDurationNanos / 1_000_000L)
@@ -5186,6 +5198,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Finalize -> {
+                        watch9712.cancel()
                         masterVideo.finish(event)
                             Call76.finalise(this)
                         exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())

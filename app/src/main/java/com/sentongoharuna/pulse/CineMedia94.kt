@@ -23,7 +23,7 @@ internal object CineMedia94 {
         catch(e:Exception){atomic.failWrite(stream);throw e}
     }
     fun data(f:File)=runCatching{JSONObject(meta(f).readText())}.getOrElse{JSONObject()}
-    fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.name}
+    fun takes(c:Context)=dir(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.lastModified()}
     data class Report(val format:String,val codec:String,val width:Int,val height:Int,val duration:Double,
                       val mbps:Double,val cadence:CineMath94.Cadence,val trackFps:Int,val audio:Boolean,val range:String,val signal:JSONObject,val sync:String,val pace:Cadence962.Verdict?=null,val timing965:String="",val fullHz966:Double=0.0,val window966:Double=-1.0){
         val summary get()="$width × $height  ·  $codec  ·  "+CineMath94.text(mbps)+" Mb/s\n$format · $range\n$cadence\n"+
@@ -77,8 +77,11 @@ internal object CineMedia94 {
             val audio=formats.indexOfFirst{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true}
             val sync=if(audio<0)"Silent" else runCatching{
                 ex.unselectTrack(vid);ex.selectTrack(audio);ex.seekTo(0,MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                val offset=ex.sampleTime-pts.first()
-                val delta=formats[audio].getLong(MediaFormat.KEY_DURATION)-f.getLong(MediaFormat.KEY_DURATION)
+                require(ex.sampleTrackIndex==audio&&ex.sampleTime>=0)
+                val offset=ex.sampleTime-pts.minOrNull()!!
+                val trackLength=formats[audio].getLong(MediaFormat.KEY_DURATION)
+                require(trackLength>0&&duration>0)
+                val delta=trackLength-f.getLong(MediaFormat.KEY_DURATION)
                 val warn=if(abs(offset)>80000||abs(delta+offset)>120000)" · check sync" else ""
                 "Audio start Δ ${offset/1000} ms · length Δ ${delta/1000} ms$warn"
             }.getOrDefault("Audio offset unknown")
@@ -126,6 +129,8 @@ internal object CineMedia94 {
             j.put("fileWindow966",report.window966).put("fullFile966",report.fullHz966)
             if(j.optInt("limitSeconds")>120)j.put("verdict966",Stability9711.enduranceVerdict(j))
             else Field966.assess(j)
+            if(j.optInt("captureFailures9712")>0||j.optInt("lostBuffers9712")>0)
+                j.put("verdict966","Camera reported capture failures or lost buffers")
             if(j.optBoolean("lensUnknown9711"))j.put("verdict966","Physical lens evidence incomplete")
             if(j.optBoolean("audio")&&(!report.audio||report.sync.contains("check sync")||!report.sync.startsWith("Audio start")))
                 j.put("verdict966","Review audio timing and track")

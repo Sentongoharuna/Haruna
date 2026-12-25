@@ -216,7 +216,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   97.1.1    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   97.1.2    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -837,7 +837,7 @@ class Studio943:Activity(){
         }
     }
     private fun json964(){
-        val text=org.json.JSONObject().put("format","DU Camera 97.1.1").put("input",declaration)
+        val text=org.json.JSONObject().put("format","DU Camera 97.1.2").put("input",declaration)
             .put("inputRange",declaredRange).put("working","Rec.709").put("cube",if(large)65 else 33)
             .put("local",org.json.JSONArray(recipe.encode())).put("scene",scene?.let{prefs.getString(it,null)}?.let{org.json.JSONArray(it)})
             .put("inThousandths",head964).put("outThousandths",tail964).put("muted",muted964).toString(2)

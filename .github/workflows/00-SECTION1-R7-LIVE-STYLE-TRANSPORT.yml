@@ -43,52 +43,52 @@ jobs:
           end=s.find('    private fun space(width: Int): View {',start)
           if start<0 or end<0: raise SystemExit('R7 makeRecordButton missing')
           new='''    private fun makeRecordButton(): Button {
-        return Button(this).apply {
-            tag = "section1_r7_live_style_record"
-            text = "●"
-            textSize = 22f
-            isAllCaps = false
-            setTextColor(DevelopUgandaFivemods8Theme.content)
-            minWidth = dp(78)
-            minHeight = dp(78)
-            minimumWidth = dp(78)
-            minimumHeight = dp(78)
-            setPadding(0, 0, 0, 0)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(DevelopUgandaFivemods8Theme.transparent)
-                setStroke(dp(2), DevelopUgandaFivemods8Theme.record)
-            }
-            contentDescription = "Record"
-        }
-    }
+                  return Button(this).apply {
+                      tag = "section1_r7_live_style_record"
+                      text = "●"
+                      textSize = 22f
+                      isAllCaps = false
+                      setTextColor(DevelopUgandaFivemods8Theme.content)
+                      minWidth = dp(78)
+                      minHeight = dp(78)
+                      minimumWidth = dp(78)
+                      minimumHeight = dp(78)
+                      setPadding(0, 0, 0, 0)
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          setColor(DevelopUgandaFivemods8Theme.transparent)
+                          setStroke(dp(2), DevelopUgandaFivemods8Theme.record)
+                      }
+                      contentDescription = "Record"
+                  }
+              }
 
-'''
+          '''
           s=s[:start]+new+s[end:]
           pat=r'''        listOf\(
-            modeRow,
-            reportToolsRow,
-            reportAdvancedRow,
-            reportDisplayRow,
-            reportOutputRow,
-            reportDirectorRow,
-            zoomRow,
-            exposureRow
-        \)\.forEach \{
-            it\.visibility =
-                visibility
-        \}'''
+                      modeRow,
+                      reportToolsRow,
+                      reportAdvancedRow,
+                      reportDisplayRow,
+                      reportOutputRow,
+                      reportDirectorRow,
+                      zoomRow,
+                      exposureRow
+                  \)\.forEach \{
+                      it\.visibility =
+                          visibility
+                  \}'''
           repl='''        listOf(
-            reportToolsRow,
-            reportAdvancedRow,
-            reportDisplayRow,
-            reportOutputRow,
-            reportDirectorRow
-        ).forEach { it.visibility = visibility }
-        // SECTION1-R7: legacy rows never return over preview.
-        modeRow.visibility = View.GONE
-        zoomRow.visibility = View.GONE
-        exposureRow.visibility = View.GONE'''
+                      reportToolsRow,
+                      reportAdvancedRow,
+                      reportDisplayRow,
+                      reportOutputRow,
+                      reportDirectorRow
+                  ).forEach { it.visibility = visibility }
+                  // SECTION1-R7: legacy rows never return over preview.
+                  modeRow.visibility = View.GONE
+                  zoomRow.visibility = View.GONE
+                  exposureRow.visibility = View.GONE'''
           sub(pat,repl,'operator visibility')
           f.write_text(s)
           x=c.read_text()

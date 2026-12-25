@@ -40,8 +40,25 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
     private var reported=0
     private var firstPhysical:String?=null
     private var changed=false
+    private var failures=0
+    private var lost=0
+    private var encoderLost=0
+    private var lastFrame=0L
+    private var lastWrite=0L
+    private var bytes=0L
+    private val opened=SystemClock.elapsedRealtime()
+    private var configured=false
     private val timing=Timeline9711(mode.fps.toDouble())
     fun check(){
+        if(closed)return
+        val now=SystemClock.elapsedRealtime()
+        if(!configured&&now-opened>15000L)return finish("Camera opening timed out")
+        if(since>0){
+            val size=file.length()
+            if(size>bytes){bytes=size;lastWrite=now}
+            if(Safety9712.progressExpired(now,since,lastFrame))return finish("No sensor progress")
+            if(Safety9712.progressExpired(now,since,lastWrite))return finish("No recorder progress")
+        }
         peak=max(peak,heat())
         if(IslandAppCallState.current84()?.active()==true)return finish("Call interrupted recording")
         if(!safe())finish(if(heat()>=3)"Thermal protection" else "Storage reserve")
@@ -51,7 +68,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
         if(closed)return
         val mgr=ctx.getSystemService(CameraManager::class.java)
         runCatching{
-            require(safe())
+            require(safe()&&Stability9711.blocked(ctx)==null)
             val c=mgr.getCameraCharacteristics(mode.id)
             val orient=c[CameraCharacteristics.SENSOR_ORIENTATION]?:0
             val front=c[CameraCharacteristics.LENS_FACING]==CameraCharacteristics.LENS_FACING_FRONT
@@ -85,6 +102,9 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
             r.setOrientationHint(hint)
             r.setOutputFile(file.absolutePath)
             r.setOnErrorListener{_,_,_->finish("Encoder error")}
+            r.setOnInfoListener{_,what,_->
+                if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)finish("File size limit")
+            }
             r.prepare()
             encoder=r.surface
             mgr.openCamera(mode.id,object:CameraDevice.StateCallback(){
@@ -107,9 +127,15 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
                                         req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,0)
                                     }
                                     s.setRepeatingRequest(req.build(),object:CameraCaptureSession.CaptureCallback(){
+                                        override fun onCaptureBufferLost(session:CameraCaptureSession,request:CaptureRequest,target:Surface,frameNumber:Long){
+                                            if(!closed&&since>0){lost++;if(target===encoder)encoderLost++}
+                                        }
+                                        override fun onCaptureFailed(session:CameraCaptureSession,request:CaptureRequest,failure:CaptureFailure){
+                                            if(!closed&&since>0)failures++
+                                        }
                                         override fun onCaptureCompleted(session:CameraCaptureSession,request:CaptureRequest,result:TotalCaptureResult){
                                             if(closed||since==0L)return
-                                            reported++
+                                            lastFrame=SystemClock.elapsedRealtime();reported++
                                             result[CaptureResult.SENSOR_TIMESTAMP]?.let{timing.add(it/1000)}
                                             val region=result[CaptureResult.SCALER_CROP_REGION]
                                             if(active!=null&&region!=null){
@@ -122,7 +148,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
                                             }
                                         }
                                     },main)
-                                    ready()
+                                    configured=true;ready()
                                 }.onFailure{finish("Stream request declined")}
                             }
                             override fun onConfigureFailed(s:CameraCaptureSession){s.close();finish("Stream pair unavailable")}
@@ -136,7 +162,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
     }
     fun start(){
         if(closed||session==null||since!=0L)return
-        if(!safe()){check();return}
+        check();if(closed)return
         peak=heat()
         meta.put("heatAtStart",peak).put("batteryStart",charge())
         runCatching{recorder!!.start();since=SystemClock.elapsedRealtime()}.onFailure{finish("Encoder rejected this mode")}
@@ -145,6 +171,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
         if(closed)return
         closed=true
         val began=since!=0L
+        runCatching{session?.stopRepeating()}
         val saved=began&&runCatching{recorder!!.stop()}.isSuccess
         runCatching{session?.close()}
         runCatching{device?.close()}
@@ -152,7 +179,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
         encoder?.release();screen?.release()
         if(!began){
             // A prepared recorder has no user frames until start().
-            if(file.length()==0L){file.delete();CineMedia94.meta(file).delete()}
+            file.delete();CineMedia94.meta(file).delete()
             end(reason)
             return
         }
@@ -165,6 +192,9 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
         }
         meta.put("coverage9711",coverage).put("physical",firstPhysical).put("lensChanged",changed)
             .put("sensorFps",timing.measured).put("gaps",timing.gaps).put("cropSamples9711",crops)
+        meta.put("captureFailures9712",failures).put("lostBuffers9712",lost)
+            .put("encoderBufferLoss9712",encoderLost).put("sensorMissing9711",timing.omitted)
+            .put("sensorN9711",timing.count).put("captureInterrupted9712",reason !in listOf("Stopped","Closed"))
         meta.put("stopReason",reason).put("state",if(saved)"saved" else "interrupted")
             .put("heatPeak",max(peak,heat())).put("batteryEnd",charge()).put("finalizeError",if(saved)0 else 1)
         CineMedia94.worker.execute{

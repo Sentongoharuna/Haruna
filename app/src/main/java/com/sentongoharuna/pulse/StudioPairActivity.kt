@@ -68,27 +68,42 @@ class StudioPairActivity:AppCompatActivity(){
             }.onFailure{label.text="Dual capture unavailable • "+it.message}
         },main)
     }
+    private var finishing=0
+    private val watches=List(2){Guard9712(this,{filesDir.usableSpace}){reason->
+        label.append("\n$reason · closing both cameras");stopPair()
+    }}
     private fun record(){
+        if(finishing>0||live.isNotEmpty())return
+        Safety9712.guard(this,filesDir.usableSpace,50_000_000L)?.let{label.text=it;return}
         runCatching{
             for((i,cam) in captures.withIndex()){
-                val file=File.createTempFile("pair",".mp4",cacheDir)
+                val file=File.createTempFile("DU_pair_",".mp4",CineMedia94.dir(this))
                 val draft=cam.output.prepareRecording(this,FileOutputOptions.Builder(file).build())
                 if(i==0 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)draft.withAudioEnabled()
                 val side=if(i==0)"Rear" else "Front"
                 live.add(draft.start(main){event->
+                    if(event is VideoRecordEvent.Status)watches[i].update(event.recordingStats.numBytesRecorded)
                     if(event is VideoRecordEvent.Finalize){
-                        if(event.hasError()){stopPair();label.append("\n"+side+" error "+event.error);file.delete()}
+                        watches[i].cancel()
+                        finishing--
+                        if(live.isNotEmpty())stopPair()
+                        button.isEnabled=finishing==0
+                        if(event.hasError()){
+                            label.append("\n"+side+" error "+event.error)
+                            if(file.length()==0L)file.delete() else label.append(" · inspect in Cinematic → Takes")
+                        }
                         else Studio19.io.execute{
                             val result=runCatching{ClarityExport.publish(this,file,"DU_"+side).also{file.delete()}}
-                            runOnUiThread{label.append("\n"+side+if(result.isSuccess)" saved" else " save failed")}
+                            runOnUiThread{label.append("\n"+side+if(result.isSuccess)" saved" else " save failed · inspect in Cinematic → Takes")}
                         }
                     }
                 })
+                finishing++;watches[i].start()
             }
             label.text="REC • front and rear";button.text="Stop both"
         }.onFailure{stopPair();label.text=it.message}
     }
-    private fun stopPair(){live.forEach{it.stop()};live.clear();button.text="Record both"}
+    private fun stopPair(){watches.forEach{it.cancel()};val pair=live.toList();live.clear();pair.forEach{runCatching{it.stop()}};button.isEnabled=finishing==0&&captures.size==2;button.text="Record both"}
     override fun onPause(){stopPair();super.onPause()}
     override fun onDestroy(){provider?.unbindAll();super.onDestroy()}
 }

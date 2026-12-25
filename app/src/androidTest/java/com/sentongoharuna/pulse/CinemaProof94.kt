@@ -215,7 +215,13 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             waitFor(10,"field confirmation"){a.recordPrompt?.isShowing==true}
             ui{checkNotNull(a.recordPrompt).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()}
             waitFor(28,"field start"){r.started>0L}
+            val finder=a.window.decorView.findViewWithTag<View>("cine94.preview")
+            val deck=finder.parent as View
+            ui{a.adaptMonitor9712(true)}
+            waitFor(6,"adaptive SDR preview"){maxOf(finder.width,finder.height)<=640&&r.rolling}
             waitFor(seconds+95,"field automatic finish"){!r.rolling}
+            waitFor(6,"restored SDR preview"){finder.width==deck.width&&finder.height==deck.height}
+            report.put("previewCycle9712",true)
             val checkFile=checkNotNull(r.lastFile)
             waitFor(35,"field test inspection"){CineMedia94.data(checkFile).optString("state")=="inspected"}
             val checkData=CineMedia94.data(checkFile)
@@ -246,6 +252,22 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             waitFor(15,"diagnostics"){a.sheet966?.isShowing==true}
             ui{check(a.sheet966!!.window!!.decorView.findViewWithTag<View>("cine94.trace9711.0").performClick())}
             sheetShot("Diagnostics")
+            check(checkData.has("captureFailures9712")&&checkData.has("lostBuffers9712"))
+            val before=checkFile.length()
+            val stamp=checkFile.lastModified()
+            val history=Stability9711.history(app).map{it.optLong("created")}
+            val restored=Signal942.rescue(app,checkFile)
+            val saved=CineMedia94.data(restored)
+            check(saved.optString("recoveryOf")==checkFile.name&&saved.optInt("timestamps")>1)
+            check(checkFile.length()==before&&checkFile.lastModified()==stamp)
+            check(!saved.optBoolean("test965")&&history==Stability9711.history(app).map{it.optLong("created")})
+            report.put("copyFrames9712",saved.optInt("timestamps"))
+            val broken=File.createTempFile("unreadable-",".mp4",CineMedia94.dir(app))
+            try{
+                broken.writeBytes(ByteArray(2048))
+                check(runCatching{Signal942.rescue(app,broken)}.isFailure&&broken.length()==2048L)
+                report.put("unreadableRetained9712",true)
+            }finally{broken.delete()}
             tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")

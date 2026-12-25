@@ -49,43 +49,43 @@ jobs:
           anchor="recordButton = makeRecordButton()"
           if anchor not in s: raise SystemExit("STEP 2 FAIL: record button missing")
           s=s.replace(anchor, anchor + """
-        recordButton.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(10).toFloat()
-            setColor(DevelopUgandaFivemods8Theme.record)
-            setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
-        }
-        recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
-""",1)
+                  recordButton.background = GradientDrawable().apply {
+                      shape = GradientDrawable.RECTANGLE
+                      cornerRadius = dp(10).toFloat()
+                      setColor(DevelopUgandaFivemods8Theme.record)
+                      setStroke(dp(1), DevelopUgandaFivemods8Theme.content)
+                  }
+                  recordButton.setTextColor(DevelopUgandaFivemods8Theme.content)
+          """,1)
 
           # 3 + 4. Remove Lens and Light from visible action row completely.
           old="""        actionRow.addView(
-            lensButton,
-            wrap(82, 46)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-        actionRow.addView(
-            reportRecordArea,
-            wrap(150, 62)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-        actionRow.addView(
-            torchButton,
-            wrap(82, 46)
-        )
-"""
+                      lensButton,
+                      wrap(82, 46)
+                  )
+                  actionRow.addView(
+                      space(dp(8)),
+                      wrap(8, 1)
+                  )
+                  actionRow.addView(
+                      reportRecordArea,
+                      wrap(150, 62)
+                  )
+                  actionRow.addView(
+                      space(dp(8)),
+                      wrap(8, 1)
+                  )
+                  actionRow.addView(
+                      torchButton,
+                      wrap(82, 46)
+                  )
+          """
           new="""        // R9 FINAL: shutter alone above the five mode icons.
-        actionRow.addView(
-            reportRecordArea,
-            wrap(150, 62)
-        )
-"""
+                  actionRow.addView(
+                      reportRecordArea,
+                      wrap(150, 62)
+                  )
+          """
           if old not in s: raise SystemExit("STEPS 3-4 FAIL: action row source changed")
           s=s.replace(old,new,1)
 
@@ -111,10 +111,10 @@ jobs:
                           "// R9 FINAL: icons only",1)
           # Active mode gets accent/dot only, no blue tile.
           nav=nav.replace("""if (active) {
-                DevelopUgandaFivemods8Theme.surfaceRaised
-            } else {
-                DevelopUgandaFivemods8Theme.transparent
-            }""","DevelopUgandaFivemods8Theme.transparent",1)
+                          DevelopUgandaFivemods8Theme.surfaceRaised
+                      } else {
+                          DevelopUgandaFivemods8Theme.transparent
+                      }""","DevelopUgandaFivemods8Theme.transparent",1)
 
           # 9. Order is already actionRow then navigator; assert it rather than guess.
           if s.find("bottomDeck.addView(actionRow)") > s.find("DevelopUgandaCameraModeNavigator.create"):

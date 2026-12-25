@@ -67,6 +67,14 @@ class MainActivity : AppCompatActivity() {
     private var camera: Camera? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
+    private fun space9712()=android.os.Environment.getExternalStorageDirectory().usableSpace
+    private val watch9712 by lazy { Guard9712(this,::space9712){reason->
+        if(recording!=null){
+
+            Toast.makeText(this,"$reason · saving take",Toast.LENGTH_SHORT).show()
+            runCatching{recording?.stop()}
+        }
+    } }
     private var overlayEffect: OverlayEffect? = null
     private var useFront = false
     private var torch = false
@@ -412,6 +420,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        Safety9712.guard(this,space9712())?.let{Toast.makeText(this,it,Toast.LENGTH_SHORT).show();return}
         baseName = "PULSE_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}"
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, baseName)
@@ -430,15 +439,18 @@ class MainActivity : AppCompatActivity() {
         recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
                 is VideoRecordEvent.Start -> {
+                    if(!isDestroyed)watch9712.start()
                     recStarted = System.currentTimeMillis()
                     status.text = "● REC LIVE"
                     status.setTextColor(DevelopUgandaFivemods8Theme.record)
                     recordButton.text = "■ STOP"
                 }
                 is VideoRecordEvent.Status -> {
+                    watch9712.update(event.recordingStats.numBytesRecorded)
                     // CameraX recording statistics are available here if needed.
                 }
                 is VideoRecordEvent.Finalize -> {
+                    watch9712.cancel()
                     val hadError = event.hasError()
                     recording = null
                     status.setTextColor(DevelopUgandaFivemods8Theme.content)
@@ -596,6 +608,7 @@ class MainActivity : AppCompatActivity() {
     private fun dp(v:Int)=Math.round(v*resources.displayMetrics.density)
 
     override fun onDestroy() {
+        watch9712.cancel()
         uiHandler.removeCallbacksAndMessages(null)
         try { fused.removeLocationUpdates(locationCallback) } catch (_: Exception) {}
         try { recording?.stop() } catch (_: Exception) {}
