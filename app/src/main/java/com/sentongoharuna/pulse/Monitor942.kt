@@ -15,6 +15,8 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private 
             0xff000000.toInt() or Tone972.pack(v)
         }else Prism942.rgb(i%33/32.0,i/1089/32.0,i/33%33/32.0,id,intensity,roll)
     }
+    // Media3 expects [red][green][blue], while our GPU atlas uses [green][blue][red].
+    fun mediaCube()=Array(33){r->Array(33){g->IntArray(33){b->cells[r+33*b+1089*g]}}}
     fun pixel(p:Int):Int{
         val r=((p shr 16) and 255)*(32f/255);val g=((p shr 8) and 255)*(32f/255);val b=((p shr 0) and 255)*(32f/255)
         val x=min(31,r.toInt());val y=min(31,g.toInt());val z=min(31,b.toInt())

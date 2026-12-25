@@ -199,12 +199,12 @@ class Studio943:Activity(){
     override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else super.onBackPressed()}
     override fun onConfigurationChanged(c:Configuration){panel972?.close(false);super.onConfigurationChanged(c);layout()}
     override fun onStop(){
-        if(exporting)ticket++
+        if(share972!=null)stop972() else if(exporting)ticket++
         player965?.dismiss()
         super.onStop()
     }
     override fun onDestroy(){
-        panel972?.dispose()
+        panel972?.dispose();share972?.cancel()
         closed=true;ticket++
         worker.execute{transform?.delete()}
         clear965();retry965?.delete();worker.shutdown();output?.delete();super.onDestroy()
@@ -226,7 +226,7 @@ class Studio943:Activity(){
         display=Picture()
         left.add(display,-1,0,1f)
         status=txt(if(exporting)"Rendering · tap to stop" else "Reading clip…",teal,12).apply{
-            gravity=Gravity.CENTER;setOnClickListener{if(exporting){ticket++;text="Stopping…"}else preview()}
+            gravity=Gravity.CENTER;setOnClickListener{if(share972!=null)stop972() else if(exporting){ticket++;text="Stopping…"}else preview()}
         }
         left.add(status,-1,40)
         seek=SeekBar(this).apply{
@@ -1127,8 +1127,33 @@ class Studio943:Activity(){
         pen.color=Color.WHITE
     }
 
+    private var share972:ToneShare972?=null
+    private fun stop972(){
+        if(share972?.cancel()==false){note("Finishing file save");return}
+        share972=null;exporting=false;status.text="Copy cancelled"
+    }
+    private fun shareCurves972(){
+        if(!inputReady||incoming!=0||hlg||transform!=null||matte||!l.on)
+            return note("Use an enabled layer on an SDR Rec.709 source. Use Render for a converted source.")
+        val p=Tone972.from(l)
+        if(p.isEmpty())return note("Apply DU Tone curves on this layer first.")
+        pick("Share curves · full SDR clip",listOf("AVC · H.264","HEVC · H.265")){codec->
+            val rates=listOf(6,12,24,50,80)
+            pick("Target video rate · source dimensions",rates.map{"$it Mb/s"}){index->
+                ask("Save a separate MP4?","Only the selected layer’s DU Tone curves and their LUTs apply across the full clip. Use Render for masks, other layers, animation and finishing. Keep Studio open.") {
+                    if(exporting||Render943.hot(this))return@ask note("Render currently unavailable")
+                    exporting=true;ticket++;status.text="Creating copy · tap to stop"
+                    val task=ToneShare972(this,src,p,codec==1,rates[index]){message->
+                        share972=null;exporting=false;status.text=message;note(message)
+                    }
+                    share972=task
+                    task.start()
+                }
+            }
+        }
+    }
     private fun film961(){
-        buttons(pill(if(intent.getStringExtra("tone972").isNullOrEmpty())"DU Tone curves" else "Review take curves",true){toneEditor()})
+        buttons(pill(if(intent.getStringExtra("tone972").isNullOrEmpty())"DU Tone curves" else "Review take curves",true){toneEditor()},pill("Share curves"){shareCurves972()})
         val look=l["Look"]
         val crop=recipe.finish["Frame961"].coerceIn(Film961.ratios.indices)
         val printed=intent.getStringExtra("profile").orEmpty().contains("PRINT")

@@ -56,6 +56,10 @@ class GalleryActivity : AppCompatActivity() {
         if(u!=null&&grade972!=null)saveCopy(u,grade972,true)
         grade972=null
     }
+    private val heif972=registerForActivityResult(ActivityResultContracts.CreateDocument("image/heic")){u->
+        if(u!=null&&grade972!=null)saveCopy(u,grade972,heic=true)
+        grade972=null
+    }
     private val png972=registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")){u->
         if(u!=null&&grade972!=null)saveCopy(u,grade972)
         grade972=null
@@ -81,10 +85,10 @@ class GalleryActivity : AppCompatActivity() {
                     if(p!=null&&table!=null){
                         recipes972.edit().putString(key,Tone972.encode(p)).apply()
                         android.app.AlertDialog.Builder(this).setTitle("Grade saved · copy up to 4096 px")
-                            .setItems(arrayOf("JPEG · 97%","PNG · lossless","Keep recipe only")){_,i->
+                            .setItems(listOfNotNull("JPEG · 97%","PNG · lossless","Keep recipe only",if(android.os.Build.VERSION.SDK_INT>=28)"HEIF · 95% · requires encoder" else null).toTypedArray()){_,i->
                                 if(i!=2){
                                     grade972=table
-                                    if(i==0)jpeg972.launch("DU-Grade.jpg")else png972.launch("DU-Grade.png")
+                                    when(i){0->jpeg972.launch("DU-Grade.jpg");1->png972.launch("DU-Grade.png");3->heif972.launch("DU-Grade.heic")}
                                 }
                             }.show()
                     }
@@ -579,7 +583,7 @@ class GalleryActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveCopy(destination: Uri,table:MonitorCube942?=null,jpeg:Boolean=false) {
+    private fun saveCopy(destination: Uri,table:MonitorCube942?=null,jpeg:Boolean=false,heic:Boolean=false) {
         val source = item ?: return
         if (destination == source) { message("Choose a different file for the copy"); return }
         val turns = quarterTurns
@@ -601,7 +605,9 @@ class GalleryActivity : AppCompatActivity() {
                         }
                     }
                     requireNotNull(app.contentResolver.openOutputStream(destination, "wt")).use {
-                        check(bitmap.compress(if(jpeg)Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,97,it))
+                        if(heic&&android.os.Build.VERSION.SDK_INT>=28){
+                            PhotoHeif972.write(app,bitmap,it)
+                        }else check(bitmap.compress(if(jpeg)Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG,97,it))
                     }
                 } finally { bitmap.recycle() }
             }
@@ -614,7 +620,7 @@ class GalleryActivity : AppCompatActivity() {
                     referenceFirst = false
                     reference = source
                     item = destination
-                    mime = "image/png"
+                    mime = if(heic)"image/heic" else if(jpeg)"image/jpeg" else "image/png"
                     quarterTurns = 0
                     action = null
                     draw()
@@ -680,4 +686,18 @@ class GalleryActivity : AppCompatActivity() {
         out.putLong("comparisonMs", comparisonMs)
     }
     override fun onDestroy() { panel972?.dispose();generation++; frameJob?.cancel(true); releasePlayer(); worker.shutdown(); super.onDestroy() }
+}
+
+@androidx.annotation.RequiresApi(28)
+private object PhotoHeif972 {
+    fun write(app:android.content.Context,bitmap:Bitmap,out:java.io.OutputStream){
+        val tmp=java.io.File.createTempFile("du-grade",".heic",app.cacheDir)
+        try {
+            val writer=androidx.heifwriter.HeifWriter.Builder(tmp.path,bitmap.width,bitmap.height,
+                androidx.heifwriter.HeifWriter.INPUT_MODE_BITMAP).setQuality(95).build()
+            try{writer.start();writer.addBitmap(bitmap);writer.stop(30000)}finally{writer.close()}
+            check(tmp.length()>0)
+            tmp.inputStream().use{src->src.copyTo(out)}
+        }finally{tmp.delete()}
+    }
 }

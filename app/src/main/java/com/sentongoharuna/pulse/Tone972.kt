@@ -138,6 +138,7 @@ internal object Tone972 {
     }
     class Engine(p:Map<String,Int>){
         private val values=base().apply{putAll(p)}
+        private val unchanged=values==initial || values["Amount"]==0
         private fun n(k:String)=values.getValue(k)
         private val curves=Array(10){table(p,it)}
         private val cubes="AB".map{slot->if(n("Cube $slot")==0)null else FloatArray(4913*3){i->
@@ -157,6 +158,7 @@ internal object Tone972 {
             cubes[1]?.let{sample(it,17,v,n("Cube B")*.01)}
         }
         fun map(v:DoubleArray){
+            if(unchanged)return
             val r=v[0];val g=v[1];val b=v[2]
             if(n("Before")==0)stock(v)
             val y=luma(v)

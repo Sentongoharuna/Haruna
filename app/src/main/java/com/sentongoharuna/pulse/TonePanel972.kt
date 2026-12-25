@@ -209,7 +209,7 @@ internal class TonePanel972(
         enter("Input, output · 0–255","$selected, $y"){raw->
             val pair=raw.split(',').map{it.trim().toInt()}
             require(pair.size==2&&pair.all{it in 0..255})
-            change{set(pair.first(),pair.last(),selected)}
+            change{set(pair.first(),pair.last(),selected.takeUnless{it==0||it==255})}
         }
     }
     private fun labels(){
@@ -234,11 +234,11 @@ internal class TonePanel972(
                 main.post{
                     job=false
                     if(!closed&&!a.isDestroyed){
+                        if(ticket!=revision){if(built!=p)main.post(this);return@post}
                         if(next.isFailure){accepting=false;toast("Unable to build this grade")}
                         else{
                             table=next.getOrThrow();built=snapshot;display()
-                            if(ticket!=revision)main.post(this)
-                            else if(accepting)close(true)
+                            if(accepting)close(true)
                         }
                     }
                 }
@@ -407,7 +407,7 @@ internal class TonePanel972(
                     prefs.edit().putInt(k,it).apply();layout();graph.invalidate()
                     if(i==1&&it>0)sample()
                 }
-                5->{val e=prefs.edit();for(key in listOf("clear","blur","curve","grid","point","size"))e.remove(key);e.apply();resize(285);graph.invalidate()}
+                5->{val e=prefs.edit();for(key in listOf("clear","blur","curve","grid","point","size"))e.remove(key);e.apply();resize(205);graph.invalidate()}
                 else->enter("Colour · #RRGGBB","#79E6CE"){s->require(s.matches(Regex("#[A-Fa-f0-9]{6}")));prefs.edit().putInt(k,Color.parseColor(s)).apply();graph.invalidate()}
             }
         }
@@ -415,6 +415,8 @@ internal class TonePanel972(
     private fun sample(){
         val b=source()?:return toast("Wait for the source image")
         val f=min(1f,listOf(320f,540f,1080f)[prefs.getInt("speed",1)]/max(b.width,b.height))
+        if(b.isRecycled)return toast("Select the source again")
+        after=null
         still=Bitmap.createScaledBitmap(b,max(1,(b.width*f).toInt()),max(1,(b.height*f).toInt()),true).copy(Bitmap.Config.ARGB_8888,false)
         previewMode=true;placePreview();drawSample()
         if(live!=null)toast("Tap the sample to pick a colour. Long press to hide.")
@@ -426,7 +428,7 @@ internal class TonePanel972(
         if(preview.parent==null)root.addView(preview,root.indexOfChild(panel),FrameLayout.LayoutParams(w,h))
         else preview.layoutParams=FrameLayout.LayoutParams(w,h)
     }
-    private var lastTable:MonitorCube942?=null
+    @Volatile private var lastTable:MonitorCube942?=null
     private var lastSample:Bitmap?=null
     private fun drawSample(){
         preview.invalidate()
@@ -462,7 +464,7 @@ internal class TonePanel972(
             val b=still?:return true
             if(e.actionMasked==MotionEvent.ACTION_MOVE&&split>0){split=((e.x-box.left)/box.width()).coerceIn(.001f,1f);display()}
             if(e.actionMasked==MotionEvent.ACTION_UP){
-                if(e.eventTime-e.downTime>500){previewMode=false;root.removeView(this)}
+                if(e.eventTime-e.downTime>500&&split==0f){previewMode=false;root.removeView(this)}
                 else if(box.contains(e.x,e.y)&&split==0f){
                     val pixel=b.getPixel(((e.x-box.left)*b.width/box.width()).toInt().coerceIn(0,b.width-1),
                         ((e.y-box.top)*b.height/box.height()).toInt().coerceIn(0,b.height-1))
@@ -485,13 +487,26 @@ internal class TonePanel972(
     private fun coach(){
         val b=after?:source()
         var dark=0;var high=0;var total=0;var shadows=0
-        if(b!=null&&b.config!=Bitmap.Config.HARDWARE){
+        var fine=0;var patches=0;var clipped=0
+        fun luma(pixel:Int)=(54*Color.red(pixel)+183*Color.green(pixel)+19*Color.blue(pixel)) shr 8
+        if(b!=null&&!b.isRecycled&&(Build.VERSION.SDK_INT<26||b.config!=Bitmap.Config.HARDWARE)){
             for(y in 0 until b.height step max(1,b.height/40))for(x in 0 until b.width step max(1,b.width/40)){
                 val rgb=b.getPixel(x,y)
                 val g=(.2126*Color.red(rgb)+.7152*Color.green(rgb)+.0722*Color.blue(rgb)).toInt()
                 if(g<6)dark++
                 if(g>249)high++
-                if(g<55)shadows++
+                if(maxOf(Color.red(rgb),Color.green(rgb),Color.blue(rgb))>=254)clipped++
+                if(g<55){
+                    shadows++
+                    if(x>0&&x<b.width-1&&y>0&&y<b.height-1){
+                        val left=luma(b.getPixel(x-1,y));val right=luma(b.getPixel(x+1,y))
+                        val up=luma(b.getPixel(x,y-1));val below=luma(b.getPixel(x,y+1))
+                        if(abs(left-right)<9&&abs(up-below)<9){
+                            patches++
+                            if(abs(g-(left+right+up+below)/4)>5)fine++
+                        }
+                    }
+                }
                 total++
             }
         }
@@ -499,19 +514,25 @@ internal class TonePanel972(
             total==0->"Tap Pick for a sample."
             high*20>total->"Bright areas approach clipping. Try Shoulder 40. Already clipped detail cannot be recovered."
             dark*20>total->"Some shadows are almost black. Try Shadow +12 and check for noise before lifting more."
+            patches>=32&&fine*7>patches->"Fine variation in dark patches may be texture or noise. Compare at full size before lifting shadows."
+            clipped*20>total->"One or more colour channels reach the ceiling. Check the RGB histogram and lower the affected curve."
             shadows*2>total->"Dark frame. Compare DU Luxury Portrait with the original before committing."
             else->"Try DU Autumn Cinema. Inspect faces and use Skin to reduce warm colour shifts."
         }
         val role=when(selected){in 0..63->"shadows";in 64..175->"midtones";else->"highlights"}
         val help=if(channel<5)"Raise this point to brighten the $role in "+Tone972.channels[channel]+"." else "128 is neutral. Drag above it to increase the selected adjustment."
+        val numbers=if(total==0)"" else "Sample · ${100*dark/total}% near black · ${100*high/total}% near white · ${100*clipped/total}% at a channel limit\n"
         val lesson=when{
             p[Tone972.key(0,45)]!=25->"1. Master → X / Y. Enter 45, 25 to deepen shadows."
-            (p[Tone972.key(0,0)]?:0)==0->"2. Master → X / Y. Enter 0, 11 for faded blacks."
-            (p[Tone972.key(0,255)]?:255)==255->"3. Master → X / Y. Enter 255, 237 to soften white."
+            p[Tone972.key(0,0)]!=11->"2. Master → X / Y. Enter 0, 11 for faded blacks."
+            p[Tone972.key(0,255)]!=237->"3. Master → X / Y. Enter 255, 237 to soften white."
+            p[Tone972.key(0,128)]!=128->"4. Master → X / Y. Anchor 128, 128 to hold the midtones."
+            p[Tone972.key(0,191)]!=209->"5. Master → X / Y. Enter 191, 209 for brighter upper tones."
             else->"Curve complete. Hold A/B, then save your version in Library."
         }
         AlertDialog.Builder(a).setTitle("Live Coach · Tone curves")
-            .setMessage("$help\n\n$tip\n\nAutumn practice\n$lesson\n\nDrag the title to move. Pinch to resize. Double tap a point to remove it. Long press a sample to hide it.")
+            .setMessage("$help\n\n$numbers$tip\n\nAutumn practice\n$lesson\n\nDrag the title to move. Pinch to resize. Double tap a point to remove it. Long press a sample to hide it.")
+            .setNeutralButton("Try Autumn"){_,_->selectPreset(1)}
             .setPositiveButton("Continue",null).show()
     }
     private inner class Graph:View(a){

@@ -47,6 +47,13 @@ class Tone972Test {
         Paint943.Table(l).map(v)
         assertEquals(v[0],v[1],1e-6);assertEquals(v[1],v[2],1e-6)
     }
+    @Test fun movieExportAxes(){
+        val lut=MonitorCube942(0,100,0,Tone972.Engine(Tone972.base())).mediaCube()
+        assertEquals(0xffff0000.toInt(),lut[32][0][0])
+        assertEquals(0xff00ff00.toInt(),lut[0][32][0])
+        assertEquals(0xff0000ff.toInt(),lut[0][0][32])
+        assertEquals(0xff4080bf.toInt(),lut[8][16][24])
+    }
     @Test fun importedCubeOrder(){
         val f=File.createTempFile("grade",".cube")
         try{

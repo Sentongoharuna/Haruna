@@ -369,7 +369,7 @@ class Cinema94:ComponentActivity(){
             rig.monitorBypass&&!bypass->"Preview effects paused  /  Clean master"
             bypass->"BYPASS  /  Original view"
             shaderActive->"LIVE  /  Clean master"
-            active->"SAMPLE  /  Clean master"
+            active||rig.tone972!=null->"SAMPLE  /  Clean master"
             else->"30 STOCKS  /  Clean master"
         }
         body.put(title(state,12,if(rig.printFilm)coral else mint,true).apply{setPadding(unit(8),unit(3),0,unit(2))})
@@ -445,7 +445,7 @@ class Cinema94:ComponentActivity(){
         pair(key("Samsung Log","logSetup966"){log966()},key("Frame rates","ratesFilm966"){rates966()})
         pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.2. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
-        if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
+        if(Build.VERSION.SDK_INT<33||(active||rig.tone972!=null)&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
     }
     private fun readiness961():String{
