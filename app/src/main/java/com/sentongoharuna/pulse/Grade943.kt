@@ -26,6 +26,18 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         else->Optics963.defaults[k]?:0
     }
     operator fun set(k:String,v:Int){p[k]=v}
+    /** Copy the window only. A second exposure must not inherit the first grade. */
+    fun outside971():Layer943{
+        require(get("Shape") in 1..4)
+        val other=Layer943("Outside",path=path.toMutableList())
+        for(k in listOf("X","Y","Width","Height","Shape","Feather","vertices"))other[k]=get(k)
+        for(i in 0 until get("vertices")){
+            other["vx$i"]=get("vx$i");other["vy$i"]=get("vy$i")
+        }
+        other["Invert"]=if(get("Invert")==0)1 else 0
+        other["Exposure"]=-30
+        return other
+    }
     fun cloneLayer()=copy(p=p.toMutableMap(),path=path.toMutableList())
     fun pin(t:Int,x:Int,y:Int){
         path.removeAll{it.time==t}

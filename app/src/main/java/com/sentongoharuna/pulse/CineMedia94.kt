@@ -109,7 +109,20 @@ internal object CineMedia94 {
             j.put("fileWindow966",report.window966).put("fullFile966",report.fullHz966)
             Field966.assess(j)
         }
+        if(j.has("requestedWidth971")){
+            val match=j.optInt("requestedWidth971")==report.width&&j.optInt("requestedHeight971")==report.height
+            j.put("dimensions971",when{
+                !match->"Requested and saved sizes differ"
+                Engine971.eight(report.width,report.height)->"8K size confirmed"
+                j.optBoolean("gateRatio971")->"Sensor aspect size confirmed"
+                else->"Size confirmed"
+            })
+            if(!match)j.put("result","Check dimensions · "+j.optString("result"))
+            if(j.optBoolean("test965")&&(!match||j.has("lensLock")&&j.optString("lensLock")!=j.optString("physical")))
+                j.put("verdict966","Check recorded dimensions or physical lens")
+        }
         write(f,j)
+        Engine971.register(c,j)
         return j
     }
     // No generation loss on compatible 10-bit 4:2:0 sources. No SDR to 10-bit up-conversion.

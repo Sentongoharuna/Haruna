@@ -53,6 +53,26 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
                 sheet.dismiss()
             }
         }
+        tab("engine971");sheetShot("Engine")
+        tab("lenses971")
+        waitFor(15,"lens survey"){a.sheet966?.isShowing==true}
+        sheetShot("Lenses")
+        tab("thermal971")
+        fun preset971(n:Int){
+            ui{
+                check(a.sheet966!!.window!!.decorView.findViewWithTag<View>("cine94.power971.$n").performClick())
+                check(r.power971.profile==n)
+            }
+        }
+        val modeBefore=r.mode
+        val brightness=a.window.attributes.screenBrightness
+        preset971(2)
+        check(a.window.attributes.screenBrightness<=.25f)
+        preset971(1)
+        check(a.window.attributes.screenBrightness==brightness)
+        preset971(0)
+        check(modeBefore==r.mode)
+        sheetShot("Thermal")
         tab("logSetup966");sheetShot("LogSetup")
         tab("rates966");sheetShot("Rates")
         tab("Exposure");shot("Exposure")
@@ -212,6 +232,10 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             ui{a.timingDialog965?.dismiss();a.history966()}
             waitFor(10,"history"){a.sheet966?.isShowing==true}
             sheetShot("History")
+            check(checkData.has("power971")&&checkData.has("draws971"))
+            tab("performance971")
+            waitFor(15,"performance lab"){a.sheet966?.isShowing==true}
+            sheetShot("Lab")
             tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")

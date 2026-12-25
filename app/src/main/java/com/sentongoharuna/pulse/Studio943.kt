@@ -216,7 +216,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   96.6    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   97.1    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -837,7 +837,7 @@ class Studio943:Activity(){
         }
     }
     private fun json964(){
-        val text=org.json.JSONObject().put("format","DU Camera 96.6").put("input",declaration)
+        val text=org.json.JSONObject().put("format","DU Camera 97.1").put("input",declaration)
             .put("inputRange",declaredRange).put("working","Rec.709").put("cube",if(large)65 else 33)
             .put("local",org.json.JSONArray(recipe.encode())).put("scene",scene?.let{prefs.getString(it,null)}?.let{org.json.JSONArray(it)})
             .put("inThousandths",head964).put("outThousandths",tail964).put("muted",muted964).toString(2)
@@ -1192,6 +1192,21 @@ class Studio943:Activity(){
                 for(k in listOf("Hue width","Sat centre","Softness","Luma","Range","Protect"))slider(k,if(k=="Protect")0..100 else 1..100)
             }
             4->{
+                fun addMask971(next:Layer943){
+                    if(recipe.layers.size>=6)return note("Six layers per clip. Remove a layer first.")
+                    drawing=false;outline.clear();compare=0;matte=false
+                    recipe.layers.add(next);layer=recipe.layers.lastIndex;update()
+                }
+                body.add(txt("DU masks   /   New layer",amber))
+                buttons(pill("Outside"){
+                    if(l["Shape"]==0)note("Outline a subject or choose a window first.")
+                    else addMask971(l.outside971())
+                },pill("Radial"){addMask971(Layer943("Radial").apply{
+                    this["Shape"]=1;this["Exposure"]=25;this["Feather"]=95;this["Width"]=42;this["Height"]=38
+                })},pill("Linear"){addMask971(Layer943("Linear").apply{
+                    this["Shape"]=3;this["Exposure"]=-35;this["Feather"]=95;this["Height"]=50
+                })})
+                body.add(txt("Outside copies and inverts the current window and its motion. Each layer can be adjusted separately.",dim,12))
                 val shapes=listOf("Global","Ellipse","Rectangle","Gradient","Freehand")
                 buttons(pill(shapes[l["Shape"]]+"  ▾"){pick("Window",shapes){
                     drawing=it==4;outline.clear();compare=0

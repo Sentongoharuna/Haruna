@@ -65,6 +65,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     val rateText get()=if(fractional)CineMath94.text(Film961.rate(fps,true),3) else fps.toString()
     fun shutter961(hz:Int,angle:Int)=Film961.exposure(hz,fractional,angle)
     var rates=listOf<Int>()
+    val power971=Thermal971(ctx)
     val rack=Rack942(this,alert)
     var suspended=false
     var previewWidth=1280
@@ -151,7 +152,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                             val dyn=if(hdr)DynamicRange.HLG_10_BIT else DynamicRange.SDR
                             if(dyn !in caps.supportedDynamicRanges)continue
                             val sizes=caps.getSupportedQualities(dyn)
-                            for((q,name,edge) in listOf(Triple(Quality.FHD,"1080p",1080),Triple(Quality.UHD,"4K",2160),Triple(Quality.HD,"720p",720),Triple(Quality.SD,"SD",0))){
+                            for((q,name,edge) in listOf(Triple(Quality.FHD,"1080p",1080),Triple(Quality.UHD,"4K",2160),Triple(Quality.HD,"720p",720),Triple(Quality.SD,"SD",0),Triple(Quality.QHD,"1440p",1440))){
                                 if(q in sizes)options+=Mode(info,id,label,q,name,edge,hdr,mime)
                             }
                         }
@@ -387,9 +388,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         slow=false;lastBytes=0;lastProgress=SystemClock.elapsedRealtime()
         recordedLens=live.physical;lensChanged=false;stopReason=""
         val dir=CineMedia94.dir(a)
-        if(dir.usableSpace<300000000){alert("Free storage before recording");return}
-        if(test965&&seconds966>30&&dir.usableSpace<Field966.estimate(seconds966,m.short,rate,fps)){
-            alert("Free more storage or use the 30 s check");return
+        if(dir.usableSpace<Engine971.guard((if(rate>0)rate else Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L)){alert("Free storage before recording");return}
+        if(test965&&dir.usableSpace<Field966.estimate(seconds966,m.short,rate,fps)){
+            alert("Free more storage for this timing check");return
         }
         val f=File(dir,"DU_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.US).format(java.util.Date())+".mp4")
         val j=JSONObject().put("state","pending").put("lens",m.label).put("physical",live.physical).put("profile",m.profile)
@@ -402,6 +403,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         if(fractional)j.put("fractionalFps",Film961.rate(fps,true)).put("framePeriodNs",Film961.period(fps,true))
         if(printFilm)j.put("masterTransform","DU Film 1.0").put("grade",Prism942.names[lookId]+" · "+mix+"% baked SDR")
         if(Film961.valid(lookId))j.put("filmStockId",lookId).put("filmVersion",1)
+        val dimensions=runCatching{QualitySelector.getResolution(m.info,m.quality)}.getOrNull()
+        j.put("requestedWidth971",dimensions?.width).put("requestedHeight971",dimensions?.height)
+            .put("build971",Build.FINGERPRINT).put("power971",power971.names[power971.profile])
+            .put("batteryC971",power971.batteryC).put("thermal971",power971.summary())
+        power971.draws=0;power971.worstDraw=0;power971.slowDraws=0
         j.put("heatAtStart",temp()).put("batteryStart",battery())
         j.put("series",sequence).put("part",part).put("limitSeconds",limit965).put("test965",test965)
         j.put("monitorBypass",monitorBypass).put("transformVersion",Prism942.version).put("monitorLut",Prism942.names[lookId])
@@ -444,8 +450,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&
                         !a.isFinishing&&!a.isDestroyed&&dir.usableSpace>512000000L&&
                         (Build.VERSION.SDK_INT<29||a.getSystemService(PowerManager::class.java).currentThermalStatus<2)
-                    if(limit)stopReason="Duration limit"
+                    if(limit&&stopReason.isBlank())stopReason="Duration limit"
                     j.put("heatPeak",maxOf(peak965,temp())).put("heatAtEnd",temp()).put("batteryEnd",battery())
+                    j.put("draws971",power971.draws).put("slowDraws971",power971.slowDraws)
+                        .put("maxDrawMs971",power971.worstDraw/1000000.0).put("end971",power971.summary())
                     j.put("stalled",slow).put("cameraFinalizeCode",e.error)
                     rolling=false;active=null;stopping=false;started=0;checking966=0
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)

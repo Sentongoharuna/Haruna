@@ -140,7 +140,7 @@ internal object Session951 {
             " Receipt alone cannot prove audible or visible ringing. Test the other handset separately."
     }
     fun report(a:Activity):String=buildString{
-        append("DU Camera 96.6 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
+        append("DU Camera 97.1 • Android API "+android.os.Build.VERSION.SDK_INT+"\n")
         append(Guidance95.resources(a)+"\n"+load(a))
         append("\nRecent repeated fault count • "+faults(a))
         for((name,permission) in listOf("Camera" to android.Manifest.permission.CAMERA,"Microphone" to android.Manifest.permission.RECORD_AUDIO)){
