@@ -1,3 +1,4 @@
+import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
 
@@ -157,10 +158,18 @@ dependencies {
 
 fun prepareTrackerAsset(destination: File, temporary: File, url: String, checksum: String) {
     destination.parentFile.mkdirs()
-    val connection = URI(url).toURL().openConnection()
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 30_000
-    connection.getInputStream().use { source -> temporary.outputStream().use { source.copyTo(it) } }
+    for (attempt in 0..3) {
+        try {
+            val connection = URI(url).toURL().openConnection()
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            connection.getInputStream().use { source -> temporary.outputStream().use { source.copyTo(it) } }
+            break
+        } catch (failure: IOException) {
+            if (attempt == 3) throw failure
+            Thread.sleep(2000L shl attempt)
+        }
+    }
     val digest = MessageDigest.getInstance("SHA-256")
         .digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
     check(digest == checksum) { "Checksum mismatch for ${destination.name}" }
