@@ -217,7 +217,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
         val sec=stats.recordedDurationNanos/1e9
         val mbps=if(sec>0)stats.numBytesRecorded*8e-6/sec else 0.0
-        val low=free>=0 && free<max(256_000_000L,(mbps*1e6/8*60).toLong())
+        val low=free>=0 && free<max(Engine971.guard((mbps*1e6).toLong()),(mbps*1e6/8*60).toLong())
         val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
         val amp=stats.audioStats.audioAmplitude
         val db=if(amp>0)(20*log10(amp)).coerceIn(-60.0,0.0) else -60.0

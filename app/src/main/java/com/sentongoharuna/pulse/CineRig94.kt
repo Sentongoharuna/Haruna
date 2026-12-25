@@ -116,6 +116,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Volatile var live=Sample()
     @Volatile private var frames=0
     @Volatile private var gaps=0
+    private var timeline9711=Timeline9711(0.0)
+    private var seenPeriods=0
+    private var badPeriods=0
+    private var lensUnknown=false
+    var load9711=Load9711();private set
+    var after9711:((JSONObject?)->Unit)?=null
     private val samples963=ArrayList<Long>()
     private val periods966=ArrayList<Long>()
     @Volatile var appliedPeriod966=0L
@@ -245,7 +251,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 if(Build.VERSION.SDK_INT>=28)rack.requestedPhysical?.let{setPhysicalCameraId(it)}
             }.build()
             val rec=Recorder.Builder().setVideoMimeType(m.mime).setQualitySelector(QualitySelector.from(m.quality))
-                .setRequiredFreeStorageBytes(192_000_000L)
+                .setRequiredFreeStorageBytes(Engine971.guard((rate.takeIf{it>0}?:Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L))
             if(rate>0)rec.setTargetVideoEncodingBitRate(rate*1000000)
             val b=Preview.Builder()
             // Cap only the monitoring stream. The recorder has its own QualitySelector.
@@ -253,7 +259,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
             b.setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(strategy).build())
             Camera2Interop.Extender(b).setSessionCaptureCallback(object:CameraCaptureSession.CaptureCallback(){
-                var stamp=0L;var count=0;var hz=0.0
+                var stamp=0L;var count=0;var hz=0.0;var lastReading=0L
                 override fun onCaptureCompleted(session:CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,result:TotalCaptureResult){
                     if(ticket!=generation)return
                     val t=result[F.SENSOR_TIMESTAMP]?:return
@@ -262,17 +268,30 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     if(stamp==0L)stamp=t else count++
                     if(t-stamp>=400000000L){hz=count*1e9/(t-stamp);count=0;stamp=t}
                     if(rolling&&lastNs>0&&fps>0&&t-lastNs>1.6e9/fps)gaps++
+                    val physical=if(Build.VERSION.SDK_INT>=28)result[F.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID] else null
                     if(rolling&&fps>0)synchronized(samples963){
+                        if(ticket!=generation||!rolling)return
+                        timeline9711.add(t/1000)
+                        if(period>0){
+                            seenPeriods++
+                            if(abs(1e9/period-timeline9711.hz)>timeline9711.hz*.00045)badPeriods++
+                        }
+                        if(rack.requestedPhysical!=null&&physical==null)lensUnknown=true
+                        if(recordedLens!=null&&physical!=null&&recordedLens!=physical)lensChanged=true
                         if(samples963.size<36001){
                             samples963.add(t/1000)
                             if(period>0)periods966.add(period)
                         }
                     }
                     lastNs=t
+                    // Keep sensor timing at full rate. Throttle allocations for the HUD only.
+                    if(rolling&&recordedLens!=null&&physical!=null&&recordedLens!=physical)lensChanged=true
+                    if(frames>=2&&!rack.pulling&&t-lastReading in 0L until (if(rolling)200000000L else 65000000L))return
+                    lastReading=t
                     val g=result[F.COLOR_CORRECTION_GAINS]
                     live=Sample(result[F.SENSOR_SENSITIVITY]?:0,result[F.SENSOR_EXPOSURE_TIME]?:0,hz,
                         g?.let{floatArrayOf(it.red,it.greenEven,it.greenOdd,it.blue)},result[F.CONTROL_AE_LOCK]==true,
-                        result[F.CONTROL_AWB_LOCK]==true,if(Build.VERSION.SDK_INT>=28)result[F.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID]else null,
+                        result[F.CONTROL_AWB_LOCK]==true,physical,
                         result[F.LENS_FOCUS_DISTANCE],result[F.SENSOR_ROLLING_SHUTTER_SKEW]?:0L,
                         result[F.CONTROL_VIDEO_STABILIZATION_MODE],result[F.LENS_OPTICAL_STABILIZATION_MODE],result[F.LENS_FOCAL_LENGTH])
                     if(rolling&&recordedLens!=null&&live.physical!=null&&recordedLens!=live.physical)lensChanged=true
@@ -373,13 +392,15 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private fun temp()=if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else -1
     private fun battery()=a.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
     fun record(nextPart:Boolean=false,test965:Boolean=false,seconds966:Int=30){
-        require(seconds966==30||seconds966==120)
+        require(Stability9711.rollingTest(seconds966))
         val limit965=if(test965)seconds966 else limitSeconds
         val vc=video?:return
         val m=mode?:return
         if(!ready)return
-        if(Build.VERSION.SDK_INT>=29&&a.getSystemService(PowerManager::class.java).currentThermalStatus>=3){
-            alert("Let the phone cool before recording");return
+        Stability9711.blocked(a)?.let{alert(it);return}
+        if(ModeFaces.session()!=null){alert("Finish the active session first");return}
+        if(rack.requestedPhysical!=null&&live.physical!=null&&rack.requestedPhysical!=live.physical){
+            alert("Requested lens differs from active ID. Choose Automatic or retry the lens.");return
         }
         if(printFilm && (videoFilm?.stock!=lookId||videoFilm?.strength!=mix||temp()>=2||monitorBypass)){
             alert("Film output paused. Check the stock, bypass and heat.");return
@@ -405,7 +426,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         if(Film961.valid(lookId))j.put("filmStockId",lookId).put("filmVersion",1)
         val dimensions=runCatching{QualitySelector.getResolution(m.info,m.quality)}.getOrNull()
         j.put("requestedWidth971",dimensions?.width).put("requestedHeight971",dimensions?.height)
-            .put("build971",Build.FINGERPRINT).put("power971",power971.names[power971.profile])
+            .put("mode9711",m.key).put("build971",Build.FINGERPRINT).put("power971",power971.names[power971.profile])
             .put("batteryC971",power971.batteryC).put("thermal971",power971.summary())
         power971.draws=0;power971.worstDraw=0;power971.slowDraws=0
         j.put("heatAtStart",temp()).put("batteryStart",battery())
@@ -423,7 +444,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             }.build()
             val pending=vc.output.prepareRecording(a,output)
             if(audio)pending.withAudioEnabled()
-            synchronized(samples963){samples963.clear();periods966.clear()}
+            load9711=Load9711()
+            synchronized(samples963){
+                samples963.clear();periods966.clear()
+                timeline9711=Timeline9711(if(fps>0)Film961.rate(fps,fractional) else 0.0)
+                seenPeriods=0;badPeriods=0;lensUnknown=false
+            }
             checking966=if(test965)limit965 else 0
             lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
             val take953=Progress953.capture(a,Progress953.Event.Take)
@@ -439,6 +465,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     next965=duration+2_000_000_000L
                 }
                 val bytes=e.recordingStats.numBytesRecorded
+                load9711.observe(duration/1000000,bytes,peak965,power971.batteryC,battery())
+                power971.cpu=load9711.cpu
                 if(SystemClock.elapsedRealtime()-lastProgress>3500&&started>0)slow=true
                 if(bytes>lastBytes){lastBytes=bytes;lastProgress=SystemClock.elapsedRealtime()}
                 if(duration>0)bps=(e.recordingStats.numBytesRecorded*8e9/duration).toLong()
@@ -452,6 +480,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         (Build.VERSION.SDK_INT<29||a.getSystemService(PowerManager::class.java).currentThermalStatus<2)
                     if(limit&&stopReason.isBlank())stopReason="Duration limit"
                     j.put("heatPeak",maxOf(peak965,temp())).put("heatAtEnd",temp()).put("batteryEnd",battery())
+                    load9711.write(j)
+                    j.put("gpuMs9711",power971.gpuMs)
                     j.put("draws971",power971.draws).put("slowDraws971",power971.slowDraws)
                         .put("maxDrawMs971",power971.worstDraw/1000000.0).put("end971",power971.summary())
                     j.put("stalled",slow).put("cameraFinalizeCode",e.error)
@@ -459,7 +489,17 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     lastFile=f
-                    val (sensorTimes,periods)=synchronized(samples963){samples963.toList() to periods966.toList()}
+                    val finished=after9711
+                    after9711=null
+                    val (sensorTimes,periods)=synchronized(samples963){
+                        val all=timeline9711
+                        all.finish()
+                        j.put("sensorAll9711",all.measured).put("sensorMissing9711",all.omitted)
+                            .put("sensorN9711",all.count).put("lensUnknown9711",lensUnknown)
+                            .put("sensorClean9711",all.clean(limit965)&&seenPeriods>=all.count*.95&&badPeriods==0)
+                            .put("sensorWorst9711",all.worst)
+                        samples963.toList() to periods966.toList()
+                    }
                     val app=ctx
                     CineMedia94.worker.execute{
                         if(sensorTimes.size>=2&&j.optInt("fps")>0){
@@ -476,16 +516,23 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                                 .put("sensorStatus",pace.state).put("sensorDetail",Bench965.cadence(sensorTimes,
                                     Film961.rate(j.getInt("fps"),j.has("fractionalFps")),sensorTimes.size>36000))
                         }
+                        if(limit965>120&&test965){
+                            j.put("sensorFps",j.optDouble("sensorAll9711")).put("fullCamera966",j.optDouble("sensorAll9711"))
+                                .put("sensorWindow966",j.optDouble("sensorWorst9711")).put("sensorSamples",j.optInt("sensorN9711"))
+                                .put("sensorStatus",if(j.optBoolean("sensorClean9711"))"Requested rate measured" else "Review full take")
+                        }
+                        var inspected:JSONObject?=null
                         val state=runCatching{
                             CineMedia94.write(f,j)
                             require(f.length()>0)
                             val report=CineMedia94.review(app,f)
+                            inspected=report
                             if(report.optInt("timestamps")>1 && report.optBoolean("fileAudio") && (!e.hasError()||limit))main.execute{
                                 if(!a.isDestroyed){Progress953.complete(a,take953);Progress953.record("record")}
                             }
                             report.optString("result")
                         }.getOrDefault("Incomplete take · inspect in Takes")
-                        main.execute{if(!a.isFinishing&&!a.isDestroyed){if(!rolling){alert(if(e.hasError()&&!limit)"Interrupted · $state" else state);update()}}}
+                        main.execute{if(!a.isFinishing&&!a.isDestroyed){finished?.invoke(inspected);if(!rolling){alert(if(e.hasError()&&!limit)"Interrupted · $state" else state);update()}}}
                     }
                     if(again&&ready)record(true)
                     if(!a.isFinishing&&!a.isDestroyed)update()

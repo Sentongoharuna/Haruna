@@ -178,6 +178,11 @@ class Cinema94:ComponentActivity(){
         val before=heat
         heat=level()
         power971.read(now,heat)
+        val reduce=rig.rolling&&!rig.printFilm&&(power971.loaded||power971.slow)
+        if(reduce!=reduced9711){reduced9711=reduce;applyLook()}
+        if(rig.rolling&&!rig.stopping&&rig.started>0&&now-rig.lastProgress>10000L){
+            rig.stopReason="No recorder progress";rig.stop();note("Recorder stopped responding. Check the last file.")
+        }
         val desired=Engine971.width(rig.prefs.getInt("previewWidth",640),power971.profile>0,power971.risk)
         if(!rig.rolling&&!rig.suspended&&rig.ready&&heat<3&&rig.previewWidth!=desired){
             rig.previewWidth=desired;rig.bind()
@@ -233,8 +238,9 @@ class Cinema94:ComponentActivity(){
             }
         }
     }
+    private var reduced9711=false
     private fun applyLook(){
-        rig.monitorBypass=bypass||heat>=2||power971.profile==2
+        rig.monitorBypass=bypass||heat>=2||power971.profile==2||reduced9711
         shaderActive=false
         if(Build.VERSION.SDK_INT>=31)finder.setRenderEffect(null)
         if(rig.monitorBypass||rig.mode?.hdr!=false)return
@@ -362,7 +368,7 @@ class Cinema94:ComponentActivity(){
             })
         pair(key("Classic DU LUTs","classic"){tab=5;refresh()},key("Import Log / HDR","log961"){importVideo()})
         pair(key("Samsung Log","logSetup966"){log966()},key("Frame rates","ratesFilm966"){rates966()})
-        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
+        pair(key("Samsung Camera","samsung962"){samsungCamera966()},key("Colour lab","lab962"){message("Studio · colour lab","Open Takes, choose a clip, then Film Studio 97.1.1. Choose Film → Colour lab to edit skin, exposure, tone and printer lights. Export a copy to keep your source.")})
         guides()
         if(Build.VERSION.SDK_INT<33||active&&!shaderActive)lab=ImageView(this).also{body.put(it,-1,112)}
         body.put(info("Film previews use SDR. Use the matching manufacturer LUT once in Studio for Log. The gold frame is a guide. Choose crop in Studio to apply it to a copy."))
@@ -553,7 +559,7 @@ class Cinema94:ComponentActivity(){
         assist=null;refresh()
     }
     private fun sampleFrame(){
-        if(!finder.isShown||heat>=2||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
+        if(!finder.isShown||!hasWindowFocus()||heat>=2||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         if(tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
         if(full||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
@@ -669,6 +675,7 @@ class Cinema94:ComponentActivity(){
         super.onCreate(state)
         finder=PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;tag="cine94.preview"}
         rig=CineRig94(this,finder,{refresh()},::note)
+        if(state==null)detect9711()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         pendingReport966=state?.getString("result966")
         returning965=state?.getBoolean("samsung965")==true
@@ -704,6 +711,8 @@ class Cinema94:ComponentActivity(){
         }
     }
     override fun onPause(){
+        if(!rig.rolling)cancelSweep9711() else queue9711=emptyList()
+        power971.cpu=0
         main.removeCallbacks(tick)
         window.removeOnFrameMetricsAvailableListener(metrics971)
         display971(false)
@@ -735,7 +744,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   97.1.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -835,12 +844,214 @@ class Cinema94:ComponentActivity(){
     internal var recordPrompt:AlertDialog?=null
         private set
     internal var sheet966:AlertDialog?=null
+    private var recoveryCount9711=0
+    private var queue9711:List<Int> = emptyList()
+    private var sweepGeneration9711=0
+    private var restoreRate9711:Int?=null
+    private var restoreBits9711=0
+    private fun cancelSweep9711(message:String="",restore:Boolean=true){
+        sweepGeneration9711++
+        rig.after9711=null
+        queue9711=emptyList()
+        val rate=restoreRate9711?:return
+        restoreRate9711=null
+        if(restore&&!rig.rolling){
+            rig.fps=rate;rig.rate=restoreBits9711
+            if(!rig.suspended&&level()<3)rig.bind() else refresh()
+        }
+        if(message.isNotBlank())note(message)
+    }
+    // A sweep only owns fps and bitrate on the current lens. No automatic
+    // reopening after pause, backgrounding, a manual stop or an encoding failure.
+    private fun sweep9711(seconds:Int){
+        val m=rig.mode?:return
+        val rates=rig.rates.filter{it in listOf(24,25,30,50,60)}
+        if(rates.isEmpty())return note("No standard fixed rates for this combination.")
+        if(!rig.ready||rig.iso>0||rig.fractional||rig.printFilm||rig.aeLock)
+            return note("Choose a clean master and automatic exposure first.")
+        val bytes=rates.sumOf{Field966.estimate(seconds,m.short,0,it)}
+        val prompt="Record ${rates.size} separate $seconds s clips, using ${rates.joinToString()} fps at Auto bitrate. "+
+            (if(rig.audio)"The microphone will be on." else "Sound is off.")+
+            "\n\nAllow about ${CineMath94.text(bytes/1e9,1)} GB. Stay on this screen. Stop cancels the remaining tests."
+        confirm("Test this format?",prompt,"Start sweep"){
+            if(!rig.ready||rig.mode!=m||level()>=2||CineMedia94.dir(a).usableSpace<bytes){
+                note("Check camera readiness, cooling and free space.");return@confirm
+            }
+            restoreRate9711=rig.fps;restoreBits9711=rig.rate
+            queue9711=rates
+            val ticket=++sweepGeneration9711
+            fun next(){
+                if(ticket!=sweepGeneration9711)return
+                if(queue9711.isEmpty()){cancelSweep9711("Sweep complete · see Test history");return}
+                if(rig.rolling||rig.mode!=m||rig.suspended||level()>=2||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                    cancelSweep9711("Sweep stopped");return
+                }
+                rig.fps=queue9711.first();queue9711=queue9711.drop(1);rig.rate=0
+                rig.bind()
+                val deadline=SystemClock.elapsedRealtime()+12000
+                val poll=object:Runnable{
+                    override fun run(){
+                        if(ticket!=sweepGeneration9711)return
+                        if(SystemClock.elapsedRealtime()>deadline||level()>=2||rig.mode!=m||rig.suspended||
+                            rig.rolling||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                            cancelSweep9711("Sweep interrupted");return
+                        }
+                        if(!rig.ready||!hasWindowFocus()){main.postDelayed(this,250);return}
+                        rig.after9711={result->
+                            if(ticket==sweepGeneration9711){
+                                if(result==null||result.optInt("finalizeError")!=0||result.optString("stopReason")!="Duration limit"||
+                                    result.optBoolean("stalled")||result.optBoolean("lensChanged")||!hasWindowFocus())
+                                    cancelSweep9711("Sweep ended. Review the last file.")
+                                else main.postDelayed({next()},1200)
+                            }
+                        }
+                        rig.record(test965=true,seconds966=seconds)
+                        if(!rig.rolling)cancelSweep9711("Sweep stopped before capture")
+                    }
+                }
+                main.postDelayed(poll,500)
+            }
+            next()
+        }
+    }
+    private fun detect9711(){
+        val ctx=applicationContext
+        CineMedia94.worker.execute{
+            val pending=CineMedia94.takes(ctx).filter{file->
+                val j=CineMedia94.data(file)
+                j.optString("state")!="inspected"||j.optInt("finalizeError")!=0
+            }
+            main.post{
+                if(!isDestroyed&&!isFinishing&&pending.isNotEmpty()&&!rig.rolling){
+                    recoveryCount9711=pending.size
+                    note("${pending.size} take(s) need review · Performance lab")
+                    refresh()
+                }
+            }
+        }
+    }
+    private var drive9711:String?=null
+    private fun writeTest9711(){
+        if(rig.rolling||!rig.ready)return
+        val available=CineMedia94.dir(a).usableSpace
+        if(available<450000000L)return note("Free more space before testing")
+        val need=projected971()/8e6
+        drive9711="Testing…"
+        val ctx=applicationContext
+        CineMedia94.worker.execute{
+            val verdict=runCatching{
+                val block=ByteArray(1024*1024)
+                java.util.Random(9711).nextBytes(block)
+                val file=File.createTempFile("du-write-", ".tmp", CineMedia94.dir(ctx))
+                try{
+                    val start=SystemClock.elapsedRealtimeNanos()
+                    file.outputStream().use{out->repeat(32){out.write(block)};out.fd.sync()}
+                    val speed=file.length()*1000.0/max(1L,SystemClock.elapsedRealtimeNanos()-start)
+                    "${CineMath94.text(speed,1)} MB/s   ·   estimate ${CineMath94.text(need,1)} MB/s\n"+
+                        (if(speed<need*1.5)"Limited margin. Reduce bitrate before a long take." else "Short burst passed. Check sustained recording separately.")
+                }finally{file.delete()}
+            }.getOrDefault("Write test failed. Check storage.")
+            main.post{
+                drive9711=verdict
+                if(!isDestroyed&&!isFinishing&&!rig.rolling)note(verdict)
+            }
+        }
+    }
+    private fun tests9711(){
+        val m=rig.mode?:return
+        val rows=Stability9711.history(a)
+        val same=rows.filter{it.optString("mode9711")==m.key}
+        val best=Stability9711.best(rows).firstOrNull{it.optString("lens")==m.label}
+        val past=Stability9711.timeToPressure(same.filter{it.optString("power971")==power971.names[power971.profile]})
+        val bytes=CineMedia94.dir(a).usableSpace
+        panel966("Recording checks",m.label+"   /   "+m.name+"   ·   "+m.codec+"   ·   "+m.profile){d->
+            box966("FIXED RATES   /   "+rig.rates.joinToString("  ").ifEmpty{"None"},
+                "Sweep the available standard rates for this lens and format. A 30 s screen is preliminary. Use 2 min for verification.")
+            duo966(key("30 s sweep","screen9711"){d.dismiss();sweep9711(30)},key("2 min sweep","batch9711"){d.dismiss();sweep9711(120)})
+            val estimate=Field966.estimate(1800,m.short,rig.rate,rig.fps)
+            box966("ENDURANCE   /   "+power971.names[power971.profile],
+                "One timed take at the current settings. Allow ${CineMath94.text(estimate/1e9,1)} GB for 30 min. ${CineMath94.text(bytes/1e9,1)} GB free.\n"+
+                (past?.let{"Previous warm threshold around $it s. Conditions can change."}?:"No repeatable heat history yet."))
+            duo966(key("30 minutes","half9711"){d.dismiss();begin(true,1800)},key("60 minutes","hour9711"){d.dismiss();begin(true,3600)})
+            box966("WRITE SPEED   /   32 MiB",drive9711?:"Checks a temporary file in the recording folder. Reopen to see the last result.")
+            duo966(key("Test storage","drive9711"){d.dismiss();writeTest9711()},key("History","history9711"){d.dismiss();trend9711()})
+            box966("BEST VERIFIED   /   "+m.label,best?.let{summary9711(it)}?:"No sustained pass on this build. Check each intended format.")
+            put(key("Verified modes","best9711"){d.dismiss();checks971()},m=3)
+        }
+    }
+    private fun summary9711(j:org.json.JSONObject):String{
+        val rate=j.optDouble("fractionalFps",j.optInt("fps").toDouble())
+        return j.optString("lens")+"   ·   "+j.optString("fileWidth","—")+" × "+j.optString("fileHeight","—")+
+            "   ·   "+j.optString("codec")+"   ·   "+j.optString("profile")+"\n"+
+            CineMath94.text(rate,3)+" requested   /   "+CineMath94.text(j.optDouble("fileFps",0.0),3)+" fps saved   ·   "+j.optString("power971")
+    }
+    private fun trend9711(){
+        val rows=Stability9711.history(a)
+        panel966("Recording history","Most recent 120 timed tests   /   Stored on this device"){d->
+            if(rows.isEmpty())box966("NO MEASUREMENTS","Use Recording checks to run a timed take.")
+            put(key("Recording checks","again9711"){d.dismiss();tests9711()},m=3)
+            for(j in rows.take(16)){
+                val rate=j.optDouble("fractionalFps",j.optInt("fps",0).toDouble())
+                val ratio=if(rate>0)j.optDouble("fileFps",0.0)/rate else 0.0
+                val ok=j.optBoolean("passed")
+                val start=j.optInt("batteryStart",-1)
+                val end=j.optInt("batteryEnd",-1)
+                val usage=if(start in 0..100&&end in 0..100)"$start → $end%" else "—"
+                box966(Stability9711.grade(j.optInt("limitSeconds"))+"    /    "+(if(ok)"Passed" else "Review"),
+                    summary9711(j)+"\nHeat "+j.optInt("heatPeak")+"   ·   Battery "+usage+
+                    "   ·   "+j.optInt("fileGaps")+" gaps\nRecorder lag peak "+j.optInt("lag9711")+" ms")
+                if(rate>0){
+                    put(ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal).apply{
+                        max=1000;progress=(ratio*1000).roundToInt().coerceIn(0,1000)
+                        progressTintList=android.content.res.ColorStateList.valueOf(if(ok)mint else gold)
+                        contentDescription="Saved rate "+(ratio*100).roundToInt()+" percent of requested"
+                    },-1,12,0f,5)
+                }
+            }
+            if(rows.size>16)put(key("All test summaries","all9711"){d.dismiss();message("Timed results",rows.joinToString("\n\n"){
+                Stability9711.grade(it.optInt("limitSeconds"))+" · "+(if(it.optBoolean("passed"))"Pass" else "Review")+"\n"+summary9711(it)
+            })},m=3)
+        }
+    }
+    private fun trace9711(j:org.json.JSONObject){
+        val data=j.optString("trace9711").split('|').filter{it.isNotBlank()}.map{it.split(',')}.filter{it.size==6}
+        panel966("Take diagnostics","Heat, battery and recording workload"){_->
+            box966("TIMING   /   "+j.optString("fileCodec","—"),
+                "Estimated missing frames   ·   "+j.optString("missing9711","—")+"\n"+
+                "Peak output lag   ·   "+j.optString("lag9711","—")+" ms\nLongest progress gap   ·   "+j.optString("ioGap9711","—")+" ms\n"+
+                "Peak output   ·   "+(j.optLong("peakBits9711")/1000000)+" Mb/s\n"+j.optString("sync965","Sync unmeasured"))
+            if(j.has("gpuMs9711")&&j.optLong("gpuMs9711")>0)box966("UI GPU","Last measured frame   ·   "+j.optLong("gpuMs9711")+" ms")
+            if(j.has("coverage9711"))box966("SENSOR AREA",j.optString("coverage9711"))
+            put(info("Output lag includes encoder, storage and Android scheduling. Frame loss is estimated from timing. CPU use is per core."))
+            if(data.isNotEmpty()){
+                val high=data.maxOf{it[1].toIntOrNull()?:0}
+                box966("THERMAL HISTORY   /   PEAK $high","Each point is sampled about every 11 s. Levels range from 0 to 6.")
+                put(object:View(a){
+                    override fun onDraw(c:Canvas){
+                        val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+                        val step=width.toFloat()/data.size
+                        data.forEachIndexed{i,v->
+                            val y=(v[1].toIntOrNull()?:0).coerceIn(-1,6)
+                            paint.color=when{y<0->dim;y>=2->gold;else->mint}
+                            c.drawRect(i*step,height*(1f-(y+1).coerceAtLeast(1)/7f),i*step+step*.85f,height.toFloat(),paint)
+                        }
+                    }
+                },-1,66,0f,5)
+                val selected=data.filterIndexed{i,_->i%max(1,data.size/12)==0||i==data.lastIndex}
+                box966("ELAPSED   /   BATTERY   /   CPU   /   RATE",selected.joinToString("\n"){
+                    "${it[0]} s    ·    ${it[2]} °C    ·    ${it[4]}%    ·    ${it[5]} Mb/s"
+                })
+            }
+        }
+    }
+
     private val power971 get()=rig.power971
     private var direct971:Direct971?=null
     private var directSheet971:AlertDialog?=null
     private var brightness971:Float?=null
     private val metrics971=Window.OnFrameMetricsAvailableListener{_,frame,_->
         if(rig.rolling)power971.frame(frame.getMetric(FrameMetrics.TOTAL_DURATION))
+        if(Build.VERSION.SDK_INT>=31)power971.gpu(frame.getMetric(FrameMetrics.GPU_DURATION))
     }
     private fun display971(active:Boolean){
         val attrs=window.attributes
@@ -858,7 +1069,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun projected971():Long{
         val m=rig.mode
-        if(rig.rolling&&rig.bps>0)return rig.bps
+        if(rig.rolling&&rig.bps>0)return Stability9711.rate(rig.bps,rig.load9711.recent)
         return (rig.rate.takeIf{it>0}?:Engine971.speed(m?.short?:1080,rig.fps,m?.codec=="HEVC"))*1000000L
     }
     private fun thermal971(){
@@ -869,7 +1080,9 @@ class Cinema94:ComponentActivity(){
         panel966("Thermal engine 3.0","Monitor workload   /   Recording format stays fixed"){d->
             box966(status?:"Thermal status unavailable",power971.summary()+"\n"+
                 if(power971.risk)"Pressure rising or high. Pause between takes." else "No early warning from available readings.")
-            put(info("100% forecast means severe thermal pressure. Battery temperature is separate."))
+            put(info(power971.eta?.let{"At this trend, severe pressure in about $it s. Allow a cooling break."}
+                ?:"100% forecast means severe pressure. Battery temperature is separate."))
+            if(Build.VERSION.SDK_INT>=31&&power971.gpuMs>0)put(info("Last UI GPU frame   ·   "+power971.gpuMs+" ms"))
             fun preset(i:Int)=key(power971.names[i],"power971.$i",power971.profile==i){
                 d.dismiss()
                 power971.select(i)
@@ -882,6 +1095,9 @@ class Cinema94:ComponentActivity(){
                 "Endurance slows scopes and skips animated swatches. Saver also caps brightness and pauses monitor effects. Standard restores your preview preference when cool.")
             box966("STORAGE   /   ≈ ${Engine971.minutes(free,bits)} min",
                 CineMath94.text(free/1e9,2)+" GB free   ·   "+(Engine971.guard(bits)/1000000)+" MB reserved for finalisation. Estimates use the selected or expected bitrate.")
+            put(key("Adapt to render load   ·   "+(if(power971.adaptive)"On" else "Off"),"adapt9711",power971.adaptive){
+                d.dismiss();power971.toggleLoad();thermal971()
+            },m=3)
             put(key("Performance lab","perf971"){d.dismiss();lab971()},m=3)
         }
     }
@@ -894,7 +1110,12 @@ class Cinema94:ComponentActivity(){
         val low=CineMedia94.dir(a).usableSpace<5_000_000_000
         val hot=level()>0||power971.slow
         val supported=options.filter{size!=null&&Engine971.hardware(size,hz,it.codec=="HEVC")}
-        val choice=Engine971.recommend(supported.any{it.codec=="AVC"},supported.any{it.codec=="HEVC"},hot,low,m.short>=2160)
+        val measured=Stability9711.best(Stability9711.history(a)).firstOrNull{row->
+            supported.any{it.key==row.optString("mode9711")}&&row.optInt("fps")==hz&&
+                row.has("fractionalFps")==rig.fractional&&row.optString("lensLock")==rack.requestedPhysical.orEmpty()&&
+                row.optString("power971")==power971.names[power971.profile]&&row.optBoolean("audio")==rig.audio
+        }
+        val choice=measured?.optString("codec")?:Engine971.recommend(supported.any{it.codec=="AVC"},supported.any{it.codec=="HEVC"},hot,low,m.short>=2160)
         val target=supported.firstOrNull{it.codec==choice}
         panel966("DU Cinema Engine 2.0",m.label+"   /   "+(size?:m.name)+"   /   "+m.profile+"   ·   "+m.codec){d->
             box966("MASTER   /   "+(if(rig.printFilm)"Print film" else "Clean"),
@@ -906,6 +1127,7 @@ class Cinema94:ComponentActivity(){
             duo966(key("4K setup","four971"){d.dismiss();four971(m)},key("Rate check","rates971"){d.dismiss();rates966()})
             box966("ENCODER   /   "+(choice?:"Manual"),when{
                 target==null->"No confirmed hardware candidate at $hz fps. Keep the current format or review Format."
+                measured!=null->"Previously passed on this lens and rate. Verify any change to settings."
                 low->"Low space. Check the bitrate and reserve before a long take."
                 hot->"Monitoring budget reduced. An available hardware path is preferred."
                 else->"Hardware candidate at $hz fps. Verify the output with a timed take."
@@ -913,6 +1135,7 @@ class Cinema94:ComponentActivity(){
             if(target!=null&&m!=target)put(key("Use $choice","codec971"){d.dismiss()
                 confirm("Switch to $choice?","Returns to auto exposure, rate and clean recording. Recheck sound and framing.","Switch"){select(target)}
             },m=3)
+            put(key("Recording checks","batchPanel9711"){d.dismiss();tests9711()},m=3)
             duo966(key("Performance lab","lab971"){d.dismiss();lab971()},key("Verified modes","checks971"){d.dismiss();checks971()})
         }
     }
@@ -937,7 +1160,7 @@ class Cinema94:ComponentActivity(){
     private fun checks971(){
         val store=duSharedPreferences("du.checks."+Build.FINGERPRINT.hashCode(),0)
         val rows=store.all.entries.sortedByDescending{abs(it.value as? Long?:0L)}
-        panel966("Verified modes","Local   /   This system build   /   120 s tests"){d->
+        panel966("Verified modes","Local   /   This system build   /   2 min or longer"){d->
             put(info("A pass requires measured cadence, sensor period, matching file format and a stable lens. Retest after changing settings."))
             if(rows.isEmpty())box966("NO TIMED RESULTS","Select a fixed rate, then run the two-minute test. Auto is a baseline only.")
             put(key("Run rate check","rateTest971"){d.dismiss();rates966()},m=3)
@@ -945,8 +1168,9 @@ class Cinema94:ComponentActivity(){
                 val t=row.value as? Long?:continue
                 box966((if(t>0)"Passed" else "Review")+"    /    "+java.text.DateFormat.getDateInstance().format(java.util.Date(abs(t))),row.key)
             }
-            if(rows.isNotEmpty())put(key("Clear local results","clear971"){d.dismiss()
-                confirm("Clear the local index?","The original takes and timing reports remain available.","Clear"){store.edit().clear().apply()}
+            put(key("Compare timed takes","compare9711"){d.dismiss();trend9711()},m=3)
+            if(rows.isNotEmpty()||Stability9711.history(a).isNotEmpty())put(key("Clear local results","clear971"){d.dismiss()
+                confirm("Clear the local index?","The original takes and timing reports remain available.","Clear"){store.edit().clear().apply();Stability9711.store(a).edit().clear().apply()}
             },m=3)
         }
     }
@@ -969,7 +1193,7 @@ class Cinema94:ComponentActivity(){
                         },m=3)
                     }
                     val formats=lenses.firstOrNull{it.id==m.lens}?.choices.orEmpty()
-                    box966("OPEN GATE   /   8K","Gate ratio matches the active sensor shape within 1%. A crop can still occur. Only the saved dimensions can be checked. "+
+                    box966("GATE RATIO   /   8K   /   AV1","Gate ratio matches the active sensor shape within 1%. A crop can still occur. Only the saved dimensions can be checked. "+
                         if(formats.isEmpty())"No compatible direct modes found." else "Direct mode uses the group camera, automatic exposure and clean SDR.")
                     if(formats.isNotEmpty())put(key("Choose direct mode","direct971"){
                         d.dismiss()
@@ -1047,9 +1271,14 @@ class Cinema94:ComponentActivity(){
             main.post{
                 if(isFinishing||isDestroyed||rig.rolling||direct971!=null||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return@post
                 panel966("Performance lab","Recent takes   /   File and monitor measurements"){d->
+                    duo966(key("Compare tests","compareLab9711"){d.dismiss();trend9711()},key("Recording checks","menu9711"){d.dismiss();tests9711()})
                     duo966(key("Verified modes","passed971"){d.dismiss();checks971()},key("Timed check","timed971"){d.dismiss();rates966()})
                     if(pending.isNotEmpty()){
                         box966("RECOVERY   /   "+pending.size+" to inspect","Recheck interrupted files without rewriting the original video. An unfinished MP4 may be unreadable.")
+                        put(key("Select interrupted take","rescue9711"){
+                            d.dismiss()
+                            choose("Recheck or rescue a copy",pending.map{it.first.nameWithoutExtension+" · "+it.second.optString("state","Unknown")}){i->take(pending[i].first)}
+                        },m=3)
                         put(key("Inspect latest interruption","recover971"){
                             d.dismiss()
                             val f=pending.first().first
@@ -1069,7 +1298,7 @@ class Cinema94:ComponentActivity(){
                             "\nBattery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%   ·   Peak heat "+j.optString("heatPeak","—")+
                             draw+"\n"+j.optString("power971","Direct / earlier take")+"   ·   "+(if(j.optBoolean("stalled"))"Write stall" else "Encoder code "+j.optString("finalizeError","—"))+
                             (if(j.optString("stopReason").isBlank())"" else "   ·   "+j.optString("stopReason")))
-                        put(key("Inspect take","details971.$n"){d.dismiss();take(item.first)},m=3)
+                        duo966(key("Inspect take","details971.$n"){d.dismiss();take(item.first)},key("Diagnostics","trace9711.$n"){d.dismiss();trace9711(j)})
                     }
                     put(info("Gaps are timing events, not a count of lost pictures. UI timings measure Android window rendering. Thermal levels run from 0 to 6."))
                 }
@@ -1082,7 +1311,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   97.1     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   97.1.1     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -1197,7 +1426,7 @@ class Cinema94:ComponentActivity(){
             duo966(key("Choose rate","choose966"){d.dismiss();speed()},key("Refresh","refresh966"){d.dismiss();rates966()})
             box966("ONE TAKE    /    AUTO STOP","Use a slow pan and clap at both ends. The two-minute test needs about "+CineMath94.text(size/1e9,2)+" GB including a reserve. Current sound is "+(if(rig.audio)"on." else "off."))
             duo966(key("30 seconds","short966"){d.dismiss();begin(true)},key("2 minutes","long966",true){d.dismiss();begin(true,120)})
-            put(key("Test history","history966"){d.dismiss();history966()},m=3)
+            duo966(key("Test history","history966"){d.dismiss();history966()},key("Run series","series9711"){d.dismiss();tests9711()})
             put(info("The sensor period is a live reading. Review the saved timestamps before trusting a fixed rate."))
         }
     }
@@ -1226,6 +1455,12 @@ class Cinema94:ComponentActivity(){
             .onFailure{pendingReport966=null;note("No document picker installed")}
     }
     private fun begin(test965:Boolean=false,seconds966:Int=30){
+        if(restoreRate9711!=null){cancelSweep9711("Sweep cancelled");return}
+        if(seconds966>120){
+            val needed=Field966.estimate(seconds966,rig.mode?.short?:1080,rig.rate,rig.fps)
+            if(CineMedia94.dir(a).usableSpace<needed)return note("Allow "+CineMath94.text(needed/1e9,2)+" GB for this duration.")
+        }
+        if(seconds966>120&&rig.fps==0)return note("Choose a fixed frame rate before an endurance test")
         if(test965&&rig.fps==0&&rig.rates.isNotEmpty()){
             note("Choose a fixed Capture rate first, then reopen the check");speed();return
         }
@@ -1287,6 +1522,14 @@ class Cinema94:ComponentActivity(){
             maxLines=1
         },0,if(Session20.size(a)==2)58 else 48,if(i==1)1.26f else 1f,1)}
         body.removeAllViews()
+        if(restoreRate9711!=null){
+            controls.removeAllViews()
+            controls.put(key("Stop sweep","stopSweep9711",true){
+                if(rig.rolling){queue9711=emptyList();rig.stop()}else cancelSweep9711("Sweep cancelled")
+            })
+            body.put(info("Testing ${rig.fps} fps   ·   ${queue9711.size} remaining. Keep this screen open."))
+            indicators();return
+        }
         thumbs.clear();scope=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
             body.put(key(if(level()>=3)"Cooling · camera off" else "Resume camera","resume",true){wake()},m=3)
@@ -1326,6 +1569,8 @@ class Cinema94:ComponentActivity(){
                     key("Log profiles","profiles"){profiles()})
                 pair(key("DU Engine","engine971"){engine971()},key("Thermal","thermal971"){thermal971()})
                 pair(key("Lens map","lenses971"){lenses971()},key("Performance lab","performance971"){lab971()})
+                pair(key("Recording checks","tests9711"){tests9711()},key("Compare tests","trend9711"){trend9711()})
+                if(recoveryCount9711>0)body.put(key("Review interrupted takes","recovery9711"){recoveryCount9711=0;lab971()},m=3)
                 pair(key("Log import","logSetup966"){log966()},key("Frame rates","rates966"){rates966()})
                 pair(key("30 s check","bench965"){begin(true)},key("Test results","results965"){
                     CineMedia94.worker.execute{
@@ -1606,7 +1851,8 @@ class Cinema94:ComponentActivity(){
             rack.requestedPhysical!=null&&r.physical!=null&&r.physical!=rack.requestedPhysical->"Physical ID differs from request"
             rolling&&rig.started>0&&t-rig.lastProgress>3500->"No new recorder bytes · check storage"
             power>=2->"Warm · scopes and effects paused"
-            power971.risk->"Thermal pressure rising · allow a cooling break"
+            power971.risk->power971.eta?.let{"Rising pressure · about $it s to severe if trend holds"}?:"Thermal pressure rising · allow a cooling break"
+            rolling&&reduced9711->"Saving power · monitor effects paused"
             power971.profile==2&&!rolling->"Battery saver · monitor effects paused"
             available<512000000->"Storage low"
             warning.isNotBlank()->warning
@@ -1661,11 +1907,11 @@ class Cinema94:ComponentActivity(){
             if(!rig.rolling && !hasWindowFocus()){
                 main.postDelayed(this,800);return
             }
-            if(!Session20.paused(a) && now-lastSample>=max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
+            if(!rig.rolling&&!rig.suspended&&!Session20.paused(a) && now-lastSample>=max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
                 lastSample=now
                 if(!rig.rolling&&!rig.suspended)runCatching{sampleFrame()}
             }
-            indicators();main.postDelayed(this,if(rig.suspended)1500 else if(!rig.rolling&&power971.slow)1000 else 500)}}
+            indicators();main.postDelayed(this,if(rig.suspended)1500 else if(power971.slow)1000 else 500)}}
     }
     private fun library(){
         val takes=CineMedia94.takes(a)
@@ -1786,7 +2032,7 @@ class Cinema94:ComponentActivity(){
     private fun take(f:File){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
-        actions.add(0,"Film Studio 97.1")
+        actions.add(0,"Film Studio 97.1.1")
         if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
@@ -1800,8 +2046,8 @@ class Cinema94:ComponentActivity(){
         choose(f.name,actions){i->
             when(actions[i]){
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
-                "Colour Studio 94.3","Film Studio 97.1"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1")
+                "Colour Studio 94.3","Film Studio 97.1.1"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
+                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.1.1")
                 "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
@@ -1810,7 +2056,7 @@ class Cinema94:ComponentActivity(){
                     "\nPart "+j.optInt("part",1)+"  ·  "+j.optString("stopReason")+"  ·  Recorder stalled "+j.optBoolean("stalled")+
                     (if(j.has("sensorTiming"))"\nCamera callbacks · "+j.optInt("sensorSamples")+"\n"+j.optString("sensorTiming") else "")+
                     "\nCamera gaps: "+j.optInt("gaps")+"   Finalise code: "+j.optInt("finalizeError")+"\n"+j.optString("result")+
-                    "\nTiming flags gaps, repeated timestamps or over 10% uneven steps in up to 18,000 samples (36,000 for timed checks). Variable frame rate can cause these.")
+                    "\nDU checks saved timing across the whole recording. Gaps indicate timing issues. Variable frame rate can cause these.")
                 "Source scopes"->sourceScopes(CineMedia94.uri(a,f))
                 "Rescue readable streams"->confirm("Try a new copy?","Only readable streams can be recovered. The original stays in Takes. An MP4 without a usable index may be unreadable.","Try recovery"){
                     if(level()>=3)return@confirm note("Wait for the phone to cool")

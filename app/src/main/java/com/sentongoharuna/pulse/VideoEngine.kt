@@ -92,7 +92,7 @@ internal object VideoEngine {
         format?.let {b.setVideoMimeType(it.mime)}
         if(MediaFormat.MIMETYPE_AUDIO_AAC in Recorder.getSupportedAudioMimeTypes())b.setAudioMimeType(MediaFormat.MIMETYPE_AUDIO_AAC)
         b.setTargetAudioEncodingBitRate(MoviePlan.aac[plan.audio].toInt()*1000)
-        b.setRequiredFreeStorageBytes(96_000_000L)
+        b.setRequiredFreeStorageBytes(Engine971.guard(format?.bitrate?.toLong()?:0L))
         return DuMicInput.attach(b,app,plan.input)
     }
     internal fun ceiling(size:Size,hz:Int,mime:String,hdr:Boolean):android.util.Range<Int>?{

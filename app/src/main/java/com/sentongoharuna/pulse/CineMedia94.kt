@@ -42,7 +42,7 @@ internal object CineMedia94 {
             return if(problems.isEmpty())"File inspected" else "Check "+problems.joinToString()
         }
     }
-    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0,fractional:Boolean=false,checkSeconds:Int=0):Report{
+    fun inspect(c:Context,u:Uri,bytes:Long,hz:Int=0,fractional:Boolean=false,checkSeconds:Int=0,all:Timeline9711?=null):Report{
         val ex=MediaExtractor()
         try{
             ex.setDataSource(c,u,null)
@@ -51,14 +51,26 @@ internal object CineMedia94 {
             require(vid>=0){"No playable video track"}
             val f=formats[vid]
             val codec=when(val name=f.getString(MediaFormat.KEY_MIME)){
-                "video/hevc"->"HEVC";"video/avc"->"AVC";else->name.orEmpty()
+                "video/av01"->"AV1";"video/hevc"->"HEVC";"video/avc"->"AVC";else->name.orEmpty()
             }
             ex.selectTrack(vid)
             val pts=ArrayList<Long>()
             val bound=if(checkSeconds>0)36000 else 18000
-            while(ex.sampleTrackIndex>=0&&pts.size<bound){pts+=ex.sampleTime;if(!ex.advance())break}
-            val partial=ex.sampleTrackIndex>=0
-            val pace=if(hz in 1..240)Cadence962.inspect(pts,hz,fractional,ex.sampleTrackIndex>=0)else null
+            var partial=false
+            while(ex.sampleTrackIndex>=0){
+                val t=ex.sampleTime
+                if(pts.size<bound)pts+=t else{
+                    partial=true
+                    if(all==null)break
+                }
+                all?.add(t)
+                if(!ex.advance())break
+            }
+            all?.finish()
+            val pace=if(hz !in 1..240)null else if(partial&&all!=null){
+                val status=if(all.clean(checkSeconds.takeIf{it>0}?:all.elapsed.roundToInt()))"Requested rate measured" else "Uneven frame timing"
+                Cadence962.Verdict(status,all.measured,max(0,all.count-2*hz),all.worst,all.drift)
+            }else Cadence962.inspect(pts,hz,fractional,partial)
             require(pts.isNotEmpty()){"Empty video track"}
             val duration=runCatching{f.getLong(MediaFormat.KEY_DURATION)/1e6}.getOrDefault(0.0)
             val declared=runCatching{f.getInteger(MediaFormat.KEY_FRAME_RATE)}.getOrDefault(0)
@@ -71,7 +83,7 @@ internal object CineMedia94 {
                 "Audio start Δ ${offset/1000} ms · length Δ ${delta/1000} ms$warn"
             }.getOrDefault("Audio offset unknown")
             return Report(HdrRecordingFile.inspect(c,u,true),codec,f.getInteger(MediaFormat.KEY_WIDTH),f.getInteger(MediaFormat.KEY_HEIGHT),
-                duration,if(bytes>0&&duration>0)bytes*8.0/1e6/duration else 0.0,CineMath94.timing(pts,hz),declared,
+                duration,if(bytes>0&&duration>0)bytes*8.0/1e6/duration else 0.0,if(partial&&all!=null)CineMath94.Cadence(all.measured,all.count,all.gaps,all.repeats,all.uneven)else CineMath94.timing(pts,hz),declared,
                 formats.any{it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true},
                 when(runCatching{f.getInteger(MediaFormat.KEY_COLOR_RANGE)}.getOrNull()){
                     MediaFormat.COLOR_RANGE_FULL->"Full range"
@@ -79,14 +91,19 @@ internal object CineMedia94 {
                     else->"Range unknown"
                 },runCatching{Signal942.tags(c,u)}.getOrDefault(JSONObject()),sync,pace,
                 if(hz in 1..240)Bench965.cadence(pts,Film961.rate(hz,fractional),partial) else "",
-                if(checkSeconds>0&&!partial)Field966.window(pts.sorted(),checkSeconds) else 0.0,
-                if(checkSeconds>0&&hz in 1..240)Field966.worst(pts,Film961.rate(hz,fractional)) else -1.0)
+                if(partial&&all!=null)all.measured else if(checkSeconds>0&&!partial)Field966.window(pts.sorted(),checkSeconds) else 0.0,
+                if(partial&&all!=null)all.worst else if(checkSeconds>0&&hz in 1..240)Field966.worst(pts,Film961.rate(hz,fractional)) else -1.0)
         }finally{ex.release()}
     }
     fun review(c:Context,f:File):JSONObject{
         val j=data(f)
+        val timeline=Timeline9711(j.optDouble("fractionalFps",j.optInt("fps").toDouble()))
         val report=inspect(c,uri(c,f),f.length(),j.optInt("fps"),j.has("fractionalFps"),
-            if(j.optBoolean("test965"))j.optInt("limitSeconds") else 0)
+            if(j.optBoolean("test965"))j.optInt("limitSeconds") else 0,timeline)
+        if(timeline.hz>0)j.put("missing9711",timeline.omitted).put("fileClean9711",timeline.clean(j.optInt("limitSeconds")))
+        if(j.optString("state")=="pending"){
+            j.put("stopReason","Recovered after interruption").put("finalizeError",-1)
+        }
         j.put("signal",report.signal).put("result",report.compare(j)).put("measured",report.summary).put("verifiedHlg",report.hlg)
             .put("fileFormat",report.format).put("fileRange",report.range).put("fileAudio",report.audio)
             .put("fileCodec",report.codec).put("fileWidth",report.width).put("fileHeight",report.height)
@@ -107,7 +124,11 @@ internal object CineMedia94 {
         j.put("check965",verdict).put("fileDetail",report.timing965).put("sync965",report.sync)
         if(j.optBoolean("test965")){
             j.put("fileWindow966",report.window966).put("fullFile966",report.fullHz966)
-            Field966.assess(j)
+            if(j.optInt("limitSeconds")>120)j.put("verdict966",Stability9711.enduranceVerdict(j))
+            else Field966.assess(j)
+            if(j.optBoolean("lensUnknown9711"))j.put("verdict966","Physical lens evidence incomplete")
+            if(j.optBoolean("audio")&&(!report.audio||report.sync.contains("check sync")||!report.sync.startsWith("Audio start")))
+                j.put("verdict966","Review audio timing and track")
         }
         if(j.has("requestedWidth971")){
             val match=Engine971.matches(j)
@@ -123,6 +144,7 @@ internal object CineMedia94 {
         }
         write(f,j)
         Engine971.register(c,j)
+        Stability9711.record(c,j)
         return j
     }
     // No generation loss on compatible 10-bit 4:2:0 sources. No SDR to 10-bit up-conversion.

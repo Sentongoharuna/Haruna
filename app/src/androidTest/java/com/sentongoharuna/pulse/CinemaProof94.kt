@@ -54,6 +54,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }
         }
         tab("engine971");sheetShot("Engine")
+        tab("tests9711");sheetShot("Checks")
         tab("lenses971")
         waitFor(15,"lens survey"){a.sheet966?.isShowing==true}
         sheetShot("Lenses")
@@ -236,6 +237,15 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             tab("performance971")
             waitFor(15,"performance lab"){a.sheet966?.isShowing==true}
             sheetShot("Lab")
+            check(checkData.has("trace9711")&&checkData.has("lag9711")&&checkData.has("peakBits9711"))
+            val latest=checkNotNull(Stability9711.history(app).firstOrNull())
+            check(latest.optLong("created")==checkData.optLong("created"))
+            check(latest.optBoolean("passed")==Stability9711.match(checkData))
+            tab("trend9711");sheetShot("Compare")
+            tab("performance971")
+            waitFor(15,"diagnostics"){a.sheet966?.isShowing==true}
+            ui{check(a.sheet966!!.window!!.decorView.findViewWithTag<View>("cine94.trace9711.0").performClick())}
+            sheetShot("Diagnostics")
             tab("cool");shot("Cooling")
             check(r.suspended&&!r.ready)
         }else shot("Cooling")

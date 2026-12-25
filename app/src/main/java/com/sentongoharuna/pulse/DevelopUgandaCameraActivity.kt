@@ -16925,6 +16925,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val oneMin=(coreDeliveredBitrateBps.coerceAtLeast(8000000).toLong()+32000000L)*60/8
             if(free in 1 until oneMin)android.widget.Toast.makeText(this,"Low storage · allow about "+(oneMin/1048576L)+" MB per minute for all copies and processing",android.widget.Toast.LENGTH_LONG).show()
         }
+        Stability9711.blocked(this)?.let{toast(it);return}
         if(!exposureControl.beforeRecord(::toggleRecording)) return
         v273ExposureRampGeneration=-1L
         if(!resolution.mayRecord(::toggleRecording)) return

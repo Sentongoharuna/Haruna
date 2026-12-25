@@ -35,8 +35,15 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
     private fun charge()=ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     private fun safe()=heat()<3&&file.parentFile!!.usableSpace>Engine971.guard(mode.mbps*1000000L)
     private var peak=-1
+    private var crops=0
+    private var cropped=0
+    private var reported=0
+    private var firstPhysical:String?=null
+    private var changed=false
+    private val timing=Timeline9711(mode.fps.toDouble())
     fun check(){
         peak=max(peak,heat())
+        if(IslandAppCallState.current84()?.active()==true)return finish("Call interrupted recording")
         if(!safe())finish(if(heat()>=3)"Thermal protection" else "Storage reserve")
     }
     @SuppressLint("MissingPermission")
@@ -56,7 +63,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
             tex.setDefaultBufferSize(preview.width,preview.height)
             screen=Surface(tex)
             meta.put("state","pending").put("lens","Direct "+mode.id).put("created",System.currentTimeMillis())
-                .put("profile","SDR").put("codec",if(mode.hevc)"HEVC" else "AVC").put("audio",mic)
+                .put("profile","SDR").put("codec",mode.codec).put("audio",mic)
                 .put("fps",mode.fps).put("shortEdge",mode.size.height).put("requestedWidth971",mode.size.width)
                 .put("requestedHeight971",mode.size.height).put("gateRatio971",mode.gate).put("direct971",true)
                 .put("bitrateMbps",mode.mbps).put("grade","clean camera output").put("masterTransform","none")
@@ -66,7 +73,7 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
             if(mic)r.setAudioSource(MediaRecorder.AudioSource.CAMCORDER)
             r.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            r.setVideoEncoder(if(mode.hevc)MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
+            r.setVideoEncoder(if(mode.av1&&Build.VERSION.SDK_INT>=34)MediaRecorder.VideoEncoder.AV1 else if(mode.hevc)MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
             r.setVideoSize(mode.size.width,mode.size.height)
             r.setVideoFrameRate(mode.fps)
             r.setVideoEncodingBitRate(mode.mbps*1000000)
@@ -94,7 +101,27 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
                                     val req=cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
                                     surfaces.forEach{req.addTarget(it)}
                                     req.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,Range(mode.fps,mode.fps))
-                                    s.setRepeatingRequest(req.build(),null,main)
+                                    val active=c[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE]
+                                    if(mode.gate&&active!=null){
+                                        req.set(CaptureRequest.SCALER_CROP_REGION,active)
+                                        req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,0)
+                                    }
+                                    s.setRepeatingRequest(req.build(),object:CameraCaptureSession.CaptureCallback(){
+                                        override fun onCaptureCompleted(session:CameraCaptureSession,request:CaptureRequest,result:TotalCaptureResult){
+                                            if(closed||since==0L)return
+                                            reported++
+                                            result[CaptureResult.SENSOR_TIMESTAMP]?.let{timing.add(it/1000)}
+                                            val region=result[CaptureResult.SCALER_CROP_REGION]
+                                            if(active!=null&&region!=null){
+                                                crops++
+                                                if(region!=active||result[CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE]?.let{it!=0}==true||
+                                                    (Build.VERSION.SDK_INT>=30&&result[CaptureResult.CONTROL_ZOOM_RATIO]?.let{abs(it-1f)>.001}==true))cropped++
+                                            }
+                                            if(Build.VERSION.SDK_INT>=28)result[CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID]?.let{
+                                                if(firstPhysical==null)firstPhysical=it else if(firstPhysical!=it)changed=true
+                                            }
+                                        }
+                                    },main)
                                     ready()
                                 }.onFailure{finish("Stream request declined")}
                             }
@@ -129,6 +156,15 @@ internal class Direct971(private val ctx:Context,private val mode:Engine971.Dire
             end(reason)
             return
         }
+        timing.finish()
+        val coverage=when{
+            !mode.gate->"Standard framing"
+            cropped>0->"Crop or stabilisation reported"
+            reported<2||crops!=reported->"Crop metadata incomplete"
+            else->"Full active rectangle reported · verify field of view"
+        }
+        meta.put("coverage9711",coverage).put("physical",firstPhysical).put("lensChanged",changed)
+            .put("sensorFps",timing.measured).put("gaps",timing.gaps).put("cropSamples9711",crops)
         meta.put("stopReason",reason).put("state",if(saved)"saved" else "interrupted")
             .put("heatPeak",max(peak,heat())).put("batteryEnd",charge()).put("finalizeError",if(saved)0 else 1)
         CineMedia94.worker.execute{

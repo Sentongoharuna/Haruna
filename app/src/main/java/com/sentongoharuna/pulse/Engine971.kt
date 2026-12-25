@@ -41,18 +41,20 @@ internal object Engine971 {
         avc->"AVC"
         else->null
     }
-    data class Direct(val id:String,val size:Size,val fps:Int,val hevc:Boolean,val mbps:Int,val gate:Boolean){
-        val label get()=(if(eight(size.width,size.height))"8K" else "Gate ratio")+
-            "   ·   $size   /   $fps fps   /   "+if(hevc)"HEVC" else "AVC"
+    data class Direct(val id:String,val size:Size,val fps:Int,val hevc:Boolean,val mbps:Int,val gate:Boolean,val av1:Boolean=false){
+        val codec get()=if(av1)"AV1" else if(hevc)"HEVC" else "AVC"
+        val label get()=(if(eight(size.width,size.height))"8K" else if(gate)"Gate ratio" else "Direct")+
+            "   ·   $size   /   $fps fps   /   "+codec
     }
     data class Lens(val id:String,val heading:String,val detail:String,val choices:List<Direct>)
     private val codecs by lazy {
         runCatching{MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter{it.isEncoder&&
             Build.VERSION.SDK_INT>=29&&it.isHardwareAccelerated&&!it.isAlias}}.getOrDefault(emptyList())
     }
-    fun hardware(size:Size,hz:Int,hevc:Boolean,mbps:Int=0):Boolean {
-        val type=if(hevc)"video/hevc" else "video/avc"
+    fun hardware(size:Size,hz:Int,hevc:Boolean,mbps:Int=0,av1:Boolean=false):Boolean {
+        val type=if(av1)"video/av01" else if(hevc)"video/hevc" else "video/avc"
         return codecs.any{codec->runCatching{
+            if(type !in codec.supportedTypes)return@runCatching false
             val caps=codec.getCapabilitiesForType(type)
             val v=caps.videoCapabilities!!
             MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface in caps.colorFormats &&
@@ -73,9 +75,14 @@ internal object Engine971 {
         val options=mutableListOf<Direct>()
         if(logical&&map!=null)for(s in sizes){
             val gate=active!=null&&gate(s.width,s.height,active.width(),active.height())
-            if(!gate&&!eight(s.width,s.height))continue
+            val high=eight(s.width,s.height)
+            if(!gate&&!high&&s.height !in listOf(1080,2160))continue
             val min=runCatching{map.getOutputMinFrameDuration(MediaRecorder::class.java,s)}.getOrNull()?:continue
             for(rate in fixedRates(min,fixed)){
+                val av1rate=speed(s.height,rate,true)
+                if(Build.VERSION.SDK_INT>=34&&hardware(s,rate,false,av1rate,true))
+                    options+=Direct(id,s,rate,false,av1rate,gate,true)
+                if(!gate&&!high)continue
                 for(hevc in listOf(true,false)){
                     val mbps=speed(s.height,rate,hevc)
                     if(hardware(s,rate,hevc,mbps))options+=Direct(id,s,rate,hevc,mbps,gate)
@@ -86,25 +93,36 @@ internal object Engine971 {
         val optical=c[C.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION]?.contains(1)==true
         val eis=c[C.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES]?.any{it>0}==true
         val heading=lens(eq)+"   /   ID $id"+if(eq>0)"   ·   ≈ ${eq.roundToInt()} mm equiv." else ""
+        val candidates=sizes.asSequence().filter{it.width>=1280}.mapNotNull{s->
+            val minNs=runCatching{map!!.getOutputMinFrameDuration(MediaRecorder::class.java,s)}.getOrDefault(0L)
+            val rates=fixedRates(minNs,fixed)
+            val pairs=listOf("AVC","HEVC","AV1").mapNotNull{codec->
+                val found=rates.filter{hardware(s,it,codec=="HEVC",av1=codec=="AV1")}
+                if(found.isEmpty())null else codec+" "+found.joinToString("/")
+            }
+            if(pairs.isEmpty())null else "$s   ·   "+pairs.joinToString("   ")
+        }.take(5).toList()
         val detail="${f?:"—"} mm   ·   ƒ$ap   ·   ${mm?:"—"} mm\n"+
             "Active ${active?.width()?:"—"} × ${active?.height()?:"—"}   ·   Max video ${sizes.firstOrNull()?:"—"}\n"+
-            (if(hdr)"10-bit advertised" else "10-bit unconfirmed")+"   ·   OIS "+(if(optical)"yes" else "—")+"   ·   EIS "+(if(eis)"yes" else "—")
+            (if(hdr)"10-bit advertised" else "10-bit unconfirmed")+"   ·   OIS "+(if(optical)"yes" else "—")+"   ·   EIS "+(if(eis)"yes" else "—")+
+            (if(candidates.isEmpty())"" else "\nHardware candidates · fps\n"+candidates.joinToString("\n"))
         return Lens(id,heading,detail,options)
     }
 
     // Store only the last sustained result per exact combination on this OS build.
     fun register(ctx:Context,j:JSONObject){
-        if(!j.optBoolean("test965")||j.optInt("limitSeconds")!=120||j.optInt("fps")<=0||
+        if(!j.optBoolean("test965")||j.optInt("limitSeconds")<120||j.optInt("fps")<=0||
             j.optString("build971")!=Build.FINGERPRINT)return
         val expected=j.optString("lensLock")
         val observed=j.optString("physical")
-        val pass=j.optString("verdict966")=="Rate measured for this take"&&
+        val pass=Stability9711.match(j)&&j.optString("verdict966")=="Rate measured for this take"&&
             j.optString("result")=="File inspected"&&(expected.isBlank()||expected==observed)&&
             j.optString("stopReason")=="Duration limit"&&matches(j)
         val rate=CineMath94.text(j.optDouble("fractionalFps",j.optInt("fps").toDouble()),3)
         val key=listOf(j.optString("lens"),expected.ifEmpty{observed.ifEmpty{"Auto"}},j.optInt("requestedWidth971").toString()+"×"+j.optInt("requestedHeight971"),
             j.optString("profile"),j.optString("codec"),"$rate fps",j.optString("grade"),if(j.optBoolean("audio"))"Mic" else "Silent",
-            j.optInt("bitrateMbps").takeIf{it>0}?.let{"$it Mb/s"}?:"Auto bitrate").joinToString(" · ")
+            j.optInt("bitrateMbps").takeIf{it>0}?.let{"$it Mb/s"}?:"Auto bitrate",j.optString("power971"),
+            Stability9711.grade(j.optInt("limitSeconds")),j.optString("stabilization")).joinToString(" · ")
         val prefs=ctx.duSharedPreferences("du.checks."+Build.FINGERPRINT.hashCode(),0)
         val last=prefs.getLong(key,0)
         val time=j.optLong("created")
@@ -114,6 +132,8 @@ internal object Engine971 {
 
 internal class Thermal971(val ctx:Context){
     private val prefs=ctx.duSharedPreferences("du.cinema94",0)
+    var adaptive=prefs.getBoolean("adaptive9711",true)
+    fun toggleLoad(){adaptive=!adaptive;prefs.edit().putBoolean("adaptive9711",adaptive).apply()}
     var profile=prefs.getInt("power971",0).coerceIn(0,2)
         private set
     val names=listOf("Standard","Endurance","Battery saver")
@@ -126,6 +146,17 @@ internal class Thermal971(val ctx:Context){
     private var last=-1L
     private var previous=-1
     var risk=false
+    var eta:Int?=null
+    private var reference=Float.NaN
+    private var stamp=0L
+    var gpuMs=0L
+    var cpu=0
+    var busyUntil=0L
+    val loaded get()=adaptive&&SystemClock.elapsedRealtime()<busyUntil
+    fun gpu(ns:Long){
+        if(ns in 1..999999999)gpuMs=ns/1000000L
+        if(gpuMs>25||cpu>170)busyUntil=SystemClock.elapsedRealtime()+4000
+    }
     var worstDraw=0L
     var draws=0
     var slowDraws=0
@@ -140,13 +171,17 @@ internal class Thermal971(val ctx:Context){
         if(last<0||now-last>=11000){
             last=now
             forecast=if(Build.VERSION.SDK_INT>=30)runCatching{ctx.getSystemService(PowerManager::class.java).getThermalHeadroom(30)}.getOrNull()?:Float.NaN else Float.NaN
+            eta=Stability9711.trend(reference,forecast,(now-stamp)/1000)
+            if(!reference.isFinite()||now-stamp>=60000||forecast<reference){
+                reference=forecast;stamp=now
+            }
             batteryC=runCatching{ctx.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                 ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE)?.takeIf{it in -400..1000}?.div(10f)}.getOrNull()
         }
-        risk=Engine971.pressure(status,forecast,previous)
+        risk=Engine971.pressure(status,forecast,previous)||(eta?:Int.MAX_VALUE)<90
         previous=status
     }
-    val slow get()=risk||profile>0
+    val slow get()=risk||profile>0||loaded
     val interval get()=if(profile==2)4000L else if(slow)2700L else 0L
     fun summary()="Battery "+(batteryC?.let{"$it °C"}?:"—")+"   ·   30 s pressure "+
         (if(forecast.isFinite())"${(forecast*100).roundToInt()}%" else "unreported")
