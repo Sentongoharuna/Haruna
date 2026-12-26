@@ -1,0 +1,25 @@
+name: Attach DU Camera 98.1.1 Android screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['evidence9811/DU-98.1.1-Evidence-SHA256.txt']
+permissions:
+  contents: write
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: evidence9811
+      - name: Verify Android evidence and target release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd evidence9811
+          sha256sum -c DU-98.1.1-Evidence-SHA256.txt
+          gh api repos/Sentongoharuna/Haruna/releases/498457749 | jq -e '.prerelease and .tag_name=="du-98-29944" and .target_commitish=="4f8bda98c0b0ad66cdad21837816c7bdc017a49e"'
+          gh release upload du-98-29944 DU-98.1.1-Evidence-SHA256.txt Phone-Sound98.png Fold-Guard98.png DU-98.1.1-Screenshots.zip --repo Sentongoharuna/Haruna
