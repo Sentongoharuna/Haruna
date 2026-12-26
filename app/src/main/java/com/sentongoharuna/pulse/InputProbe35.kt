@@ -57,9 +57,10 @@ internal object InputProbe35 {
     }
 
     @android.annotation.SuppressLint("MissingPermission")
-    private fun run(a:ComponentActivity,d:AudioDeviceInfo){
+    internal fun run(a:ComponentActivity,d:AudioDeviceInfo){
         val dialog=AlertDialog.Builder(a).setTitle("Input check")
             .setMessage("Checking microphone access…").setNegativeButton("Close",null).show()
+        dialog.window?.decorView?.tag="input35_probe"
         if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0||Guidance95.busy(a)){
             dialog.setMessage("Allow microphone access and finish any call or recording first.");return
         }

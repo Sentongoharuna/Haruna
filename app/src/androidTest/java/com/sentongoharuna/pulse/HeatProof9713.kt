@@ -152,7 +152,11 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         val written34=entry.optInt("written34")
         val saved34=TakeCheck28.inspect(app,uri).count
         check(written34>0&&written34==saved34){"Main video wrote $written34 and saved $saved34"}
-        action("sync");Thread.sleep(1800);shot("Receipt34")
+        action("sync");Thread.sleep(1800)
+        ui{FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("flow35_file")?.let{
+            it.requestRectangleOnScreen(android.graphics.Rect(0,0,it.width,it.height),true)
+        }}
+        shot("Receipt34")
         val candidates=Review32.highlights(app,uri,entry)
         check(candidates.size in 1..3 && candidates.all{it.first in 0 until info.duration})
         field.set("mb",3);field.set("height",480)
@@ -169,7 +173,26 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         }
         shot("Export32")
         action("detail")
-        action("tab3");shot("Sound32")
+        action("tab3");Thread.sleep(2000);shot("Sound32")
+        // Only this disposable emulator runs heatProof9713. No physical microphone or file.
+        val virtual=app.getSystemService(android.media.AudioManager::class.java)
+            .getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).firstOrNull{
+                it.type==android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC}
+        fun probe35()=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.tag=="input35_probe"}
+        if(virtual!=null){
+            ui{InputProbe35.run(main,virtual)}
+            Thread.sleep(11000)
+            shot("Input35")
+            ui{
+                val probe=checkNotNull(probe35())
+                val msg=probe.findViewById<TextView>(android.R.id.message)?.text
+                File(app.filesDir,"input35.txt").writeText(msg.toString())
+                check(probe.findViewById<View>(android.R.id.button2).performClick())
+            }
+        }else{
+            File(app.filesDir,"input35.txt").writeText("No emulator input")
+            shot("Input35")
+        }
         action("tab2");action("sample");action("rgb");action("mask3");shot("Exposure32")
         fun panel32(tag:String)=android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
             .firstOrNull{it.findViewWithTag<View>(tag)!=null}
@@ -234,7 +257,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(field.read("dock")==0)
         action("tab1");action("resetFrame");action("done")
         check(!field.on("frame.on"))
-        File(app.filesDir,"desk32.txt").writeText("$flow35\nMain video wrote $written34 and saved $saved34 · Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
+        File(app.filesDir,"desk32.txt").writeText("Virtual input "+File(app.filesDir,"input35.txt").readText()+"\n"+Review32.report(app,uri,written34)+"\n"+ "$flow35\nMain video wrote $written34 and saved $saved34 · Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
     }finally{ui{main.finish()}}
 }

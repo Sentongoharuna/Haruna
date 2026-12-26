@@ -528,7 +528,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         key(top,"Play","play"){play(0)}
         title("Take report")
         note(store.summary(t),white)
-        val file=note("Inspecting saved video…",gold)
+        val file=note("Inspecting saved video…",gold).apply{tag="flow35_file"}
         ClarityExport.read(a,uri){result->
             if(file.isAttachedToWindow)file.text=result?.let{it.summary+if(it.audio)" · audio track" else " · no audio track"}?:"File unavailable. Check the original location."
         }
