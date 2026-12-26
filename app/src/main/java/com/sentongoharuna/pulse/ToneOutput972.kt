@@ -51,6 +51,7 @@ internal class ToneOutput972(val table:MonitorCube942,val pair:Boolean){
             vec3 p=clamp(raw,0.0,1.0)*32.0;
             float z=floor(p.b);
             vec3 look=mix(cell(p,z),cell(p,min(32.0,z+1.0)),fract(p.b));
+            ${table.signature?.glShader(tex,uv).orEmpty()}
             gl_FragColor=vec4(mix(raw,look,duAmount),uAlphaScale);
         }
     """.trimIndent()

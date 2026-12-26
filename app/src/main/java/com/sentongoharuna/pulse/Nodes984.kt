@@ -8,7 +8,7 @@ import kotlin.math.*
 internal object Nodes984 {
     val blends=listOf("Normal","Multiply","Screen","Overlay","Soft light","Difference")
     val effects=listOf("Grade","Grain","Bloom","Halation","Diffusion","Skin restore")
-    fun advanced(l:Layer943)=l["Parallel"]!=0||l["Blend984"]!=0||l["Effect984"]!=0||l["Shape"]==5
+    fun advanced(l:Layer943)=l["t972.du985.Look"]>0||l["Parallel"]!=0||l["Blend984"]!=0||l["Effect984"]!=0||l["Shape"]==5
     fun groups(list:List<Layer943>):List<List<Int>>{
         val out=mutableListOf<MutableList<Int>>()
         for(i in list.indices){
@@ -87,6 +87,11 @@ internal object Nodes984 {
                 }else{
                     val lut=cube("grade$i",Paint943.Table(l,preview)::map)
                     g.append(",$lut,format=gbrp16le")
+                    if(!preview&&l["t972.du985.Look"]>0)Signature985.engine(Tone972.from(l))?.let{sig->
+                        if(sig.mist>0)g.append(",split[baseS$i][softS$i];[softS$i]gblur=sigma=3[blurS$i];[baseS$i][blurS$i]blend=all_expr='A+(B-A)*${sig.mist*.01}'")
+                        if(sig.grain>0)g.append(",split[baseT$i][grainT$i];[grainT$i]").append(Optics963.texture(sig.grain*2,true,still))
+                            .append(",format=gbrp16le[dustT$i];[baseT$i][dustT$i]blend=all_mode=grainmerge")
+                    }
                     if(!preview && power>0)when(fx){
                         1->g.append(",split[film$i][texture$i];[texture$i]").append(Optics963.texture(power*2,true,still))
                             .append(",format=gbrp16le[dust$i];[film$i][dust$i]blend=all_mode=grainmerge")

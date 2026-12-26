@@ -173,9 +173,10 @@ internal class TonePanel972(
         (extras983.parent?.parent as? HorizontalScrollView)?.scrollTo(0,0)
         (toolbar.parent as? HorizontalScrollView)?.scrollTo(0,0)
         graph.visibility=if(value==0)View.VISIBLE else View.GONE
-        deck983.visibility=if(value==0)View.GONE else View.VISIBLE
+        deck983.visibility=if(value in 1..3)View.VISIBLE else View.GONE
+        sheet985.visibility=if(value==4)View.VISIBLE else View.GONE
         channels()
-        if(value!=0){
+        if(value in 1..3){
             modes983.removeAllViews()
             (modes983.parent as? HorizontalScrollView)?.scrollTo(0,0)
             pad983.visibility=if(value==2)View.GONE else View.VISIBLE
@@ -250,6 +251,55 @@ internal class TonePanel972(
         change{set983(group983+"Hue",h);set983(group983+"Enabled",1)}
         if(live!=null && Build.VERSION.SDK_INT>=33){previewMode=false;root.removeView(preview)}
     }
+    private val bank985=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+    private val sheet985=ScrollView(a).apply{addView(bank985)}
+    private var last985=-1
+    private val bars985=linkedMapOf<String,Pair<TextView,SeekBar>>()
+    private fun choose985(){
+        choose("DU Signature · select a print",Signature985.looks.map{it.name+"  ·  "+it.note}){id->
+            change{Signature985.select(p,id)}
+        }
+    }
+    private fun labels985(){
+        val id=Signature985.index(p)
+        val look=Signature985.looks[id]
+        badge.text=if(accepting)"Applying…" else "SIGNATURE   /   "+n("Amount")+"%"
+        caption.text=look.note
+        if(last985!=id){
+            last985=id;bank985.removeAllViews();bars985.clear();sheet985.scrollTo(0,0)
+            if(id==0){
+                for(i in 1..10)bank985.addView(chip(Signature985.looks[i].name,mint){
+                    change{Signature985.select(p,i)}
+                },-1,dp(46))
+            }else{
+                for(key in Signature985.controls.take(if(id==10)9 else 6)){
+                    val range=Signature985.range(key)
+                    val label=TextView(a).apply{textSize=12f;setTextColor(Color.WHITE);gravity=Gravity.CENTER}
+                    val slider=SeekBar(a).apply{
+                        max=range.last-range.first;contentDescription=key
+                        setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                            override fun onStartTrackingTouch(s:SeekBar){remember()}
+                            override fun onStopTrackingTouch(s:SeekBar){}
+                            override fun onProgressChanged(s:SeekBar,v:Int,user:Boolean){
+                                if(user&&!accepting){p[Signature985.prefix+key]=v+range.first;refresh()}
+                            }
+                        })
+                    }
+                    bars985[key]=label to slider
+                    bank985.addView(LinearLayout(a).apply{
+                        addView(label,dp(130),dp(44));cell(slider,1f,44)
+                    },-1,-2)
+                }
+                bank985.cell(chip("Reset this print",gold){change{Signature985.select(p,id)}})
+            }
+            channels()
+        }
+        for((key,views) in bars985){
+            val n=Signature985.value(p,key)
+            views.first.text="$key  $n"
+            views.second.progress=n-Signature985.range(key).first
+        }
+    }
     fun show(page:Int=0){
         panel.setPadding(dp(4),dp(4),dp(4),dp(4))
         val bar=LinearLayout(a)
@@ -275,6 +325,7 @@ internal class TonePanel972(
         graph.tag="tone972.graph";graph.contentDescription="Drag a point. Double tap to delete."
         panel.addView(graph,-1,dp(176))
         setup983()
+        panel.addView(sheet985,-1,dp(204))
         val levels=LinearLayout(a)
         levels.cell(chip("Undo"){history(undo,redo)})
         levels.cell(strength,1f)
@@ -288,6 +339,7 @@ internal class TonePanel972(
             override fun onProgressChanged(s:SeekBar,value:Int,user:Boolean){if(user){p["Amount"]=value;refresh()}}
         })
         val tools=LinearLayout(a)
+        tools.cell(chip("Signature",gold){page983(4)})
         tools.addView(extras983)
         extras983.cell(chip("Wheels",mint){page983(1)})
         extras983.cell(chip("Primary",mint){page983(2)})
@@ -343,6 +395,7 @@ internal class TonePanel972(
     private fun layout(){
         val w=min(root.width,dp(if(page983==0)max(336,size+65) else 380))
         val h=min(dp(size),max(dp(74),root.height-dp(255)))
+        sheet985.layoutParams=sheet985.layoutParams.apply{height=min(dp(280),max(dp(90),root.height-dp(239)))}
         graph.layoutParams=graph.layoutParams.apply{height=h}
         deck983.layoutParams=deck983.layoutParams.apply{
             height=if(page983==2)dp(86) else min(dp(if(page983==1)max(size,280) else 182),max(dp(112),root.height-dp(232)))
@@ -361,6 +414,13 @@ internal class TonePanel972(
         hold.setOnTouchListener{_,e->
             held=e.actionMasked!=MotionEvent.ACTION_UP&&e.actionMasked!=MotionEvent.ACTION_CANCEL
             display();true
+        }
+        if(page983==4){
+            toolbar.cell(chip((Signature985.label(p)?:"Choose look")+" ▾",mint){choose985()})
+            toolbar.cell(hold)
+            toolbar.cell(chip("Curves"){page983(0)})
+            toolbar.cell(chip("Off"){change{Signature985.select(p,0)}})
+            return
         }
         if(page983!=0){
             toolbar.cell(chip("Curves"){page983(0)})
@@ -430,6 +490,7 @@ internal class TonePanel972(
         }
     }
     private fun labels(){
+        if(page983==4)return labels985()
         if(page983!=0)return labels983()
         badge.text=if(accepting)"Applying…" else "DU "+Tone972.names[n("Preset")]+"  ·  "+n("Amount")+"%"
         val y=Tone972.table(p,channel)[selected].roundToInt()
@@ -504,7 +565,7 @@ internal class TonePanel972(
     }
     fun selectPreset(i:Int){
         val next=Tone972.preset(i)
-        for((k,v)in p)if(k.startsWith(Colour983.prefix)||k.startsWith("lut")||k in listOf("Stock","Mix","Look B","Blend","Before","Cube A","Cube B"))next[k]=v
+        for((k,v)in p)if(k.startsWith(Signature985.prefix)||k.startsWith(Colour983.prefix)||k.startsWith("lut")||k in listOf("Stock","Mix","Look B","Blend","Before","Cube A","Cube B"))next[k]=v
         replace(next)
     }
     private fun presets(){
@@ -613,6 +674,7 @@ internal class TonePanel972(
         }
     }
     private fun write(cube:Boolean){
+        if(cube&&Signature985.index(p)>0)toast("Colour only. Save JSON for Signature grain and diffusion.")
         val state=p.toMap()
         document(true,if(cube)"DU-972.cube" else "DU-972.json"){u->
             worker.execute{
@@ -668,6 +730,7 @@ internal class TonePanel972(
             if(lastTable!==lut)return@execute
             val pixels=IntArray(b.width*b.height);b.getPixels(pixels,0,b.width,0,0,b.width,b.height)
             for(i in pixels.indices)pixels[i]=lut.pixel(pixels[i])
+            lut.signature?.spatial(pixels,b.width)
             val graded=Bitmap.createBitmap(pixels,b.width,b.height,Bitmap.Config.ARGB_8888)
             main.post{if(!closed&&lut===lastTable&&b===lastSample){after=graded;preview.invalidate();graph.invalidate()}}
         }

@@ -120,6 +120,13 @@ class Cinema94:ComponentActivity(){
     private var zoomPatch:Bitmap?=null
     private var assist:Bitmap?=null
     private var scope:Scope942?=null
+    private var palette985=0
+    private var limit985=250
+    private var mode985=0
+    private var angle985=123
+    private var recordScopes985=false
+    private var reference985:Frame942?=null
+    private var stats985:TextView?=null
     private var feed:Frame942?=null
     private var readSpot:TextView?=null
     private var spotX=.5f
@@ -204,7 +211,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun PreviewView.isAvailable972()=isShown&&previewStreamState.value==PreviewView.StreamState.STREAMING
     private fun toneButton(id:String="tone972")=key("Tone curves",id,rig.tone972!=null){toneEditor()}
-    private fun toneLabel()=rig.tone972?.let{Match982.label(it)?:if(it.keys.any{k->k.startsWith(Colour983.prefix)})"DU Colour · "+it["Amount"]+"%" else "DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
+    private fun toneLabel()=rig.tone972?.let{Signature985.label(it)?:Match982.label(it)?:if(it.keys.any{k->k.startsWith(Colour983.prefix)})"DU Colour · "+it["Amount"]+"%" else "DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
     private var mixTicket=0
     private var cube:MonitorCube942?=null
     private var bypass=false
@@ -413,7 +420,7 @@ class Cinema94:ComponentActivity(){
             else->"30 STOCKS  /  Clean master"
         }
         body.put(title(state,12,if(rig.printFilm)coral else mint,true).apply{setPadding(unit(8),unit(3),0,unit(2))})
-        if(!rig.printFilm)body.put(toneButton(),m=3)
+        if(!rig.printFilm)pair(toneButton(),key("Signature looks","signature985"){toneEditor(4)})
         val strip=row()
         for((family,name) in Film961.collections.withIndex()){
             strip.put(key(name,"family$family",family961==family){
@@ -552,7 +559,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun gradePanel(){
-        if(!rig.printFilm)body.put(toneButton(),m=3)
+        if(!rig.printFilm)pair(toneButton(),key("Signature looks","grade985"){toneEditor(4)})
         if(rig.printFilm){
             body.put(key("Clean master to unlock grading","unprint"){rig.setPrintFilm(false)})
             return
@@ -705,37 +712,71 @@ class Cinema94:ComponentActivity(){
         pair(key("Pull A → B","ab"){rack.pull(false)},key("Pull B → A","ba"){rack.pull(true)})
     }
     private fun scopes(){
-        scope=Scope942(this).also{it.kind=kind;it.gain=gain;it.skin=skin;body.put(it,-1,if(multi)186 else 125,0f,3)}
+        scope=Scope942(this).also{it.kind=kind;it.gain=gain;it.skin=skin;it.angle985=angle985;it.data=feed;body.put(it,-1,if(multi)186 else 125,0f,3)}
         Scope942.kinds.withIndex().chunked(3).forEach{group->
             val selectors=row()
             for((i,name) in group)selectors.put(key(name,"scope$i",kind==i){kind=i;refresh()}.apply{textSize=11f},0,46,1f,2)
             body.put(selectors)
         }
+        if(kind==2&&skin){
+            body.put(key("Guide $angle985°  ·  hue only","hue985"){
+                choose("Skin hue reference · brightness is independent",listOf("118°","123°","128°")){angle985=118+it*5;refresh()}
+            })
+        }
+        stats985=info("Waiting for SDR preview").also{body.put(it)}
         readSpot=info("Tap picture to read a spot").also{body.put(it)}
         if(kind==2)pair(key("Gain ×$gain","gain"){gain=if(gain==4)1 else gain*2;refresh()},
             key("Skin guide","skin",skin){skin=!skin;refresh()})
         pair(key(if(graded)"After LUT" else "SDR preview","scopeGrade",graded){graded=!graded;refresh()},
             key(if(frozen==null)"Pin reference" else "Clear still","freeze",frozen!=null){
-                if(frozen==null)frozen=feed?.image() else frozen=null
+                if(frozen==null){
+                    reference985=feed?:return@key note("Wait for a live sample")
+                    frozen=reference985?.image()
+                }else{frozen=null;reference985=null;if(mode985==6){mode985=0;assist=null}}
                 refresh()
             })
+        reference985?.let{frame->
+            body.put(Scope942(this).apply{
+                kind=this@Cinema94.kind;gain=this@Cinema94.gain;skin=this@Cinema94.skin
+                angle985=this@Cinema94.angle985;data=Frame942(frame.pixels,frame.w,frame.h,"Pinned reference")
+            },-1,if(multi)186 else 125,0f,3)
+        }
         frozen?.let{f->body.put(ImageView(this).apply{setImageBitmap(f)},-1,112)}
+        pair(key("RGB limits","clip985",mode985==3){
+            choose("Channel limit · low / high",listOf("Off","0 / 255","5 / 250","12 / 243")){i->
+                limit985=listOf(250,255,250,243)[i];mode985=if(i==0)0 else 3;falseColour=false;assist=null;refresh()
+            }
+        },key("Heatmap","heat985",mode985>=5){
+            choose("Colour balance",listOf("Off","Strong colour casts","Difference from pinned still")){i->
+                if(i==2&&reference985==null)note("Pin a reference first")
+                else{mode985=listOf(0,5,6)[i];falseColour=false;assist=null;refresh()}
+            }
+        })
+        if(mode985==3)body.put(info("Bright = high · faint = low · warning colour identifies R, G or B"))
+        if(mode985==5)body.put(info("Dominant channel colour · strong object colour can also appear"))
+        if(mode985==6)body.put(info("Orange marks differences from the pinned framing. Match orientation and composition."))
+        if(rig.rolling)body.put(info("Sampled preview · pauses under load"))
         pair(key("Dual zebras","zebra",zebra>0){
             val choices=listOf(0,41,55,65,70,75,80)
             choose("Gold ±2.5 IRE",choices.map{if(it==0)"Off" else "$it IRE"}){i->
                 if(i==0){zebra=0;zebraPrefs()}else choose("Red highlights",listOf("90","95","98","100")){zebra=choices[i];ceiling=listOf(90,95,98,100)[it];zebraPrefs()}
             }
-        },key("False colour","false",falseColour){falseColour=!falseColour;refresh()})
-        if(falseColour)body.put(info("Purple <5 · blue <20 · green ≈41 · amber ≥80 · red ≥97 IRE. SDR preview only."))
+        },key("False colour","false",falseColour){mode985=0;falseColour=!falseColour;assist=null;refresh()})
+        if(falseColour){
+            body.put(key(Scopes985.palettes[palette985]+" palette","palette985"){
+                choose("Exposure colours",Scopes985.palettes){palette985=it;assist=null;refresh()}
+            })
+            body.put(info(Scopes985.legend(palette985)))
+        }
         if(zebra>0)body.put(info("Gold $zebra ±2.5 · red ≥$ceiling IRE"))
     }
     private fun zebraPrefs(){
         rig.prefs.edit().putInt("sdr.zebra",zebra).putInt("sdr.high",ceiling).apply()
-        assist=null;refresh()
+        mode985=0;assist=null;refresh()
     }
     private fun sampleFrame(){
-        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||rig.rolling||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
-        if(depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
+        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||(rig.rolling&&!recordScopes985)||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
+        if(!rig.rolling&&mode985==0&&depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
         if(full||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
         try{
@@ -747,8 +788,8 @@ class Cinema94:ComponentActivity(){
             val src=Rect(rect.left.toInt(),rect.top.toInt(),rect.right.toInt(),rect.bottom.toInt())
             Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
-            thumbnails(pixels,w,h)
-            if(depth32.radius>0&&!power971.slow&&panel972==null&&!rig.printFilm){
+            if(!rig.rolling)thumbnails(pixels,w,h)
+            if(!rig.rolling&&depth32.radius>0&&!power971.slow&&panel972==null&&!rig.printFilm){
                 depth32.track(this,pixels,w,h){if(panel972==null&&!rig.rolling)applyLook()}
             }
             val raw=Frame942(pixels,w,h,"Preview · SDR")
@@ -762,14 +803,23 @@ class Cinema94:ComponentActivity(){
                 when{high>pixels.size/100->" · White clip";low>pixels.size/100->" · Black clip";else->""}
             }
             feed=if(graded)post else raw
-            rig.meter=CineMath94.meter(pixels,w)
-            balance952=Insights952.balance(pixels,w,h)
-            scene951=Session951.scene(pixels,Session951.job(this)==1)
+            if(!rig.rolling){
+                rig.meter=CineMath94.meter(pixels,w)
+                balance952=Insights952.balance(pixels,w,h)
+                scene951=Session951.scene(pixels,Session951.job(this)==1)
+            }
             scope?.let{it.data=feed;it.invalidate()}
             readSpot?.text=feed?.spot(spotX,spotY)
-            assist=(feed?:raw).mask(peak,zebra,ceiling,falseColour)
+            val monitor=feed?:raw
+            stats985?.let{
+                val m=Scopes985.read(monitor.pixels,limit985)
+                it.text="${Scopes985.pct(m.ire)} IRE · RGB near limits %   "+Scopes985.triplet(m.near)
+            }
+            val pinned=reference985?.takeIf{it.w==w&&it.h==h}
+            assist=if(mode985>0)monitor.analysis985(mode985,limit985,pinned?.pixels)
+                else monitor.mask(peak,zebra,ceiling,falseColour,palette985)
             lab?.setImageBitmap(post.image())
-            if(magnify){
+            if(!rig.rolling&&magnify){
                 val size=min(src.width(),src.height())/3
                 val x=(src.left+spotX*(src.width()-size)).toInt()
                 val y=(src.top+spotY*(src.height()-size)).toInt()
@@ -803,9 +853,9 @@ class Cinema94:ComponentActivity(){
             c.save()
             c.translate(box.left,box.top)
             c.clipRect(0f,0f,w,h)
-            if(!rig.rolling){
+            if(!rig.rolling||(recordScopes985&&!power971.slow&&heat==0)){
                 assist?.let{c.drawBitmap(it,null,RectF(0f,0f,w,h),null)}
-                if(magnify)zoomPatch?.let{
+                if(!rig.rolling&&magnify)zoomPatch?.let{
                     val edge=min(w,h)*.42f
                     c.drawBitmap(it,null,RectF(w-edge,0f,w,edge),null)
                 }
@@ -939,7 +989,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   98.2.3",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   98.2.4",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1753,7 +1803,7 @@ class Cinema94:ComponentActivity(){
             body.put(info("Testing ${rig.fps} fps   ·   ${queue9711.size} remaining. Keep this screen open."))
             indicators();return
         }
-        thumbs.clear();scope=null;lab=null;readSpot=null;lastSample=0
+        thumbs.clear();scope=null;stats985=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
             body.put(key("Resume camera","resume",true){wake()},m=3)
             overlay.invalidate()
@@ -1781,6 +1831,12 @@ class Cinema94:ComponentActivity(){
             }.also{body.put(it)}
             if(rig.pcm33?.session?.armed!=true)body.put(info(if(rig.recordDepth34>0)"Recording depth · stale masks bypassed" else if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
             if(!rig.printFilm)body.put(toneButton(),m=3)
+            if(rig.mode?.hdr==false){
+                body.put(key(if(recordScopes985)"Close live scopes" else "Live scopes","recordScopes985",recordScopes985){
+                    recordScopes985=!recordScopes985;assist=null;refresh()
+                })
+                if(recordScopes985)scopes()
+            }
             if(tab==4||rack.mark("A")!=null)pulls()
             meterPanel()
         }else when(tab){
@@ -1801,7 +1857,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   98.2.3","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   98.2.4","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2257,9 +2313,10 @@ class Cinema94:ComponentActivity(){
             if(!rig.rolling && !hasWindowFocus()){
                 main.postDelayed(this,800);return
             }
-            if(!rig.rolling&&!rig.suspended&&!Session20.paused(a) && now-lastSample>=max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
+            val live985=rig.rolling&&recordScopes985&&!power971.slow&&heat==0&&panel972==null
+            if((!rig.rolling||live985)&&!rig.suspended&&!Session20.paused(a) && now-lastSample>=max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
                 lastSample=now
-                if(!rig.rolling&&!rig.suspended)runCatching{sampleFrame()}
+                if(!rig.suspended)runCatching{sampleFrame()}
             }
             indicators();main.postDelayed(this,if(rig.suspended)1500 else if(power971.slow)1000 else 500)}}
     }

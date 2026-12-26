@@ -39,6 +39,7 @@ internal class Recipe943(
                 val params=a.getJSONObject("params")
                 for(k in params.keys()){
                     val v=params.getInt(k)
+                    if(k.startsWith(Tone972.prefix+Signature985.prefix))require(Signature985.valid(k.removePrefix(Tone972.prefix),v))
                     if(k.startsWith(Tone972.prefix+Colour983.prefix))require(Colour983.valid(k.removePrefix(Tone972.prefix),v))
                     l[k]=v
                 }

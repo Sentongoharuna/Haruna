@@ -690,7 +690,7 @@ class Studio943:Activity(){
     }
     private fun open964(n:Int){
         compare=0;tab=n;drawing=false;sampling962=false;scroll.scrollTo(0,0)
-        if(matte){matte=false;preview()}
+        if(matte){matte=false;preview()}else if(n==23&&Scopes985.wide(signal985()))preview()
         refresh()
     }
     private fun browser964(){
@@ -797,18 +797,123 @@ class Studio943:Activity(){
         buttons(pill(if(f.on)"Bypass FX" else "Enable FX"){f.on=!f.on;update()},pill("Clear print"){set()})
         body.add(txt("Silver deepens contrast and reduces colour. Cross process shifts dyes. Diffusion softens the frame. Streak gate limits horizontal flares to bright light.",dim,12))
     }
+    private var palette985=0
+    private var limit985=250
+    private var angle985=123
+    private var guide985=true
+    private var gain985=1
+    private fun signal985()=when{
+        hlg->Scopes985.HLG
+        transform!=null->-1
+        else->incoming
+    }
     private fun scopes964(){
         val b=after?:return
         val a=ungraded?:return
-        Scope942.kinds.mapIndexed{i,n->pill(n,i==zone964){zone964=i;refresh()}}.chunked(3).forEach{buttons(*it.toTypedArray())}
-        for((name,bmp) in listOf("Rec.709" to a,"DU Film" to b)){
-            body.add(Scope942(this).apply{kind=zone964;data=frame964(bmp,name)},-1,106)
-        }
-        buttons(pill("Clean",zebra964==0){zebra964=0;refresh()},pill("Zebra",zebra964==1){zebra964=1;refresh()},pill("False colour",zebra964==2){zebra964=2;refresh()})
+        val target=recipe.finish["Colour target"]
+        val source=signal985()
+        val raw=if(Scopes985.wide(source))source963?.let{frame964(it,"Original").pixels} else null
         val frame=frame964(b,"DU Film")
-        overlay964=if(zebra964==0)null else frame.mask(0,if(zebra964==1)95 else 0,100,zebra964==2)
+        val baseline=frame964(ref?:a,if(ref==null)"Rec.709" else "Reference")
+        Scope942.kinds.mapIndexed{i,n->pill(n,i==zone964){zone964=i;refresh()}}.chunked(3).forEach{buttons(*it.toTypedArray())}
+        if(zone964==2){
+            buttons(pill("Hue guide",guide985){guide985=!guide985;refresh()},
+                pill("$angle985°"){angle985=if(angle985==128)118 else angle985+5;refresh()},
+                pill("Gain ×$gain985"){gain985=if(gain985==4)1 else gain985*2;refresh()})
+            body.add(txt("Compare hue direction only. Skin brightness and saturation vary naturally.",dim,12))
+        }
+        for(f in listOf(baseline,frame)){
+            body.add(Scope942(this).apply{
+                kind=zone964;data=f;gain=gain985;skin=guide985;angle985=this@Studio943.angle985
+            },-1,if(zone964==2)176 else 124)
+        }
+        buttons(pill("Save still"){saveStill()},pill("Reference"){references()},
+            pill("Use input"){ref=null;compare=0;refresh()})
+        buttons(pill("Import photo or video frame"){matchReference982(true)})
+        Scopes985.modes.mapIndexed{i,name->pill(name,i==zebra964){
+            compare=0;zebra964=i
+            if(i==4&&Scopes985.wide(source)&&raw==null)preview()
+            refresh()
+        }}.chunked(3).forEach{buttons(*it.toTypedArray())}
+        val help=when(zebra964){
+            2->Scopes985.legend(palette985)
+            3->"Warning hue identifies channels. Bright ≥$limit985 · faint ≤${255-limit985}."
+            4->when{
+                source<0->"Source gamut unavailable for a custom LUT."
+                !Scopes985.wide(source)->"Rec.709 working primaries fit inside this output. Already clipped detail cannot be measured."
+                raw==null->"Reading original colour…"
+                else->"Magenta marks original colours outside ${Optics963.targets[target].name} before input conversion. The working grade uses Rec.709."
+            }
+            5->"Colour shows channel dominance. Saturated objects can resemble a cast."
+            6->"Orange shows RGB differences against ${baseline.label}. Match framing before comparing."
+            else->spot964.ifEmpty{"Tap the picture to compare input and grade."}
+        }
+        body.add(txt(help,amber,13))
+        buttons(pill(Scopes985.palettes[palette985]+" palette"){
+            pick("False colour",Scopes985.palettes){palette985=it;zebra964=2;compare=0;refresh()}
+        },pill("RGB ${255-limit985} / $limit985"){
+            pick("Warning threshold",listOf("Exact limits","5 / 250","12 / 243")){limit985=listOf(255,250,243)[it];zebra964=3;compare=0;refresh()}
+        })
+        overlay964=when(zebra964){
+            0->null
+            1->frame.mask(0,95,100,false)
+            2->frame.mask(0,0,100,true,palette985)
+            else->frame.analysis985(zebra964,limit985,baseline.pixels,source,target,raw)
+        }
         display.invalidate()
-        body.add(txt(spot964.ifEmpty{"Tap the image to compare the same patch before and after. Scopes sample the SDR preview."},amber,13))
+        val current=Scopes985.read(frame.pixels,limit985,raw,source,target)
+        body.add(txt(Scopes985.summary(listOf(current),target,limit985,Scopes985.read(baseline.pixels,limit985)),dim,13))
+        buttons(pill("Range report",true){report985(null)},pill("Output"){open964(18)})
+    }
+
+    /** Take three independently rendered measurements inside the selected range.
+     * Do not write to the camera roll or carry the scope overlays into the grade. */
+    private fun report985(continueExport:((String)->Unit)?){
+        val j=report?:return
+        if(exporting||!inputReady||matte)return note("Confirm input and close the matte first")
+        val r=effective().apply{eco965=true}
+        val target=r.finish["Colour target"]
+        val source=signal985()
+        val input=transform;val useHlg=hlg;val matrix=matrix();val range=declaredRange
+        val limit=limit985
+        val baseline=ref?.let{Scopes985.read(frame964(it,"Reference").pixels,limit)}
+        val times=listOf(10,50,90).map{head964+(tail964-head964)*it/100}.distinct()
+        val token=++ticket
+        exporting=true;status.text="Checking colour · tap to cancel"
+        worker.execute{
+            val file=File(cacheDir,"report985-${System.nanoTime()}.png")
+            val result=runCatching{
+                fun image(time:Int,raw:Boolean):IntArray{
+                    val recipe=if(!raw)r else Recipe943(mutableListOf()).apply{
+                        eco965=true;finish["Frame961"]=r.finish["Frame961"]
+                    }
+                    Render943.render(this,src,file,recipe,j.duration,time,if(raw)null else input,
+                        !raw&&useHlg,-1,false,matrix,range){closed||token!=ticket}
+                    val bitmap=checkNotNull(BitmapFactory.decodeFile(file.path))
+                    return try{frame964(bitmap,"Check").pixels}finally{bitmap.recycle()}
+                }
+                val readings=times.mapIndexed{i,t->
+                    check(token==ticket&&!closed)
+                    runOnUiThread{if(token==ticket&&!closed)status.text="Checking ${i+1}/${times.size} · tap to cancel"}
+                    val raw=if(Scopes985.wide(source))image(t,true)else null
+                    Scopes985.read(image(t,false),limit,raw,source,target)
+                }
+                Scopes985.summary(readings,target,limit,baseline)+"\nSampled at 10%, 50% and 90% of the range. Motion and lighting changes can affect these values."
+            }
+            file.delete()
+            runOnUiThread{
+                exporting=false
+                if(closed||isDestroyed)return@runOnUiThread
+                summary()
+                if(token!=ticket)return@runOnUiThread
+                val text=result.getOrElse{"Range analysis unavailable. Inspect Scopes before exporting."}
+                if(continueExport!=null)continueExport(text)
+                else AlertDialog.Builder(this).setTitle("Technical grading report").setMessage(text)
+                    .setPositiveButton("Close",null).setNeutralButton("Copy"){_,_->
+                        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("DU colour report",text))
+                    }.show()
+            }
+        }
     }
     private fun motion964(){
         body.add(txt("MOTION PROOF    /    Rec.709 MP4",teal,12))
@@ -1151,7 +1256,7 @@ class Studio943:Activity(){
         pick("Share curves · full SDR clip",listOf("AVC · H.264","HEVC · H.265")){codec->
             val rates=listOf(6,12,24,50,80)
             pick("Target video rate · source dimensions",rates.map{"$it Mb/s"}){index->
-                ask("Save a separate MP4?","Only the selected layer’s DU Tone curves and their LUTs apply across the full clip. Use Render for masks, other layers, animation and finishing. Keep Studio open.") {
+                ask("Save a separate MP4?","Only the selected layer’s DU Tone curves and their LUTs apply across the full clip. Use Render for grain, diffusion, masks, other layers, animation and finishing. Keep Studio open.") {
                     if(exporting||Render943.hot(this))return@ask note("Render currently unavailable")
                     exporting=true;ticket++;status.text="Creating copy · tap to stop"
                     val task=ToneShare972(this,src,p,codec==1,rates[index]){message->
@@ -1189,6 +1294,7 @@ class Studio943:Activity(){
                 pick(Film961.collections[family],(first..first+2).map{Prism942.names[it]}){setStock(first+it)}
             }
         },pill("No stock"){setStock(0)})
+        buttons(pill("Signature looks",true){toneEditor(4)},pill("Analysis"){open964(23)})
         buttons(pill("Nodes",true){open964(28)},pill("Masks"){open964(4)})
         buttons(pill("Colour lab"){openLab(labPage)},pill("Print tone"){openLab(2)},pill("Print lab"){openLab(3)})
         buttons(pill("Film FX"){tab=15;scroll.scrollTo(0,0);refresh()},pill("Compare 3"){triptych()},pill("Delivery"){tab=18;scroll.scrollTo(0,0);refresh()})
@@ -1209,7 +1315,7 @@ class Studio943:Activity(){
                 if(i==19){triptych();return@pill}
                 if(compare==4||i>=20)compare=0
                 sampling962=false;tab=i;drawing=false;outline.clear();scroll.scrollTo(0,0)
-                if(matte&&tab!=3){matte=false;preview()}
+                if(matte&&tab!=3){matte=false;preview()}else if(i==23&&Scopes985.wide(signal985()))preview()
                 refresh()
             },-2,45,0f,3)
         }
@@ -1644,6 +1750,7 @@ class Studio943:Activity(){
                 bar("Match strength",0..100,l["t972.m98.strength"],75){l["t972.m98.strength"]=it;update()}
                 bar("Skin guard",0..100,l["t972.m98.skin"],70){l["t972.m98.skin"]=it;update()}
             }
+            buttons(pill("Signature looks"){toneEditor(4)})
             buttons(pill("Balance"){open964(0)},pill("Wheels"){toneEditor(1)},pill("Selective"){toneEditor(3)})
         }
         buttons(pill("Masks"){open964(4)},pill("Layer order"){open964(5)},pill("Remove"){
@@ -1819,15 +1926,22 @@ class Studio943:Activity(){
         body.add(txt("Use Samsung Log to Rec709 3DLUT v1.0. A remembered LUT applies only after you identify a matching 10-bit Samsung Log original with BT.2020 tags. DU checks for file changes, not authorship.",dim,12))
     }
 
-    private fun matchReference982(){
+    private fun matchReference982(scopesOnly:Boolean=false){
         val b=ungraded
         if(!inputReady||b==null||clipFrame!=pos||matte||exporting)return note("Confirm input and wait for a normalised frame")
-        if(recipe.layers.size>=6)return note("Free one of the six layers first")
+        if(!scopesOnly&&recipe.layers.size>=6)return note("Free one of the six layers first")
         match982=Panel982(this,b,false){m,_->
+            if(scopesOnly)return@Panel982 note("Choose Use frame for scopes to keep a reference without changing the grade")
             val target=Layer943("DU Match")
             Tone972.put(target,m)
             recipe.layers.add(0,target);layer=0;compare=0;update()
-        }.also{it.show()}
+        }.also{panel->
+            panel.scopesOnly985=scopesOnly
+            panel.useFrame985={frame->
+                ref=frame;compare=0;open964(23)
+            }
+            panel.show()
+        }
     }
     private fun conversions982(){
         val sig=report?.signal?:return
@@ -2000,7 +2114,7 @@ class Studio943:Activity(){
         val eco=eco965()
         if(clipFrame!=pos||cachedFrame961!=crop||eco!=lastEco965)comparison965=""
         val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop&&eco==lastEco965&&cachedKnee983==r.knee983(hlg)};val transformFile=transform;val useHlg=hlg
-        val three=compare==4
+        val three=compare==4||tab==23&&Scopes985.wide(signal985())
         if(three){source963=null;display.invalidate()}
         val mask=if(matte)layer else -1
         val big=large
@@ -2048,12 +2162,12 @@ class Studio943:Activity(){
             val mode=choices[at]
             val caution=if(mode==Render943.Delivery.Share)"Compact copy for playback." else
                 "Desktop master. Large temporary and final files. Test a short clip first. Higher bit depth cannot restore missing detail."
-            ask(mode.title,"$caution $details, up to source size, ${if(muted964)"sound muted" else "first audio track if present"}. ${CineMath94.text(seconds,2)} s from Studio range. Keep DU open. Tap progress to cancel."){
+            report985{check->ask(mode.title,"$check\n\n$caution $details, up to source size, ${if(muted964)"sound muted" else "first audio track if present"}. ${CineMath94.text(seconds,2)} s from Studio range. Keep DU open. Tap progress to cancel."){
                 val full=head964==0&&tail964==1000
                 renderCopy(mode,Review964(0,head964*(report?.duration?:0.0)/1000,if(full)0.0 else seconds,muted964)){f->
                     save964(f,mode.mime,"Grade."+mode.suffix)
                 }
-            }
+            }}
         }
     }
     internal fun renderCopy(mode:Render943.Delivery=Render943.Delivery.Share,review:Review964=Review964(),eco:Boolean=false,done:(File)->Unit){

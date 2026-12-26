@@ -28,6 +28,8 @@ internal class Panel982(private val a:Activity,source:Bitmap,private val live:Bo
     private var loadId=0
     private var video:AlertDialog?=null
     private val refs=mutableListOf<Ref>()
+    var scopesOnly985=false
+    var useFrame985:((Bitmap)->Unit)?=null
     private class Ref(val image:Bitmap,var weight:Int=100){
         val stats=Match982.sample(pixels(image))
     }
@@ -97,9 +99,10 @@ internal class Panel982(private val a:Activity,source:Bitmap,private val live:Bo
         root.background=box(0xf309131e.toInt(),0xff51657a.toInt())
         val top=bar(root)
         top.gravity=Gravity.CENTER_VERTICAL
-        top.addView(label("DU   /   MATCH\n${base.light}",mint,15f),LinearLayout.LayoutParams(0,-2,1.4f))
+        top.addView(label(if(scopesOnly985)"DU   /   SCOPES" else "DU   /   MATCH\n${base.light}",mint,15f),LinearLayout.LayoutParams(0,-2,1.4f))
         btn(top,"Close","cancel"){dialog.dismiss()}
         apply=btn(top,if(live)"Use live" else "Add layer","apply",true){applyNow()}
+        if(scopesOnly985)apply.visibility=View.GONE
         val scroll=ScrollView(a).also{it.addView(body)}
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         preview.setImageBitmap(source)
@@ -111,7 +114,7 @@ internal class Panel982(private val a:Activity,source:Bitmap,private val live:Bo
         preview.contentDescription="Graded frame. Hold for source"
         val h=(dm.heightPixels*.22).toInt().coerceIn(dp(90),dp(248))
         if(dm.heightPixels>dp(540))root.addView(preview,1,LinearLayout.LayoutParams(-1,h)) else body.addView(preview,-1,h)
-        body.addView(label("Hold picture for original   ·   Up to four references",muted))
+        body.addView(label(if(scopesOnly985)"Select a photo or a video frame for comparison. Your grade stays unchanged." else "Hold picture for original   ·   Up to four references",muted))
         bar(body).also{btn(it,"+ Photo","photo",true){pick(PHOTO)};btn(it,"+ Video","video",true){pick(VIDEO)}}
         body.addView(tray)
         body.addView(report)
@@ -131,9 +134,9 @@ internal class Panel982(private val a:Activity,source:Bitmap,private val live:Bo
             slider(adjust,"Shadow lift",settings.shadow,"shadow"){settings=settings.copy(shadow=it)}
             slider(adjust,"Highlight roll",settings.knee,"high"){settings=settings.copy(knee=it)}
         }
-        controls()
-        body.addView(label("Skin guard uses hue. Check warm scenery. Near-white pixels may already be clipped. Shadow lift reduces deep colour noise by lowering saturation.",muted))
-        body.addView(label(if(live)"Replaces this monitor look. Use Film → Print to video to bake a copy. Live effects need Android 13+, SDR and standard preview power." else "Preview uses the normalised source. This becomes the first layer, before existing grades. Check the final frame in Studio.",gold))
+        if(!scopesOnly985)controls()
+        if(!scopesOnly985)body.addView(label("Skin guard uses hue. Check warm scenery. Near-white pixels may already be clipped. Shadow lift reduces deep colour noise by lowering saturation.",muted))
+        if(!scopesOnly985)body.addView(label(if(live)"Replaces this monitor look. Use Film → Print to video to bake a copy. Live effects need Android 13+, SDR and standard preview power." else "Preview uses the normalised source. This becomes the first layer, before existing grades. Check the final frame in Studio.",gold))
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(root);dialog.setOnDismissListener{dispose()}
         dialog.show()
@@ -152,7 +155,7 @@ internal class Panel982(private val a:Activity,source:Bitmap,private val live:Bo
     }
     private fun refreshTray(){
         tray.removeAllViews()
-        if(refs.isEmpty())tray.addView(label("Add a look or adjust balance below.",gold))
+        if(refs.isEmpty()&&!scopesOnly985)tray.addView(label("Add a look or adjust balance below.",gold))
         refs.forEachIndexed{i,r->
             val row=bar(tray);row.gravity=Gravity.CENTER_VERTICAL
             row.addView(ImageView(a).apply{setImageBitmap(r.image);scaleType=ImageView.ScaleType.CENTER_CROP;contentDescription="Reference ${i+1}"},dp(48),dp(48))
@@ -165,11 +168,17 @@ internal class Panel982(private val a:Activity,source:Bitmap,private val live:Bo
             }
             row.addView(pal,LinearLayout.LayoutParams(0,-2,3f))
             btn(row,"Remove","remove$i"){refs.removeAt(i);if(refs.size==1)refs[0].weight=100;refreshTray();schedule()}
-            if(refs.size>1)slider(tray,"Weight ${i+1}",r.weight,"weight$i"){r.weight=it}
+            useFrame985?.let{select->
+                btn(bar(tray),"Use frame ${i+1} for scopes only","scopeFrame985.$i"){
+                    if(!loading&&!applying){dialog.dismiss();select(r.image)}
+                }
+            }
+            if(!scopesOnly985&&refs.size>1)slider(tray,"Weight ${i+1}",r.weight,"weight$i"){r.weight=it}
         }
     }
     private fun snapshot()=refs.map{it.stats to it.weight}
     private fun schedule(){
+        if(scopesOnly985){preview.setImageBitmap(refs.lastOrNull()?.image?:source);return}
         val id=++revision
         apply.isEnabled=false
         handler.postDelayed({

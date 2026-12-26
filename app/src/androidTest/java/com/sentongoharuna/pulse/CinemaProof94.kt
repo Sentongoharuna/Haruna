@@ -86,7 +86,16 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         tab("scope2");Thread.sleep(900);shot("Vector")
         tab("scope3");Thread.sleep(900);shot("Luma972")
         tab("scope4");Thread.sleep(900);shot("RGB972")
-        tab("Film");tab("tone972")
+        tab("Film");tab("signature985")
+        waitFor(10,"signature editor"){a.panel972!=null}
+        ui{check(a.window.decorView.findViewWithTag<View>("tone972.DU Golden Africa").performClick())}
+        waitFor(20,"signature preview"){a.shaderActive}
+        shot("Signature985")
+        ui{check(a.window.decorView.findViewWithTag<View>("tone972.Apply").performClick())}
+        waitFor(20,"Golden Africa"){a.panel972==null&&r.tone972?.get("du985.Look")==4}
+        ui{check(Tone972.decode(Tone972.encode(checkNotNull(r.tone972)))==r.tone972)}
+        tab("restore961")
+        tab("tone972")
         waitFor(10,"curve editor"){a.panel972!=null}
         ui{a.panel972!!.selectPreset(1)}
         waitFor(18,"autumn shader"){a.shaderActive}
@@ -598,6 +607,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }
             waitFor(40,"graded preview"){grade.after!==before}
             check(!grade.after!!.sameAs(before))
+            page("Scopes");tap("RGB limits");shot("Signals985");tap("Clean")
             for(n in listOf("Wheels","Curves","Windows","Layers","Nodes","Match","Finish"))page(n)
             var copy:File?=null
             ui{grade.renderCopy{copy=it}}

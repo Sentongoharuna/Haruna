@@ -8,6 +8,7 @@ import kotlin.math.*
 
 /** A red-fastest 33³ cube. Same nodes as the editor and the downloadable .cube files. */
 internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private val tone:Tone972.Engine?=null){
+    val signature=tone?.signature
     val cells=IntArray(33*33*33){i->
         if(tone!=null){
             val v=doubleArrayOf(i%33/32.0,i/1089/32.0,i/33%33/32.0)
@@ -76,7 +77,9 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private 
                 if(pos.x<divider)return source;
                 float3 p=clamp(float3(source.rgb),0.0,1.0)*32.0;
                 float b=floor(p.b);
-                return half4(mix(atSlice(p,b),atSlice(p,min(b+1.0,32.0)),half(p.b-b)),source.a);
+                half3 look=mix(atSlice(p,b),atSlice(p,min(b+1.0,32.0)),half(p.b-b));
+                ${signature?.let{it.agShader()}.orEmpty()}
+                return half4(look,source.a);
             }
         """)
         val table=BitmapShader(Bitmap.createBitmap(cells,1089,33,Bitmap.Config.ARGB_8888),Shader.TileMode.CLAMP,Shader.TileMode.CLAMP)
@@ -108,8 +111,21 @@ internal class Frame942(val pixels:IntArray,val w:Int,val h:Int,val label:String
     }
     fun image()=Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
     fun graded(cube:MonitorCube942?)=if(cube==null)this else
-        Frame942(IntArray(pixels.size){cube.pixel(pixels[it])},w,h,"After LUT · SDR")
-    fun mask(peaking:Int,zebra:Int,high:Int,falseColour:Boolean):Bitmap?{
+        Frame942(IntArray(pixels.size){cube.pixel(pixels[it])}.also{cube.signature?.spatial(it,w)},w,h,"After LUT · SDR")
+    fun analysis985(mode:Int,limit:Int,reference:IntArray?=null,source:Int=0,target:Int=0,raw:IntArray?=null):Bitmap?{
+        if(mode !in 3..6||mode==6&&reference?.size!=pixels.size)return null
+        val gamut=if(mode==4&&raw?.size==pixels.size)Scopes985.Gamut(source,target) else null
+        val out=IntArray(pixels.size){i->
+            when(mode){
+                3->Scopes985.limits(pixels[i],limit)
+                4->if(gamut!=null&&gamut.outside(raw!![i]))0xe8fb29e5.toInt() else 0
+                5->Scopes985.heat(pixels[i],null)
+                else->Scopes985.heat(pixels[i],reference!![i])
+            }
+        }
+        return Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888)
+    }
+    fun mask(peaking:Int,zebra:Int,high:Int,falseColour:Boolean,palette:Int=0):Bitmap?{
         if(peaking==0&&zebra==0&&!falseColour)return null
         val out=IntArray(pixels.size)
         for(i in pixels.indices){
@@ -119,14 +135,7 @@ internal class Frame942(val pixels:IntArray,val w:Int,val h:Int,val label:String
                 peaking!=0&&x in 1 until w-1&&row in 1 until h-1&&abs(y(i+1)-y(i-1))+abs(y(i+w)-y(i-w))>.37f->peaking
                 zebra>0 && q>=high && (x+row)%6<3->0xeaff4545.toInt()
                 zebra>0 && abs(q-zebra)<2.5f && (x-row+1024)%6<3->0xeaffdc5e.toInt()
-                falseColour->when{
-                    q<5->0xdc5b34b4.toInt()
-                    q<grey*50->0xd52d65cc.toInt()
-                    abs(q-grey*100)<4->0xe538dc94.toInt()
-                    q>=97->0xebff3636.toInt()
-                    q>=80->0xe6ffbb35.toInt()
-                    else->0x97757877.toInt()
-                }
+                falseColour->Scopes985.falseRGB(q,grey,palette)
                 else->0
             }
         }
@@ -139,6 +148,7 @@ internal class Scope942(c:Context):View(c){
     var kind=0
     var gain=1
     var skin=false
+    var angle985=123
     var data:Frame942?=null
     private val d=resources.displayMetrics.density
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=d*10;typeface=Typeface.DEFAULT_BOLD}
@@ -183,7 +193,12 @@ internal class Scope942(c:Context):View(c){
             pen.style=Paint.Style.STROKE;pen.color=0xff455766.toInt()
             c.drawCircle(cx,cy,rad,pen);c.drawCircle(cx,cy,rad*.5f,pen)
             c.drawLine(cx-rad,cy,cx+rad,cy,pen);c.drawLine(cx,cy-rad,cx,cy+rad,pen)
-            if(skin){pen.color=0xffefb671.toInt();c.drawLine(cx,cy,cx-rad*.5f,cy-rad*.866f,pen)}
+            if(skin){
+                val angle=Math.toRadians(angle985.toDouble())
+                pen.color=0xffefb671.toInt()
+                c.drawLine(cx,cy,cx+rad*cos(angle).toFloat(),cy-rad*sin(angle).toFloat(),pen)
+                pen.style=Paint.Style.FILL;c.drawText("Hue $angle985°",x0,cy,pen);pen.style=Paint.Style.STROKE
+            }
             for(j in listOf(0xff0000,0x00ff00,0x0000ff,0xffff00,0xff00ff,0x00ffff)){
                 val r=Color.red(j)/255f;val b=Color.blue(j)/255f;val l=.2126f*r+.7152f*Color.green(j)/255f+.0722f*b
                 pen.color=j or 0xff000000.toInt()
@@ -200,6 +215,11 @@ internal class Scope942(c:Context):View(c){
                 val y=y1-ire*ch/100
                 pen.color=0xff405361.toInt();c.drawLine(x0,y,x1,y,pen)
                 pen.color=0xff95aabd.toInt();c.drawText(ire.toString(),7*d,y+3*d,pen)
+            }
+            if(kind==1)for(j in 0..2){
+                val x=x0+cw*j/3
+                pen.color=0xff536879.toInt();c.drawLine(x,y0,x,y1,pen)
+                pen.color=colours[j];c.drawText("RGB"[j].toString(),x+d*3,y0+d*10,pen)
             }
             if(f.grey>0){pen.color=0xffbb8746.toInt();c.drawLine(x0,y1-f.grey*ch,x1,y1-f.grey*ch,pen)}
             for(i in f.pixels.indices){
