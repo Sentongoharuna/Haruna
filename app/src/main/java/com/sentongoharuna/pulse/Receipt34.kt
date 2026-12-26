@@ -10,13 +10,15 @@ import java.nio.ByteBuffer
 @Suppress("RestrictedApi")
 internal class Receipt34: MuxerFactory {
     val flow=Flow35()
-    @Volatile var count=0;private set
+    @Volatile var count=0
+    @Volatile var session:Session98?=null
     override fun create(outputFormat:Int):Muxer {
         count=0
         val sink:Muxer=when(outputFormat){
             Muxer.MUXER_FORMAT_MPEG_4,Muxer.MUXER_FORMAT_3GPP->Media3MuxerImpl()
             else->MediaMuxerImpl()
         }
+        session?.let{if(outputFormat==Muxer.MUXER_FORMAT_MPEG_4)return Buffer98(sink,it,this)}
         return object:Muxer by sink{
             private var video=-1
             private var audio=-1

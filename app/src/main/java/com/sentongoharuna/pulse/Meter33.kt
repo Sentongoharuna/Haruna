@@ -32,6 +32,12 @@ internal class Meter33 : PassthroughAudioProcessor() {
         rate=inputAudioFormat.sampleRate
         return inputAudioFormat
     }
+    val session get()=receipt.session
+    fun prepare98(app:android.content.Context,name:String,pre:Int=0){
+        receipt.session?.end()
+        receipt.session=Session98(app.applicationContext,name,receipt.flow,pre)
+        begin()
+    }
     @Synchronized fun begin(){
         peaks=Plateau34()
         receipt.flow.begin()
@@ -41,6 +47,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     override fun onAudioBuffer(buffer:ByteBuffer){observe(buffer,System.nanoTime())}
     @Synchronized fun observe(buffer:ByteBuffer,now:Long){
         if(!active||channels !in 1..2||rate<=0)return
+        session?.offer(buffer,rate,channels)
         buffer.order(ByteOrder.nativeOrder())
         var pos=buffer.position()
         val end=buffer.limit()-2*channels
@@ -69,6 +76,8 @@ internal class Meter33 : PassthroughAudioProcessor() {
     fun label()=if(!fresh())"" else if(stereo)"L $left   R $right dBFS" else "Mono $left dBFS"
     @Synchronized fun end():String{
         active=false
+        receipt.session?.end()
+        receipt.session=null
         if(total==0L)return ""
         val kind=when{channels==1->"Mono";different->"Stereo";else->"Two identical channels"}
         return "$kind   ·   $total PCM frames observed\n$limits full-scale samples"+

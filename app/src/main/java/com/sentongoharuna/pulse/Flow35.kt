@@ -41,6 +41,11 @@ internal class Flow35 {
         frames+=size
         resets=jumps
     }
+    @Synchronized fun stats():String{
+        fun fps(n:Long)=if(video.delivered<2||video.last<=video.first||n<2)"—"
+            else java.lang.String.format(java.util.Locale.US,"%.1f",(n-1)*1e6/(video.last-video.first))
+        return "Encoder  ${fps(video.delivered)}    Writer  ${fps(video.written)} fps"
+    }
     private var active=false
     @Synchronized fun begin(){
         video=Track();audio=Track();active=true

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <files-path name="takes98" path="takes98/" />
     <cache-path name="reports" path="camera-reports/" />
     <cache-path name="scans" path="scans91/" />
     <files-path name="cinema" path="cinema94/" />

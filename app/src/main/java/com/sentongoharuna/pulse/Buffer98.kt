@@ -1,0 +1,220 @@
+package com.sentongoharuna.pulse
+
+import android.media.*
+import android.net.Uri
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import androidx.camera.video.internal.muxer.*
+import java.io.File
+import java.nio.ByteBuffer
+import java.util.ArrayDeque
+import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicInteger
+
+internal data class Packet98(val track:Int,val time:Long,val flags:Int,val bytes:ByteArray,val key:Boolean){
+    fun meta(base:Long)=MediaCodec.BufferInfo().apply{set(0,bytes.size,time-base,flags)}
+    companion object{
+        fun copy(track:Int,b:ByteBuffer,info:MediaCodec.BufferInfo,video:Boolean):Packet98{
+            val data=ByteArray(info.size)
+            b.duplicate().apply{clear();position(info.offset);get(data)}
+            return Packet98(track,info.presentationTimeUs,info.flags,data,video && info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME!=0)
+        }
+    }
+}
+
+/** Only complete groups beginning with a sync frame are retained. */
+internal class Roll98(val seconds:Int,private val cap:Long){
+    @Volatile var armed=seconds>0;private set
+    private val pending=ArrayDeque<Packet98>()
+    private var size=0L
+    private var keys=0
+    @Volatile var span=0L;private set
+    @Volatile var cancelled=false;private set
+    fun keep(){armed=false}
+    @Synchronized fun discard(){if(armed)cancelled=true;pending.clear();size=0;keys=0;span=0}
+    @Synchronized fun push(p:Packet98,emit:(Packet98)->Unit){
+        if(cancelled)return
+        if(!armed){
+            while(pending.isNotEmpty())emit(pending.removeFirst())
+            emit(p);return
+        }
+        if(p.key)keys++
+        if(keys==0)return
+        pending.add(p);size+=p.bytes.size
+        while(pending.isNotEmpty() && (size>cap || pending.size>5000 ||
+                    (keys>1 && p.time-pending.first.time>seconds*1000000L))){
+            do{
+                val old=pending.removeFirst();size-=old.bytes.size
+                if(old.key)keys--
+            }while(pending.isNotEmpty()&&!pending.first.key)
+        }
+        span=if(pending.isEmpty())0 else maxOf(0,p.time-pending.first.time)
+    }
+}
+
+/** The writer owns copied bytes until the sink returns. Never drop a master
+ * sample when the queue is full. Drain in FIFO order before stop/release. */
+@Suppress("RestrictedApi")
+internal class Buffer98(private val sink:Muxer,private val session:Session98,private val receipt:Receipt34):Muxer by sink{
+    private val tracks=linkedMapOf<Int,MediaFormat>()
+    private var video=-1
+    private var rotate=0
+    private val async=session.prefs.getInt("buffer",0)==1 || session.armed
+    private val thread=if(async)Vault98.worker("writer") else null
+    private val backlog=ArrayDeque<Pair<Int,Future<*>>>()
+    private var capacity=2_000_000
+    private var scratch=ByteBuffer.allocateDirect(0)
+    private var base=if(session.armed)-1L else 0L
+    private var shadow:Segments98?=null
+    @Volatile private var failure:Exception?=null
+    override fun setOrientationDegrees(degrees:Int){rotate=degrees;sink.setOrientationDegrees(degrees)}
+    override fun addTrack(format:MediaFormat):Int{
+        val idx=sink.addTrack(format)
+        tracks[idx]=format
+        if(format.getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true)video=idx
+        return idx
+    }
+    override fun start(){
+        sink.start()
+        if(session.protect>0||session.directory!=null)shadow=Segments98(session,tracks.toMap(),rotate)
+    }
+    private fun write(index:Int,b:ByteBuffer,info:MediaCodec.BufferInfo){
+        val real=info.size>0&&info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0
+        sink.writeSampleData(index,b,info)
+        if(real){
+            if(index==video)receipt.count++
+            receipt.flow.write(index==video)
+        }
+    }
+    private fun reap(all:Boolean){
+        while(backlog.isNotEmpty()){
+            val (n,f)=backlog.first
+            if(!all&&!f.isDone && session.queued<capacity && backlog.size<240)break
+            try{f.get()}catch(e:Exception){throw MuxerException("Writer failed",e)}
+            session.queued-=n;backlog.removeFirst()
+        }
+    }
+    private fun checkError(){failure?.let{throw MuxerException("Storage write failed",it)}}
+    private fun send(p:Packet98){
+        if(base<0){if(!p.key)return;base=p.time}
+        if(p.time<base)return
+        shadow?.offer(p)
+        if(thread==null){write(p.track,ByteBuffer.wrap(p.bytes),p.meta(base));return}
+        if(session.queued>capacity*3/4)capacity=minOf(capacity+512000,8_000_000)
+        else if(session.queued<250000)capacity=maxOf(2_000_000,capacity-65536)
+        reap(false);checkError()
+        session.queued+=p.bytes.size
+        backlog.add(p.bytes.size to thread.submit{
+            if(failure==null)try{
+                if(scratch.capacity()<p.bytes.size)scratch=ByteBuffer.allocateDirect(p.bytes.size)
+                scratch.clear();scratch.put(p.bytes);scratch.flip()
+                write(p.track,scratch,p.meta(base))
+            }
+            catch(e:Exception){failure=e}
+        })
+    }
+    override fun writeSampleData(trackIndex:Int,byteBuffer:ByteBuffer,bufferInfo:MediaCodec.BufferInfo){
+        if(thread==null){
+            shadow?.let{it.offer(Packet98.copy(trackIndex,byteBuffer,bufferInfo,trackIndex==video))}
+            write(trackIndex,byteBuffer,bufferInfo)
+        }else{
+            val packet=Packet98.copy(trackIndex,byteBuffer,bufferInfo,trackIndex==video)
+            session.pre.push(packet,::send)
+        }
+    }
+    override fun stop(){
+        reap(true)
+        try{sink.stop()}finally{shadow?.end();thread?.shutdown()}
+        checkError()
+    }
+    override fun release(){
+        try{reap(true)}finally{shadow?.end();thread?.shutdown();sink.release()}
+    }
+}
+
+/** A slow companion device never blocks the primary muxer. */
+private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,val degrees:Int){
+    private val app=session.app
+    private val dir=Vault98.dir(app)
+    private val duration=(session.protect.takeIf{it>0}?:30)*1_000_000L
+    private val jobs=Vault98.worker("segments")
+    private val pending=AtomicInteger()
+    private val tracks=mutableMapOf<Int,Int>()
+    private var mux:MediaMuxer?=null
+    private var file:File?=null
+    private var fd:ParcelFileDescriptor?=null
+    private var first=0L
+    private var part=0
+    private var external=session.directory
+    private var ended=false
+    @Volatile private var stopped=false
+    private var written=0
+    fun offer(p:Packet98){
+        if(stopped||ended||p.bytes.isEmpty())return
+        if(pending.addAndGet(p.bytes.size)>8_000_000){
+            stopped=true;session.mirror="Copy queue full · original continues";return
+        }
+        jobs.execute{
+            try{
+                if(p.key && (mux==null||p.time-first>=duration)){
+                    finish()
+                    open(++part)
+                    first=p.time
+                }
+                if(p.time>=first)mux?.writeSampleData(tracks.getValue(p.track),ByteBuffer.wrap(p.bytes),p.meta(first))
+            }catch(e:Exception){
+                runCatching{finish(false)}
+                if(external!=null){
+                    external=null
+                    session.mirror="Drive unavailable · internal from next keyframe"
+                }else{
+                    stopped=true;session.mirror="Copy interrupted · check storage"
+                }
+            }finally{pending.addAndGet(-p.bytes.size)}
+        }
+    }
+    private fun open(i:Int){
+        val filename="${session.id}_part${i.toString().padStart(5,'0')}.mp4"
+        val tree=external
+        if(tree!=null && Build.VERSION.SDK_INT>=26){
+            try{
+                val root=Uri.parse(tree)
+                val parent=DocumentsContract.buildDocumentUriUsingTree(root,DocumentsContract.getTreeDocumentId(root))
+                val uri=checkNotNull(DocumentsContract.createDocument(app.contentResolver,parent,"video/mp4",filename))
+                fd=checkNotNull(app.contentResolver.openFileDescriptor(uri,"rw"))
+                mux=MediaMuxer(fd!!.fileDescriptor,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            }catch(e:Exception){runCatching{fd?.close()};fd=null;external=null}
+        }
+        if(mux==null){
+            external=null
+            check(dir.usableSpace>512_000_000L)
+            file=File(dir,"$filename.part")
+            mux=MediaMuxer(file!!.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        }
+        val writer=checkNotNull(mux)
+        writer.setOrientationHint(degrees)
+        formats.forEach{(id,f)->tracks[id]=writer.addTrack(f)}
+        writer.start()
+        session.mirror=(if(external!=null)"Selected folder" else "Internal")+"  ·  Part $i"
+    }
+    private fun finish(valid:Boolean=true){
+        val m=mux
+        val f=file
+        mux=null;file=null
+        try{m?.stop()}finally{runCatching{m?.release()};runCatching{fd?.close()};fd=null}
+        if(m!=null&&valid){
+            if(f!=null)check(f.renameTo(File(dir,f.name.removeSuffix(".part"))))
+            written++
+        }
+    }
+    fun end(){
+        if(ended)return
+        ended=true
+        jobs.execute{
+            runCatching{finish()}.onFailure{session.mirror="Incomplete last part · check original"}
+            Vault98.note(app,"parts98","${session.id}   ·   $written sealed\n${session.mirror}")
+        }
+        jobs.shutdown()
+    }
+}

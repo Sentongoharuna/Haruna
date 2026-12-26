@@ -40,6 +40,11 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         try{File(app.filesDir,"$name-94.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}}
         finally{bmp.recycle()}
     }
+    fun deck(id:String)=ui{
+        val v=Desk98.open.get()?.window?.decorView?.findViewWithTag<View>("du98.$id")
+        check(v?.performClick()==true){id}
+    }
+    val prefs98=Vault98.prefs(app)
     val syncLog=File(app.filesDir,"sync36.txt")
     syncLog.writeText("")
     fun audit(name:String,uri:android.net.Uri,flow:String){
@@ -59,11 +64,23 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         tap("resume")
         waitFor(45,"manual resume"){rig.ready&&control("record").isEnabled}
         shot("HotReady")
-        ui{rig.audio=true}
+        prefs98.edit().clear().putInt("pre",5).putInt("segment",5).putInt("safe",12).putInt("hum",50).apply()
+        tap("desk98")
+        deck("buffer")
+        shot("Guard98")
+        deck("tab1");deck("wav");deck("loud")
+        shot("Sound98")
+        deck("tab2");deck("mix");deck("comp");deck("limit")
+        shot("Mix98")
+        deck("done")
+        ui{rig.audio=true;rig.limitSeconds=0}
         tap("record")
         waitFor(10,"prompt"){a.recordPrompt?.isShowing==true}
         ui{checkNotNull(a.recordPrompt).getButton(AlertDialog.BUTTON_POSITIVE).performClick()}
         waitFor(25,"recording"){rig.started>0L}
+        waitFor(20,"armed"){rig.pcm33?.session?.let{it.armed && it.pre.span>1_000_000L}==true}
+        shot("Armed98")
+        tap("record")
         Thread.sleep(19000)
         ui{check(rig.rolling&&!rig.stopping&&!rig.suspended&&control("record").isEnabled)}
         check(power.currentThermalStatus==PowerManager.THERMAL_STATUS_SEVERE)
@@ -80,7 +97,31 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         File(app.filesDir,"heat-proof.json").writeText(org.json.JSONObject().apply{
             for(key in listOf("durationSec","heatAtStart","heatAtEnd","fileWidth","fileHeight","timestamps","finalizeError","stopReason"))put(key,j.get(key))
         }.toString())
-    }finally{ui{a.finish()}}
+        waitFor(25,"companion files"){prefs98.contains("parts98")&&prefs98.contains("last98")}
+        val copies=Vault98.dir(app).listFiles().orEmpty().toList()
+        val wav=copies.filter{it.extension=="wav"}
+        val parts=copies.filter{it.extension=="mp4"&&it.name.contains("_part")}
+        val message=buildString{
+            appendLine(prefs98.getString("last98",null))
+            appendLine(prefs98.getString("parts98",null))
+            for(w in wav){
+                val b=java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                w.inputStream().use{java.io.DataInputStream(it).readFully(b.array())}
+                check(b.getInt(40)+44L==w.length() && w.length()>44)
+                appendLine("${w.name}   ${w.length()} bytes")
+            }
+        }
+        android.util.Log.i("Sync36",message)
+        check(wav.size>=3&&parts.size>=2)
+        val rebuilt=Files98.join(app,parts)
+        val result=TakeCheck28.inspect(app,android.net.Uri.fromFile(rebuilt))
+        check(result.count>0 && result.span>15_000_000)
+        val speed=Files98.test(app,null)
+        Vault98.note(app,"speed98",speed)
+        File(app.filesDir,"studio98.txt").writeText(message+"Rejoined ${parts.size} parts · ${result.count} frames · ${result.span/1000} ms\n"+speed)
+        ui{Desk98(a).show(3)}
+        shot("Files98");deck("done")
+    }finally{prefs98.edit().clear().apply();ui{a.finish()}}
     t.waitForIdleSync()
     // Verify the actual main Video button and the recovered file in the same Activity.
     val main=t.startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java)

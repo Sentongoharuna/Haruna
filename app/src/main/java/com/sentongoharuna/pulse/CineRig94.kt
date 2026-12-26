@@ -134,6 +134,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var seenPeriods=0
     private var badPeriods=0
     private var lensUnknown=false
+    var route98:androidx.camera.video.DuMicInput.Route?=null
     var pcm33:Meter33?=null;private set
     private var failures9712=0
     private var buffers9712=0
@@ -272,6 +273,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val rec=Recorder.Builder().setVideoMimeType(m.mime).setQualitySelector(QualitySelector.from(m.quality))
                 .setRequiredFreeStorageBytes(Engine971.guard((rate.takeIf{it>0}?:Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L))
             pcm33=Meter33.attach(rec)
+            route98=androidx.camera.video.DuMicInput.attach(rec,ctx,Vault98.selected(ctx),checkNotNull(pcm33).receipt.flow::input)
             if(rate>0)rec.setTargetVideoEncodingBitRate(rate*1000000)
             val b=Preview.Builder()
             // Cap only the monitoring stream. The recorder has its own QualitySelector.
@@ -420,7 +422,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Suppress("MissingPermission")
     private fun temp()=if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else -1
     private fun battery()=a.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    fun record(nextPart:Boolean=false,test965:Boolean=false,seconds966:Int=30){
+    fun record(nextPart:Boolean=false,test965:Boolean=false,seconds966:Int=30,pre98:Int=0){
         require(Stability9711.rollingTest(seconds966))
         val limit965=if(test965)seconds966 else limitSeconds
         val vc=video?:return
@@ -501,7 +503,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val blurred34=depth34?.applied?:0
             if(depth34!=null)j.put("masterTransform","DU depth SDR").put("depthStrength34",recordDepth34)
             val observed33=pcm33
-            observed33?.begin()
+            observed33?.prepare98(ctx,"Cinematic",pre98)
+            j.put("session98",observed33?.session?.id).put("preRoll98",pre98)
             val sound951=Levels951()
             levels951=sound951
             active=pending.start(main){e->
@@ -548,7 +551,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         .put("captureInterrupted9712",stopReason.isNotBlank()&&stopReason!="Duration limit")
                         .put("reducedView9712",reducedView9712)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
+                    val discarded98=observed33?.session?.armed==true
                     val summary33=observed33?.end().orEmpty()
+                    if(discarded98){
+                        observed33?.receipt?.flow?.finish()
+                        f.delete();CineMedia94.meta(f).delete()
+                        val done=after9711;after9711=null
+                        update();done?.invoke(null)
+                        if(!a.isDestroyed&&!a.isFinishing)alert("Pre-roll discarded")
+                        return@start
+                    }
                     Meter33.write(slate32,summary33,failures9712,buffers9712)
                     val flow35=observed33?.receipt?.flow?.finish().orEmpty()
                     j.put("flow35",flow35);slate32?.put("flow35",flow35)
@@ -615,6 +627,6 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 }
             }
             update()
-        }.onFailure{checking966=0;rolling=false;alert("Could not record. Check camera and microphone permissions.");update()}
+        }.onFailure{pcm33?.end();checking966=0;rolling=false;alert("Could not record. Check camera and microphone permissions.");update()}
     }
 }

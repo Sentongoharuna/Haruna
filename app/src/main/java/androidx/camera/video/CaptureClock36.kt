@@ -14,13 +14,18 @@ internal class CaptureClock36(private val rate:Int) {
     private var remainder=0L
     private var staleSince=0L
     private var stale=0
+    // No HAL position on some external devices. A two-second lower
+    // envelope rejects read jitter while measuring sustained clock error.
+    private var minimum=Long.MAX_VALUE
+    private var period=0L
+    private var slew=0L
     var jumps=0
         private set
     fun reset(){
         next=Long.MIN_VALUE
         remainder=0L
         stale=0
-        jumps=0
+        jumps=0;minimum=Long.MAX_VALUE;period=0;slew=0
     }
     fun packet(frames:Int,sourceNs:Long,nowNs:Long):Long{
         require(frames>0)
@@ -41,12 +46,21 @@ internal class CaptureClock36(private val rate:Int) {
         if(stale>=3 && nowNs-staleSince>=duration*2 && candidate-next>120_000_000L){
             next=candidate
             stale=0
-            jumps++
+            jumps++;minimum=Long.MAX_VALUE;period=0;slew=0
         } else if(valid && sourceNs<latest && kotlin.math.abs(candidate-next)<60_000_000L){
             // Track small hardware oscillator differences, capped at 0.1%.
             val bound=duration/1000
             next+=((candidate-next)/32).coerceIn(-bound,bound)
         }
+        if(!valid || sourceNs>=latest){
+            minimum=minOf(minimum,behind)
+            period+=duration
+            if(period>=2_000_000_000L){
+                slew=if(kotlin.math.abs(minimum)<60_000_000L)minimum.coerceIn(-1_000_000L,1_000_000L) else 0L
+                minimum=Long.MAX_VALUE;period=0
+            }
+            next+=duration*slew/2_000_000_000L
+        }else{minimum=Long.MAX_VALUE;period=0;slew=0}
         val first=next
         next+=duration
         return first

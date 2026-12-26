@@ -25,7 +25,7 @@ internal class FieldOverlay9732(private val host:Activity,page:Cam19):View(host)
     }
     private var nextDraw33=0L
     fun tick(){
-        if(n("meter")!=1 && n("slate")!=1)return
+        if(n("meter")!=1 && n("slate")!=1 && feed.pcm33?.session?.health!=true)return
         val now=android.os.SystemClock.elapsedRealtime()
         if(!feed.recording || now>=nextDraw33){
             nextDraw33=now+if(n("meter")==1)75 else 250
@@ -109,6 +109,11 @@ internal class FieldOverlay9732(private val host:Activity,page:Cam19):View(host)
             val left=FieldMath9732.remaining(goal,elapsed)
             val time=if(goal==0)FieldMath9732.clock(elapsed) else if(left<0)"+"+FieldMath9732.clock(-left) else FieldMath9732.clock(left)
             chip(h*.29f,"$time   /   T${slate.optInt("number")}   "+slate.optString("title").ifBlank{slate.optString("scene")},if(goal>0 && left<0)0xffffc571.toInt() else mint)
+        }
+        if(feed.recording)feed.pcm33?.session?.takeIf{it.health}?.let{
+            chip(h*.63f-112*d,"Sensor  "+(feed.fps?.toInt()?:"—")+"    "+it.flow.stats(),mint)
+            val line=it.alert.ifBlank{it.sound.lineSequence().firstOrNull().orEmpty()}
+            if(line.isNotBlank())chip(h*.63f-79*d,line,mint)
         }
         if(n("meter")==1){
             val s=feed.sound32

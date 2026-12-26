@@ -243,7 +243,7 @@ class Cinema94:ComponentActivity(){
         val before=heat
         heat=level()
         power971.read(now,heat)
-        val reduce=rig.rolling&&panel972==null&&!rig.printFilm&&(power971.loaded||power971.slow)
+        val reduce=rig.rolling&&panel972==null&&!rig.printFilm&&(power971.loaded||power971.slow||rig.pcm33?.session?.let{it.priority&&it.congested}==true)
         if(reduce!=reduced9711){reduced9711=reduce;applyLook()}
         adaptMonitor9712(reduce)
         if(rig.rolling&&!rig.stopping&&IslandAppCallState.current84()?.active()==true){
@@ -320,6 +320,14 @@ class Cinema94:ComponentActivity(){
     }
     private val depth32=Depth32()
     private var effectTicket=0
+    private var health98:TextView?=null
+    private fun recordButton98(){
+        val session=rig.pcm33?.session
+        if(rig.rolling && session?.armed==true){
+            session.pre.keep()
+            refresh()
+        }else if(rig.rolling)rig.stop() else if(rig.suspended)wake() else begin()
+    }
     private var reduced9711=false
     private fun applyLook(){
         effectTicket++
@@ -875,7 +883,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.3.6",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   98.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -908,7 +916,7 @@ class Cinema94:ComponentActivity(){
         monitor.put(readout,-1,36)
         fly=row().apply{background=plate(0xcd0b141e.toInt(),34,0xbb465b6f.toInt())}
         fly.put(key("Controls","collapse"){immersive(false)},102,46,0f,4)
-        fullRecord=key("Record","fullRecord",true){if(rig.rolling)rig.stop() else if(rig.suspended)wake() else begin()}
+        fullRecord=key("Record","fullRecord",true){recordButton98()}
         fly.put(fullRecord,108,46,0f,4)
         fly.put(toneButton("toneFull972"),92,46,0f,4)
         deck.addView(fly,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(14)})
@@ -927,7 +935,7 @@ class Cinema94:ComponentActivity(){
         action.put(footer,0,-2,1f)
         rec=FrameLayout(a).apply{
             background=plate(0xff19191e.toInt(),50,ink);tag="cine94.record";isFocusable=true
-            setOnClickListener{WorkflowTouch.action(it);if(rig.rolling)rig.stop() else if(rig.suspended)wake() else begin()}
+            setOnClickListener{WorkflowTouch.action(it);recordButton98()}
         }
         dot=View(a)
         rec.addView(dot,FrameLayout.LayoutParams(unit(50),unit(50),Gravity.CENTER))
@@ -1618,11 +1626,13 @@ class Cinema94:ComponentActivity(){
             "\n\n"+readiness961()
         val limit=if(test965)(if(rig.fps==0)"\nAuto fps baseline · no fixed rate advertised." else "")+"\n\n$seconds966 s timing check · one take only. Pan slowly and clap near the start and end to check sync. See Takes → Timing check." else if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
         if(recordPrompt!=null)return
-        recordPrompt=AlertDialog.Builder(this).setTitle("Start this take?").setMessage(label+limit)
-            .setNegativeButton("Cancel",null).setPositiveButton("Record"){_,_->
+        val pre=if(!test965 && !rig.pair972 && rig.limitSeconds==0)Vault98.value(this,"pre") else 0
+        val message=if(pre==0)"" else "\n\nArm up to $pre s of video and selected sound in RAM. Tap Record again to keep the buffer, then Stop to save. Back discards the armed buffer. WAV copies begin at Keep."
+        recordPrompt=AlertDialog.Builder(this).setTitle(if(pre>0)"Arm pre-roll?" else "Start this take?").setMessage(label+limit+message)
+            .setNegativeButton("Cancel",null).setPositiveButton(if(pre>0)"Arm" else "Record"){_,_->
                 lastUse=SystemClock.elapsedRealtime()
                 if(rig.suspended){note("Camera paused · resume and confirm again");return@setPositiveButton}
-                if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record(test965=test965,seconds966=seconds966)
+                if(!isFinishing&&!isDestroyed&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)&&rig.ready)rig.record(test965=test965,seconds966=seconds966,pre98=pre)
             }.setOnDismissListener{recordPrompt=null}.show()
     }
     private fun pair(left:View,right:View){body.put(row().apply{put(left,0,-2,1f,3);put(right,0,-2,1f,3)})}
@@ -1687,8 +1697,14 @@ class Cinema94:ComponentActivity(){
         card=tab==2
         overlay.invalidate()
         val m=rig.mode
+        health98=null
         if(rig.rolling){
-            body.put(info(if(rig.recordDepth34>0)"Recording depth · stale masks bypassed" else if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
+            if(rig.pcm33?.session?.armed==true){
+                body.put(key("Keep pre-roll and record","keep98",true){recordButton98()})
+                body.put(key("Discard buffer","discard98"){rig.stop()})
+            }
+            if(rig.pcm33?.session?.health==true)health98=info("Measuring delivery…").also{body.put(it)}
+            if(rig.pcm33?.session?.armed!=true)body.put(info(if(rig.recordDepth34>0)"Recording depth · stale masks bypassed" else if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
             if(!rig.printFilm)body.put(toneButton(),m=3)
             if(tab==4||rack.mark("A")!=null)pulls()
             meterPanel()
@@ -1710,6 +1726,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
+                body.put(key("Recording & sound   /   98.1","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2099,9 +2116,15 @@ class Cinema94:ComponentActivity(){
             warning.isNotBlank()->warning
             else->""
         }
+        val session98=rig.pcm33?.session
+        if(rolling && session98!=null){
+            health98?.text=listOf("Sensor  ${rig.live.fps.toInt()}    Target  "+(if(rig.fps>0)rig.rateText else "Auto")+"    Queue  ${session98.queued/1024} KiB",
+                session98.flow.stats()+"   ·   "+(available/1000000)+" MB",if(rig.audio)rig.route98?.label.orEmpty() else "",session98.sound,session98.mirror,session98.alert).filter{it.isNotBlank()}.joinToString("\n")
+        }
         status.text=when{
             rig.suspended->"●   PAUSED"
             rig.stopping->"SAVING"
+            rolling&&session98?.armed==true->"ARMED   ${session98.pre.span/1000000}s"
             rolling&&rig.checking966>0->"TEST   "+(rig.checking966-elapsed).coerceAtLeast(0)+" s"
             rolling->"●  REC  "+String.format(Locale.US,"%02d:%02d",elapsed/60,elapsed%60)
             rig.ready->"●   READY"
@@ -2132,10 +2155,10 @@ class Cinema94:ComponentActivity(){
                 (if(rolling&&rig.bps>0)"  ·  "+CineMath94.text(rig.bps/1e6)+" Mb/s" else if(rig.recordDepth34>0)"  ·  DEPTH" else if(rig.printFilm)"  ·  PRINT" else "  ·  Clean master")
         }}
         val thermal=listOf("Normal","Light","Warm","Severe","Critical","Emergency","Shutdown").getOrNull(power)?:"—"
-        fullRecord.text=if(rolling)"Stop" else if(rig.suspended)"Resume" else "Record"
+        fullRecord.text=if(rolling&&session98?.armed==true)"Keep" else if(rolling)"Stop" else if(rig.suspended)"Resume" else "Record"
         fullRecord.isEnabled=(rig.ready||rolling||rig.suspended)&&!rig.stopping
         footer.text=(if(power>=2&&power<4&&budget!=Heat942.warning(power))"$thermal  ·  " else "")+CineMath94.text(available/1e9)+" GB free\n≈ "+Engine971.minutes(available,projected971())+" min"
-        rec.contentDescription=if(rig.suspended)"Resume camera" else if(rolling)"Stop recording" else if(rig.printFilm)"Record permanent film colour" else "Start clean recording"
+        rec.contentDescription=if(rolling&&session98?.armed==true)"Keep pre-roll" else if(rig.suspended)"Resume camera" else if(rolling)"Stop recording" else if(rig.printFilm)"Record permanent film colour" else "Start clean recording"
         rec.isEnabled=(rig.ready||rolling||rig.suspended)&&!rig.stopping
         rec.alpha=if(rec.isEnabled)1f else .45f
         dot.background=if(rig.suspended)plate(0xff23423e.toInt(),44,mint) else plate(coral,if(rolling)6 else 44,coral)
@@ -2447,6 +2470,7 @@ class Cinema94:ComponentActivity(){
     @Deprecated("Android result bridge")
     override fun onActivityResult(req:Int,result:Int,data:Intent?){
         super.onActivityResult(req,result,data)
+        if(req==Desk98.REQUEST){if(result==RESULT_OK)Desk98.folder(this,data);return}
         if(panel972?.receive(req,result,data)==true)return
         val u=data?.data
         if(req==967){

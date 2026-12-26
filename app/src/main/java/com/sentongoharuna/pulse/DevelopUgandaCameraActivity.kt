@@ -17155,6 +17155,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val pending = if (mainControlsEnabled() && !proMic) prepared else prepared.withAudioEnabled(viewfinderControlsEnabled() && studioMuted)
 
             var v28019LastRouteCheckMs = 0L
+            masterVideo.prepare98()
             var v28019AudioRouteWarned = false
 
             if (isInterviewCamera()) DevelopUgandaV271LiveCoach.silence(this)
@@ -17254,6 +17255,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         is VideoRecordEvent.Status -> {
                             watch9712.update(event.recordingStats.numBytesRecorded)
                             masterVideo.progress(event.recordingStats)
+                            performance973.pressure98=masterVideo.priority98
                             exposureControl.progress(event.recordingStats.recordedDurationNanos)
                             v255RecordedDurationNs =
                                 event.recordingStats.recordedDurationNanos
@@ -17332,6 +17334,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                                 if (routeChanged && !v28019AudioRouteWarned) {
                                     v28019AudioRouteWarned = true
+                                    if(Vault98.value(applicationContext,"continue")==1){
+                                        toast("Microphone changed · check sound")
+                                    }else{
                                     f12ProtectionStopRequested = true
                                     cancelCrashSafeContinuation()
                                     cancelStatusSegmentation()
@@ -17343,12 +17348,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                     )
                                     toast("Microphone changed • finalising cleanly")
                                     runCatching { recording?.stop() }
+                                    }
                                 }
                             }
                         }
 
                         is VideoRecordEvent.Finalize -> {
-                            performance973.rolling33=false
+                            performance973.rolling33=false;performance973.pressure98=false
                             watch9712.cancel()
                             runCatching{DevelopUgandaV276RecordingSafety.onRecordingStatus(this@DevelopUgandaCameraActivity,
                                 event.recordingStats.recordedDurationNanos,event.recordingStats.numBytesRecorded,cameraPage)}

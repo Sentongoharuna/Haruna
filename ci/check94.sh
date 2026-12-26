@@ -75,11 +75,12 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "$(adb get-serialno)" == emulator-* ]];th
   adb exec-out run-as "$app" cat files/desk32.txt |tee proof94/desk32.txt
   grep -F "next shot 2" proof94/desk32.txt
   grep -F 'durationMs=' proof94/main-recovery.txt
-  for name in HotFilm HotReady HotRecording MainHeat MainRecovered Access32 Plan32 Review32 Sound32 Exposure32 Frame32 Guides32 Coach32 Coach33 Coach34 Coach35 Receipt34 Flow35 Input35 Delivery32 Export32 Photo32;do
+  for name in HotFilm HotReady HotRecording Guard98 Sound98 Mix98 Armed98 Files98 MainHeat MainRecovered Access32 Plan32 Review32 Sound32 Exposure32 Frame32 Guides32 Coach32 Coach33 Coach34 Coach35 Receipt34 Flow35 Input35 Delivery32 Export32 Photo32;do
     adb exec-out run-as "$app" cat "files/$name-94.png" > "proof94/$name.png"
     test -s "proof94/$name.png"
   done
   adb exec-out run-as "$app" cat files/heat-proof.json >proof94/heat-proof.json
+  adb exec-out run-as "$app" cat files/studio98.txt |tee proof94/studio98.txt
   adb exec-out run-as "$app" cat files/sync36.txt |tee proof94/sync36.txt
   test "$(grep -Fc 'Longest audio interval' proof94/sync36.txt)" = 2
   test "$(grep -Fc 'Mic   ' proof94/sync36.txt)" = 2

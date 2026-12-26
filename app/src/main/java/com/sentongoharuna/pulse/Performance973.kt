@@ -56,7 +56,8 @@ internal class Performance973 {
     @Volatile var light=false
     @Volatile var rolling33=false
     fun trim(){memoryUntil=SystemClock.elapsedRealtime()+15000;trimFaces973()}
-    fun busy()=light || SystemClock.elapsedRealtime()<maxOf(cadence.until,memoryUntil)
+    @Volatile var pressure98=false
+    fun busy()=pressure98 || light || SystemClock.elapsedRealtime()<maxOf(cadence.until,memoryUntil)
     fun sample(channel:Int):Boolean{
         val now=SystemClock.elapsedRealtime()
         val minMs=when{busy()->1100L;rolling33->if(channel==0)240L else 420L;else->0L}

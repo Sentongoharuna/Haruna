@@ -5085,6 +5085,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         }
 
         var f12LastAudioRouteCheckMs = 0L
+        masterVideo.prepare98()
         var f12AudioRouteStopped = false
         recording =
             pending.start(
@@ -5192,6 +5193,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             f12LastAudioRouteCheckMs = routeNow
                             if (DevelopUgandaV272FieldSoundContinuity.audioRouteChanged(this@DevelopUgandaLiveActivity)) {
                                 f12AudioRouteStopped = true
+                                if(Vault98.value(applicationContext,"continue")==1){
+                                    liveSubTitle.text="MIC CHANGED · CHECK INPUT"
+                                }else{
                                 f12ProtectionStopRequested = true
                                 liveSubTitle.text = "MIC DISCONNECTED / ROUTE CHANGED • FINALISING CLEAN"
                                 DevelopUgandaV276RecordingSafety.addEvent(
@@ -5199,6 +5203,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                                     "INTERRUPTION • LIVE MICROPHONE ROUTE CHANGED • CLEAN FINALISE REQUESTED",
                                 )
                                 runCatching { recording?.stop() }
+                                }
                             }
                         }
 

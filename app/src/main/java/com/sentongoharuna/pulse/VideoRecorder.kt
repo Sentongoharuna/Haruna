@@ -116,11 +116,15 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Synchronized fun captureFault33(lost:Boolean){
         if(running){if(lost)lost33++ else failures33++}
     }
-    fun observe33(b:Recorder.Builder){pcm33=Meter33.attach(b)}
+    fun observe33(b:Recorder.Builder){
+        pcm33=Meter33.attach(b)
+        route=DuMicInput.attach(b,app,Vault98.selected(app),checkNotNull(pcm33).receipt.flow::input)
+    }
     fun configure(b:Recorder.Builder){
         observe33(b)
         val reserve44=Studio41.on(app,page,78)
-        route=VideoEngine.configure(app,b,plan,format,checkNotNull(pcm33).receipt.flow::input)
+        val selected=if(plan.input<0)plan.copy(input=Vault98.selected(app)) else plan
+        route=VideoEngine.configure(app,b,selected,format,checkNotNull(pcm33).receipt.flow::input)
         if(reserve44)b.setRequiredFreeStorageBytes(384_000_000L)
     }
     fun bound(cam:Camera?,size:android.util.Size?) {
@@ -173,6 +177,8 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
     }
     private var overlay32:FieldOverlay9732?=null
+    val priority98 get()=pcm33?.session?.let{it.priority&&it.congested}==true
+    fun prepare98(){pcm33?.prepare98(app,page.name)}
     @Synchronized fun begin(root:FrameLayout) {
         overlay32=root.findViewWithTag("field9732_overlay")
         IslandFeed.forHost(host).page=page
@@ -180,7 +186,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         features43=Studio41.options(app,page)
         ride43.begin()
         failures33=0;lost33=0
-        pcm33?.begin()
+        if(pcm33?.session==null)prepare98()
         IslandFeed.forHost(host).apply{pcm33=this@VideoRecorder.pcm33;begin()}
         IslandFeed.forHost(host).picture31=Picture31.snapshot(host,page)
         IslandFeed.forHost(host).picture31?.let{
