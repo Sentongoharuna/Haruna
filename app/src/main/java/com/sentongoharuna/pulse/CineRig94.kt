@@ -78,10 +78,21 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     var toneTable972:MonitorCube942?=null
     var pair972=false;private set
     private var videoFilm:FilmRecorder961?=null
+    var recordDepth34=0;private set
+    val depthStatus34 get()=videoFilm?.depth?.status().orEmpty()
+    fun setDepth34(level:Int){
+        if(rolling||stopping||suspended)return
+        if(level!=0&&(!ready||mode?.hdr!=false||printFilm)){
+            alert("Choose a ready SDR camera with film printing off");return
+        }
+        recordDepth34=level.coerceIn(0,3)
+        bind()
+    }
     internal val printFailure get()=videoFilm?.failure
     var printFilm=false;private set
     fun setPrintFilm(on:Boolean,pair:Boolean=false){
         if(rolling||on==printFilm)return
+        if(on&&recordDepth34>0){alert("Turn off Record depth before printing a look");return}
         if(on && (!ready||mode?.hdr!=false||(!Film961.valid(lookId)&&toneTable972==null)||mix==0||monitorBypass||shoulder!=0)){
             alert("Select an SDR film stock with Mix above 0% and highlights off. Check bypass.");return
         }
@@ -187,7 +198,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     fun select(m:Mode,lens:Boolean=false){
         validateSwitch20=false
         if(rolling)return
-        printFilm=false;pair972=false
+        printFilm=false;pair972=false;recordDepth34=0
         val before=mode
         val switch=before!=null && before.lens!=m.lens
         if(switch){rack.requestedPhysical=null;rack.stabilization="Auto"}
@@ -343,12 +354,13 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             require(fps==0||fps in rates){"Frame rate unavailable"}
             val vc=if(fps==0)probe else builder.setTargetFrameRate(Range(fps,fps)).build()
             video=vc
-            camera=if(!printFilm)p.bindToLifecycle(a,selector,pv,vc) else {
-                require(!m.hdr&&(Film961.valid(lookId)||toneTable972!=null)&&mix>0&&shoulder==0)
-                val processor=FilmRecorder961(lookId,mix,toneTable972?.let{ToneOutput972(it,pair972)}){
+            camera=if(!printFilm&&recordDepth34==0)p.bindToLifecycle(a,selector,pv,vc) else {
+                require(!m.hdr&&(recordDepth34>0 || ((Film961.valid(lookId)||toneTable972!=null)&&mix>0&&shoulder==0)))
+                val depth=if(recordDepth34>0)Depth34(recordDepth34,m.info.getSensorRotationDegrees(vc.targetRotation)) else null
+                val processor=FilmRecorder961(lookId,mix,if(printFilm)toneTable972?.let{ToneOutput972(it,pair972)} else null,depth){
                     main.execute{
                         if(generation==ticket&&!a.isDestroyed){
-                            issue="Film processor unavailable. Choose Clean master."
+                            issue=if(depth!=null)"Depth unavailable. Turn Record depth off." else "Film processor unavailable. Choose Clean master."
                             stop();alert(issue);update()
                         }
                     }
@@ -484,6 +496,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     meter.floor=production32.read("floor",-42)
                 }
             }
+            val depth34=videoFilm?.depth
+            val sampled34=depth34?.samples?:0
+            val blurred34=depth34?.applied?:0
+            if(depth34!=null)j.put("masterTransform","DU depth SDR").put("depthStrength34",recordDepth34)
             val observed33=pcm33
             observed33?.begin()
             val sound951=Levels951()
@@ -503,11 +519,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 if(bytes>lastBytes){lastBytes=bytes;lastProgress=SystemClock.elapsedRealtime()}
                 if(duration>0)bps=(e.recordingStats.numBytesRecorded*8e9/duration).toLong()
                 if(e is VideoRecordEvent.Start){
+                    depth34?.enabled=true
                     started=SystemClock.elapsedRealtime()
                     if(secondary!=null&&dimensions!=null)secondary.startPair(f,dimensions.width,dimensions.height,fps.takeIf{it>0}?:30)
                     update()
                 }
                 if(e is VideoRecordEvent.Finalize){
+                    if(depth34!=null){
+                        depth34.enabled=false
+                        j.put("depthSamples34",depth34.samples-sampled34).put("depthFrames34",depth34.applied-blurred34)
+                    }
                     secondary?.endPair(ctx){ok->main.execute{if(!a.isDestroyed)alert(if(ok)"Graded companion saved" else "Graded companion unavailable. Check the clean take.")}}
                     j.put("sound951",if(j.optBoolean("audio"))sound951.summary() else "Sound off")
                     val limit=e.error==VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
@@ -528,7 +549,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     val summary33=observed33?.end().orEmpty()
                     Meter33.write(slate32,summary33,failures9712,buffers9712)
-                    j.put("pcm33",summary33)
+                    val count34=observed33?.receipt?.count?:0
+                    slate32?.put("written34",count34)
+                    j.put("pcm33",summary33).put("written34",count34)
                     lastFile=f
                     if(!test965&&(!e.hasError()||limit)&&bytes>0&&duration>0)Coach32.remember(ctx,"Cinematic   "+m.key+"   "+rateText+" fps")
                     if(production32!=null&&slate32!=null&&(!e.hasError()||limit)&&bytes>0&&duration>0){

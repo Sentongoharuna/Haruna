@@ -34,10 +34,11 @@ for name in Workflow Tasks CoachStyle DeliverCoach Production Glass Style Cards 
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done
-trap 'adb logcat -d -s Cinema94 Studio943 AndroidRuntime Film961 CameraX |tail -70; for name in Initial Autumn972 Applied972 RGB972 Luma972 Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Film Developed Skin Drive Tone Split Lights Input Checks Compare Diagnostics Engine Lenses Thermal Lab LogSetup Rates History Field Economy Timing Loop Reference Stocks Suggest Chemistry Scopes Versions Motion Delivery Report Halation Texture Lens Output Trio TrioFull Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish;do adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png";done' EXIT
-timeout 920s adb shell am instrument -w -e duCheck cinema94 "$runner" | tee proof94/result.txt
+trap 'adb logcat -d -s Cinema94 Studio943 AndroidRuntime Film961 CameraX |tail -70; for name in Initial Autumn972 Applied972 RGB972 Luma972 Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Depth34 DepthRecording34 Film Developed Skin Drive Tone Split Lights Input Checks Compare Diagnostics Engine Lenses Thermal Lab LogSetup Rates History Field Economy Timing Loop Reference Stocks Suggest Chemistry Scopes Versions Motion Delivery Report Halation Texture Lens Output Trio TrioFull Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish;do adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png";done' EXIT
+timeout 1120s adb shell am instrument -w -e duCheck cinema94 "$runner" | tee proof94/result.txt
 grep -F 'OK (1 device tests)' proof94/result.txt
-for name in Autumn972 Applied972 RGB972 Luma972 Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Film Developed Skin Drive Tone Split Lights Input Checks Compare Diagnostics Engine Lenses Thermal Lab LogSetup Rates History Field Economy Timing Loop Reference Stocks Suggest Chemistry Scopes Versions Motion Delivery Report Halation Texture Lens Output Trio TrioFull Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish; do
+adb exec-out run-as "$app" cat files/depth34.txt | tee proof94/depth34.txt
+for name in Autumn972 Applied972 RGB972 Luma972 Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Depth34 DepthRecording34 Film Developed Skin Drive Tone Split Lights Input Checks Compare Diagnostics Engine Lenses Thermal Lab LogSetup Rates History Field Economy Timing Loop Reference Stocks Suggest Chemistry Scopes Versions Motion Delivery Report Halation Texture Lens Output Trio TrioFull Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish; do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done
@@ -71,7 +72,7 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "$(adb get-serialno)" == emulator-* ]];th
   adb exec-out run-as "$app" cat files/desk32.txt |tee proof94/desk32.txt
   grep -F "next shot 2" proof94/desk32.txt
   grep -F 'durationMs=' proof94/main-recovery.txt
-  for name in HotFilm HotReady HotRecording MainHeat MainRecovered Access32 Plan32 Review32 Sound32 Exposure32 Frame32 Guides32 Coach32 Coach33 Delivery32 Export32 Photo32;do
+  for name in HotFilm HotReady HotRecording MainHeat MainRecovered Access32 Plan32 Review32 Sound32 Exposure32 Frame32 Guides32 Coach32 Coach33 Coach34 Receipt34 Delivery32 Export32 Photo32;do
     adb exec-out run-as "$app" cat "files/$name-94.png" > "proof94/$name.png"
     test -s "proof94/$name.png"
   done

@@ -211,6 +211,43 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }finally{retriever.release()}
             ui{r.setPrintFilm(false)}
             waitFor(32,"print off"){r.ready&&!r.printFilm}
+            tab("Camera")
+            ui{r.setDepth34(1)}
+            waitFor(45,"depth ready"){r.ready&&r.recordDepth34==1}
+            Thread.sleep(500)
+            ui{a.window.decorView.findViewWithTag<View>("cine94.recordDepth34")?.let{
+                it.requestRectangleOnScreen(android.graphics.Rect(0,0,it.width,it.height),true)
+            }}
+            shot("Depth34")
+            val previousDepth=r.lastFile
+            ui{r.record()}
+            waitFor(26,"depth start"){r.started>0}
+            Thread.sleep(5200)
+            shot("DepthRecording34")
+            ui{r.stop()}
+            waitFor(35,"depth saved"){!r.rolling&&r.lastFile!=previousDepth}
+            val df34=checkNotNull(r.lastFile)
+            waitFor(40,"depth inspection"){CineMedia94.data(df34).optString("state")=="inspected"}
+            val dj34=CineMedia94.data(df34)
+            val decoded=android.media.MediaMetadataRetriever()
+            val range=try{
+                decoded.setDataSource(df34.path)
+                val b=checkNotNull(decoded.getFrameAtTime(3000000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                var lo=255;var hi=0
+                for(y in 0 until b.height step 11)for(x in 0 until b.width step 11){
+                    val v=Color.green(b.getPixel(x,y));lo=minOf(lo,v);hi=maxOf(hi,v)
+                }
+                b.recycle()
+                hi-lo
+            }finally{decoded.release()}
+            val proof34=listOf("masterTransform","depthSamples34","depthFrames34","written34","timestamps")
+                .joinToString("  "){it+"="+dj34.opt(it)}+"  green range="+range
+            File(app.filesDir,"depth34.txt").writeText(proof34)
+            check(range>70&&dj34.optInt("depthSamples34")>0&&dj34.optInt("written34")>0&&
+                dj34.optInt("written34")==dj34.optInt("timestamps")){proof34}
+            ui{r.setDepth34(0)}
+            waitFor(40,"depth off"){r.ready&&r.recordDepth34==0}
+            tab("Film")
             tab("restore961")
             tab("tone972")
             ui{a.panel972!!.selectPreset(10)}

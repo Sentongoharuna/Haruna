@@ -316,6 +316,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
                         .setNegativeButton("Cancel",null).show()
                 }
             }
+            key(row(),"Bluetooth input   ·   BLE signal","radio34"){guard{(a as? androidx.activity.ComponentActivity)?.let{Radio34.show(it)}}}
             title("Next take")
             slider("High level warning","risk",-2,-12,0," dBFS")
             slider("Quiet threshold","floor",-42,-60,-25," dBFS")
@@ -334,7 +335,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         slider("Speech presence","speech",0,0,100)
         slider("Quiet noise attenuation","gate",0,0,95)
         toggle(row(),"Bypass processing on export","dry")
-        note("These controls apply to new copies in Takes → Deliver. Compare with Play on the original. The acoustic check includes output and mic buffers. Bluetooth radio statistics are unavailable. Check the recorded sync report.")
+        note("These controls apply to new copies in Takes → Deliver. Compare with Play on the original. The acoustic check includes output and mic buffers. BLE readings depend on microphone support. Check the recorded sync report.")
         note("The graph holds up to 72 peak samples. High levels indicate clipping risk. No microphone runs for this panel.")
     }
     private fun form(title:String,pairs:List<Pair<String,String>>,commit:(List<String>)->Unit){
@@ -546,7 +547,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         key(row(),"Inspect timestamps and audio sync","sync"){guard{
             file.text="Inspecting tracks…"
             Review32.io.execute{
-                val r=runCatching{Review32.report(a,uri)}.getOrDefault("Cannot read the audio and video timestamps")
+                val r=runCatching{Review32.report(a,uri,t.optInt("written34"))}.getOrDefault("Cannot read the audio and video timestamps")
                 a.runOnUiThread{if(file.isAttachedToWindow)file.text=r}
             }
         }}

@@ -45,7 +45,7 @@ internal object Review32 {
         return "Audio minus video   ·   Start ${start/1000} ms   ·   End ${tail/1000} ms\n"+
             (if(max(abs(start),abs(tail))>100000)"Review sync near both ends." else "Track timestamps within 100 ms.")+" Listen to confirm lip sync."
     }
-    fun report(c:Context,u:Uri):String{
+    fun report(c:Context,u:Uri,written:Int=0):String{
         val s=TakeCheck28.inspect(c,u)
         val declared=ClarityExport.info(c,u)
         val integrity=when{
@@ -54,7 +54,7 @@ internal object Review32 {
             s.audioEnd==null&&declared.audio->"No readable audio timestamps"
             else->"Readable video track and consistent duration"
         }
-        return integrity+"\n"+s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLong intervals may include variable frame rate."
+        return integrity+"\n"+Receipt34.compare(written,s.count)+"\n"+s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLong intervals may include variable frame rate."
     }
     fun reference(c:Context,u:Uri):android.graphics.Bitmap?{
         val r=MediaMetadataRetriever()

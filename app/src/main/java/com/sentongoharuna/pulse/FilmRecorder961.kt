@@ -14,7 +14,7 @@ import java.util.concurrent.Executor
  * CameraX 1.7.0's GL renderer owns EGL, timestamps and the encoder surfaces.
  * All GL and SurfaceTexture operations run on one thread. Do not use for HLG. */
 @Suppress("RestrictedApi")
-internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:ToneOutput972?=null,private val failed:()->Unit):SurfaceProcessor {
+internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:ToneOutput972?=null,val depth:Depth34?=null,private val failed:()->Unit):SurfaceProcessor {
     private val thread=HandlerThread("DU film output").apply{start()}
     private val gl=Handler(thread.looper)
     private val executor=Executor{task->gl.post(task)}
@@ -45,13 +45,14 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:T
         renderer?.let{return it}
         val source=object:ShaderProvider{
             override fun createFragmentShader(samplerVarName:String,fragCoordsVarName:String)=
-                tone?.shader(samplerVarName,fragCoordsVarName)?:Film961.shader(stock,strength,samplerVarName,fragCoordsVarName)
+                depth?.shader(samplerVarName,fragCoordsVarName)?:tone?.shader(samplerVarName,fragCoordsVarName)?:Film961.shader(stock,strength,samplerVarName,fragCoordsVarName)
         }
         val r=OpenGlRenderer()
         r.init(DynamicRange.SDR,mapOf(InputFormat.DEFAULT to source,InputFormat.UNKNOWN to source))
         renderer=r
         r.setInputFormat(InputFormat.DEFAULT)
         tone?.attach()
+        depth?.attach()
         return r
     }
     private fun reject(e:Throwable){
@@ -80,6 +81,7 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:T
                 try{
                     frame.updateTexImage()
                     frame.getTransformMatrix(camera)
+                    if(outputs.isNotEmpty())depth?.update(r,camera,request.resolution)
                     for((output,surface) in outputs){
                         output.updateTransformMatrix(matrix,camera)
                         r.render(frame.timestamp,matrix,surface)
@@ -107,6 +109,7 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:T
         outputs.clear()
         renderer?.let{r->paired?.let{it.release(r)}}
         paired=null
+        depth?.close()
         renderer?.release();renderer=null
         thread.quitSafely()
     }

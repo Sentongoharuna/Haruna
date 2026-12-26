@@ -67,6 +67,7 @@ internal class FieldStore9732(private val c:Context, val page:Cam19){
             appendLine(listOf(t.optString("project"),t.optString("scene"),t.optString("title").ifBlank{page.name},"Take "+t.optInt("number")).filter{it.isNotBlank()}.joinToString("  /  "))
             appendLine("${FieldMath9732.clock(sec)}    ·    ${t.optLong("bytes")/100000/10.0} MB    ·    ${t.optInt("rating")}/5")
             for(key in listOf("issues33","pcm33"))if(t.optString(key).isNotBlank())appendLine(t.optString(key))
+            if(t.optInt("written34")>0)appendLine("Video samples written   "+t.optInt("written34"))
             if(t.has("captureGaps"))appendLine("Capture timing gaps    "+t.optInt("captureGaps")+"   ·   estimated")
             val labels=listOf("director","production","equipment","camera","settings").map{t.optString(it)}.filter{it.isNotBlank()}
             if(labels.isNotEmpty())appendLine(labels.joinToString("   ·   "))

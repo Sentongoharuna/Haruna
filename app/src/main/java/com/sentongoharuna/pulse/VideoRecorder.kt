@@ -258,6 +258,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         val ride=ride43.finish()
         val feed43=IslandFeed.forHost(host)
         Meter33.write(feed43.slate32,pcm33?.end().orEmpty(),failures33,lost33)
+        feed43.slate32?.put("written34",pcm33?.receipt?.count?:0)
         feed43.pcm33=null
         feed43.picture31=feed43.picture31?.copy(ride43=ride)
         if(!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)

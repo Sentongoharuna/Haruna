@@ -390,6 +390,7 @@ class Cinema94:ComponentActivity(){
             rig.mode?.hdr==true->"HLG10  /  Grade the saved original in Studio"
             rig.monitorBypass&&!bypass->"Preview effects paused  /  Clean master"
             bypass->"BYPASS  /  Original view"
+            rig.recordDepth34>0->"SDR  /  Record depth on"
             shaderActive->"LIVE  /  Clean master"
             active||rig.tone972!=null->"SAMPLE  /  Clean master"
             else->"30 STOCKS  /  Clean master"
@@ -482,7 +483,7 @@ class Cinema94:ComponentActivity(){
             "ISO "+rig.live.iso+"   ·   "+rig.live.shutter+"   ·   WB "+rig.wbName,
             (if(rig.fps==0)"Auto · project $hz" else "Requested "+rig.rateText)+" fps   ·   180° ≈ 1/"+(hz*2),
             if(rig.aeLock&&!rig.live.locked||rig.wbLock&&!rig.live.balanced)"Lock requested · verify sensor response" else "Check focus and framing",
-            if(rig.pair972)"Clean + graded AVC" else if(rig.printFilm)"PERMANENT · "+(toneLabel()?:Prism942.names[rig.lookId])+" ${rig.mix}%" else "Clean master · monitor only",
+            if(rig.recordDepth34>0)"Permanent depth · no clean copy" else if(rig.pair972)"Clean + graded AVC" else if(rig.printFilm)"PERMANENT · "+(toneLabel()?:Prism942.names[rig.lookId])+" ${rig.mix}%" else "Clean master · monitor only",
             if(battery in 0..15)"Low battery · charge before long takes" else "",
             if(available<512000000)"Low storage" else ""
         ).filter{it.isNotEmpty()}.joinToString("\n")
@@ -874,7 +875,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   97.3.3",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   97.3.4",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1687,7 +1688,7 @@ class Cinema94:ComponentActivity(){
         overlay.invalidate()
         val m=rig.mode
         if(rig.rolling){
-            body.put(info(if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
+            body.put(info(if(rig.recordDepth34>0)"Recording depth · stale masks bypassed" else if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
             if(!rig.printFilm)body.put(toneButton(),m=3)
             if(tab==4||rack.mark("A")!=null)pulls()
             meterPanel()
@@ -1720,6 +1721,14 @@ class Cinema94:ComponentActivity(){
                         if(i>0)note("Stand in frame. Preview refreshes periodically and stops during recording.")
                     }
                 })
+                body.put(key("Record depth   ·   "+listOf("Off","Light","Medium","Strong")[rig.recordDepth34],"recordDepth34",rig.recordDepth34>0){
+                    choose("Depth in the saved SDR video",listOf("Off · clean video","Light","Medium","Strong")){level->
+                        if(level==0)rig.setDepth34(0)
+                        else confirm("Record with background blur?","This permanently changes the video. The viewfinder remains independent. Only fresh person masks are used. Frames without a mask stay sharp. Test motion first.","Enable depth"){
+                            rig.setDepth34(level)
+                        }
+                    }
+                },m=3)
                 pair(key("DU Engine","engine971"){engine971()},key("Thermal","thermal971"){thermal971()})
                 pair(key("Lens map","lenses971"){lenses971()},key("Performance lab","performance971"){lab971()})
                 pair(key("Recording checks","tests9711"){tests9711()},key("Compare tests","trend9711"){trend9711()})
@@ -1737,7 +1746,7 @@ class Cinema94:ComponentActivity(){
                     key(if(look)"Warm preview" else "Clean view","look",look){previewLook()})
                 budgetControls()
                 guides()
-                body.put(info(if(rig.printFilm)"Print is active. Choose Clean master in Film to record without a grade." else "Tap the image to focus. Clean master keeps viewing looks out of the file."))
+                body.put(info(if(rig.recordDepth34>0)"Record depth is active on the saved SDR file." else if(rig.printFilm)"Print is active. Choose Clean master in Film to record without a grade." else "Tap the image to focus. Clean master keeps viewing looks out of the file."))
             }
             1->exposure()
             2->{scopes();meterPanel()}
@@ -2101,6 +2110,7 @@ class Cinema94:ComponentActivity(){
         status.setTextColor(if(rolling)coral else if(rig.ready)mint else gold)
         format.text=(m?.let{it.label+"   /   "+it.name+" "+it.profile}?: "No active lens")+(if(look)"  ·  Warm view" else "")
         if(rolling&&rig.audio)rig.pcm33?.label()?.takeIf{it.isNotEmpty()}?.let{format.text=it}
+        if(rig.recordDepth34>0)format.text=if(rolling)rig.depthStatus34 else "SDR   /   Record depth on"
         if(rig.suspended)format.text="$parked   /   camera off"
         else if(shaderActive)format.text=format.text.toString()+"  ·  "+(toneLabel()?:Prism942.names[rig.lookId])
         readout.text=when{
@@ -2119,7 +2129,7 @@ class Cinema94:ComponentActivity(){
         report.text=rig.issue.ifBlank{budget.ifBlank{
             if(tab==3)"Private masters  /  Save copies before uninstalling"
             else (m?.codec?:"")+"  ·  "+(if(rig.fps>0)"${rig.rateText} fps requested" else "Auto fps")+"  ·  "+(if(rig.audio)"Mic on" else "Silent")+
-                (if(rolling&&rig.bps>0)"  ·  "+CineMath94.text(rig.bps/1e6)+" Mb/s" else if(rig.printFilm)"  ·  PRINT" else "  ·  Clean master")
+                (if(rolling&&rig.bps>0)"  ·  "+CineMath94.text(rig.bps/1e6)+" Mb/s" else if(rig.recordDepth34>0)"  ·  DEPTH" else if(rig.printFilm)"  ·  PRINT" else "  ·  Clean master")
         }}
         val thermal=listOf("Normal","Light","Warm","Severe","Critical","Emergency","Shutdown").getOrNull(power)?:"—"
         fullRecord.text=if(rolling)"Stop" else if(rig.suspended)"Resume" else "Record"
@@ -2265,6 +2275,8 @@ class Cinema94:ComponentActivity(){
                 "\n"+j.optString("fileDetail",j.optString("measured","Waiting for inspection")),
             "SENSOR    "+(if(j.has("sensorFps"))CineMath94.text(j.getDouble("sensorFps"),3)+" fps" else "—")+"\n"+j.optString("sensorDetail","Fixed-rate callbacks unavailable"),
             j.optString("sync965","Check File report"),
+            Receipt34.compare(j.optInt("written34"),j.optInt("timestamps",-1)),
+            (if(j.has("depthSamples34"))"Depth · "+j.optInt("depthSamples34")+" samples, "+j.optInt("depthFrames34")+" blurred frames\n" else "")+
             j.optString("pcm33").let{if(it.isEmpty())"" else it+"\n"}+"Heat   "+temp("heatAtStart")+" → "+temp("heatAtEnd")+"   ·   peak "+temp("heatPeak")+
                 "\nBattery   "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%",
             "P99 is the spacing error below which 99% of frame intervals fall. Missing frames are estimates. Inspect motion and sound before delivery."

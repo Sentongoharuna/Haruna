@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.View
 import android.widget.*
 import kotlin.math.*
+import kotlinx.coroutines.*
 
 internal object Coach32 {
     fun remember(c:android.content.Context,mode:String){
@@ -37,7 +38,20 @@ internal object Coach32 {
         val go=Button(a).apply{tag="crew32_go";text="Ask Live Coach";isAllCaps=false
             setTextColor(Color.BLACK);background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=32f;setColor(0xff83e8d7.toInt())}}
         val point=Button(a).apply{isAllCaps=false;setTextColor(Color.BLACK)}
-        listOf(q,go,context,answer,point).forEach{box.addView(it,-1,-2)}
+        val memory=Prompt34()
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+        var task:Job?=null
+        val additional=TextView(a).apply{setTextColor(0xff9ce9df.toInt());textSize=15f;setPadding(8,8,8,12);visibility=View.GONE}
+        val ai=CheckBox(a).apply{
+            text="On-device AI for this session";setTextColor(Color.WHITE);tag="production34_ai"
+            setOnCheckedChangeListener{_,on->
+                task?.cancel();memory.clear()
+                additional.visibility=if(on)View.VISIBLE else View.GONE
+                additional.text="Uses your next questions, recent replies and technical readings locally. No files or notes are shared. Requires an installed model."
+            }
+        }
+        d.setOnDismissListener{scope.cancel();memory.clear()}
+        listOf(q,go,ai,additional,context,answer,point).forEach{box.addView(it,-1,-2)}
         val history=prefs.getBoolean("remember32",true)
         fun reply(input:String){
             val text=input.lowercase()
@@ -100,6 +114,31 @@ internal object Coach32 {
                 else->Crew32.advice.getOrNull(genre)?:"Try wedding, interview, music video, documentary, short film or social media. Follow up with sound, exposure, framing, grade, next shot, last take or troubleshooting."
             }
             answer.text=dialogue.compose(input,inferred,extra,rig?.live?.fps?.toInt()?:0)
+            task?.cancel()
+            if(dialogue.reset){
+                memory.clear();additional.visibility=View.GONE
+            }else if(ai.isChecked&&input.isNotBlank()){
+                additional.visibility=View.VISIBLE
+                additional.text="Checking on-device support…"
+                if(android.os.Build.VERSION.SDK_INT<31||!Conversation953.allowed(a)){
+                    additional.text="On-device AI unavailable or paused. Offline coaching remains active."
+                }else{
+                    val prompt=memory.build(input,if(rig==null)"Camera" else "Cinematic",intent,iso,
+                        rig?.live?.fps?.toInt()?:0,dialogue.fps,store?.list("shots")?.size?:0,
+                        last?.optLong("duration")?:0,last?.optInt("samples")?:0,last?.optInt("peak")?:0,last?.optInt("written34")?:0)
+                    task=scope.launch{
+                        val result=try{Nano953.ask(prompt)}
+                            catch(e:TimeoutCancellationException){"On-device response timed out. Try a shorter question."}
+                            catch(e:CancellationException){throw e}
+                            catch(_:Exception){"Local model unavailable. Use the offline guide."}
+                            catch(_:LinkageError){"This device does not support local generation."}
+                        if(isActive&&d.isShowing&&ai.isChecked){
+                            additional.text=result
+                            if(result.startsWith("On-device suggestion"))memory.add(input,result)
+                        }
+                    }
+                }
+            }
             val tag=if(cinema!=null)"cine94."+when(topic){"frame"->"Focus";"grade"->"Grade";"exposure"->"Exposure";"result"->"Takes";else->"Camera"}
                 else "cam62_"+when(topic){"frame"->"AF";"grade"->"LUT";"exposure"->"Monitor";else->"Q"}
             val v=a.window.decorView.findViewWithTag<View>(tag)
@@ -107,7 +146,7 @@ internal object Coach32 {
             point.text=if(tag=="cam62_Q")"Show quick controls" else "Show "+tag.substringAfterLast('.').substringAfterLast('_')
             point.setOnClickListener{d.dismiss();if(v?.isShown==true)Walk95.point(a,v)}
         }
-        go.setOnClickListener{reply(q.text.toString());q.setText("");q.hint="Ask a follow-up, e.g. what about sound?"}
+        go.setOnClickListener{reply(q.text.toString().take(500));q.setText("");q.hint="Ask a follow-up, e.g. what about sound?"}
         box.addView(CheckBox(a).apply{
             setTextColor(Color.WHITE);text="Remember shoot type, formats and topics locally";isChecked=history
             setOnCheckedChangeListener{_,on->

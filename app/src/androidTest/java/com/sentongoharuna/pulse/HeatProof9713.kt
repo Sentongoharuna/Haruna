@@ -146,6 +146,10 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         desk()
         action("tab5");action("take0");shot("Review32")
         check(Review32.report(app,uri).contains("frames"))
+        val written34=entry.optInt("written34")
+        val saved34=TakeCheck28.inspect(app,uri).count
+        check(written34>0&&written34==saved34){"Main video wrote $written34 and saved $saved34"}
+        action("sync");Thread.sleep(1800);shot("Receipt34")
         val candidates=Review32.highlights(app,uri,entry)
         check(candidates.size in 1..3 && candidates.all{it.first in 0 until info.duration})
         field.set("mb",3);field.set("height",480)
@@ -203,6 +207,13 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
             check(out.text.contains("frame rate"))
         }
         shot("Coach33")
+        ui{
+            val box=panel32("crew32_go")!!.findViewWithTag<android.widget.CheckBox>("production34_ai")
+            check(!box.isChecked)
+            box.performClick()
+            check(box.isChecked)
+        }
+        shot("Coach34")
         ui{check(panel32("crew32_go")!!.findViewById<View>(android.R.id.button2).performClick())}
         waitFor(15,"Camera after production assistant"){main.hasWindowFocus()&&streaming()}
         ui{
@@ -214,7 +225,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(field.read("dock")==0)
         action("tab1");action("resetFrame");action("done")
         check(!field.on("frame.on"))
-        File(app.filesDir,"desk32.txt").writeText("Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
+        File(app.filesDir,"desk32.txt").writeText("Main video wrote $written34 and saved $saved34 · Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
     }finally{ui{main.finish()}}
 }

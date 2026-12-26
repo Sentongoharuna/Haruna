@@ -11,6 +11,8 @@ import org.json.JSONObject
 
 /** One observer per recorder, no second mic, no samples retained or changed. */
 internal class Meter33 : PassthroughAudioProcessor() {
+    val receipt=Receipt34()
+    private var peaks=Plateau34()
     private var channels=0
     private var rate=0
     private var active=false
@@ -31,6 +33,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
         return inputAudioFormat
     }
     @Synchronized fun begin(){
+        peaks=Plateau34()
         total=0;limits=0;first=-1;different=false;peak.fill(0)
         left=-100;right=-100;at=0;last=0;stereo=false;active=true
     }
@@ -44,6 +47,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
             val x=buffer.getShort(pos)
             for(c in 0 until channels){
                 val value=if(c==0)x else buffer.getShort(pos+2)
+                peaks.add(c,value.toInt(),total)
                 if(value!=x)different=true
                 if(value==Short.MAX_VALUE||value==Short.MIN_VALUE){
                     if(first<0)first=total*1000/rate
@@ -67,10 +71,10 @@ internal class Meter33 : PassthroughAudioProcessor() {
         if(total==0L)return ""
         val kind=when{channels==1->"Mono";different->"Stereo";else->"Two identical channels"}
         return "$kind   ·   $total PCM frames observed\n$limits full-scale samples"+
-            (if(first>=0)"   ·   First at $first ms. Check for audible clipping." else "")
+            (if(first>=0)"   ·   First at $first ms. Check for audible clipping." else "")+"\n"+peaks.summary(rate)
     }
     companion object {
-        fun attach(b:Recorder.Builder)=Meter33().also{b.setAudioProcessors(listOf(it))}
+        fun attach(b:Recorder.Builder)=Meter33().also{b.setAudioProcessors(listOf(it)).setMuxerFactory(it.receipt)}
         fun write(t:JSONObject?,line:String,failures:Int,lost:Int){
             t?.put("pcm33",line)?.put("issues33","Camera failures  $failures   ·   Lost buffers  $lost")
         }
