@@ -83,7 +83,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             tab("Film");Thread.sleep(3250);shot("Stocks993")
             tab("rail993");Thread.sleep(3250);shot("LUTs993")
             val source=File(CineMedia94.dir(app),"bars993.mp4")
-            File(app.filesDir,"bars993.mp4").copyTo(source,true)
+            t.context.assets.open("bars993.mp4").use{input->source.outputStream().use{input.copyTo(it)}}
             val grade=t.startActivitySync(Intent(app,Studio943::class.java).setData(CineMedia94.uri(app,source))
                 .putExtra("profile","SDR").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Studio943
             try{
