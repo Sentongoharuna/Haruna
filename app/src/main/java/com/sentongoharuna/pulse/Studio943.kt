@@ -1501,6 +1501,20 @@ class Studio943:Activity(){
                 body.add(txt(report?.signal?.optString("identified").orEmpty(),teal,13))
                 buttons(pill("DU Log / LogC3 / PQ"){conversions982()},pill("Pipeline"){pipeline982()})
                 if(hlg||incoming==Profile982.PQ){
+                    buttons(pill("Analyse highlights"){
+                        val frame=ungraded
+                        if(frame==null||clipFrame!=pos||cachedKnee983!=recipe.knee983(hlg)){
+                            note("Wait for the converted frame, then try again.")
+                        }else{
+                            val values=frame964(frame,"Converted").pixels
+                            val light=Lens102.light(values,144,96,.5f,.5f)
+                            val start=light.knee()
+                            AlertDialog.Builder(this@Studio943).setTitle("Highlight roll-off")
+                                .setMessage("Converted preview · "+light.whites+"% near a channel limit. Median "+light.median+"/255. Try compression starting at "+start+"% of linear white. This changes SDR conversion for preview and export. Clipped source detail cannot be restored.")
+                                .setNegativeButton("Keep current",null)
+                                .setPositiveButton("Apply"){_,_->recipe.finish["HDR knee"]=start;clipFrame=-1;update()}.show()
+                        }
+                    })
                     val knees=(10..90 step 5).toList()
                     buttons(pill("HDR knee · "+recipe.knee983(hlg)+"%"){
                         pick("Start highlight compression",knees.map{"$it% of linear white"}){i->

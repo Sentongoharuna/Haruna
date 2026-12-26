@@ -17826,7 +17826,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 var summary=""
                 val result = try { runCatching {
                     if(plan==null)ZoomBurst.save(context,frames,lensRequests) else {
-                        val pick=ZoomBurst.saveDetail(context,frames,lensRequests,name,plan.stack)
+                        val pick=ZoomBurst.saveDetail(context,frames,lensRequests,name,plan.stack,plan.recipe)
                         summary="Kept frame "+pick.selected+" of "+frames.size+
                             (if(pick.saved.combined!=null)" · "+pick.saved.used+" frames blended" else if(plan.stack)" · original only" else "")
                         PhotoLab.remember(context,mode,pick.saved.original,pick.saved.combined,summary)

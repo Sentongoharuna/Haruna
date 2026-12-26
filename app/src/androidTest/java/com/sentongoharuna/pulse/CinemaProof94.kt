@@ -16,7 +16,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
         fault?.let{throw it}
     }
     if(!preview99)fieldProof35(t,app)
-    if(preview99)verifyPictureUpdate996(app)
+    if(preview99){verifyPictureUpdate996(app);verifyFrames102(app)}
     val a=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
     val r=a.rig
     fun waitFor(seconds:Int,name:String,fn:()->Boolean){
@@ -97,6 +97,17 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             sheet100("detail100")
             sheet100("check100")
             ui{check(format==r.mode?.key)}
+            press993("cine94.lens102")
+            shot("Lens102")
+            sheet100("light102")
+            shot("Light102")
+            sheet100("coach102")
+            Thread.sleep(1800)
+            tab("fold99");shot("Guide102");tab("fold99")
+            press993("cine94.lens102")
+            sheet100("light102")
+            sheet100("coach102")
+            ui{check(format==r.mode?.key&&!r.rolling)}
             tab("Focus")
             shot("Focus995")
             tab("Camera")
@@ -799,4 +810,39 @@ private fun verifyPictureUpdate996(app:Context){
     }finally{
         for(name in files)app.deleteSharedPreferences(name)
     }
+}
+
+// Exercise Android JPEG decode, alignment, phase rejection, reconstruction and EXIF writing.
+private fun verifyFrames102(app:Context){
+    val dir=File(app.cacheDir,"frame102").apply{mkdirs()}
+    fun chart(name:String,shift:Double):File{
+        val bitmap=Bitmap.createBitmap(360,240,Bitmap.Config.ARGB_8888)
+        val pixels=IntArray(360*240){i->
+            val x=(i%360-shift)
+            val y=i/360
+            val v=(92+40*kotlin.math.sin(.31*x)+25*kotlin.math.cos(.23*y)+12*kotlin.math.sin(.53*x+.11*y)).toInt()
+            Color.rgb(v+18,v,v-8)
+        }
+        bitmap.setPixels(pixels,0,360,0,0,360,240)
+        return File(dir,name).also{f->
+            f.outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.JPEG,100,it))}
+            bitmap.recycle()
+        }
+    }
+    val first=chart("base.jpg",0.0)
+    val other=chart("second.jpg",.45)
+    val output=File(dir,"result.jpg")
+    val original=first.readBytes()
+    val frames=listOf(NativeBlend.Candidate(other,0,0,2))
+    try{
+        check(NativeBlend.blend(first,listOf(NativeBlend.Candidate(first,0,0,2)),output,4)==1)
+        for(recipe in 4..6){
+            check(NativeBlend.blend(first,frames,output,recipe)==2){"Failed burst recipe $recipe"}
+            val image=checkNotNull(BitmapFactory.decodeFile(output.path))
+            check(image.width==if(recipe==4)540 else 360)
+            check(image.height==if(recipe==4)360 else 240)
+            image.recycle()
+            check(first.readBytes().contentEquals(original))
+        }
+    }finally{listOf(first,other,output).forEach{it.delete()}}
 }

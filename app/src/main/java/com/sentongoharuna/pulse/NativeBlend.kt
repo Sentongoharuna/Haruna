@@ -11,7 +11,7 @@ import kotlin.math.*
  * Only the new, separate JPEG is re-encoded. */
 internal object NativeBlend {
     data class Candidate(val file:File,val dx:Int,val dy:Int,val step:Int)
-    data class Offset(val dx:Int,val dy:Int,val error:Double)
+    data class Offset(val dx:Int,val dy:Int,val error:Double,val fx:Float=0f,val fy:Float=0f)
     private fun y(c:Int)=(Color.red(c)*77+Color.green(c)*150+Color.blue(c)*29) ushr 8
     private fun plane(b:Bitmap,r:Int,x:Int,y:Int):IntArray {
         val a=IntArray(r*r)
@@ -46,7 +46,9 @@ internal object NativeBlend {
         val index=sums.indices.minBy { sums[it] }
         val dx=index%(2*rad+1)-rad;val dy=index/(2*rad+1)-rad
         val error=sums[index]/n
-        return if(error<=16 && abs(dx)<rad && abs(dy)<rad)Offset(c.dx+dx,c.dy+dy,error) else null
+        return if(error<=16 && abs(dx)<rad && abs(dy)<rad)Offset(c.dx+dx,c.dy+dy,error,
+            Lens102.phase(sums[index-1],sums[index],sums[index+1]),
+            Lens102.phase(sums[index-2*rad-1],sums[index],sums[index+2*rad+1])) else null
     }
     private fun avg(a:Int,b:Int,amount:Int)=a+((b-a)*amount+128 shr 8)
     /** Reject moving patches, then individual channel outliers and high contrast edges. */
@@ -88,28 +90,99 @@ internal object NativeBlend {
         val area=w.toLong()*h
         return w>0 && h>0 && area<=24_000_000L && area*10+32L*1024*1024<available
     }
-    fun blend(base:File,others:List<Candidate>,to:File):Int {
+    // Reconstruct a 1.5x grid from native samples. Process strips to bound scratch memory.
+    private fun reconstruct(a:Bitmap,aligned:List<Pair<Bitmap,Offset>>):Bitmap?{
+        if(aligned.none{abs(it.second.fx)+abs(it.second.fy)>.12f})return null
+        val w=a.width;val h=a.height
+        val width=w*3/2;val height=h*3/2
+        val out=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        val row=IntArray(width)
+        val planes=aligned+listOf(a to Offset(0,0,0.0))
+        val strips=planes.map{IntArray(w*2)}
+        val starts=IntArray(planes.size)
+        var accepted=0
+        for(j in 0 until height){
+            val y=j*2f/3
+            for(k in planes.indices){
+                val (image,d)=planes[k]
+                val start=floor(y+d.dy+d.fy).toInt().coerceIn(0,h-2)
+                image.getPixels(strips[k],0,w,0,start,w,2)
+                starts[k]=start
+            }
+            for(i in row.indices){
+                val x=i*2f/3
+                var weight=0f;var r=0f;var g=0f;var b=0f
+                val base=strips.last()[(y.roundToInt()-starts.last())*w+x.roundToInt()]
+                for(k in planes.indices){
+                    val d=planes[k].second
+                    val sx=x+d.dx+d.fx;val sy=y+d.dy+d.fy-starts[k]
+                    if(k!=planes.lastIndex&&(sx<0||sx>w-1||sy<0||sy>1))continue
+                    val start=min(sx.toInt(),w-2)
+                    for(dy in 0..1)for(dx in 0..1){
+                        val sample=strips[k][dy*w+start+dx]
+                        val delta=maxOf(abs(Color.red(base)-Color.red(sample)),abs(Color.green(base)-Color.green(sample)),abs(Color.blue(base)-Color.blue(sample)))
+                        if(k!=planes.lastIndex&&delta>36)continue
+                        val u=start+dx-sx;val v=dy-sy
+                        val f=1f/(.065f+u*u+v*v)
+                        val t=f*f
+                        if(k!=planes.lastIndex&&t>2)accepted++
+                        r+=Color.red(sample)*t;g+=Color.green(sample)*t;b+=Color.blue(sample)*t;weight+=t
+                    }
+                }
+                row[i]=Color.rgb((r/weight).roundToInt(),(g/weight).roundToInt(),(b/weight).roundToInt())
+            }
+            out.setPixels(row,0,width,0,j,width,1)
+        }
+        if(accepted<width*height/4){out.recycle();return null}
+        return out
+    }
+    private fun develop(image:Bitmap,portrait:Boolean){
+        val row=IntArray(image.width)
+        var dark=0;var samples=0
+        for(j in 0 until image.height step 32){
+            image.getPixels(row,0,row.size,0,j,row.size,1)
+            for(i in row.indices step 32){if(y(row[i])<75)dark++;samples++}
+        }
+        val night=dark*3>samples
+        for(j in 0 until image.height){
+            image.getPixels(row,0,row.size,0,j,row.size,1)
+            for(i in row.indices)row[i]=Lens102.develop(row[i],night,portrait)
+            image.setPixels(row,0,row.size,0,j,row.size,1)
+        }
+    }
+    fun blend(base:File,others:List<Candidate>,to:File,recipe:Int=2):Int {
         if(others.isEmpty())return 1
         val opt=BitmapFactory.Options().apply {inJustDecodeBounds=true}
         BitmapFactory.decodeFile(base.path,opt)
         val rt=Runtime.getRuntime()
         if(!allowed(opt.outWidth,opt.outHeight,rt.maxMemory()-rt.totalMemory()+rt.freeMemory()))return 1
+        val superRes=recipe==4
+        if(superRes&&opt.outWidth.toLong()*opt.outHeight*24+48L*1024*1024>=rt.maxMemory()-rt.totalMemory()+rt.freeMemory())return 1
         val exif=ExifInterface(base)
         val out=BitmapFactory.decodeFile(base.path,BitmapFactory.Options().apply { inMutable=true }) ?: return 1
         try {
+            val aligned=mutableListOf<Pair<Bitmap,Offset>>()
             var used=1
-            for(c in others) {
+            try {
+            for(c in others.take(2)) {
                 if(ExifInterface(c.file).getAttribute(ExifInterface.TAG_ORIENTATION)!=exif.getAttribute(ExifInterface.TAG_ORIENTATION))continue
                 BitmapFactory.decodeFile(c.file.path,opt)
                 if(opt.outWidth!=out.width||opt.outHeight!=out.height)continue
                 val b=BitmapFactory.decodeFile(c.file.path) ?: continue
                 try {
                     val fine=refine(out,b,c) ?: continue
-                    if(mix(out,b,fine,used))used++
-                } finally { b.recycle() }
+                    if(superRes)aligned.add(b to fine)
+                    else if(mix(out,b,fine,used))used++
+                } finally { if(aligned.lastOrNull()?.first!==b)b.recycle() }
             }
+            val image=if(superRes)reconstruct(out,aligned)?:return 1 else out
+            if(superRes)used+=aligned.size
             if(used<2)return 1
-            to.outputStream().buffered().use {check(out.compress(Bitmap.CompressFormat.JPEG,99,it))}
+            if(recipe in 5..6)develop(image,recipe==6)
+            try {
+            to.outputStream().buffered().use {check(image.compress(Bitmap.CompressFormat.JPEG,99,it))}
+            } finally {if(image!==out)image.recycle()}
+            } finally {aligned.forEach{it.first.recycle()}}
             val meta=ExifInterface(to)
             for(tag in listOf(ExifInterface.TAG_ORIENTATION,ExifInterface.TAG_DATETIME_ORIGINAL,
                     ExifInterface.TAG_EXPOSURE_TIME,ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,

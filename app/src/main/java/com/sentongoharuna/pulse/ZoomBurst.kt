@@ -177,7 +177,7 @@ internal object ZoomBurst {
         }
         return score/max(1,count)
     }
-    fun saveDetail(context:Context,files:List<File>,requests:Map<File,CaptureLens.Shot>,name:String,merge:Boolean):Detail {
+    fun saveDetail(context:Context,files:List<File>,requests:Map<File,CaptureLens.Shot>,name:String,merge:Boolean,recipe:Int=2):Detail {
         val shots=files.mapNotNull {runCatching { detail(it) }.getOrNull()}
         val (base,scale)=shots.maxByOrNull { it.first.sharpness } ?: error("No readable frames")
         val winner=files.indexOf(base.file)+1
@@ -188,12 +188,13 @@ internal object ZoomBurst {
                 if(other===base || step!=scale || other.sharpness<base.sharpness*.65)null else
                 match(base.grid,other.grid)?.let {NativeBlend.Candidate(other.file,it.x*scale,it.y*scale,scale)}
             }
-            NativeBlend.blend(base.file,candidates,out)
+            NativeBlend.blend(base.file,candidates,out,recipe)
         }.getOrDefault(1)
-        val combined=if(used>1)runCatching { publish(context,name+"_Stack.jpg",out) }.getOrNull() else null
+        val suffix=when(recipe){4->"_SR.jpg";5->"_Night.jpg";6->"_Portrait.jpg";else->"_Stack.jpg"}
+        val combined=if(used>1)runCatching { publish(context,name+suffix,out) }.getOrNull() else null
         requests[base.file]?.let { shot -> runCatching {
             CaptureLens.save(context,original,name+".jpg",shot)
-            if(combined!=null)CaptureLens.save(context,combined,name+"_Stack.jpg",shot,used)
+            if(combined!=null)CaptureLens.save(context,combined,name+suffix,shot,used)
         } }
         return Detail(Saved(original,combined,if(combined==null)1 else used),winner,shots.size)
     }

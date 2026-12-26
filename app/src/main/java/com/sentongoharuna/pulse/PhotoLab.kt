@@ -16,24 +16,27 @@ import kotlin.math.*
 
 internal data class PhotoPlan(val recipe:Int=0,val high:Boolean=true,val waitFocus:Boolean=true,val clean:Boolean=false) {
     val name get()=names[recipe]
-    val triple get()=recipe==1||recipe==2
-    val stack get()=recipe==2
+    val triple get()=recipe==1||stack
+    val stack get()=recipe==2||recipe in 4..6
     fun save(c:Context,p:DevelopUgandaCameraPage) {
         val k="photo.$p"+ModeManager.suffix(c)+"."
         WorkflowSetup.prefs(c).edit().putInt(k+"mode",recipe).putBoolean(k+"high",high)
             .putBoolean(k+"focus",waitFocus).putBoolean(k+"clean",clean).apply()
     }
     companion object {
-        val names=listOf("Fine detail","Best of 3","Low light","Quick")
+        val names=listOf("Fine detail","Best of 3","Low light","Quick","Super resolution","DU Night","Skin detail")
         val notes=listOf("One photo for buildings, print and faces. Use 1× when you can. Tap your subject to focus.",
             "Hold for three shots. Save the original with the strongest edges. The other two are discarded.",
             "Brace the phone. Keep the sharpest original and add a separate blend when alignment and memory allow.",
-            "One photo without waiting for a focus scan. Camera processing can still take time.")
+            "One photo without waiting for a focus scan. Camera processing can still take time.",
+            "Brace for three frames. Fine shifts add detail to a 1.5× JPEG. If movement or memory limits prevent reconstruction, only the original is saved.",
+            "Keep the scene still. Align three frames and gently lift shadows according to the available light.",
+            "Tap the face to meter before shooting. Blend stable detail and gently open warm shadows while preserving channel balance. No face identification.")
         fun preset(index:Int,clean:Boolean)=PhotoPlan(index,index==0,index!=3,clean)
         fun read(c:Context,p:DevelopUgandaCameraPage):PhotoPlan {
             val k="photo.$p"+ModeManager.suffix(c)+"."
             val s=WorkflowSetup.prefs(c)
-            return PhotoPlan(s.getInt(k+"mode",0).coerceIn(0,3),s.getBoolean(k+"high",true),s.getBoolean(k+"focus",true),s.getBoolean(k+"clean",false))
+            return PhotoPlan(s.getInt(k+"mode",0).coerceIn(0,names.lastIndex),s.getBoolean(k+"high",true),s.getBoolean(k+"focus",true),s.getBoolean(k+"clean",false))
         }
     }
 }
@@ -150,7 +153,7 @@ internal object PhotoLab {
         for((i,label) in PhotoPlan.names.withIndex())grid.addView(WorkflowSetup.button(a,label,"photo_style_$i"){
             PhotoSettings().save(a,page);engineTitle()
             save(PhotoPlan.preset(i,plan.clean));rebuild()
-        }.apply {minHeight=a.dpPhoto(50); studioMark(listOf("clarity","frame_check","spot","Shoot")[i],skin.stage(WorkflowSetup.stages[i]))})
+        }.apply {minHeight=a.dpPhoto(50); studioMark(listOf("clarity","frame_check","spot","Shoot")[i%4],skin.stage(WorkflowSetup.stages[i%4]))})
         engine.setOnClickListener { PhotoControls.show(a,page){engineTitle();update();if(!inside)changed()} }
         main.addView(engine);main.addView(header);main.addView(grid);main.addView(tip);main.addView(switches)
         if(android.os.Build.VERSION.SDK_INT>=29)main.addView(WorkflowSetup.button(a,"Open Cinematic · Maximum JPEG","sensor100"){

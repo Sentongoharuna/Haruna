@@ -1,5 +1,6 @@
 package com.sentongoharuna.pulse
 
+import android.hardware.camera2.CameraCharacteristics as CC102
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.*
@@ -296,7 +297,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun clearSample(){
-        assist=null;zoomPatch=null;feed=null;rig.meter=null;scene951=null;balance952=null;scope?.data=null
+        light102=null;assist=null;zoomPatch=null;feed=null;rig.meter=null;scene951=null;balance952=null;scope?.data=null
         scope?.invalidate();readSpot?.text="Paused";lab?.setImageDrawable(null)
         overlay.invalidate()
     }
@@ -857,9 +858,9 @@ class Cinema94:ComponentActivity(){
     }
     private fun sampleFrame(){
         val followLive=follow100&&tracker100.at!=null&&!tracker100.lost&&!power971.slow&&heat==0
-        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||(rig.rolling&&!recordScopes985&&!followLive)||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
+        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||(rig.rolling&&!recordScopes985&&!followLive&&!guide102)||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         val guard=canGuard992()&&!guarding992&&SystemClock.elapsedRealtime()-lastGuard992>3500L
-        if(!guard&&!rig.rolling&&mode985==0&&depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify&&!inspect100&&!followLive)return
+        if(!guide102&&!guard&&!rig.rolling&&mode985==0&&depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify&&!inspect100&&!followLive)return
         if(full&&!followLive||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
         try{
@@ -871,6 +872,11 @@ class Cinema94:ComponentActivity(){
             val src=Rect(rect.left.toInt(),rect.top.toInt(),rect.right.toInt(),rect.bottom.toInt())
             Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
+            if(guide102){
+                light102=Lens102.light(pixels,w,h,spotX,spotY)
+                sampleTime102=SystemClock.elapsedRealtime()
+            }
+            if(guide102&&rig.rolling&&!recordScopes985&&!followLive){overlay.invalidate();return}
             if(followLive&&rig.rack.request==null){
                 val p=tracker100.step(IntArray(pixels.size){Detail100.gray(pixels[it])},w,h)
                 if(p!=null){
@@ -981,6 +987,17 @@ class Cinema94:ComponentActivity(){
                 safe.inset(bw*.05f,bh*.05f)
                 pen.color=0x77ffffff;c.drawRect(safe,pen)
             }
+            if(guide102&&SystemClock.elapsedRealtime()-sampleTime102<8000L&&rig.mode?.hdr==false&&(!rig.rolling||(!power971.slow&&heat==0))){
+                light102?.let{reading->
+                    val line=if(rack.closest>0&&(rig.live.distance?:0f)>=rack.closest*.95f)"Near limit · try Macro assist" else reading.advice
+                    val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=unit(13).toFloat();textAlign=Paint.Align.CENTER}
+                    p.textSize*=min(1f,w*.85f/max(1f,p.measureText(line)))
+                    val half=p.measureText(line)/2+unit(9)
+                    p.color=0xc40a1420.toInt()
+                    c.drawRoundRect(w/2-half,h*.7f-unit(17),w/2+half,h*.7f+unit(9),unit(15).toFloat(),unit(15).toFloat(),p)
+                    p.color=mint;c.drawText(line,w/2,h*.7f,p)
+                }
+            }
             val x=w*spotX;val y=h*spotY
             pen.color=0xaaffffff.toInt()
             val r=unit(if(card)24 else 10).toFloat()
@@ -1036,7 +1053,7 @@ class Cinema94:ComponentActivity(){
                 e.rawY>xy[1]-unit(40)&&e.rawX>xy[0]-unit(25)&&e.rawX<xy[0]+p.width+unit(25)
             }==true){compact99=true;show99()}
             if(tab==2||!modern99||enabled993(0)||follow100){
-                spotX=(e.x-r.left)/r.width();spotY=(e.y-r.top)/r.height()
+                light102=null;spotX=(e.x-r.left)/r.width();spotY=(e.y-r.top)/r.height()
                 if(tab!=2){
                     val raw=contentRect()
                     diagnosis100=Detail100.Check()
@@ -1642,7 +1659,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   100.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   100.2",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -2236,7 +2253,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   100.1     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   100.2     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -2481,6 +2498,7 @@ class Cinema94:ComponentActivity(){
         health98=null
         if(modern99&&tab==0&&!rig.rolling)pair(key("Precision rings","rings993"){rings993()},key("Gestures","gestures993"){gestures993()})
         if(rig.rolling){
+            if(!rig.stopping&&points102().size>=2)body.put(key("Run zoom path","play102"){play102()})
             if(!rig.stopping)body.put(key("Lock controls   ·   Hold to unlock","lock993"){lock993()})
             if(rig.pcm33?.session?.armed==true){
                 body.put(key("Keep pre-roll and record","keep98",true){recordButton98()})
@@ -2512,6 +2530,7 @@ class Cinema94:ComponentActivity(){
                 pair(option("Lens",m?.label?:"Choose","lens"){lenses()},
                     option("Format",m?.let{it.name+"  "+it.profile}?:"Choose","format"){formats()})
                 body.put(key("Picture detail   ·   "+rig.monitorText(),"detail995"){detail995()},m=3)
+                body.put(key("Lens & light   ·   Zoom path","lens102"){lenses102()},m=3)
                 pair(option("Capture",if(rig.fps==0)"Auto fps" else "${rig.rateText} fps","fps"){speed()},
                     option("Project","${rig.project} fps","project"){choose("Timeline reference",listOf("24 fps","25 fps","30 fps")){i->
                         rig.project=listOf(24,25,30)[i];rig.rateCheck953();rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
@@ -2522,7 +2541,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   100.1","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   100.2","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2610,6 +2629,167 @@ class Cinema94:ComponentActivity(){
     private var diagnosis100=Detail100.Check()
     private var lens100=""
     private var launch100=false
+    private var light102:Lens102.Light?=null
+    private var sampleTime102=0L
+    private var guide102=false
+    private var anchor102:CineMath94.Meter?=null
+    private fun ratio102(v:Float)=CineMath94.text(v.toDouble(),2)+"×"
+    private fun pathKey102()="path102."+rig.mode?.lens+"."+(rack.requestedPhysical?:"auto")
+    private fun points102()=rig.prefs.getString(pathKey102(),"").orEmpty().split(",")
+        .mapNotNull{it.toFloatOrNull()?.takeIf{z->z.isFinite()&&z>0}}.take(4)
+    private fun play102(){
+        val z=rig.zoom99()
+        val path=points102()
+        if(path.size<2||path.any{it !in z.first..z.second})return note("Save two or more points in this lens range")
+        val points=if(abs(path.first()-z.third)>.01f)listOf(z.third)+path else path
+        val lens=pathKey102()
+        sweep993?.cancel()
+        val ease=opt99("ease993",1)
+        val take=rig.rolling
+        sweep993=android.animation.ValueAnimator.ofFloat(0f,1f).apply{
+            duration=opt99("seconds993",3).coerceIn(1,30)*1000L*points.lastIndex
+            interpolator=android.view.animation.LinearInterpolator()
+            addUpdateListener{v->
+                if(rig.stopping||rig.suspended||cover993!=null||pathKey102()!=lens||take!=rig.rolling)v.cancel()
+                else rig.zoom(Lens102.path(points,v.animatedFraction,ease))
+            }
+            start()
+        }
+    }
+    private fun lenses102(){
+        val m=rig.mode?:return note("Wait for a camera")
+        val z=rig.zoom99()
+        val manager=getSystemService(android.hardware.camera2.CameraManager::class.java)
+        fun lens(id:String)=runCatching{
+            val c=manager.getCameraCharacteristics(id)
+            val width=c[CC102.SENSOR_INFO_PHYSICAL_SIZE]?.width?:return@runCatching null
+            val f=c[CC102.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.firstOrNull()?:return@runCatching null
+            Lens102.Lens(id,f/width,c[CC102.LENS_INFO_MINIMUM_FOCUS_DISTANCE]?:0f,
+                c[CC102.LENS_INFO_AVAILABLE_APERTURES]?.minOrNull()?:0f,width)
+        }.getOrNull()
+        val base=lens(m.lens)
+        val all=rack.physical.mapNotNull{lens(it)}.mapNotNull{l->base?.let{l.copy(ratio=l.ratio/it.ratio)}}.sortedBy{it.ratio}
+        val target=Lens102.pick(all,z.third,rig.live.iso,rig.live.distance?:0f)
+        val active=all.find{it.id==rig.live.physical}
+        val live=rig.live
+        val quality=when{
+            active!=null&&abs(z.third/active.ratio-1)<.05f->"Near optical base"
+            active!=null&&z.third>active.ratio->"Beyond lens base · crop / digital"
+            abs(z.third-1f)<.01f->"Base view"
+            else->"Zoom · sensor path unconfirmed"
+        }
+        val path=points102()
+        val crop=if(rig.crop102>0)"   /   Crop width "+rig.crop102+" px" else ""
+        panel966("Lens & light",m.label+"    /    "+m.name+"    /    "+ratio102(z.third)+"    /    ISO "+live.iso){d->
+            fun leave(fn:()->Unit){d.dismiss();fn()}
+            fun change(id:String?){
+                sweep993?.cancel()
+                rack.requestedPhysical=id;rack.calibrate(0);rig.bind()
+            }
+            box966("01    /    FIELD OF VIEW",quality+"\nActive ID "+(live.physical?:"—")+"   /   Requested "+(rack.requestedPhysical?:"Auto")+crop)
+            duo966(key("Light studio","light102",guide102){leave{lighting102()}},key("Lens map","map102"){leave{lenses971()}})
+            val stops=(listOf(1f)+all.map{it.ratio}).distinctBy{(100*it).roundToInt()}.filter{it in z.first..z.second}.sorted()
+            duo966(key("Optical stops","optical102"){leave{
+                if(stops.isEmpty())note("No base stops available") else choose("Estimated base views · auto lens",stops.map{ratio102(it)}){i->
+                    if(rack.requestedPhysical!=null)note("Use Automatic first") else {sweep993?.cancel();rig.zoom(stops[i])}
+                }
+            }},key("Automatic","auto102",rack.requestedPhysical==null){leave{change(null)}})
+            put(info(if(target==null)"No physical lens choice exposed. Use the lens map to check formats."
+                else "Suggested ID "+target.id+" near "+ratio102(target.ratio)+" base · considers zoom, ISO and focus distance. Switching restarts preview at base. Verify framing."))
+            if(target!=null)put(key("Request lens "+target.id,"smart102"){leave{change(target.id)}},m=3)
+            val near=all.maxByOrNull{it.near}?.takeIf{it.near>0}
+            val close=if(rack.closest>0)"≈ "+(100/rack.closest).roundToInt()+" cm closest" else "Near limit unknown"
+            box966("02    /    FOCUS & SUPPORT",close+"  ·  "+rack.stabilization+"\nOIS "+(live.optical?:"—")+"   /   Video stabilisation "+(live.stabilizer?:"—"))
+            duo966(key("Macro assist","near102"){leave{
+                if(near!=null&&near.near>rack.closest&&near.id!=rack.requestedPhysical)
+                    confirm("Request closer lens?","ID "+near.id+" reports about "+(100/near.near).roundToInt()+" cm. Check focus after switching.","Switch"){change(near.id)}
+                else if(rack.closest>0){rack.focus(rack.closest);note("Near focus · move slowly toward sharpness. Use AF to reset.")}
+                else {rig.autoFocus();note("Tap the subject, then back away until sharp")}
+            }},key("Steady tele","steady102"){leave{
+                rack.stabilization=when{rack.ois->"Handheld";rack.eis->"Walk";else->return@leave note("No selectable stabiliser")}
+                rig.bind()
+            }})
+            box966("03    /    ZOOM PATH",path.joinToString("   →   "){ratio102(it)}.ifEmpty{"Set zoom with a pinch, then add a point."}+"\n"+opt99("seconds993",3)+" s per move   /   Up to four points")
+            duo966(key("Add "+ratio102(z.third),"add102"){leave{
+                if(path.size==4||path.lastOrNull()==z.third)note("Choose another zoom or clear the path")
+                else {rig.prefs.edit().putString(pathKey102(),(path+z.third).joinToString(",")).apply();lenses102()}
+            }},key("Clear path","clear102"){leave{rig.prefs.edit().remove(pathKey102()).apply();lenses102()}})
+            duo966(key("Timing","time102"){leave{timing993()}},key("Run path","run102"){leave{play102()}})
+            put(info("Start a take and tap Run zoom path. Pinch to interrupt. Physical lens changes stay under camera control during recording."))
+        }
+    }
+    private fun bias102(ev:Float){
+        val s=rig.ev993()?:return note("Use unlocked automatic exposure on a compatible lens")
+        val step=s.exposureCompensationStep.toFloat()
+        if(step<=0f)return note("No compensation step")
+        val index=s.exposureCompensationRange.clamp((ev/step).roundToInt())
+        rig.bias993(index){ok->note(if(ok)"Applied "+rig.ev99() else "EV request declined")}
+    }
+    private fun align102(){
+        val reference=anchor102?:return note("Save a neutral card on the first lens")
+        val input=sample()?:return note("Use a live SDR view")
+        val previous=rig.live.gains?:return note("Wait for camera gains")
+        if(!rig.wbControl)return note("This lens has no manual colour gains")
+        val gain=runCatching{
+            input.gains(previous)
+            CineMath94.normalise(previous[0]*reference.r/input.r,(previous[1]+previous[2])*.5*reference.g/input.g,previous[3]*reference.b/input.b)
+        }.getOrNull()?:return note("Use the same evenly lit neutral card")
+        val ev=log2(reference.grey/input.grey).toFloat().coerceIn(-1f,1f)
+        rig.manualGains=gain;rig.wbLock=false;rig.wbName="Lens match";rig.apply();refresh()
+        rig.ev993()?.let{bias102(it.exposureCompensationIndex*it.exposureCompensationStep.toFloat()+ev)}
+    }
+    private fun lighting102(){
+        val m=rig.mode?:return
+        val hz=rig.flicker102
+        val scene=light102.takeIf{!m.hdr&&guide102&&SystemClock.elapsedRealtime()-sampleTime102<8000L}
+        val hdr=rig.modes.filter{it.lens==m.lens&&it.hdr}
+        val n=when(hz){50->listOf(25,24,30);else->listOf(24,30,25)}.firstOrNull{it in rig.rates}?:0
+        val live=rig.live
+        val status=when(hz){
+            50->"50 Hz detected · try 1/50 or 1/100 s"
+            60->"60 Hz detected · try 1/60 or 1/120 s"
+            else->"No mains frequency reported"
+        }
+        panel966("Light studio",m.profile+"    /    ISO "+live.iso+"    /    "+rig.rateText+" fps    /    WB "+rig.wbName){d->
+            fun leave(fn:()->Unit){d.dismiss();fn()}
+            box966("01    /    LIVE COACH",scene?.let{it.advice+"\nMedian "+it.median+"   /   Spot "+it.subject+"   /   Near white "+it.whites+"%   /   Deep "+it.blacks+"%"}
+                ?:if(m.hdr)"Check HLG in Takes. SDR readings are suspended." else "Enable Light coach and tap your subject in the preview.")
+            duo966(key(if(guide102)"Hide coach" else "Light coach","coach102",guide102){
+                if(m.hdr&&!guide102)return@key note("Live light readings require SDR")
+                leave{guide102=!guide102;light102=null;lastSample=0;this@Cinema94.overlay.invalidate()}
+            },key("Zero EV","zero102"){leave{bias102(0f)}})
+            duo966(key("Protect highlights","high102"){leave{bias102(scene?.ev(false)?.coerceAtMost(0f)?:return@leave note("Sample the SDR scene first"))}},
+                key("Subject EV","subject102"){leave{bias102(scene?.ev(true)?:return@leave note("Tap a subject with Light coach on"))}})
+            put(info("Tap a face to meter. Subject EV opens dark or backlit areas unless a channel is near clipping. EV buttons set an absolute offset. Check detail after each change."))
+            box966("02    /    NIGHT VIDEO",status+"\n"+(if(n==0)"Auto rate" else "$n fps")+"   /   Adaptive noise control")
+            duo966(key("Night video","night102"){leave{
+                confirm("Use Night video?","Request "+(if(n==0)"auto" else "$n")+" fps, auto ISO and shutter, adaptive noise control and detected mains frequency. Restart preview. Restore with Camera / custom and Exposure reset.","Apply"){
+                    rig.iso=0;rig.aeLock=false;rig.fps=n;rig.fractional=false;rig.lightingTrim=0;rig.mains=hz
+                    rig.optics.chooseProfile(3);rig.bind()
+                }
+            }},key("Anti-banding","mains102"){leave{
+                if(hz==0||rig.iso!=0)note("Use Exposure → Light frequency with auto ISO")
+                else {rig.mains=hz;rig.apply();refresh()}
+            }})
+            val card=anchor102
+            box966("03    /    COLOUR MATCH",if(card==null)"Fill the centre with the same neutral card on each lens." else "Reference Y′ "+CineMath94.text(card.grey)+"%   /   Match second lens in the same light.")
+            duo966(key("Save neutral","save102"){leave{
+                val neutral=sample()?:return@leave note("Need live SDR")
+                if(neutral.grey !in 14.0..84.0||neutral.noise>=15||minOf(neutral.r,neutral.g,neutral.b)<16)note("Use a flat, evenly lit grey card")
+                else {anchor102=neutral;note("Reference held for this session")}
+            }},key("Match lens","match102"){leave{align102()}})
+            duo966(key("Grey balance","grey102"){leave{grey()}},key("Auto WB","wb102"){leave{
+                rig.manualGains=null;rig.wbName="Auto";rig.wbLock=false;rig.apply();refresh()
+            }})
+            val screen=if(finder.display?.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HLG)==true)"HLG display advertised" else "HLG display unconfirmed"
+            box966("04    /    DYNAMIC RANGE",screen+"\n"+if(hdr.isEmpty())"No HLG10 format reported" else hdr.joinToString("   ·   "){it.name+" "+it.codec})
+            duo966(key("Record HLG10","hlg102"){leave{
+                if(hdr.isEmpty())return@leave note("No HLG10 capture on this lens")
+                choose("HLG10 · resets exposure and live looks",hdr.map{it.name+" "+it.codec}){select(hdr[it])}
+            }},key("All formats","formats102"){leave{formats()}})
+            put(info("Keep the HLG original. Check the saved signal against its SDR simulation in Takes, then select the matching output in Colour Studio."))
+        }
+    }
     private fun picture100(){
         if(rig.rolling||rig.suspended)return note("Use a live preview before recording")
         val m=rig.mode?:return note("Wait for the camera")
@@ -3259,14 +3439,14 @@ class Cinema94:ComponentActivity(){
             }
             if(launch100&&rig.ready){launch100=false;intent.removeExtra("sensor100");picture100()}
             if(lens100!=rig.mode?.key.orEmpty()){
-                lens100=rig.mode?.key.orEmpty()
+                light102=null; lens100=rig.mode?.key.orEmpty()
                 tracker100.reset();diagnosis100=Detail100.Check();follow100=false;zoomPatch=null
             }
             val following=follow100&&tracker100.at!=null&&!tracker100.lost&&!power971.slow&&heat==0
             if(!following&&follow100&&rig.optics.target!=null){
                 rig.optics.target=null;rig.optics.face=null;tracker100.reset();rig.apply(true)
             }
-            val live985=rig.rolling&&(recordScopes985||following)&&!power971.slow&&heat==0&&panel972==null
+            val live985=rig.rolling&&(recordScopes985||following||guide102)&&!power971.slow&&heat==0&&panel972==null
             if((!rig.rolling||live985)&&!rig.suspended&&!Session20.paused(a) && now-lastSample>=if(following)280L else max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
                 lastSample=now
                 if(!rig.suspended)runCatching{sampleFrame()}

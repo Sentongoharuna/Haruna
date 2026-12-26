@@ -134,6 +134,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val stabilizer:Int?=null,val optical:Int?=null,val focal:Float?=null,val aperture99:Float?=null){
         val shutter get()=if(ns==0L)"—" else "1/"+(1e9/ns).roundToInt()
     }
+    @Volatile var flicker102=0
+    @Volatile var crop102=0
     @Volatile var live=Sample()
     @Volatile private var frames=0
     @Volatile private var gaps=0
@@ -265,7 +267,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         preview?.let{owner?.unbind(it)}
         video?.let{owner?.unbind(it)}
         videoFilm?.close();videoFilm=null
-        preview=null;video=null;camera=null;frames=0;live=Sample();meter=null
+        preview=null;video=null;camera=null;frames=0;live=Sample();flicker102=0;crop102=0;meter=null
     }
     fun zoom99()=camera?.cameraInfo?.zoomState?.value?.let{Triple(it.minZoomRatio,it.maxZoomRatio,it.zoomRatio)}?:Triple(1f,1f,1f)
     fun valid993(iso:Int,angle:Int,hz:Int):Boolean{
@@ -390,6 +392,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     if(frames>=2&&!rack.pulling&&t-lastReading in 0L until (if(rolling)200000000L else 65000000L))return
                     lastReading=t
                     val g=result[F.COLOR_CORRECTION_GAINS]
+                    flicker102=when(result[F.STATISTICS_SCENE_FLICKER]){
+                        F.STATISTICS_SCENE_FLICKER_50HZ->50
+                        F.STATISTICS_SCENE_FLICKER_60HZ->60
+                        else->0
+                    }
+                    crop102=result[F.SCALER_CROP_REGION]?.width()?:0
                     live=Sample(result[F.SENSOR_SENSITIVITY]?:0,result[F.SENSOR_EXPOSURE_TIME]?:0,hz,
                         g?.let{floatArrayOf(it.red,it.greenEven,it.greenOdd,it.blue)},result[F.CONTROL_AE_LOCK]==true,
                         result[F.CONTROL_AWB_LOCK]==true,physical,
