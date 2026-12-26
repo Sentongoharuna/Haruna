@@ -1,0 +1,26 @@
+name: Attach DU Camera 99.4 Android screenshot set
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['evidence994/Screenshots-SHA256.txt']
+permissions:
+  contents: write
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: evidence994
+      - name: Verify and attach the phone and unfolded captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd evidence994
+          sha256sum -c Screenshots-SHA256.txt
+          gh api repos/Sentongoharuna/Haruna/releases/498827600 | jq -e '.prerelease and .tag_name=="du-99-29953" and .target_commitish=="55caf3b1c4b3d64b358246e53b32d880199f641d"'
+          zip -0 DU-99.4-Screenshots.zip *.png Screenshots-SHA256.txt
+          gh release upload du-99-29953 DU-99.4-Screenshots.zip Phone-Touch994.png Fold-Touch994.png Phone-Follow994.png Fold-Follow994.png --repo Sentongoharuna/Haruna
