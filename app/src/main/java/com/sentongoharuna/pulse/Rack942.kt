@@ -71,6 +71,7 @@ internal class Rack942(private val rig:CineRig94,private val note:(String)->Unit
     fun cancel(){turn++;pulling=false;handler.removeCallbacksAndMessages(null)}
     fun focus(v:Float?){
         if(v!=null&&closest<=0)return note("Manual focus unavailable")
+        rig.optics.clear()
         cancel()
         request=v?.coerceIn(0f,closest)
         rig.apply(true)
@@ -79,6 +80,7 @@ internal class Rack942(private val rig:CineRig94,private val note:(String)->Unit
         val a=mark(if(reverse)"B" else "A")
         val b=mark(if(reverse)"A" else "B")
         if(closest<=0||a==null||b==null||abs(a-b)<.001)return note("Save two different positions on this lens first")
+        rig.autoFocus()
         cancel()
         val k=turn
         val start=SystemClock.elapsedRealtime()
@@ -111,14 +113,6 @@ internal class Rack942(private val rig:CineRig94,private val note:(String)->Unit
         }
     }
     fun subject(camera:Camera?,view:PreviewView,x:Float,y:Float){
-        if(camera==null)return
-        val point=view.meteringPointFactory.createPoint(x,y,.14f)
-        val act=FocusMeteringAction.Builder(point,FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
-        if(!camera.cameraInfo.isFocusMeteringSupported(act))return note("Tap focus unavailable")
-        cancel();request=null;rig.apply(true)
-        val result=camera.cameraControl.startFocusAndMetering(act)
-        result.addListener({
-            if(!rig.a.isDestroyed&&runCatching{!result.get().isFocusSuccessful}.getOrDefault(false))note("Focus unconfirmed. Tap a higher contrast edge.")
-        },androidx.core.content.ContextCompat.getMainExecutor(rig.a))
+        if(camera!=null)rig.optics.tap(camera,view,x,y)
     }
 }

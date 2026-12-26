@@ -68,7 +68,14 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     val power971=Thermal971(ctx)
     val rack=Rack942(this,alert)
     var suspended=false
-    var previewWidth=1280
+    val optics=Optics995(this,alert)
+    var previewWidth=Detail995.DEFAULT
+    val monitorSize get()=preview?.resolutionInfo?.resolution
+    fun monitorText():String {
+        val size=monitorSize?:return "Waiting for preview"
+        return Detail995.display(size.width,size.height,previewWidth)+
+            if(previewWidth<optics.preferred)" · reduced" else ""
+    }
     @Volatile var recordedLens:String?=null
     @Volatile var lensChanged=false
     var lightingTrim=0
@@ -188,7 +195,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 modes=options
                 survey=report.toString()
                 val saved=prefs.getString("mode",null)
-                val primary=options.firstOrNull()?.lens
+                val primary=options.filter{!it.hdr}.groupBy{it.lens}.maxByOrNull{(_,modes)->
+                    val info=modes.first().info
+                    val c=Camera2CameraInfo.from(info)
+                    val mm=c.getCameraCharacteristic(C.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+                    val width=c.getCameraCharacteristic(C.SENSOR_INFO_PHYSICAL_SIZE)?.width
+                    val eq=if(mm!=null&&width!=null&&width>0)36.0*mm/width else null
+                    val group=Build.VERSION.SDK_INT>=28&&c.getCameraCharacteristic(C.REQUEST_AVAILABLE_CAPABILITIES)
+                        ?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA)==true
+                    Detail995.lensScore(info.lensFacing==CameraSelector.LENS_FACING_BACK,eq,group,modes.maxOf{it.short})
+                }?.key?:options.firstOrNull()?.lens
                 val candidates=options.filter{it.lens==primary&&!it.hdr}
                     .sortedByDescending{PicturePolicy994.rank(it.short,it.mime==MediaFormat.MIMETYPE_VIDEO_AVC)}
                 startup994=if(saved==null&&BestPicture994.detail(a))candidates else emptyList()
@@ -208,6 +224,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val before=mode
         val switch=before!=null && before.lens!=m.lens
         if(switch){rack.requestedPhysical=null;rack.stabilization="Auto"}
+        if(before?.key!=m.key)optics.previewLimit=Int.MAX_VALUE
         mode=m
         if(!switch || before?.name!=m.name || before.mime!=m.mime || before.hdr!=m.hdr){
             rate=0;fps=0
@@ -235,7 +252,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     }
     fun detach(){
         pending953=null
-        rack.cancel();rack.request=null
+        optics.clear();rack.cancel();rack.request=null
         generation++
         preview?.let{owner?.unbind(it)}
         video?.let{owner?.unbind(it)}
@@ -303,6 +320,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val info=Camera2CameraInfo.from(m.info)
         runCatching{
             rack.configure(info)
+            optics.configure(info)
             settings=ExposureCapabilities.read(info)
             wbControl=info.getCameraCharacteristic(C.REQUEST_AVAILABLE_CAPABILITIES)?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING)==true &&
                 info.getCameraCharacteristic(C.CONTROL_AWB_AVAILABLE_MODES)?.contains(R.CONTROL_AWB_MODE_OFF)==true
@@ -322,9 +340,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             // Cap only the monitoring stream. The recorder has its own QualitySelector.
             val strategy=androidx.camera.core.resolutionselector.ResolutionStrategy(android.util.Size(previewWidth,previewWidth*9/16),
                 androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
-            b.setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder().setResolutionStrategy(strategy).build())
+            b.setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                .setAspectRatioStrategy(androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                .setResolutionStrategy(strategy).build())
             Camera2Interop.Extender(b).setSessionCaptureCallback(object:CameraCaptureSession.CaptureCallback(){
-                var stamp=0L;var count=0;var hz=0.0;var lastReading=0L
+                var stamp=0L;var count=0;var hz=0.0;var lastReading=0L;var lastOptics=0L
                 override fun onCaptureFailed(session:CameraCaptureSession,request:R,failure:android.hardware.camera2.CaptureFailure){
                     synchronized(samples963){if(ticket==generation&&rolling)failures9712++}
                 }
@@ -368,6 +388,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         result[F.LENS_FOCUS_DISTANCE],result[F.SENSOR_ROLLING_SHUTTER_SKEW]?:0L,
                         result[F.CONTROL_VIDEO_STABILIZATION_MODE],result[F.LENS_OPTICAL_STABILIZATION_MODE],result[F.LENS_FOCAL_LENGTH],result[F.LENS_APERTURE])
                     if(rolling&&recordedLens!=null&&live.physical!=null&&recordedLens!=live.physical)lensChanged=true
+                    if(frames==1||t-lastOptics>=300_000_000L){
+                        lastOptics=t
+                        main.execute{if(ticket==generation)optics.observe(result)}
+                    }
                     if(++frames==2)main.execute{if(ticket==generation){confirm953();update()}}
                 }
             })
@@ -420,6 +444,16 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             apply()
         }.onFailure{error->
             detach()
+            val smaller=Detail995.next(previewWidth)
+            if(smaller!=null&&!rolling&&!suspended){
+                val restore=generation
+                previewWidth=smaller;optics.previewLimit=smaller
+                issue="Trying a lighter preview · "+m.name
+                main.execute{
+                    if(generation==restore&&!a.isDestroyed&&!a.isFinishing&&!rolling&&!suspended)bind(check953)
+                }
+                update();return
+            }
             val next=if(startup994.firstOrNull()==m)startup994.drop(1) else emptyList()
             startup994=next
             if(next.isNotEmpty()&&!rolling&&!suspended){
@@ -453,6 +487,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         if(iso==0&&anti!=null)b.setCaptureRequestOption(R.CONTROL_AE_ANTIBANDING_MODE,anti)
         val gains=manualGains
         rack.options(b)
+        optics.options(b,rack.request!=null)
         if(Build.VERSION.SDK_INT>=36 && gains!=null && wbName.endsWith(" K") && rack.kelvinRange?.contains(kelvin)==true){
             b.setCaptureRequestOption(R.CONTROL_AWB_MODE,R.CONTROL_AWB_MODE_OFF)
             b.setCaptureRequestOption(R.COLOR_CORRECTION_MODE,R.COLOR_CORRECTION_MODE_CCT)
@@ -470,7 +505,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             if(camera===device&&ticket==requestIndex){
                 applied=runCatching{result.get()}.isSuccess
                 if(applied)confirm953() else pending953=null
-                if(!applied)alert("Camera rejected settings. Reset to Auto.")
+                if(!applied){
+                    if(optics.recover())apply(focusOnly) else alert("Camera rejected settings. Reset to Auto.")
+                }
                 if(!rack.pulling)update()
             }
         },main)
@@ -552,6 +589,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("monitorMix",mix).put("shoulder",shoulder).put("squeeze",squeeze.toDouble())
             .put("frameGuide",guideRatio.toDouble()).put("skewNs",live.skew).put("stabilization",rack.stabilization)
             .put("lensLock",rack.requestedPhysical).put("focus",live.distance).put("previewWidth",previewWidth)
+            .put("previewActual995",monitorText()).put("detail995",optics.observed).put("af995",optics.af)
             .put("stabilizerObserved",live.stabilizer).put("opticalObserved",live.optical).put("focalLength",live.focal)
             .put("temperatureK",kelvin.takeIf{wbName.endsWith(" K")}).put("tint",tint)
         runCatching{

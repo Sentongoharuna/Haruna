@@ -265,15 +265,17 @@ class Cinema94:ComponentActivity(){
         power971.read(now,heat)
         val reduce=rig.rolling&&panel972==null&&!rig.printFilm&&(power971.loaded||power971.slow||rig.pcm33?.session?.let{it.priority&&it.congested}==true)
         if(reduce!=reduced9711){reduced9711=reduce;applyLook()}
-        adaptMonitor9712(reduce)
+        if(!reduce)overload995=0L else if(overload995==0L)overload995=now
+        // Drop optional overlays first. Shrink only under sustained pressure.
+        adaptMonitor9712(reduce&&(heat>=3||now-overload995>=6000L))
         if(rig.rolling&&!rig.stopping&&IslandAppCallState.current84()?.active()==true){
             rig.stopReason="Call interruption";rig.stop();note("Saving before the call")
         }
         if(rig.rolling&&!rig.stopping&&Safety9712.progressExpired(now,rig.started,rig.lastProgress)){
             rig.stopReason="No recorder progress";rig.stop();note("Recorder stopped responding. Check the last file.")
         }
-        val desired=Engine971.width(rig.prefs.getInt("previewWidth",640),power971.profile>0,power971.risk)
-        if(!rig.rolling&&!rig.suspended&&rig.ready&&rig.previewWidth!=desired){
+        val desired=rig.optics.width(heat)
+        if(!rig.rolling&&!rig.suspended&&rig.ready&&rig.previewWidth!=desired&&!rack.pulling&&!rig.optics.tapping&&rack.request==null){
             rig.previewWidth=desired;rig.bind()
         }
         if(rig.rolling&&!rig.stopping&&rig.pcm33?.session?.direct!=true&&CineMedia94.dir(a).usableSpace<=Engine971.guard(projected971())){
@@ -710,7 +712,10 @@ class Cinema94:ComponentActivity(){
                 key("Save B · "+rack.label(rack.mark("B")),"b"){rack.remember("B");refresh()})
         }
         pulls()
-        body.put(info("Tap a subject in the viewfinder to hold focus. Reported position   "+rack.label(ss.distance)))
+        body.put(info(if(rig.optics.hold)"Tap to hold focus. Use Return to AF to release." else "Tap a subject for 3 seconds of focus, then return to auto."))
+        body.put(info("").also{detailLine995=it})
+        body.put(key("Picture detail","detailFocus995"){detail995()})
+        pair(key("Save detail sample","save995"){compare995(true)},key("Compare detail","compare995"){compare995(false)})
         pair(key("Peaking","peaking",peak!=0){
             choose("SDR edge colour",listOf("Off","Mint","Gold","Red")){peak=listOf(0,mint,gold,coral)[it];refresh()}
         },key("Punch in","zoom",magnify){magnify=!magnify;refresh()})
@@ -859,6 +864,10 @@ class Cinema94:ComponentActivity(){
             val src=Rect(rect.left.toInt(),rect.top.toInt(),rect.right.toInt(),rect.bottom.toInt())
             Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
+            if(tab==4&&!rig.rolling){
+                val crop=crop995(bitmap)
+                try{sharp995=measure995(crop)}finally{crop.recycle()}
+            }
             if(guard)guard992(pixels,w,h)
             if(!rig.rolling)thumbnails(pixels,w,h)
             if(!rig.rolling&&depth32.radius>0&&!power971.slow&&panel972==null&&!rig.printFilm){
@@ -1053,7 +1062,7 @@ class Cinema94:ComponentActivity(){
         ffv=state?.getBoolean("ffv")==true;labOutput=state?.getBoolean("lab")==true
         zebra=rig.prefs.getInt("sdr.zebra",0);ceiling=rig.prefs.getInt("sdr.high",95)
         idleSeconds=rig.prefs.getInt("idle",0)
-        rig.previewWidth=Engine971.width(rig.prefs.getInt("previewWidth",640),power971.profile>0,level()>=2)
+        rig.previewWidth=rig.optics.width(level())
         if(intent.getBooleanExtra("film961",false))tab=6
         if(state==null)intent.getIntExtra("tool992",-1).takeIf{it in listOf(0,1,2,4,5,6)}?.let{tab=it;compact99=false}
         heat=level()
@@ -1559,7 +1568,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   99.4",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   99.4.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1931,7 +1940,7 @@ class Cinema94:ComponentActivity(){
             duo966(preset(1),preset(2))
             put(preset(0),m=3)
             box966("PREVIEW   /   ${rig.previewWidth} px requested",
-                "Endurance slows scopes and skips animated swatches. Saver also caps brightness and pauses monitor effects. Standard restores your preview preference when cool.")
+                "Endurance limits the preview to 720p. Saver requests 360p and reduces effects. Standard restores your preference when the device cools.")
             box966("STORAGE   /   ≈ ${Engine971.minutes(free,bits)} min",
                 CineMath94.text(free/1e9,2)+" GB free   ·   "+(Engine971.guard(bits)/1000000)+" MB reserved for finalisation. Estimates use the selected or expected bitrate.")
             put(key("Adapt to render load   ·   "+(if(power971.adaptive)"On" else "Off"),"adapt9711",power971.adaptive){
@@ -2381,6 +2390,7 @@ class Cinema94:ComponentActivity(){
             body.put(info("Testing ${rig.fps} fps   ·   ${queue9711.size} remaining. Keep this screen open."))
             indicators();return
         }
+        detailLine995=null;sharp995=null
         thumbs.clear();carousel993.clear();scope=null;stats985=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
             body.put(key("Resume camera","resume",true){wake()},m=3)
@@ -2427,6 +2437,7 @@ class Cinema94:ComponentActivity(){
                 })
                 pair(option("Lens",m?.label?:"Choose","lens"){lenses()},
                     option("Format",m?.let{it.name+"  "+it.profile}?:"Choose","format"){formats()})
+                body.put(key("Picture detail   ·   "+rig.monitorText(),"detail995"){detail995()},m=3)
                 pair(option("Capture",if(rig.fps==0)"Auto fps" else "${rig.rateText} fps","fps"){speed()},
                     option("Project","${rig.project} fps","project"){choose("Timeline reference",listOf("24 fps","25 fps","30 fps")){i->
                         rig.project=listOf(24,25,30)[i];rig.rateCheck953();rig.prefs.edit().putInt("project",rig.project).apply();rig.apply();refresh()
@@ -2437,7 +2448,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   99.4","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   99.4.1","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2485,16 +2496,126 @@ class Cinema94:ComponentActivity(){
         }
         indicators()
     }
-    private fun budgetControls(){
-        pair(option("Preview",if(rig.previewWidth==640)"Eco 360p" else "Up to 720p","eco"){
-            choose("Preview only · capture unchanged",listOf("Eco · request 640 × 360","Balanced · request 1280 × 720")){i->
-                val preference=if(i==0)640 else 1280
-                rig.prefs.edit().putInt("previewWidth",preference).apply()
-                rig.previewWidth=Engine971.width(preference,power971.profile>0,power971.risk)
-                if(preference!=rig.previewWidth)note("Balanced saved. Standard restores it when cool.")
-                if(!rig.suspended)rig.bind() else refresh()
+    private var overload995=0L
+    private var detailLine995:TextView?=null
+    private var sharp995:Double?=null
+    private var reference995:Pair<Bitmap,String>?=null
+    private fun preview995(){
+        val opt=rig.optics
+        choose("Monitor only · recording format stays fixed",listOf(
+            "Eco · 640 × 360","Balanced · 1280 × 720","Full HD · 1920 × 1080 (default)",
+            "QHD · 2560 × 1440 where supported"
+        ).mapIndexed{i,label->label+if(opt.preferred==Detail995.widths[i])"  ✓" else ""}){i->
+            if(rig.rolling)return@choose
+            val preference=Detail995.widths[i]
+            rig.prefs.edit().putInt("previewWidth",preference).apply()
+            opt.previewLimit=Int.MAX_VALUE
+            val w=opt.width(level())
+            if(w<preference)note("Preference saved. Preview limited by power or heat.")
+            if(w!=rig.previewWidth&&!rig.suspended){rig.previewWidth=w;rig.bind()}else refresh()
+        }
+    }
+    private fun tune995(edge:Boolean){
+        val o=rig.optics
+        val supported=if(edge)o.edges else o.noise
+        val choices=listOf(-1)+listOf(0,1,2).filter{it in supported}
+        val names=listOf("Camera default","Off","Fast","High quality · may reduce frame rate")
+        val current=if(edge)o.edge else o.nr
+        choose(if(edge)"Hardware edge enhancement" else "Hardware noise reduction",
+            choices.map{names[it+1]+if((current?:-1)==it)"  ✓" else ""}){i->o.tune(edge,choices[i].takeIf{it>=0})}
+    }
+    private fun detail995(){
+        val o=rig.optics
+        panel966("Picture detail","Preview and capture are separate"){d->
+            box966("LIVE PREVIEW",rig.monitorText()+"\nRequested "+rig.previewWidth+" px wide · "+power971.names[power971.profile]+
+                "\nRecording selection · "+(rig.mode?.key?:"Waiting for lens"))
+            duo966(key("Preview size","size995"){d.dismiss();preview995()},key("Fit full frame","fit995"){
+                d.dismiss();fill983=false;rig.prefs.edit().putBoolean("fill983",false).apply();resizePreview();refresh()
+            })
+            box966("FOCUS",o.af+"  ·  "+(if(o.continuous)"Continuous video available" else "Camera default")+
+                "\nTap focus returns to auto after 3 seconds. Hold keeps the next tap focused until Return to AF.")
+            duo966(key(if(o.hold)"Tap · Hold" else "Tap · 3 s","hold995",o.hold){
+                d.dismiss();o.hold=!o.hold;rig.autoFocus();refresh()
+            },key("Return to AF","auto995"){d.dismiss();rig.autoFocus();refresh()})
+            if(o.faces)put(key("Follow face · "+if(o.tracking)"On" else "Off","face995",o.tracking){
+                d.dismiss();o.tracking=!o.tracking;rig.autoFocus();refresh()
+            },m=3)
+            box966("CAMERA PROCESSING",o.observed+"\nUse Fast noise reduction for low light. Excessive processing can soften texture. These controls can affect saved video.")
+            if(o.edges.any{it in 0..2})put(key("Sharpening","sharp995"){d.dismiss();tune995(true)},m=3)
+            if(o.noise.any{it in 0..2})put(key("Noise reduction","noise995"){d.dismiss();tune995(false)},m=3)
+            if(1 in o.noise)put(key("Low light · Fast noise reduction","night995",o.nr==1){
+                d.dismiss();o.tune(false,1);note("Fast noise reduction requested. Compare fabric or text before recording.")
+            },m=3)
+            put(info("For a comparison, open Focus and save a detail sample. Change one setting without moving the phone, then tap Compare detail."))
+        }
+    }
+    private fun crop995(b:Bitmap):Bitmap {
+        val n=minOf(384,b.width,b.height)
+        val crop=Bitmap.createBitmap(b,(b.width-n)/2,(b.height-n)/2,n,n)
+        return if(crop===b)checkNotNull(b.copy(Bitmap.Config.ARGB_8888,false)) else crop
+    }
+    private fun measure995(b:Bitmap):Double {
+        val px=IntArray(b.width*b.height)
+        b.getPixels(px,0,b.width,0,0,b.width,b.height)
+        return Detail995.contrast(px,b.width)
+    }
+    private fun compare995(save:Boolean){
+        if(rig.rolling||rig.suspended||rig.mode?.hdr!=false)return note("Use an idle SDR preview")
+        val b=finder.bitmap?:return note("Wait for the live image")
+        val image=try{crop995(b)}finally{b.recycle()}
+        val label=rig.monitorText()+" · Edge "+CineMath94.text(measure995(image),2)
+        val ref=reference995
+        if(save||ref==null){reference995=image to label;note("Centre crop saved in memory. Change a setting and compare.");return}
+        panel966("Compare centre crops","Same framing and lighting give the best comparison. Higher edge contrast can also mean noise."){d->
+            for((img,text) in listOf(ref,image to label)){
+                put(info(text))
+                put(ImageView(a).apply{setImageBitmap(img);scaleType=ImageView.ScaleType.FIT_CENTER},-1,164)
             }
-        },option("Idle pause",if(idleSeconds>0)"$idleSeconds sec" else "Off","idle"){
+            put(key("Clear reference","clear995"){reference995=null;d.dismiss()})
+        }
+    }
+    private fun verify995(f:File){
+        note("Reading three frames from the saved video")
+        CineMedia94.worker.execute{
+            val result=runCatching{
+                val j=CineMedia94.data(f)
+                val reader=android.media.MediaMetadataRetriever()
+                try{
+                    reader.setDataSource(f.path)
+                    fun meta(k:Int)=reader.extractMetadata(k)?.toIntOrNull()?:0
+                    val w=meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                    val h=meta(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                    val duration=meta(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    require(w>0&&h>0&&duration>0)
+                    val scores=listOf(10,50,90).mapNotNull{percent->
+                        if(isDestroyed||isFinishing||rig.rolling)return@mapNotNull null
+                        val time=duration.toLong()*10*percent
+                        val frame=if(Build.VERSION.SDK_INT>=27){
+                            reader.getScaledFrameAtTime(time,android.media.MediaMetadataRetriever.OPTION_CLOSEST,
+                                min(w,3840),min(h,3840))
+                        }else reader.getFrameAtTime(time,android.media.MediaMetadataRetriever.OPTION_CLOSEST)
+                        if(frame==null)return@mapNotNull null
+                        try{
+                            val crop=crop995(frame)
+                            try{CineMath94.text(measure995(crop),2)}finally{crop.recycle()}
+                        }finally{frame.recycle()}
+                    }
+                    val check=when{
+                        j.optInt("requestedWidth971")<=0->"No requested size stored"
+                        Engine971.matches(j.optInt("requestedWidth971"),j.optInt("requestedHeight971"),w,h)->"Matches requested size"
+                        else->"Check size against the recording format"
+                    }
+                    "File   $w × $h · $check\nPreview at start   "+j.optString("previewActual995","Unknown")+
+                        "\n"+j.optString("detail995","")+"   "+j.optString("af995","")+
+                        "\n\nCentre edge contrast · "+scores.joinToString(" / ").ifEmpty{"No frames decoded"}+
+                        "\nSamples near the start, middle and end. A low value may mean a plain surface or blur. Compare the same scene. Noise can raise the reading."
+                }finally{reader.release()}
+            }.getOrElse{"Could not decode this take. Check File report."}
+            main.post{if(!isDestroyed&&!isFinishing&&!rig.rolling)message("Saved picture detail",result)}
+        }
+    }
+    private fun budgetControls(){
+        pair(option("Preview",rig.monitorText(),"eco"){preview995()},option("Idle pause",if(idleSeconds>0)"$idleSeconds sec" else "Off","idle"){
             val values=listOf(30,60,90,180,0)
             choose("Pause when idle · never during a take",values.map{if(it==0)"Off" else "$it seconds"}){
                 idleSeconds=values[it];rig.prefs.edit().putInt("idle",idleSeconds).apply();refresh()
@@ -2843,6 +2964,8 @@ class Cinema94:ComponentActivity(){
             rig.ready->"●   READY"
             else->"STANDBY"
         }
+        detailLine995?.text=rig.optics.af+"   ·   "+rig.monitorText()+"\nCentre edge contrast   "+(sharp995?.let{CineMath94.text(it,2)}?:"—")+
+            if(rig.optics.tracking)if(rig.optics.face==null)"   ·   Finding face" else "   ·   Following face" else ""
         status.setTextColor(if(rolling)coral else if(rig.ready)mint else gold)
         format.text=(m?.let{it.label+"   /   "+it.name+" "+it.profile}?: "No active lens")+(if(look)"  ·  Warm view" else "")
         if(rolling&&rig.audio)rig.pcm33?.label()?.takeIf{it.isNotEmpty()}?.let{format.text=it}
@@ -3082,6 +3205,7 @@ class Cinema94:ComponentActivity(){
             actions.add("Play HLG original")
         }
         if(Safety9712.interrupted(j))actions.add("Rescue readable streams")
+        actions.add("Verify picture detail")
         actions.add("Timing check")
         actions.add("Delete private take")
         choose(f.name,actions){i->
@@ -3091,6 +3215,7 @@ class Cinema94:ComponentActivity(){
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
                 "Colour Studio 94.3","Film Studio 97.2"->Studio943.open(a,CineMedia94.uri(a,f),if(j.optBoolean("duLog982"))"DU Log 1" else j.optString("profile")+
                     (if(j.optBoolean("duLog982"))" · DU Log 1" else if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.2")
+                "Verify picture detail"->verify995(f)
                 "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+

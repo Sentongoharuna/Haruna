@@ -63,12 +63,25 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             }
             shot("Touch994")
             ui{
+                check(r.monitorSize!=null)
                 val label=checkNotNull(window.findViewWithTag<TextView>("coach994.title")).text.toString()
                 check(label.contains("record",true)&&!r.rolling){"Record must be explained without activating it. Got $label"}
             }
             press993("coach994.mode")
             shot("Follow994")
             press993("coach994.close")
+            val format=r.mode?.key
+            ui{checkNotNull(window.findViewWithTag<View>("cine94.detail995")).performClick()}
+            shot("Detail995")
+            ui{
+                val sheet=checkNotNull(a.sheet966)
+                check(sheet.isShowing)
+                sheet.dismiss()
+                check(format==r.mode?.key)
+            }
+            tab("Focus")
+            shot("Focus995")
+            tab("Camera")
             tab("Film");shot("Film99")
             tab("fold99");shot("Compact99")
             tab("adjust99");shot("Adjust99")
