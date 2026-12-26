@@ -18,6 +18,8 @@ internal class ToolFace60(private val host:View):Drawable(){
     var buttonFill952:Int?=null
     var radius62=0
     private var alpha60=255
+    private var theme992:Crystal992?=null
+    private var face992:Drawable?=null
     override fun onStateChange(s:IntArray):Boolean{invalidateSelf();return true}
     override fun isStateful()=true
     override fun setAlpha(alpha:Int){alpha60=alpha;invalidateSelf()}
@@ -27,7 +29,11 @@ internal class ToolFace60(private val host:View):Drawable(){
         val b=bounds
         val gap=if(b.height()>44*d)3*d else d
         area.set(b.left+d,b.top+gap,b.right-d,b.bottom-gap)
-        render(c,area,CameraPreviewStyle.accent(host.context))
+        val t=Glass992.active(host.context)
+        if(t!=null && host.tag!="is17_pill" && LensGlass16.activeOwner992(host.context)){
+            if(theme992!==t){theme992=t;face992=Glass992.control(host,t,"buttons")}
+            face992?.let{it.state=host.drawableState;it.bounds=b;it.alpha=alpha60;it.draw(c)}
+        }else render(c,area,CameraPreviewStyle.accent(host.context))
     }
     fun render(c:Canvas,box:RectF,accent:Int){
         val h=box.height()

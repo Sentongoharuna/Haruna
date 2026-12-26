@@ -59,7 +59,7 @@ internal object LensGlass16 {
     fun mix(c:Context):GlassMix16 {
         owner(c)?.let{a->Session20.currentOwner(a)?.let{return it.look.active}}
         val p=prefs(c)
-        return if(p.getBoolean("steady19",true))readCustom(c).fixed() else readCustom(c)
+        return Glass992.mix(c,if(p.getBoolean("steady19",true))readCustom(c).fixed() else readCustom(c))
     }
     private fun readCustom(c:Context):GlassMix16 {
         val p=prefs(c)
@@ -98,6 +98,7 @@ internal object LensGlass16 {
         pane(a)?.sync()
     }
 
+    fun activeOwner992(context:Context)=owner(context)?.let{Session20.current==null && (CameraPreviewStyle.cameraContext(it)||it is Cinema94||pane(it)!=null)}==true
     private fun owner(context:Context):Activity?{
         var c=context
         while(c is ContextWrapper){
@@ -130,7 +131,10 @@ internal object LensGlass16 {
             }
         }
         val body=decor.findViewById<View>(android.R.id.content)?:return
-        decor.post{if(decor.isAttachedToWindow)GlassSurface16.paint(body,m)}
+        decor.post{if(decor.isAttachedToWindow){
+            GlassSurface16.paint(body,m)
+            Glass992.active(a)?.let{body.background=Glass992.face(a,it,"menus")}
+        }}
         if(pane!=null)cover(pane,decor)
     }
 
@@ -192,6 +196,7 @@ internal object LensGlass16 {
             }
         }
     }
+    private fun bounds992(a:Activity){a.window.decorView.post{if(!a.isFinishing&&!a.isDestroyed)ThemeStudio992(a).show()}}
     fun show(a:Activity,focus:Slot17?=null,after:()->Unit={})=openEditor(a,focus,null,after)
     private fun openEditor(a:Activity,focus:Slot17?,resume:Session20?,after:()->Unit){
         if(a.isFinishing || a.isDestroyed || editor?.isShowing==true)return
@@ -367,6 +372,10 @@ internal object LensGlass16 {
             })
         }
         section(view,"APPEARANCE")
+        row(view).key("studio992","Glass studio   /   Themes & colours"){
+            d.dismiss()
+            bounds992(a)
+        }
         row(view).apply{
             key("default19","Default",{m.steady}){change(m.copy(live=true),true)}
             key("custom19","Custom",{!m.steady}){change(session.look.raw.copy(live=true))}
@@ -512,7 +521,12 @@ internal object LensGlass16 {
             observer.close()
             bounds.removeOnLayoutChangeListener(resizeListener)
             Session20.close(a,session,accepted)
-            m=if(accepted)session.look.active else initial
+            if(accepted && session.look.raw!=baseline.raw && Glass992.active(a)!=null){
+                val v=session.look.active
+                Glass992.save(a,Glass992.current(a).edit("buttons",v.clear).edit("shade",v.shade)
+                    .edit("blur",v.blur).edit("light",v.edge).edit("edge",v.highlight() and 0xffffff))
+            }
+            m=if(accepted)mix(a) else initial
             reloadFill(a,m)
             pane?.sync(m)
             (a as? DevelopUgandaCameraActivity)?.applyFinderShade19()
@@ -550,7 +564,7 @@ internal class GlassInk17(private val label:TextView):Drawable(){
         if(!label.isEnabled || lines.lineCount==0 || lines.text.isEmpty() ||
             lines.text is android.text.Spanned || label.isTextSelectable)return
         ink.set(label.paint)
-        ink.color=0xec06121c.toInt()
+        ink.color=if(androidx.core.graphics.ColorUtils.calculateLuminance(label.currentTextColor)<.25)0xf4ffffff.toInt()else 0xec06121c.toInt()
         ink.style=Paint.Style.STROKE
         ink.strokeJoin=Paint.Join.ROUND
         ink.strokeWidth=label.resources.displayMetrics.density*1.2f
@@ -578,6 +592,7 @@ internal object GlassSurface16 {
         var original=v.background
         var glass:Drawable?=null
         var mix:GlassMix16?=null
+        var theme:Crystal992?=null
         var version=-1
         val label=v as? TextView
         var recolored=false
@@ -594,12 +609,16 @@ internal object GlassSurface16 {
         }
     }
     fun paint(v:View,m:GlassMix16?){
+        if(v.tag=="du.task992"||v.tag=="crystal992")return
+        if(v is SeekBar&&m?.live==true)Glass992.active(v.context)?.let{Glass992.bar(v,it)}
         if(v is PreviewView||v is SurfaceView||v is TextureView||v is ImageView||
             v is ProgressBar||v is CompoundButton||v is Spinner||
             v.tag=="appearanceSample16"||v.tag=="cine94.island99"||v.tag=="cine94.record"||v.tag=="cine94.deck")return
         val slot=Cards17.slot(v)
+        val theme=if(m!=null&&m.live&&Session20.current==null)Glass992.active(v.context)else null
         val previous=v.getTag(R.id.lens_glass_original) as? Saved
         if(m==null || !m.live){
+            if(v is TextView)Glass992.type(v,null)
             previous?.restore()
         }
         else if(slot!=null || v is TextView || (v is ViewGroup || v is Stage88) && v.background!=null){
@@ -609,13 +628,18 @@ internal object GlassSurface16 {
             }
             val old=v.background
             val trace=v is TextView && v !is StageTab59 && v !is EditText
-            if(v.tag!="cine94.overlay" && (old!=null || trace || slot!=null) && (old!==s.glass || s.mix!=m || slot!=null && s.version!=Cards17.version)){
+            if(v.tag!="cine94.overlay" && (old!=null || trace || slot!=null) && (old!==s.glass || s.mix!=m || s.theme!==theme || slot!=null && s.version!=Cards17.version)){
                 if(old!==s.glass)s.original=old
-                s.mix=m
+                s.mix=m;s.theme=theme
+                if(v is TextView&&trace)Glass992.type(v,theme)
                 val button=v is TextView || v.isClickable
                 s.version=Cards17.version
                 val local=slot?.let{Cards17.read(v.context);Cards17.pick(it,m)}
                 val bg=when{
+                    slot!=null&&theme!=null&&Cards17.custom(slot.id)==null&&Cards17.custom(slot.base)==null->
+                        Glass992.control(v,theme,if(slot.key)"buttons" else "cards",v.isSelected)
+                    slot==null&&theme!=null&&v is TextView&&v.isClickable&&v !is EditText&&v !is StageTab59->
+                        Glass992.control(v,theme,"buttons",v.isSelected)
                     slot!=null && m.steady->LensGlass16.plate(v.context,0,true,m,v.isSelected)
                     local!=null && slot!=null->Cards17.drawable(v,slot,local,m)
                     v is TextView && v.isClickable && m.steady && v !is EditText && v !is StageTab59->
@@ -631,7 +655,7 @@ internal object GlassSurface16 {
                         addState(intArrayOf(),LensGlass16.plate(v.context,m.fill(),true,m))
                     }
                 }
-                val result=if(trace){
+                val result=if(trace&&theme?.on("halo")!=false){
                     val ink=GlassInk17(v as TextView)
                     if(bg==null)ink else LayerDrawable(arrayOf(bg,ink))
                 }else bg
@@ -645,6 +669,7 @@ internal object GlassSurface16 {
 
 /** Explicit camera settings hosts only. No microphone, recording use case, snapshot or global unbind. */
 internal class LensPane16(private val a:Activity,private val page:View):FrameLayout(a),LifecycleOwner{
+    fun page992()=page
     private var events=LifecycleRegistry(this)
     override val lifecycle:Lifecycle get()=events
     private val lens=FrameLayout(a)
@@ -727,7 +752,10 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         if(applied!=m && covers==0)GlassSurface16.paint(page,m)
         if(applied!=null && m==null && covers>0)GlassSurface16.paint(page,null)
         applied=m
-        tint.setBackgroundColor(Color.argb(m?.shadeAlpha()?:0,1,9,18))
+        val theme=Glass992.active(a)
+        val shade=Color.argb(m?.shadeAlpha()?:0,1,9,18)
+        tint.setBackgroundColor(if(theme==null||m==null)shade else androidx.core.graphics.ColorUtils.compositeColors(
+            androidx.core.graphics.ColorUtils.setAlphaComponent(theme.col("base"),theme.opacity("panels")),shade))
         if(Build.VERSION.SDK_INT>=31){
             val target=if(m==null || Glass93.budget(a)==2)0f else m.blurRadius(resources.displayMetrics.density)
             if(radius!=target){

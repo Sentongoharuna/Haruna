@@ -55,6 +55,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     private var changed=0L
     private var indicator=.5f
     private var last=0L
+    private var previous992:Crystal992?=null
     private var high45=0f
     private var at45=0L
     private var meter45=true
@@ -69,12 +70,13 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         ink.style=Paint.Style.FILL
         val skin60=Pro59.spec(context)
         if(Glass93.on(context)){
-            if(config93!==Glass93.config(context)){
-                config93=Glass93.config(context);glass93=Glass93.panel(context,30)
+            val theme=Glass992.active(context)
+            if(config93!==Glass93.config(context)||previous992!==theme){
+                config93=Glass93.config(context);previous992=theme;glass93=theme?.let{Glass992.face(context,it,"notices",selected=true,accent=hue)}?:Glass93.panel(context,30)
             }
             val glass93=requireNotNull(glass93)
             glass93.setBounds(d.toInt(),edge.toInt(),(w-d).toInt(),(height-edge).toInt())
-            glass93.alpha=alphaFill
+            glass93.alpha=if(theme==null)alphaFill else 255
             glass93.draw(canvas)
             ink.style=Paint.Style.STROKE;ink.strokeWidth=d;ink.color=hue
             if(loading && fraction!=null){

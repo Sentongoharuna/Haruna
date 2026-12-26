@@ -56,6 +56,27 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             ui{check(a.window.decorView.findViewWithTag<View>("cine94.record").isShown)}
             tab("glass16")
             ui{val editor=checkNotNull(LensGlass16.editor?.window?.decorView); editor.findViewWithTag<View>("lens16.done").performClick()}
+            fun studio(){
+                ui{check(a.window.decorView.findViewWithTag<View>("cine94.glass16").performLongClick())}
+                waitFor(8,"Glass studio"){ThemeStudio992.open.get()?.isShowing==true}
+            }
+            fun theme(key:String)=ui{
+                val window=checkNotNull(ThemeStudio992.open.get()?.window)
+                check(window.decorView.findViewWithTag<View>("crystal.$key").performClick())
+            }
+            val original=Glass992.current(a).encode()
+            studio();shot("Studio992")
+            theme("look3");theme("page2");shot("Colour992")
+            theme("page1");shot("Layers992");theme("cancel")
+            ui{check(Glass992.current(a).encode()==original)}
+            studio();theme("look3");theme("apply")
+            waitFor(8,"Apply Aurora"){Glass992.current(a)["preset"]==3}
+            tab("Film");shot("Aurora992")
+            studio();theme("page4");shot("Tools992")
+            theme("previous");theme("apply")
+            ui{check(Glass992.current(a).encode()==original)}
+            waitFor(12,"ready after theme restore"){r.ready}
+            tab("Camera");shot("Restored992")
             return
         }
         fun sheetShot(name:String){

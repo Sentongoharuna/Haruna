@@ -28,6 +28,9 @@ internal class LiveIsland private constructor(
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
+            Task992.consume(page)?.let{cmd->layer.postDelayed({
+                if(layer.isAttachedToWindow&&a.hasWindowFocus()&&!a.isFinishing)layer.shortcuts99(cmd)
+            },950L)}
             root.findViewWithTag<Finder54>("finder54")?.let{root.removeView(it)}
             // The original deck is the default. Instantiate the separate quiet surface only on request.
             if(WorkflowSetup.prefs(a).getBoolean("quiet54",false))Finder54(layer,deck).start()
@@ -928,6 +931,7 @@ internal class LiveIsland private constructor(
     private var prior99=""
     private var notice99=0L
     private fun brief(text:String,now:Long,ms:Long=1700L){
+        if(feed.recording&&Glass992.current(a).on("quiet"))return
         if(text==prior99&&now-notice99<3500L)return
         prior99=text;notice99=now
         if(enabled("alerts") && !expanded && now>=preferredUntil && !pick && !voice.listening){lastUse=now;flash=text;flashUntil=now+ms}
@@ -1124,6 +1128,7 @@ internal class LiveIsland private constructor(
         val meeting80=MeetingReminder80.countdown(a)
         buttons["meet80"]?.let{val value=meeting80 ?: "Meetings   ·   Tasks";if(it.text!=value)it.text=value}
         val tip95=Guidance95.headline(a)
+        val task992=if(!rolling&&!expanded&&channel=="status"&&warning==null&&enabled("progress"))Task992.line(a)else null
         val displayed=when{
             modes57.alert!=null->modes57.alert.orEmpty()
             statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"
@@ -1138,6 +1143,7 @@ internal class LiveIsland private constructor(
             rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             meeting80!=null && !rolling && channel=="status" && !expanded->meeting80
+            task992!=null->task992
             ticker!=null->ticker
             notice!=null->notice
             !rolling && !expanded && warning==null && channel=="status" && tip95!=null -> "?  ·  "+tip95

@@ -17,7 +17,8 @@ internal data class Finder952(val dim:Int=20,val fill:Int=0,val rings:Boolean=tr
     companion object{
         fun read(c:Context):Finder952{
             val p=LensGlass16.prefs(c)
-            return Finder952(p.getInt("finder.dim",20).coerceIn(0,85),p.getInt("finder.buttons",0).coerceIn(0,100),p.getBoolean("finder.rings",true))
+            val t=Glass992.active(c)
+            return Finder952(p.getInt("finder.dim",if(t==null)20 else 0).coerceIn(0,85),p.getInt("finder.buttons",if(t==null)0 else 100-t["buttons"]).coerceIn(0,100),p.getBoolean("finder.rings",true))
         }
         fun active(a:Activity)=Session20.currentOwner(a)?.value?.finder?:read(a)
         fun sheet(m:GlassMix16,hasPane:Boolean)=if(hasPane||!m.live)0f else m.shade.coerceIn(0,85)/100f
@@ -73,7 +74,7 @@ internal object Controls952{
         val host=root.context as? DevelopUgandaCameraActivity
         val fill=if(host!=null && root===host.window.decorView)Finder952.active(host).buttonAlpha else if(mix.live)mix.fill() else 0
         fun visit(v:View){
-            if(v.tag=="lens16.card"||v.tag=="spectrum18.field")return
+            if(v.tag=="du.task992"||v.tag=="crystal992"||v.tag=="lens16.card"||v.tag=="spectrum18.field")return
             if(v is android.webkit.WebView || v is android.view.SurfaceView || v is android.view.TextureView ||
                 v is androidx.camera.view.PreviewView || v is NumberPicker || v is Spinner || v is ProgressBar ||
                 v.tag=="appearanceSample16")return

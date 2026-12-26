@@ -85,7 +85,7 @@ internal class IconDock973(val a:Activity, val strip:FoldDock63) {
         mic=if(rec && level!=null && level.isFinite())sqrt(level.coerceIn(0.0,1.0)).toFloat() else 0f
         limited=rec || slow || a.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode==true ||
             (a as? DevelopUgandaCameraActivity)?.performance973?.busy()==true
-        animate=motion && allowed() && !access.has(4)
+        animate=Glass992.active(a)?.on("still")!=true && motion && allowed() && !access.has(4)
         redraw()
     }
     fun glide(v:View){
@@ -132,19 +132,20 @@ internal class Glyph973(private val v:View,private val index:Int) {
     private var press=1f
     fun draw(c:Canvas,r:IntArray,state:IconDock973,active:Boolean){
         val now=SystemClock.uptimeMillis()
-        val moving=!state.access.has(4) && state.animate && r[MOTION]>0 && v.hasWindowFocus()
+        val t992=Glass992.active(v.context)
+        val moving=t992?.on("still")!=true && !state.access.has(4) && state.animate && r[MOTION]>0 && v.hasWindowFocus()
         val slow=state.limited
-        val t=now*r[SPEED].toDouble()/100000
-        val power=if(moving)r[MOTION]/100f else 0f
+        val t=now*r[SPEED].toDouble()/100000*((t992?.get("speed")?:50)+50)/100
+        val power=if(moving)r[MOTION]/100f*(t992?.get("move")?:50)/50f else 0f
         val beat=if(state.rolling)cos(now*.0055*r[PULSE]/100) else sin(now*.0026*r[PULSE]/100)
-        val target=if(v.isPressed && moving).82f else 1f
+        val target=if(v.isPressed && moving)1f-(t992?.get("bounce")?:30)*.004f else 1f
         if(moving&&abs(press-target)>.015f)v.postInvalidateOnAnimation()
         press=if(abs(press-target)<.006f || !moving)target else press+(target-press)*.42f
-        val z=press*r[SIZE]/100f*(if(active)1.12f else 1f)*(1+if(active&&!slow)beat.toFloat()*.032f*power else 0f)
+        val z=press*r[SIZE]/100f*(if(active)1.12f else 1f)*(1+if(active&&!slow)beat.toFloat()*.032f*power*(t992?.get("breath")?:50)/50f else 0f)
         c.save();c.translate(12f,12f);c.scale(z,z);c.translate(-12f,-12f)
-        val fg=if(state.access.has(2))Color.WHITE else if(r[SYNC]==1)state.hue else r[FIRST] or Color.BLACK
+        val fg=if(state.access.has(2))Color.WHITE else if(t992?.on("override")==true)t992.col("icon") else if(r[SYNC]==1)state.hue else r[FIRST] or Color.BLACK
         val bg=r[SECOND] or Color.BLACK
-        val alpha=if(state.access.has(2))255 else r[ALPHA]*255/100
+        val alpha=if(state.access.has(2))255 else r[ALPHA]*255/100*(if(active)t992?.get("intensity")?:100 else 100)/100
         val style=r[STYLE]
         if(active && style!=1 && style!=4){
             p.shader=null;p.color=fg;p.alpha=if(v.isPressed)112 else 31;p.style=Paint.Style.FILL

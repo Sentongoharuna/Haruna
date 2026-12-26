@@ -133,11 +133,17 @@ object DevelopUgandaCameraModeNavigator {
             val same=destinations[index].page==current
             val items=listOf(if(same)"Camera settings" else "Open "+destinations[index].displayName,
                 "Current picture controls","Current engine and presets","Arrange dock","Dock studio","All cameras",
-                if(prefs.getBoolean("face99",false))"Use Island theme colour" else "Use camera signature colours")
+                if(prefs.getBoolean("face99",false))"Use Island theme colour" else "Use camera signature colours",
+                "Glass studio","Lens and resolution · "+destinations[index].displayName,
+                "Picture controls · "+destinations[index].displayName,"Presets · "+destinations[index].displayName)
             android.app.AlertDialog.Builder(activity).setTitle(destinations[index].displayName+"  /  Quick tools")
                 .setItems(items.toTypedArray()){d,i->
                     d.dismiss()
                     when(i){
+                        7->ThemeStudio992(activity).show()
+                        in 8..10->if(same){
+                            activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.shortcuts99(i-8)
+                        }else button.post{Task992.request(destinations[index].page,i-8);button.performClick()}
                         3->strip.arrange99.menu()
                         4->IconStudio973(strip.icons).show()
                         5->chooseMode()
@@ -264,8 +270,7 @@ object DevelopUgandaCameraModeNavigator {
             if(Build.VERSION.SDK_INT>=26)tooltipText="Cinematic"
             isFocusable=true
             WorkflowTouch.bind(this,WorkflowTouch.Group.ACTIONS)
-            setOnLongClickListener{ IconStudio973(strip.icons).show();true }
-            fun openCine(){
+            fun openCine(tool:Int=-1){
                 if(handoffInFlight || !activity.hasWindowFocus() || activity.isFinishing || activity.isDestroyed)return
                 val island=activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
                 if(!canNavigate() || island?.canOpenWorkflow()==false || ModeFaces.session()!=null){
@@ -275,7 +280,18 @@ object DevelopUgandaCameraModeNavigator {
                 WorkflowTouch.action(this)
                 DevelopUgandaModeProfiles.rememberSelected(activity,ModeManager.identity(activity,current))
                 // Same lifecycle handoff as Workflow. Back restores the active camera.
-                Cinema94.open(activity,dockEntry=true)
+                Cinema94.open(activity,dockEntry=true,tool992=tool)
+            }
+            setOnLongClickListener{
+                android.app.AlertDialog.Builder(activity).setTitle("Cinematic shortcuts").setItems(
+                    arrayOf("Lens and format","Film presets","Exposure","Focus","Meter","Grade","Glass studio","Dock studio")){_,i->
+                    when(i){
+                        6->ThemeStudio992(activity).show()
+                        7->IconStudio973(strip.icons).show()
+                        else->postDelayed({openCine(listOf(0,6,1,4,2,5)[i])},220L)
+                    }
+                }.show()
+                true
             }
             setOnClickListener{
                 if(strip.icons.access.flags and 192==0)openCine()

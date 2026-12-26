@@ -86,7 +86,7 @@ internal object IslandAlerts {
         if(!on(c,"ticker") || !on(c,if(compact)"finder" else "floating"))return null
         val items=visible(c).filterNot{quiet(c,it.pkg)}
         if(items.isEmpty() || ModeFaces.session()!=null)return null
-        val groups=items.groupBy {it.pkg}.values.toList()
+        val groups=items.distinctBy{it.key}.groupBy {it.pkg}.values.sortedByDescending{group->group.any{it.priority||it.favourite}}
         val slot=if(on(c,"motion") && SignalLights.motion(c)) (now/speeds[pace(c)]).toInt() else 0
         if(slot%3==2)return null
         val group=groups[(slot-slot/3)%groups.size]

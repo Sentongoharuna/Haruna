@@ -273,6 +273,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel"){_,_->finish()}.setOnCancelListener{finish()}
                 .setPositiveButton("Restore"){_,_->
                     LensGlass16.recover(this)
+                    Glass992.save(this,Crystal992())
+                    LensGlass16.prefs(this).edit().putInt("finder.dim",0).apply()
                     startActivity(Intent(this,DevelopUgandaAllProCameraActivity::class.java))
                     finish()
                 }.show()
@@ -596,6 +598,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(titleRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
 
             val home = this@DevelopUgandaGeneralHubActivity
+            addView(Task992.badge(home,"Workflow"),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
             if(skin.flag("rail") && !skin.customDeck)addView(session.rail,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(9)})
             addView(PictureHome23(home){session.current.page},LinearLayout.LayoutParams(-1,-2))
             val profiles = DevelopUgandaModeProfiles.all()

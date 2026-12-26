@@ -15,7 +15,7 @@ runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=co
 test -n "$runner"
 timeout 165s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 |tail -26
-for name in Camera Film99 Compact99 Adjust99 Clean99 Sound99 Exposure99 Grade99;do
+for name in Camera Film99 Compact99 Adjust99 Clean99 Sound99 Exposure99 Grade99 Studio992 Colour992 Layers992 Aurora992 Tools992 Restored992;do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

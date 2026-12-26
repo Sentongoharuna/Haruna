@@ -449,6 +449,7 @@ internal object Mail86 {
             var index=res.getInt("cursor")
             val dual=res.optBoolean("parallel92") && prefs.getBoolean("parallel92",true)
             progress87(id,index.toLong()*PART)
+            Task992.set("file","Upload  "+(100L*index/maxOf(1,count))+"%")
             while(index<count){
                 yield91(ticket);allow87(j)
                 val end=minOf(count,index+if(dual && !Cloud84.live)2 else 1)
@@ -468,6 +469,7 @@ internal object Mail86 {
                 check(confirmed in end..count){"Resume from last confirmed part"}
                 index=confirmed
                 progress87(id,minOf(size,index.toLong()*PART))
+                Task992.set("file",if(index<count)"Upload  "+(100L*index/count)+"%" else null)
             }
         }
     }
@@ -612,6 +614,7 @@ internal object Mail86 {
                 for(i in start until count){
                     if(Thread.holdsLock(syncLock86))yield91(ticket)
                     allow87(j);progress87(id,i.toLong()*PART)
+                    Task992.set("file","Download  "+(100L*i/count)+"%")
                     state="Downloading   "+(100*i/count)+"%"
                     val block=api(user,"read",JSONObject().put("id",id).put("part",i))
                     val data=Box86.open(key,"file86/"+id+"/"+i,block.getString("data"))
@@ -625,6 +628,6 @@ internal object Mail86 {
         if(one(user,j.str("id"))?.optBoolean("deleted")!=false){
             f.delete();throw IOException("Removed")
         }
-        samples87.remove(id);revision.incrementAndGet();state="Connected"
+        Task992.set("file",null);samples87.remove(id);revision.incrementAndGet();state="Connected"
     }
 }

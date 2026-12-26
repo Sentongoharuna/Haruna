@@ -68,6 +68,7 @@ class Studio943:Activity(){
     @Volatile internal var exporting=false
         set(value){
             field=value
+            Task992.set("render",if(value)"Processing…" else null)
             if(!value&&::progress99.isInitialized)progress99.visibility=View.GONE
         }
     private lateinit var body:LinearLayout
@@ -2633,6 +2634,7 @@ class Studio943:Activity(){
     private fun watch99(r:Recipe943,token:Int,label:String){
         r.progress99={stage,value->runOnUiThread{
             if(!closed&&exporting&&ticket==token){
+                Task992.set("render","Render  "+value.coerceIn(0,100)+"%")
                 progress99.visibility=View.VISIBLE
                 if(android.os.Build.VERSION.SDK_INT>=24)progress99.setProgress(value,true)else progress99.progress=value
                 status.text="$label$stage  $value%   ·   Tap to cancel"

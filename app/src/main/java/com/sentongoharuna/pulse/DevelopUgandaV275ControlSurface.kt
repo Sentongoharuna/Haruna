@@ -187,6 +187,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             addView(label(subtitle, 12f, muted, false).apply { setPadding(0, space(4), 0, 0) })
         }
         page.addView(hero)
+        hero.addView(Task992.badge(this,"Settings"))
         hero.addView(WorkflowSetup.button(this,"Camera glass","settings_glass16"){LensGlass16.show(this)})
         val search = EditText(this).apply {
             hint = "Find a setting"
