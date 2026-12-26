@@ -66,6 +66,10 @@ class Studio943:Activity(){
     @Volatile private var ticket=0
     @Volatile private var closed=false
     @Volatile internal var exporting=false
+        set(value){
+            field=value
+            if(!value&&::progress99.isInitialized)progress99.visibility=View.GONE
+        }
     private lateinit var body:LinearLayout
     private lateinit var scroll:ScrollView
     private lateinit var display:Picture
@@ -235,6 +239,11 @@ class Studio943:Activity(){
             gravity=Gravity.CENTER;setOnClickListener{if(share972!=null)stop972() else if(exporting){ticket++;text="Stopping…"}else preview()}
         }
         left.add(status,-1,40)
+        progress99=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{
+            max=100;visibility=View.GONE;isIndeterminate=false
+            progressTintList=android.content.res.ColorStateList.valueOf(teal)
+        }
+        left.add(progress99,-1,4)
         seek=SeekBar(this).apply{
             max=1000;progress=pos
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
@@ -2209,6 +2218,7 @@ class Studio943:Activity(){
         val pipeline=pipelineText982(r)
         val seconds=review.length.takeIf{it>0}?:j.duration
         val sound=j.audio&&!review.mute
+        watch99(r,token,"")
         exporting=true;status.text="Rendering · tap here to stop"
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         worker.execute{
@@ -2312,6 +2322,7 @@ class Studio943:Activity(){
         button("Undo"){history986(-1)}
         button("Redo"){history986(1)}
         button("Scopes"){page986(23)}
+        button("GPU playback"){gpu99()}
         button("LUT"){cube964()}
         box.addView(HorizontalScrollView(this).apply{addView(tools)},FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
         return box
@@ -2341,11 +2352,50 @@ class Studio943:Activity(){
         if(recipe.layers.size+nodes.size>6)return note("Free ${nodes.size} node slot(s) first")
         recipe.layers.addAll(nodes);layer=recipe.layers.lastIndex;compare=0;matte=false;update()
     }
+    private var last99:Colour986.Plan?=null
+    private var inspection99=""
+    private var inspected99:Bitmap?=null
+    private fun inspect99(){
+        val clean=ungraded?:return
+        val final=after?:return
+        if(clipFrame!=pos||exporting)return
+        val token=++ticket
+        val fallback=Colour986.scan(frame964(clean,"Input").pixels).scene
+        status.text="Checking scene and face regions…"
+        worker.execute{
+            val info=runCatching{Colour99.inspect(clean,final,fallback)}
+            runOnUiThread{
+                if(token!=ticket||closed||after!==final)return@runOnUiThread
+                summary()
+                info.onSuccess{(i,report)->scene986=i;inspection99=report;inspected99=final;refresh()}
+                    .onFailure{note("Image analysis unavailable. Use the scene selector.")}
+            }
+        }
+    }
     private fun instruction986(){
         val box=EditText(this).apply{hint="Cool the background and keep the face warm";maxLines=3}
-        AlertDialog.Builder(this).setTitle("Describe a grade").setMessage("Offline commands · warmer, cooler, brighter, darker, softer, contrast, muted, vibrant, monochrome or a Signature look. Add slightly or very.").setView(box)
-            .setNegativeButton("Cancel",null).setPositiveButton("Suggest"){_,_->
-                val p=Colour986.parse(box.text.toString())?:return@setPositiveButton note("Try a colour, exposure or contrast instruction.")
+        AlertDialog.Builder(this).setTitle("Describe a grade").setMessage("Offline commands · warmer, cooler, brighter, darker, softer, contrast, muted, vibrant, monochrome or a Signature look. Add a stop value, or follow up with half, stronger or reverse for a new node. On-device AI requires a supported model.").setView(box)
+            .setNegativeButton("Cancel",null).setNeutralButton("On-device AI"){_,_->
+                val q=box.text.toString().trim().take(500)
+                if(q.isBlank()||android.os.Build.VERSION.SDK_INT<31||!Conversation953.allowed(this))return@setNeutralButton note("On-device model unavailable. Try Suggest.")
+                val token=++ticket
+                val context=last99?.let{Colour986.explain(it.base)+" background "+it.background+" person "+it.subject}
+                val prompt="Translate a photo colour request to exactly seven comma-separated integers from -100 to 100. No prose. Order is exposure in hundredths of a stop, warmth, tint, contrast, saturation, background warmth, person warmth. Cool is negative. Unspecified values zero. Previous: $context. Request: $q"
+                status.text="Asking on-device model…"
+                worker.execute{
+                    val response=runCatching{kotlinx.coroutines.runBlocking{Colour99.model(Nano953.ask(prompt))}}.getOrNull()
+                    runOnUiThread{
+                        if(token!=ticket||closed)return@runOnUiThread
+                        summary()
+                        if(response==null)note("No usable model response. Try Suggest.")else propose99(response)
+                    }
+                }
+            }.setPositiveButton("Suggest"){_,_->
+                val p=Colour99.command(box.text.toString(),last99)?:return@setPositiveButton note("Try a colour, exposure or contrast instruction.")
+                propose99(p)
+            }.show()
+    }
+    private fun propose99(p:Colour986.Plan){
                 val masked=p.background!=null||p.subject!=null
                 val desc=buildString{
                     if(p.base.p.isNotEmpty()){appendLine(Colour986.explain(p.base));Signature985.label(Tone972.from(p.base))?.let{appendLine(it)}}
@@ -2354,6 +2404,7 @@ class Studio943:Activity(){
                     if(masked)append("This uses a person mask from one frame. Track it in Masks for motion.")
                 }
                 ask("Add editable nodes?",desc){
+                    last99=p
                     if(!masked){add986(Colour986.layers(p,null));return@ask}
                     val b=source984()?:return@ask
                     val token=++ticket
@@ -2367,7 +2418,6 @@ class Studio943:Activity(){
                         }
                     }
                 }
-            }.show()
     }
     private fun coach986(){
         body.add(txt("DU   /   COLOUR COACH",teal,16))
@@ -2379,8 +2429,10 @@ class Studio943:Activity(){
         val suggestion=Colour986.first(scan,choice)
         val intentLabel=intent.getStringExtra("profile").orEmpty()
         val tech=hlg||incoming!=0||transform!=null
-        val risk=(tech&&(intentLabel.contains("PRINT",true)||intentLabel.contains("converted",true)))||
-            effective().layers.any{it.on&&(it["t972.m98.log"]==1||it.label.contains("log to ",true)||it.label.contains("log →",true))}
+        val conversions=effective().layers.count{it.on&&(it["t972.m98.log"]==1||it.label.contains("log to ",true)||it.label.contains("log →",true))}
+        val risk=Colour99.likelyDouble(tech,intentLabel,report?.signal?.optString("masterTransform").orEmpty(),conversions)
+        buttons(pill("Analyse scene + faces"){inspect99()})
+        if(inspected99===final)body.add(txt(inspection99,teal,12))
         body.add(txt("$declaration   ·   ${Scopes985.pct(scan.levels.ire)} IRE\n"+
             (if(scene986==0)"Suggested scene" else "Selected scene")+"   /   "+Colour986.scenes[choice],amber))
         body.add(txt(listOf("","Keep whites textured and check skin against the dress.","Keep faces consistent between angles. Compare warm hues on the vectorscope.",
@@ -2453,6 +2505,33 @@ class Studio943:Activity(){
             }
         }
     }
+    private fun profile99(item:Queue986.Item){
+        val master=master986
+        val names=listOf("Camera A","Camera B","Camera C","Camera D")
+        pick("Camera balance · use a common subject under identical lighting",listOf("Save this reference pair","Use saved balance","Clear on this shot","Forget a profile")){action->
+            if(action==2){item.calibration99=null;item.cameraSlot99=-1;item.match=0;refresh();return@pick}
+            if(action==0&&(master==null||master===item.fingerprint))return@pick note("Choose a different master take first")
+            pick("Camera slot",names.mapIndexed{i,n->n+if(prefs.contains("camera99.$i"))" · saved" else " · empty"}) slot@{i->
+                val key="camera99.$i"
+                fun applySaved(){
+                    val layer=runCatching{Recipe943.read(requireNotNull(prefs.getString(key,null))).layers.first()}.getOrNull()
+                        ?:return note("Save a pair in this slot first")
+                    item.cameraSlot99=i;item.calibration99=layer;item.match=0;refresh()
+                }
+                when(action){
+                    0->ask("Save balance to "+names[i]+"?","Replaces this local preset. Use the same scene on both cameras. This stores only the colour correction."){
+                        val layer=Queue986.correction(item.fingerprint,master,2,item.strength,0)
+                        prefs.edit().putString(key,Recipe943(mutableListOf(layer)).encode()).apply()
+                        applySaved()
+                    }
+                    1->applySaved()
+                    3->ask("Forget "+names[i]+"?","Existing queued copies keep their balance."){
+                        prefs.edit().remove(key).apply()
+                    }
+                }
+            }
+        }
+    }
     private fun selectMaster986(name:String,frame:Match982.Sample){
         master986=frame;masterName986=name
         shots986.forEach{it.match=0}
@@ -2461,7 +2540,7 @@ class Studio943:Activity(){
     }
     private fun shots986(){
         body.add(txt("DU   /   SHOT QUEUE     ${shots986.size} / 24",teal,15))
-        body.add(txt("Checks one normalised middle frame per clip. Use comparable framing. Adjust order for continuity. Camera match uses stronger technical alignment on the selected master.",dim,12))
+        body.add(txt("Samples 18%, 50% and 82% of each clip, or the midpoint for very short clips. Use comparable framing. Adjust order for continuity. Camera match uses stronger technical alignment on the selected master.",dim,12))
         buttons(pill("Add clips",true){
             runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),986)}.onFailure{note("Files unavailable")}
@@ -2473,14 +2552,17 @@ class Studio943:Activity(){
         body.add(txt("Master · "+masterName986.ifEmpty{"Choose a shot below"},amber))
         fun match(mode:Int){
             if(mode!=0&&master==null)return note("Select a master first")
-            for(shot in shots986)if(!shot.saved)shot.match=if(shot.fingerprint===master)0 else mode
+            for(shot in shots986)if(!shot.saved){
+                shot.match=if(shot.fingerprint===master)0 else mode
+                shot.calibration99=null;shot.cameraSlot99=-1
+            }
             refresh()
         }
         buttons(pill("Shot match"){match(1)},pill("Camera match"){match(2)},pill("No match"){match(0)})
         buttons(pill("Auto exposure"){
             for(shot in shots986)if(!shot.saved){
                 shot.exposure=Colour986.ev(shot.stats.ire,master?.let{it.d[0]*100}?:45.0)
-                shot.match=0
+                shot.match=0;shot.cameraSlot99=-1;shot.calibration99=null
             }
             queue986="Exposure only · master mean or 45 IRE. Match disabled to avoid duplicate correction.";refresh()
         },pill("Export queue",true){folder986()},pill("Clear"){
@@ -2502,7 +2584,8 @@ class Studio943:Activity(){
                 buttons(pill("Queue another copy"){item.saved=false;item.result="";refresh()})
             }else{
                 bar("EV × 100",-200..200,item.exposure,0){item.exposure=it}
-                if(item.match!=0)bar("Match %",0..100,item.strength,75){item.strength=it}
+                buttons(pill(if(item.cameraSlot99<0)"Camera profile" else "Camera "+('A'+item.cameraSlot99)+" · saved balance"){profile99(item)})
+                if(item.match!=0||item.calibration99!=null)bar("Match %",0..100,item.strength,75){item.strength=it}
             }
         }
     }
@@ -2526,6 +2609,7 @@ class Studio943:Activity(){
                 runOnUiThread{if(!closed&&ticket==token)status.text="Rendering ${i+1}/${items.size} · tap to cancel"}
                 runCatching{
                     val plan=Queue986.plan(item,base,master,mute)
+                    watch99(plan,token,"${i+1}/${items.size}   ·   ")
                     Queue986.render(this,item,plan,dir,codec,big,i+1){token!=ticket||closed}
                 }.onSuccess{item.result=it;item.saved=true}
                     .onFailure{item.result=(it.message?:"Render failed").take(180)}
@@ -2545,11 +2629,53 @@ class Studio943:Activity(){
         return "${format986.title} maximum\n${Queue986.sizes[f["Size986"].coerceIn(0,3)]} · ${Optics963.rateLabels[f["Delivery fps"]]} fps · $rate\n"+
             "${colour.name}   /   ${colour.primaries} · ${colour.transfer} · "+(if(format986==Render943.Delivery.Archive)"RGB" else colour.matrix)
     }
+    private lateinit var progress99:ProgressBar
+    private fun watch99(r:Recipe943,token:Int,label:String){
+        r.progress99={stage,value->runOnUiThread{
+            if(!closed&&exporting&&ticket==token){
+                progress99.visibility=View.VISIBLE
+                if(android.os.Build.VERSION.SDK_INT>=24)progress99.setProgress(value,true)else progress99.progress=value
+                status.text="$label$stage  $value%   ·   Tap to cancel"
+            }
+        }}
+    }
+    private fun gpu99(){
+        if(!inputReady||signal985()!=0||matrix()!="bt709"||exporting)return note("Use a confirmed Rec.709 SDR clip or choose Render.")
+        val grade=effective()
+        val message="All enabled global colour layers and print chemistry only. Spatial finishing, framing, grain, delivery settings and trims require Render. GPU copies use the full source size, duration and sound."
+        pick(message,listOf("Play global grade","Save global colour · AVC","Save global colour · HEVC")){mode->
+            if(exporting)return@pick
+            if(mode!=0){
+                val rate=grade.finish["Mbps986"].takeIf{it in 4..50}?:24
+                ask("Save a $rate Mb/s colour copy?",message){
+                    if(exporting)return@ask
+                    exporting=true;ticket++;status.text="GPU copy · tap to stop"
+                    val task=ToneShare972(this,src,emptyMap(),mode==2,rate){msg->share972=null;exporting=false;status.text=msg;note(msg)}
+                    task.global99=grade;share972=task;task.start()
+                }
+                return@pick
+            }
+            val token=++ticket
+            val start=((report?.duration?:0.0)*pos).toLong()
+            status.text="Preparing GPU colour table…"
+            worker.execute{
+                val result=runCatching{Gpu99.cube(grade)}
+                runOnUiThread{
+                    if(token!=ticket||closed||!hasWindowFocus())return@runOnUiThread
+                    summary()
+                    runCatching{
+                        player965=Gpu99.open(this,src,start,result.getOrThrow()){note("GPU playback unavailable. Use Play grade in Field.")}
+                    }.onFailure{note(it.message?:"Try Play grade in Field")}
+                }
+            }
+        }
+    }
     private fun deliver986(){
         val f=recipe.finish
         body.add(txt("DU   /   DELIVERY CENTRE",teal,16))
         if(f["Colour target"]==4&&format986==Render943.Delivery.Share)format986=Render943.Delivery.Print
         body.add(txt(deliveryText986(),amber))
+        buttons(pill("GPU preview and copy"){gpu99()})
         buttons(pill("Codec"){pick("Delivery codec",Render943.Delivery.entries.map{it.title}){i->
             if(i==0&&f["Colour target"]==4)note("HLG requires a master codec")
             else{format986=Render943.Delivery.entries[i];if(i==0&&f["Size986"]==3){f["Size986"]=2;save()};refresh()}

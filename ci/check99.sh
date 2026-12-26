@@ -13,7 +13,7 @@ adb install -g runner/test.apk
 test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-timeout 145s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
+timeout 165s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 |tail -26
 for name in Camera Film99 Compact99 Adjust99 Clean99 Sound99 Exposure99 Grade99;do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"

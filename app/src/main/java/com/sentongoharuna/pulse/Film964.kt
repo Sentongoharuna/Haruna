@@ -62,12 +62,12 @@ internal object Film964 {
             g.append(",split[baseF][lightsF];[lightsF]$light,gblur=sigma=48:sigmaV=0.65:steps=2[lineF];[baseF][lineF]").append(Optics963.screen(f["Streak"]))
         }
     }
-    fun creative(file:File,recipe:Recipe943,size:Int){
+    fun mapping99(recipe:Recipe943):(DoubleArray)->Unit{
         val layers=recipe.layers.filter{it.on}
         require(layers.none{it["Parallel"]!=0||it["Blend984"]!=0||it["Effect984"]!=0||it["Shape"]!=0||it["Animate"]!=0||it.p.keys.any{k->k.startsWith("mix.")}}){"Bypass local masks, animation, effects and branch mixers before exporting a single colour LUT."}
         val tables=layers.map{Paint943.Table(it) to (it["Mix"]*.01)}
         val f=recipe.finish
-        Paint943.write(file,size){v->
+        return {v->
             for((table,weight) in tables){
                 val r=v[0];val g=v[1];val b=v[2]
                 table.map(v)
@@ -75,6 +75,9 @@ internal object Film964 {
             }
             if(f.on)chemistry(f,v)
         }
+    }
+    fun creative(file:File,recipe:Recipe943,size:Int){
+        Paint943.write(file,size,mapping99(recipe))
         // Mark a creative cube so it cannot accidentally be used as a technical Log conversion.
         val tmp=File(file.parentFile,file.name+".title")
         try{

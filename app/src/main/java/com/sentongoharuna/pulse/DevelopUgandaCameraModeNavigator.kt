@@ -128,6 +128,27 @@ object DevelopUgandaCameraModeNavigator {
                 }.setNeutralButton("Dock studio"){_,_->IconStudio973(strip.icons).show()}
                 .setNegativeButton("Close", null).show()
         }
+        fun shortcuts99(index:Int,button:View){
+            val prefs=IconDock973.prefs(activity)
+            val same=destinations[index].page==current
+            val items=listOf(if(same)"Camera settings" else "Open "+destinations[index].displayName,
+                "Current picture controls","Current engine and presets","Arrange dock","Dock studio","All cameras",
+                if(prefs.getBoolean("face99",false))"Use Island theme colour" else "Use camera signature colours")
+            android.app.AlertDialog.Builder(activity).setTitle(destinations[index].displayName+"  /  Quick tools")
+                .setItems(items.toTypedArray()){d,i->
+                    d.dismiss()
+                    when(i){
+                        3->strip.arrange99.menu()
+                        4->IconStudio973(strip.icons).show()
+                        5->chooseMode()
+                        6->prefs.edit().putBoolean("face99",!prefs.getBoolean("face99",false)).apply()
+                        else->if(i==0&&!same)button.post{button.performClick()}else{
+                            val island=activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+                            if(island==null)FieldDesk9732(strip.icons).show()else island.shortcuts99(i)
+                        }
+                    }
+                }.show()
+        }
         var approved32:Cam19?=null
         destinations.forEach { destination ->
             val active = destination.page == current
@@ -146,7 +167,7 @@ object DevelopUgandaCameraModeNavigator {
                     isClickable = !active
                     isFocusable = true
                     androidx.core.view.ViewCompat.setStateDescription(this, if (active) "Current mode" else null)
-                    setOnLongClickListener { chooseMode(); true }
+                    setOnLongClickListener { shortcuts99(destinations.indexOf(destination),this); true }
                     if(active)setOnClickListener{
                         if(strip.icons.access.has(8)) FieldDesk9732(strip.icons).show() else chooseMode()
                     }

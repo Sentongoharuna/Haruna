@@ -15,6 +15,8 @@ internal object Queue986 {
     data class Item(val uri:Uri,val name:String,val report:CineMedia94.Report,val profile:Int,
                     val matrix:String,val range:String,val pixels:IntArray,
                     var exposure:Int=0,var match:Int=0,var strength:Int=75){
+        var cameraSlot99=-1
+        var calibration99:Layer943?=null
         val stats=Scopes985.read(pixels,250)
         val fingerprint=Match982.sample(pixels)
         @Volatile var result=""
@@ -49,14 +51,19 @@ internal object Queue986 {
         setup(r,profile)
         val f=File.createTempFile("shot986",".png",c.cacheDir)
         try{
-            Render943.render(c,u,f,r,j.duration,500,null,profile==Scopes985.HLG,-1,false,matrix,range,abort=abort)
+            fun sampleAt(time:Int):IntArray{
+            Render943.render(c,u,f,r,j.duration,time,null,profile==Scopes985.HLG,-1,false,matrix,range,abort=abort)
             val b=checkNotNull(BitmapFactory.decodeFile(f.path))
             val small=Bitmap.createScaledBitmap(b,144,96,true)
             val pixels=IntArray(144*96)
             small.getPixels(pixels,0,144,0,0,144,96)
             if(small!==b)small.recycle()
             b.recycle()
-            return Item(u,name,j,profile,matrix,range,pixels)
+            return pixels
+            }
+            val samples=if(j.duration<.6)listOf(500)else listOf(180,500,820)
+            val frames=samples.map{check(!abort()){"Cancelled"};sampleAt(it)}
+            return Item(u,name,j,profile,matrix,range,Colour99.composite(frames))
         }finally{f.delete()}
     }
     fun correction(s:Match982.Sample,master:Match982.Sample?,mode:Int,amount:Int,ev:Int):Layer943{
@@ -73,7 +80,15 @@ internal object Queue986 {
         require(item.match==0||master!=null){"Select a master first"}
         val r=base.snapshot()
         setup(r,item.profile);r.review=Review964(mute=mute)
-        if(item.exposure!=0||item.match!=0)r.layers.add(0,correction(item.fingerprint,master,item.match,item.strength,item.exposure))
+        if(item.exposure!=0||item.match!=0||item.calibration99!=null){
+            val layer=item.calibration99?.let{profile->
+                Recipe943.read(Recipe943(mutableListOf(profile)).encode()).layers.first().apply{
+                    this["Exposure"]=item.exposure
+                    this["t972.m98.strength"]=item.strength
+                }
+            }?:correction(item.fingerprint,master,item.match,item.strength,item.exposure)
+            r.layers.add(0,layer)
+        }
         return r
     }
     fun render(c:Context,item:Item,r:Recipe943,dir:Uri,mode:Render943.Delivery,big:Boolean,ordinal:Int,abort:()->Boolean):String{
@@ -89,15 +104,20 @@ internal object Queue986 {
             val dest=checkNotNull(DocumentsContract.createDocument(resolver,root,mode.mime,title)){"Folder is read-only"}
             try{
                 val hash=MessageDigest.getInstance("SHA-256")
+                var copied=0L;var shown=-1
                 val buffer=ByteArray(131072)
                 out.inputStream().use{input->checkNotNull(resolver.openOutputStream(dest)).use{output->
                     while(true){
                         check(!abort()){"Cancelled"}
                         val n=input.read(buffer);if(n<0)break
                         hash.update(buffer,0,n);output.write(buffer,0,n)
+                        copied+=n
+                        val amount=(100*copied/out.length()).toInt()
+                        if(amount!=shown){shown=amount;r.progress99?.invoke("Copying",amount)}
                     }
                 }}
                 val expected=hash.digest()
+                r.progress99?.invoke("Checking copy",100)
                 checkNotNull(resolver.openInputStream(dest)).use{input->
                     while(true){
                         check(!abort()){"Cancelled"}

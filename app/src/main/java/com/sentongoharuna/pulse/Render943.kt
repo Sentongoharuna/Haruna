@@ -18,6 +18,7 @@ internal class Recipe943(
     fun knee983(hlg:Boolean)=(finish.p["HDR knee"]?:if(hlg)45 else 60).coerceIn(10,90)
     var review=Review964()
     var proof=""
+    var progress99:((String,Int)->Unit)?=null
     var eco965=false
     fun snapshot()=Recipe943(layers.map{it.cloneLayer()}.toMutableList(),finish.cloneLayer())
     fun encode():String{
@@ -270,6 +271,11 @@ internal object Render943 {
             val done=CountDownLatch(1)
             val job=FFmpegKit.executeWithArgumentsAsync(cmd.toTypedArray(),{done.countDown()})
             while(!done.await(300,TimeUnit.MILLISECONDS)){
+                if(r.progress99!=null){
+                    val duration=r.review.length.takeIf{it>0}?:sec
+                    val ms=job.lastReceivedStatistics?.time?:0.0
+                    if(ms.isFinite()&&duration>0)r.progress99?.invoke("Rendering",(ms/(duration*10)).toInt().coerceIn(0,99))
+                }
                 val reason=when{
                     abort()->"Render cancelled"
                     hot(c)->"Stopped to cool down. Resume after cooling."

@@ -470,7 +470,17 @@ internal class LiveIsland private constructor(
     }
     private var seen30:InterfaceSkin?=null
     private var tint30:Int?=null
-    private val hue30 get()=tint30 ?: flags.accent
+    private val identity99 by lazy{DevelopUgandaCameraModeRoutes.all().indexOfFirst{it.page==page}.coerceIn(0,4)}
+    private val palette99 by lazy{IconDock973.prefs(a)}
+    private val hue30 get()=tint30 ?: if(palette99.getBoolean("face99",false))DockPlan99.colours[identity99] else flags.accent
+    fun shortcuts99(i:Int){
+        if(!canOpenWorkflow())return message("Finish this camera task first")
+        when(i){
+            0->IslandHub26(a,preview,camera,feed).show(4,2)
+            1->PictureDesk31(engine).show(0)
+            else->engine.show(0)
+        }
+    }
     internal fun openSkins30(){
         if(!canOpenWorkflow()){message("Finish the take first");return}
         fold(false)
@@ -915,7 +925,11 @@ internal class LiveIsland private constructor(
         v.visibility=if(show)VISIBLE else GONE
         v.isEnabled=allow;v.alpha=if(allow)1f else .43f
     }
+    private var prior99=""
+    private var notice99=0L
     private fun brief(text:String,now:Long,ms:Long=1700L){
+        if(text==prior99&&now-notice99<3500L)return
+        prior99=text;notice99=now
         if(enabled("alerts") && !expanded && now>=preferredUntil && !pick && !voice.listening){lastUse=now;flash=text;flashUntil=now+ms}
     }
     override fun run(){

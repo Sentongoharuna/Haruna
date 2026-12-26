@@ -93,6 +93,7 @@ internal class IconStudio973(private val dock:IconDock973) {
         val top=LinearLayout(a)
         top.addView(View(a).apply{tag="dock973_coach_space"},dp(52),dp(52))
         top.addView(text("Dock studio",19f),LinearLayout.LayoutParams(0,-1,1.2f))
+        key(top,"Arrange","arrange99"){dock.strip.arrange99.menu()}
         key(top,"Recovery","health"){health()}
         root.addView(top)
         root.addView(icons,-1,dp(65));root.addView(tabs)

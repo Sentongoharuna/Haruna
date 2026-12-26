@@ -596,7 +596,7 @@ internal object GlassSurface16 {
     fun paint(v:View,m:GlassMix16?){
         if(v is PreviewView||v is SurfaceView||v is TextureView||v is ImageView||
             v is ProgressBar||v is CompoundButton||v is Spinner||
-            v.tag=="appearanceSample16"||v.tag=="cine94.record"||v.tag=="cine94.deck")return
+            v.tag=="appearanceSample16"||v.tag=="cine94.island99"||v.tag=="cine94.record"||v.tag=="cine94.deck")return
         val slot=Cards17.slot(v)
         val previous=v.getTag(R.id.lens_glass_original) as? Saved
         if(m==null || !m.live){

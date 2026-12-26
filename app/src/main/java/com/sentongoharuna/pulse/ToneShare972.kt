@@ -14,6 +14,7 @@ import java.io.File
 internal class ToneShare972(private val host:Activity, private val source:Uri,
     private val params:Map<String,Int>, private val hevc:Boolean, private val rate:Int,
     private val done:(String)->Unit) {
+    var global99:Recipe943?=null
     private var engine:Transformer?=null
     private var tmp:File?=null
     @Volatile private var stopped=false
@@ -38,8 +39,7 @@ internal class ToneShare972(private val host:Activity, private val source:Uri,
                 val meta=ClarityExport.info(app,source)
                 check(meta.duration>0){"Unreadable clip"}
                 check(app.cacheDir.usableSpace>rate*250L*meta.duration+300000000L){"Free more storage before exporting"}
-                val table=MonitorCube942(0,100,0,Tone972.Engine(params))
-                meta to table.mediaCube()
+                meta to (global99?.let{Gpu99.cube(it)}?:MonitorCube942(0,100,0,Tone972.Engine(params)).mediaCube())
             }
             host.runOnUiThread{
                 if(stopped||host.isDestroyed)return@runOnUiThread

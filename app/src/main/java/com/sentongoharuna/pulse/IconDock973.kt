@@ -78,6 +78,7 @@ internal class IconDock973(val a:Activity, val strip:FoldDock63) {
             }
             if(report!=null)strip.announceForAccessibility(report)
         }
+        strip.arrange99.monitor(rec)
         lastSave=save
         saved=save!=null && SystemClock.uptimeMillis()<until
         hue=color;rolling=rec;saving=loading;progress=amount;status=segment
@@ -89,10 +90,11 @@ internal class IconDock973(val a:Activity, val strip:FoldDock63) {
     }
     fun glide(v:View){
         if(access.has(4) || selected<0 || !animate || limited || look.slots[selected][MOTION]==0 || Pro59.spec(a).mark==2)return
+        if(!access.has(4))v.animate().scaleX(1.17f).scaleY(1.17f).setDuration(145).setInterpolator(android.view.animation.OvershootInterpolator()).withEndAction{v.animate().scaleX(1f).scaleY(1f).setDuration(125).start()}.start()
         end=strip.indexOfChild(v);departure=SystemClock.uptimeMillis();strip.invalidate()
     }
     fun drawTravel(c:Canvas){
-        if(end<0 || selected<0)return
+        if(end<0 || selected<0 || strip.vertical99)return
         val from=strip.getChildAt(selected)?:return
         val to=strip.getChildAt(end)?:return
         val t=((SystemClock.uptimeMillis()-departure)*look.slots[selected][SPEED]/33000f).coerceIn(0f,1f)
@@ -135,7 +137,8 @@ internal class Glyph973(private val v:View,private val index:Int) {
         val t=now*r[SPEED].toDouble()/100000
         val power=if(moving)r[MOTION]/100f else 0f
         val beat=if(state.rolling)cos(now*.0055*r[PULSE]/100) else sin(now*.0026*r[PULSE]/100)
-        val target=if(v.isPressed && moving).86f else 1f
+        val target=if(v.isPressed && moving).82f else 1f
+        if(moving&&abs(press-target)>.015f)v.postInvalidateOnAnimation()
         press=if(abs(press-target)<.006f || !moving)target else press+(target-press)*.42f
         val z=press*r[SIZE]/100f*(if(active)1.12f else 1f)*(1+if(active&&!slow)beat.toFloat()*.032f*power else 0f)
         c.save();c.translate(12f,12f);c.scale(z,z);c.translate(-12f,-12f)
@@ -143,6 +146,10 @@ internal class Glyph973(private val v:View,private val index:Int) {
         val bg=r[SECOND] or Color.BLACK
         val alpha=if(state.access.has(2))255 else r[ALPHA]*255/100
         val style=r[STYLE]
+        if(active && style!=1 && style!=4){
+            p.shader=null;p.color=fg;p.alpha=if(v.isPressed)112 else 31;p.style=Paint.Style.FILL
+            c.drawRoundRect(-1f,-1f,25f,25f,10f,10f,p)
+        }
         val key=(fg.toLong() shl 32) or ((bg and 0xffffff).toLong() shl 8) or (r[MIX]+style*8).toLong()
         if(hash!=key){
             hash=key

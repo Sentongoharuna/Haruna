@@ -68,6 +68,7 @@ class Cinema94:ComponentActivity(){
     internal var scene951:String?=null
     internal var balance952:String?=null
     private var tab=0
+    @Volatile private var copying99:String?=null
     private var copying:File?=null
     private var ffv=false
     private var labOutput=false
@@ -86,7 +87,7 @@ class Cinema94:ComponentActivity(){
     private fun unit(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun note(s:String){if(!isFinishing&&!isDestroyed)Toast.makeText(this,s,Toast.LENGTH_LONG).show()}
     private fun plate(fill:Int=panel,r:Int=16,line:Int=edge)=GradientDrawable().apply{
-        cornerRadius=unit(r).toFloat();setColor(fill);setStroke(max(1,unit(1)),line)
+        cornerRadius=unit(r).toFloat();setColor(if(modern99&&fill==panel)0x8509131d.toInt()else fill);setStroke(max(1,unit(1)),line)
     }
     private fun row(vertical:Boolean=false)=LinearLayout(this).apply{
         orientation=if(vertical)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -848,6 +849,7 @@ class Cinema94:ComponentActivity(){
                 pen.style=Paint.Style.STROKE;pen.strokeWidth=unit(1).toFloat()
                 return
             }
+            if(modern99&&clean99)return
             val box=picture()
             val w=box.width();val h=box.height()
             if(w<2||h<2)return
@@ -987,7 +989,6 @@ class Cinema94:ComponentActivity(){
     private var clean99=false
     private var channel99=0
     private var panel99:LinearLayout?=null
-    private var header99:LinearLayout?=null
     private var tools99:LinearLayout?=null
     private var strip99:LinearLayout?=null
     private var island99:TextView?=null
@@ -1008,7 +1009,9 @@ class Cinema94:ComponentActivity(){
         }
         cleanKey99?.text=if(clean99)"Show" else "Clean"
         foldKey99?.text=if(compact99)"Tools  ↑" else "Hide  ↓"
-        strip99?.let{it.visibility=if(clean99)View.GONE else View.VISIBLE}
+        strip99?.visibility=if(clean99)View.INVISIBLE else View.VISIBLE
+        footer.visibility=if(clean99)View.INVISIBLE else View.VISIBLE
+        overlay.invalidate()
         tools99?.let{it.visibility=if(!clean99&&it.tag==1)View.VISIBLE else View.GONE}
         val box=panel99?:return
         val lp=box.layoutParams as? FrameLayout.LayoutParams?:return
@@ -1016,6 +1019,7 @@ class Cinema94:ComponentActivity(){
         lp.gravity=Gravity.BOTTOM or if(handed99)Gravity.START else Gravity.END
         box.layoutParams=lp
         full=clean99
+        if(!rig.rolling)rec.contentDescription=if(rig.suspended)"Resume camera" else "Start recording"
     }
     private fun switch99(i:Int){
         if(panel972!=null||rig.rolling&&i==3)return
@@ -1194,7 +1198,7 @@ class Cinema94:ComponentActivity(){
         other99=hud.getChildAt(1)
         root.put(action,-1,76)
         right.tag="cine94.overlay"
-        right.background=plate(0x46051019,20,0x306c8799)
+        right.background=plate(0x39051019,20,0x406c8799)
         setContentView(FrameLayout(a).apply{addView(deck,-1,-1);addView(root,-1,-1)})
         size99();show99();refresh()
     }
@@ -2532,7 +2536,7 @@ class Cinema94:ComponentActivity(){
             val hz=if(r.fps>0)CineMath94.text(r.fps)+" fps" else "— fps"
             val mic=if(!rig.audio)"Silent" else rig.pcm33?.label()?.takeIf{it.isNotBlank()}?:if(rolling)"Mic on" else "Mic selected"
             val remain="≈ "+Engine971.minutes(available,projected971())+" min"
-            val stock=toneLabel()?:Prism942.names[rig.lookId]
+            val stock=toneLabel()?:if(rig.lookId==0)"Original" else Prism942.names[rig.lookId]
             val aperture=r.aperture99?.let{"ƒ"+CineMath94.text(it.toDouble())}?:"ƒ—"
             val focal=r.focal?.let{CineMath94.text(it.toDouble())+"mm"}?:m?.label?:"—"
             val ev=rig.ev99()
@@ -2541,12 +2545,13 @@ class Cinema94:ComponentActivity(){
             val detail99=when(channel99){
                 1->mic
                 2->"ISO ${r.iso}    $liveAngle    $aperture    $ev"
-                3->stock+"   "+rig.mix+"%"+if(rig.printFilm)"  PRINT" else "  MONITOR"
+                3->if(stock=="Original")"Original  ·  Clean master" else stock+"   "+rig.mix+"%"+if(rig.printFilm)"  PRINT" else "  MONITOR"
                 4->budget.ifBlank{if(rig.issue.isNotBlank())rig.issue else "Tap for Live Coach"}
                 else->listOfNotNull(m?.name,m?.profile,hz,stock).joinToString("  ·  ")
             }
             val caption=when{
                 rig.stopping->"Saving take…"
+                !rolling&&copying99!=null->copying99.orEmpty()
                 pending961->"Developing look…"
                 rig.suspended->"Tap to resume"
                 rolling->"$mic    $remain"
@@ -2906,12 +2911,23 @@ class Cinema94:ComponentActivity(){
             val c=applicationContext
             val intermediate=ffv;val study=labOutput
             if(f.canonicalFile.parentFile!=CineMedia94.dir(c).canonicalFile||u.authority=="$packageName.camera.report")return
+            copying99=if(intermediate)"Rendering master…" else "Saving copy…"
             note("Writing copy…")
             CineMedia94.worker.execute{
                 val ok=runCatching{
                     if(intermediate)CineMedia94.intermediate(c,f,u,study)
-                    else c.contentResolver.openOutputStream(u,"w")!!.use{out->f.inputStream().use{src->check(src.copyTo(out)==f.length())}}
+                    else c.contentResolver.openOutputStream(u,"w")!!.use{out->f.inputStream().use{src->val size=f.length()
+                        var done=0L
+                        val buf=ByteArray(131072)
+                        while(true){
+                            val count=src.read(buf)
+                            if(count<0)break
+                            out.write(buf,0,count);done+=count
+                            copying99="Saving copy   "+(100*done/max(1L,size))+"%"
+                        }
+                        check(done==size)}}
                 }
+                copying99=null
                 runOnUiThread{note(if(ok.isSuccess)"Copy saved" else "Could not save. Check storage and discard the incomplete copy.")}
             }
         }
