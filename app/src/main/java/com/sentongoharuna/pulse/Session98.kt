@@ -30,12 +30,14 @@ internal object Vault98 {
     val io=Executors.newSingleThreadExecutor()
     fun worker(name:String)=Executors.newSingleThreadExecutor{r->Thread(r,"DU $name")}
     fun note(c:Context,key:String,text:String){prefs(c).edit().putString(key,text).apply()}
-    fun header(size:Long,rate:Int,channels:Int):ByteArray{
+    fun header(size:Long,rate:Int,channels:Int,bits:Int=16):ByteArray{
+        require(bits==16||bits==24)
+        val stride=channels*(bits/8)
         require(size in 0..0xffffffffL-36 && channels in 1..2 && rate>0)
         return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply{
             put("RIFF".toByteArray());putInt((36+size).toInt());put("WAVEfmt ".toByteArray())
-            putInt(16);putShort(1);putShort(channels.toShort());putInt(rate);putInt(rate*channels*2)
-            putShort((channels*2).toShort());putShort(16);put("data".toByteArray());putInt(size.toInt())
+            putInt(16);putShort(1);putShort(channels.toShort());putInt(rate);putInt(rate*stride)
+            putShort(stride.toShort());putShort(bits.toShort());put("data".toByteArray());putInt(size.toInt())
         }.array()
     }
     fun seal(file:File){
@@ -49,31 +51,35 @@ internal object Vault98 {
             val rate=block.getInt(24)
             require(rate in 8000..384000 && n in 1..2)
             val len=it.length()-44
-            require(len>0 && len%(n*2L)==0L)
-            it.seek(0);it.write(header(len,rate,n));it.fd.sync()
+            val bits=block.getShort(34).toInt()
+            require(bits in listOf(16,24) && len>0 && len%(n*(bits/8))==0L)
+            it.seek(0);it.write(header(len,rate,n,bits));it.fd.sync()
         }
         check(file.renameTo(target))
     }
 }
 
-private class Wav98(val root:File,val prefix:String,val rate:Int,val channels:Int){
+private class Wav98(val root:File,val prefix:String,val rate:Int,val channels:Int,val bits:Int=16){
     private var stream:BufferedOutputStream?=null
     private var part:File?=null
     private var index=0
     private var length=0L
     fun add(pcm:ShortArray){
-        if(length+pcm.size*2>1_900_000_000L)close()
+        val data=ByteBuffer.allocate(pcm.size*2).order(ByteOrder.LITTLE_ENDIAN)
+        data.asShortBuffer().put(pcm)
+        bytes(data.array())
+    }
+    fun bytes(data:ByteArray){
+        if(length+data.size>1_900_000_000L)close()
         if(stream==null){
             check(root.usableSpace>512_000_000)
             val f=File(root,"${prefix}_${++index}.wav.part")
             check(f.createNewFile());Vault98.writing.add(f);part=f
             stream=f.outputStream().buffered(65536)
-            stream!!.write(Vault98.header(0,rate,channels))
+            stream!!.write(Vault98.header(0,rate,channels,bits))
         }
-        val data=ByteBuffer.allocate(pcm.size*2).order(ByteOrder.LITTLE_ENDIAN)
-        data.asShortBuffer().put(pcm)
-        stream!!.write(data.array())
-        length+=pcm.size*2
+        stream!!.write(data)
+        length+=data.size
     }
     fun close(){
         val f=part?:return
@@ -127,14 +133,43 @@ internal class Session98(val app:Context,val name:String,val flow:Flow35,preSeco
     val prefs=Vault98.prefs(app)
     private fun v(key:String,base:Int=0)=prefs.getInt(key,base)
     val id="DU_${System.currentTimeMillis()}_${android.os.SystemClock.elapsedRealtimeNanos()%10000}"
-    val protect=v("segment")
-    val directory=prefs.getString("tree",null).takeIf{v("external")==1}
+    val direct=name=="Cinematic"&&Drive9811.enabled(app)
+    val protect=if(direct)0 else v("segment")
+    val directory=prefs.getString("tree",null).takeIf{!direct&&v("external")==1}
+    val journal=protect>0 && v("journal")==1 && directory==null
     val health=v("health",1)==1
-    val pre=Roll98(preSeconds, min(64L*1024*1024,Runtime.getRuntime().maxMemory()/14))
+    val pre=Roll98(preSeconds, min(64L*1024*1024,Runtime.getRuntime().maxMemory()/14),v("align",1)==1)
     val armed get()=pre.armed
     val priority=v("priority",1)==1
     private val raw=v("wav")==1
     private val safe=v("safe")
+    private val want24=name=="Cinematic"&&v("packed")==1
+    private var packedTrack:Wav98?=null
+    @Volatile private var saved24=0L
+    @Volatile private var lost24=false
+    private var started24=false
+    private var peaksLR=IntArray(2)
+    private var same=true
+    @Synchronized fun packed(b:ByteBuffer,hz:Int,n:Int,verified:Boolean){
+        if(!want24||!live||cutSound||armed||lost24||n !in 1..2)return
+        if(!verified||queue.get()>=48){
+            if(started24 || queue.get()>=48){lost24=true;alert="24-bit copy stopped · check route or queue"}
+            return
+        }
+        started24=true
+        val bytes=ByteArray(b.remaining())
+        b.duplicate().get(bytes)
+        queue.incrementAndGet()
+        worker.execute{
+            try{
+                val file=packedTrack?:Wav98(Vault98.dir(app),id+"_PCM24",hz,n,24).also{packedTrack=it}
+                check(file.channels==n&&file.rate==hz)
+                if(saved24%hz<bytes.size/(n*3))check(app.filesDir.usableSpace>512000000L)
+                file.bytes(bytes);saved24+=bytes.size/(n*3)
+            }catch(e:Exception){lost24=true;alert="24-bit copy interrupted"}
+            finally{queue.decrementAndGet()}
+        }
+    }
     private val mix=v("mix")==1
     private val cfg=Mix98(v("left"),v("right"),v("matrix"),v("hum"),v("wind"),v("voice")==1,v("ess")==1,v("comp")==1,v("limit")==1)
     private val db=v("loud")==1
@@ -163,9 +198,27 @@ internal class Session98(val app:Context,val name:String,val flow:Flow35,preSeco
     private var changes=0
     private var routeLine=""
     @Volatile var alert=""
-    @Volatile var mirror=""
+    @Volatile var mirror=if(direct)"Drive only · no master backup" else ""
     @Volatile var sound=""
     @Volatile var queued=0
+    private val began=SystemClock.elapsedRealtime()
+    private val events=mutableListOf<String>()
+    private val devices=app.getSystemService(AudioManager::class.java)
+    private val routes=object:AudioDeviceCallback(){
+        private var initial=true
+        override fun onAudioDevicesAdded(added:Array<out AudioDeviceInfo>){
+            if(initial){initial=false;return}
+            for(d in added)if(d.isSource)event("Input connected · "+Review32.type(d.type))
+        }
+        override fun onAudioDevicesRemoved(removed:Array<out AudioDeviceInfo>){
+            for(d in removed)if(d.isSource)event("Input disconnected · "+Review32.type(d.type))
+        }
+    }
+    init{if(health)runCatching{devices?.registerAudioDeviceCallback(routes,android.os.Handler(android.os.Looper.getMainLooper()))}}
+    @Synchronized fun event(line:String){
+        if(!live)return
+        if(events.size<100)events.add("${SystemClock.elapsedRealtime()-began} ms  ·  $line")
+    }
     val congested get()=queue.get()>12||queued>4_000_000||flow.lagging()
     @Volatile var cutSound=false
     @Synchronized fun offer(buffer:ByteBuffer,rate:Int,n:Int){
@@ -186,13 +239,26 @@ internal class Session98(val app:Context,val name:String,val flow:Flow35,preSeco
                     if(ltcRate>0 && rate>=16000 && (!ltcRight||n==2))decoder=Ltc98(rate,ltcRate)
                     if(listen>0&&ltcRate==0)monitor=Listen98(app,rate,n,listen)
                     if(raw)tracks["Original"]=Wav98(dir,id+"_Original",rate,n)
-                    if(safe>0)tracks["Safety"]=Wav98(dir,id+"_Safety",rate,n)
+                    if(safe==99){
+                        if(n==2){
+                            tracks["MainL"]=Wav98(dir,id+"_MainL",rate,1)
+                            tracks["BackupR"]=Wav98(dir,id+"_BackupR",rate,1)
+                        }else alert="Dual feed unavailable · mono source"
+                    }else if(safe>0)tracks["Safety"]=Wav98(dir,id+"_Safety",rate,n)
                     if(mix){mixer=Mixer98(rate,cfg);tracks["Mix"]=Wav98(dir,id+"_Mix",rate,n)}
                 }
                 check(rate==inputRate&&n==inputN)
                 if(tracks.isNotEmpty() && savedFrames%rate<samples.size/n)
                     check(app.filesDir.usableSpace>512_000_000L)
                 tracks["Original"]?.add(samples)
+                if(safe==99 && n==2){
+                    for(i in samples.indices step 2){
+                        if(samples[i]!=samples[i+1])same=false
+                        for(c in 0..1)peaksLR[c]=maxOf(peaksLR[c],abs(samples[i+c].toInt()))
+                    }
+                    tracks["MainL"]?.add(ShortArray(samples.size/2){samples[2*it]})
+                    tracks["BackupR"]?.add(ShortArray(samples.size/2){samples[2*it+1]})
+                }
                 level?.feed(samples)
                 decoder?.let{d->
                     for(i in (if(ltcRight)1 else 0) until samples.size step n){
@@ -228,23 +294,30 @@ internal class Session98(val app:Context,val name:String,val flow:Flow35,preSeco
     @Synchronized fun end(){
         if(!live)return
         live=false
+        if(health)runCatching{devices?.unregisterAudioDeviceCallback(routes)}
         worker.execute{
             runCatching{monitor?.close()}
+            runCatching{packedTrack?.close()}.onFailure{lost24=true}
             tracks.values.forEach{runCatching{it.close()}.onFailure{alert="Check incomplete WAV"}}
             val status=buildString{
                 append("$name   ·   $id")
+                if(want24)append(if(saved24==0L)"\nNo verified packed PCM24 · check selected input and reopen camera" else "\nPCM24 · $saved24 frames"+if(lost24)" · interrupted" else "")
+                if(safe==99&&inputN==2)append("\nDual feed · L/R peak ${peaksLR[0]} / ${peaksLR[1]} · "+
+                    when{same->"identical channels";peaksLR[1]==0->"silent right";peaksLR[1]>=32767->"right at full scale";peaksLR[1]>=peaksLR[0]->"check backup level";else->"quieter right · verify preamp"})
                 if(opened){
                     append("\n$routeLine\n$savedFrames PCM frames")
                     level?.let{append("\n"+it.reading())}
-                    if(tcFirst.isNotEmpty())append("\nFirst LTC lock   $tcFirst   ·   $ltcRate fps   ·   PCM offset $tcOffset µs")
-                    if(tc.isNotBlank())append("\n"+tc)
+                    if(tcFirst.isNotEmpty())append("\nFirst LTC lock   $tcFirst   ·   ${Ltc98.title(ltcRate)}   ·   PCM offset $tcOffset µs")
+                    if(tc.isNotBlank())append("\n"+tc+" · lock losses "+(decoder?.losses?:0))
                 }
+                events.forEach{append("\n"+it)}
+                if(pre.startReport.isNotBlank())append("\n"+pre.startReport)
                 if(alert.isNotBlank())append("\n$alert")
                 if(mirror.isNotBlank())append("\n$mirror")
                 append("\n"+flow.stats())
             }
             Vault98.note(app,"last98",status)
-            if(opened||protect>0)runCatching{File(Vault98.dir(app),"$id.txt").writeText(status)}
+            if(opened||want24||protect>0||events.isNotEmpty())runCatching{File(Vault98.dir(app),"$id.txt").writeText(status)}
         }
         worker.shutdown()
         pre.discard()

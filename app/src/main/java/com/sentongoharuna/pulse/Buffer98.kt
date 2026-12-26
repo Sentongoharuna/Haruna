@@ -24,14 +24,40 @@ internal data class Packet98(val track:Int,val time:Long,val flags:Int,val bytes
 }
 
 /** Only complete groups beginning with a sync frame are retained. */
-internal class Roll98(val seconds:Int,private val cap:Long){
+internal class Roll98(val seconds:Int,private val cap:Long,private val sync:Boolean=true){
     @Volatile var armed=seconds>0;private set
     private val pending=ArrayDeque<Packet98>()
     private var size=0L
     private var keys=0
     @Volatile var span=0L;private set
     @Volatile var cancelled=false;private set
-    fun keep(){armed=false}
+    @Volatile var startReport="";private set
+    // Only the armed interval can be shortened. Never discard a sample captured
+    // after Keep. Use a shared epoch for both tracks, including early audio
+    // that arrived before the corresponding video keyframe.
+    @Synchronized fun keep(){
+        if(!armed)return
+        if(sync && pending.isNotEmpty()){
+            val first=pending.first
+            val audio=pending.filter{it.track!=first.track && it.bytes.isNotEmpty() && it.flags and 2==0}
+            val gap=audio.firstOrNull{it.time>=first.time}?.time?.minus(first.time)
+            if(gap!=null && gap>80000){
+                val key=pending.firstOrNull{v->v.key && audio.any{it.time-v.time in 0L..80000L}}
+                if(key!=null){
+                    val before=pending.takeWhile{it!==key}.filter{it.track!=key.track&&it.time>=key.time}
+                    while(pending.first!==key)pending.removeFirst()
+                    pending.removeFirst()
+                    before.asReversed().forEach{pending.addFirst(it)}
+                    pending.addFirst(key)
+                    startReport="Pre-roll aligned at keyframe · ${(key.time-first.time)/1000} ms of lead-in omitted · first gap ${gap/1000} ms"
+                }else startReport="Check start · ${gap/1000} ms lead · no aligned keyframe before Keep"
+            }
+        }
+        armed=false
+    }
+    @Synchronized fun flush(emit:(Packet98)->Unit){
+        if(!armed&&!cancelled)while(pending.isNotEmpty())emit(pending.removeFirst())
+    }
     @Synchronized fun discard(){if(armed)cancelled=true;pending.clear();size=0;keys=0;span=0}
     @Synchronized fun push(p:Packet98,emit:(Packet98)->Unit){
         if(cancelled)return
@@ -129,6 +155,7 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
         }
     }
     override fun stop(){
+        session.pre.flush(::send)
         reap(true)
         try{sink.stop()}finally{shadow?.end();thread?.shutdown()}
         checkError()
@@ -179,6 +206,7 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
     private var ended=false
     @Volatile private var stopped=false
     private var written=0
+    private var journal:Journal9811.Writer?=null
     fun offer(p:Packet98){
         if(stopped||ended||p.bytes.isEmpty())return
         if(pending.addAndGet(p.bytes.size)>8_000_000){
@@ -195,6 +223,11 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
                     first=p.time
                     if(origin==null)origin=first
                     open(++part)
+                }
+                if(p.time>=first)journal?.let{j->
+                    try{j.add(p)}catch(e:Exception){
+                        runCatching{j.close(false)};journal=null;session.alert="Rescue journal paused · check space"
+                    }
                 }
                 if(p.time>=first)mux?.writeSampleData(tracks.getValue(p.track),ByteBuffer.wrap(p.bytes),p.meta(first))
             }catch(e:Exception){
@@ -223,6 +256,8 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
             external=null
             check(dir.usableSpace>512_000_000L)
             file=File(dir,"$filename.part")
+            if(session.journal)journal=runCatching{Journal9811.Writer(File(dir,"$filename.duj"),formats,degrees)}
+                .onFailure{session.alert="Rescue journal unavailable"}.getOrNull()
             mux=MediaMuxer(file!!.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         }
         val writer=checkNotNull(mux)
@@ -238,11 +273,15 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
         val m=mux
         val f=file
         mux=null;file=null
-        try{m?.stop()}finally{runCatching{m?.release()};runCatching{fd?.close()};fd=null}
-        if(m!=null&&valid){
-            if(f!=null)check(f.renameTo(File(dir,f.name.removeSuffix(".part"))))
-            written++
-        }
+        val j=journal;journal=null
+        var sealed=false
+        try{
+            try{m?.stop()}finally{runCatching{m?.release()};runCatching{fd?.close()};fd=null}
+            if(m!=null&&valid){
+                if(f!=null)check(f.renameTo(File(dir,f.name.removeSuffix(".part"))))
+                written++;sealed=true
+            }
+        }finally{runCatching{j?.close(sealed)}}
     }
     fun end(){
         if(ended)return

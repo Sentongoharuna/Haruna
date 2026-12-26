@@ -256,7 +256,7 @@ class Cinema94:ComponentActivity(){
         if(!rig.rolling&&!rig.suspended&&rig.ready&&rig.previewWidth!=desired){
             rig.previewWidth=desired;rig.bind()
         }
-        if(rig.rolling&&!rig.stopping&&CineMedia94.dir(a).usableSpace<=Engine971.guard(projected971())){
+        if(rig.rolling&&!rig.stopping&&rig.pcm33?.session?.direct!=true&&CineMedia94.dir(a).usableSpace<=Engine971.guard(projected971())){
             rig.stopReason="Storage reserve";rig.stop();note("Saving before storage runs out")
         }
         if(rig.rolling)lastUse=now
@@ -835,7 +835,7 @@ class Cinema94:ComponentActivity(){
     override fun onConfigurationChanged(newConfig:Configuration){
         super.onConfigurationChanged(newConfig)
         panel972?.close(false)
-        if(!rig.rolling)layout() else bindAgain=true
+        if(!rig.rolling)layout() else {bindAgain=true;rig.pcm33?.session?.event("Layout changed · orientation "+newConfig.orientation)}
     }
     override fun onResume(){super.onResume()
         window.addOnFrameMetricsAvailableListener(metrics971,main)
@@ -883,7 +883,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   98.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   98.1.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1627,8 +1627,8 @@ class Cinema94:ComponentActivity(){
         val limit=if(test965)(if(rig.fps==0)"\nAuto fps baseline · no fixed rate advertised." else "")+"\n\n$seconds966 s timing check · one take only. Pan slowly and clap near the start and end to check sync. See Takes → Timing check." else if(rig.limitSeconds==0)"" else "\n"+rig.limitSeconds+" sec "+if(rig.segments)"per part · automatic restart with gaps" else "then stop"
         if(recordPrompt!=null)return
         val pre=if(!test965 && !rig.pair972 && rig.limitSeconds==0)Vault98.value(this,"pre") else 0
-        val message=if(pre==0)"" else "\n\nArm up to $pre s of video and selected sound in RAM. Tap Record again to keep the buffer, then Stop to save. Back discards the armed buffer. WAV copies begin at Keep."
-        recordPrompt=AlertDialog.Builder(this).setTitle(if(pre>0)"Arm pre-roll?" else "Start this take?").setMessage(label+limit+message)
+        val message=if(pre==0)"" else "\n\nArm up to $pre s of video and selected sound in RAM. Tap Record again to keep the buffer, then Stop to save. Back discards the armed buffer. WAV copies begin at Keep."+if(Vault98.value(this,"align",1)==1)" The lead-in may shorten to align sound." else ""
+        recordPrompt=AlertDialog.Builder(this).setTitle(if(pre>0)"Arm pre-roll?" else "Start this take?").setMessage(label+limit+message+if(Drive9811.enabled(this))"\n\nDrive only. Unplugging may lose this take. No phone master or recovery parts." else "")
             .setNegativeButton("Cancel",null).setPositiveButton(if(pre>0)"Arm" else "Record"){_,_->
                 lastUse=SystemClock.elapsedRealtime()
                 if(rig.suspended){note("Camera paused · resume and confirm again");return@setPositiveButton}
@@ -1732,7 +1732,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   98.1","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   98.1.1","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){

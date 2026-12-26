@@ -130,6 +130,7 @@ internal object InputProbe35 {
                 val timing=if(ages.size<5)"Timestamp unavailable" else "Capture to read   ${ages.sorted()[ages.size/2]} ms median (${ages.min()}–${ages.max()} ms)"
                 val tone=if(thd.size<10)"No stable 1 kHz reference" else "1 kHz harmonics H2–H5   %.2f%% median over %d windows".format(java.util.Locale.US,thd.sorted()[thd.size/2],thd.size)
                 val level=if(peak==0)"No signal" else "Peak %.1f dBFS".format(java.util.Locale.US,20*log10(peak/32768.0))
+                Vault98.note(a,"probe98","Last input check · "+name(d)+" · $rate Hz\n$level · $stalls delays over 180 ms\n$timing")
                 show(name(d)+"\nRoute confirmed   ·   $rate Hz   ·   $count blocks\n$level   ·   $stalls delays over 180 ms\n$timing\n$tone\n\nTiming includes input buffers. Android does not isolate codec latency. Harmonics include the reference source and all processing.")
             }catch(_:Exception){show("Could not open this route. Check the microphone profile and permissions.")}
             finally{runCatching{rec?.stop()};rec?.release()}

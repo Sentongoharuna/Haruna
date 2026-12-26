@@ -69,7 +69,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         shot("HotReady")
         prefs98.edit().clear().putInt("pre",5).putInt("segment",5).putInt("safe",12).putInt("hum",50).apply()
         tap("desk98")
-        deck("buffer")
+        deck("buffer");deck("journal")
         shot("Guard98")
         deck("tab1");deck("wav");deck("loud")
         shot("Sound98")
@@ -84,7 +84,15 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         waitFor(20,"armed"){rig.pcm33?.session?.let{it.armed && it.pre.span>1_000_000L}==true}
         shot("Armed98")
         tap("record")
-        Thread.sleep(19000)
+        Thread.sleep(7000)
+        val initial=a.display?.rotation?:0
+        try{
+            check(t.uiAutomation.setRotation((initial+1)%4))
+            Thread.sleep(8000)
+            ui{check(rig.rolling&&!rig.stopping&&!rig.suspended)}
+            check(t.uiAutomation.setRotation(initial))
+            Thread.sleep(11000)
+        }finally{t.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)}
         ui{check(rig.rolling&&!rig.stopping&&!rig.suspended&&control("record").isEnabled)}
         check(power.currentThermalStatus==PowerManager.THERMAL_STATUS_SEVERE)
         shot("HotRecording")
@@ -124,9 +132,33 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(original98.count==result.count && kotlin.math.abs(original98.span-result.span)<100000L){
             "Rebuilt ${result.count}/${original98.count} frames. Span delta ${result.span-original98.span} µs"
         }
+        // Recreate an interrupted part from real codec output, independent
+        // of the race between file creation and the segment worker.
+        val torn=File(Vault98.dir(app),"test_torn.duj")
+        val ex=android.media.MediaExtractor()
+        try{
+            ex.setDataSource(parts.first().path)
+            val formats=(0 until ex.trackCount).associateWith{ex.getTrackFormat(it)}
+            val writer=Journal9811.Writer(torn,formats,0)
+            try{
+                formats.keys.forEach{ex.selectTrack(it)}
+                val data=java.nio.ByteBuffer.allocate(8*1024*1024)
+                while(ex.sampleTrackIndex>=0){
+                    data.clear()
+                    val size=ex.readSampleData(data,0)
+                    if(size<=0)break
+                    val payload=ByteArray(size)
+                    data.position(0);data.get(payload)
+                    writer.add(Packet98(ex.sampleTrackIndex,ex.sampleTime,ex.sampleFlags and 1,payload,false))
+                    if(!ex.advance())break
+                }
+            }finally{writer.close(false)}
+        }finally{ex.release()}
+        java.io.RandomAccessFile(torn,"rw").use{it.setLength(it.length()-13)}
+        val rescue=Journal9811.recover(app,torn)
         val speed=Files98.test(app,null)
         Vault98.note(app,"speed98",speed)
-        File(app.filesDir,"studio98.txt").writeText(message+"Rejoined ${parts.size} parts · ${result.count} frames · ${result.span/1000} ms\n"+Review32.syncCheck(result)+"\n"+speed)
+        File(app.filesDir,"studio98.txt").writeText(message+"Rejoined ${parts.size} parts · ${result.count} frames · ${result.span/1000} ms\n"+Review32.syncCheck(result)+"\n"+rescue+"\n"+speed)
         ui{Desk98(a).show(3)}
         shot("Files98");deck("done")
     }finally{prefs98.edit().clear().apply();ui{a.finish()}}

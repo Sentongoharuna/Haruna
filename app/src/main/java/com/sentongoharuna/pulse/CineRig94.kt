@@ -273,7 +273,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val rec=Recorder.Builder().setVideoMimeType(m.mime).setQualitySelector(QualitySelector.from(m.quality))
                 .setRequiredFreeStorageBytes(Engine971.guard((rate.takeIf{it>0}?:Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L))
             pcm33=Meter33.attach(rec)
-            route98=androidx.camera.video.DuMicInput.attach(rec,ctx,Vault98.selected(ctx),checkNotNull(pcm33).timing98)
+            val meter=checkNotNull(pcm33)
+            val packed=if(Vault98.value(ctx,"packed")==1)androidx.camera.video.DuMicInput.Packed{data,hz,n,ok->
+                meter.session?.packed(data,hz,n,ok)
+            }else null
+            route98=androidx.camera.video.DuMicInput.attach(rec,ctx,Vault98.selected(ctx),meter.timing98,packed)
             if(rate>0)rec.setTargetVideoEncodingBitRate(rate*1000000)
             val b=Preview.Builder()
             // Cap only the monitoring stream. The recorder has its own QualitySelector.
@@ -422,7 +426,30 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Suppress("MissingPermission")
     private fun temp()=if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else -1
     private fun battery()=a.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    private var preparingDrive=false
     fun record(nextPart:Boolean=false,test965:Boolean=false,seconds966:Int=30,pre98:Int=0){
+        if(preparingDrive||rolling)return
+        if(!Drive9811.enabled(ctx)){beginTake(nextPart,test965,seconds966,pre98,null);return}
+        if(Build.VERSION.SDK_INT<26||test965||pair972||pre98>0||segments||nextPart){
+            alert("Drive only needs a single take. Turn off paired output, pre-roll and automatic restart. Use internal for timing checks.");return
+        }
+        val m=mode?:return
+        val reserve=Engine971.guard((if(rate>0)rate else Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L)
+        val token=generation
+        preparingDrive=true
+        Vault98.io.execute{
+            val drive=runCatching{Drive9811.open(ctx,reserve)}.getOrNull()
+            main.execute driveReady@{
+                preparingDrive=false
+                if(token!=generation || !a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
+                    !Drive9811.enabled(ctx)||rolling||pair972||segments){drive?.abandon(ctx);return@driveReady}
+                if(drive==null){alert("Cannot open drive. Check removable folder, free space and permission.");return@driveReady}
+                beginTake(false,false,seconds966,0,drive)
+                if(!rolling)drive.abandon(ctx)
+            }
+        }
+    }
+    private fun beginTake(nextPart:Boolean,test965:Boolean,seconds966:Int,pre98:Int,drive:Drive9811?){
         require(Stability9711.rollingTest(seconds966))
         val limit965=if(test965)seconds966 else limitSeconds
         val vc=video?:return
@@ -440,7 +467,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         slow=false;lastBytes=0;lastProgress=SystemClock.elapsedRealtime()
         recordedLens=live.physical;lensChanged=false;stopReason=""
         val dir=CineMedia94.dir(a)
-        if(dir.usableSpace<Engine971.guard((if(rate>0)rate else Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L)){alert("Free storage before recording");return}
+        if(drive==null&&dir.usableSpace<Engine971.guard((if(rate>0)rate else Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L)){alert("Free storage before recording");return}
         if(test965&&dir.usableSpace<Field966.estimate(seconds966,m.short,rate,fps)){
             alert("Free more storage for this timing check");return
         }
@@ -472,11 +499,18 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             .put("stabilizerObserved",live.stabilizer).put("opticalObserved",live.optical).put("focalLength",live.focal)
             .put("temperatureK",kelvin.takeIf{wbName.endsWith(" K")}).put("tint",tint)
         runCatching{
-            CineMedia94.write(f,j)
-            val output=FileOutputOptions.Builder(f).apply{
-                if(limit965>0)setDurationLimitMillis(limit965*1000L)
-            }.build()
-            val pending=vc.output.prepareRecording(a,output)
+            val pending=if(drive!=null && Build.VERSION.SDK_INT>=26){
+                val fd=FileDescriptorOutputOptions.Builder(drive.fd)
+                if(limit965>0)fd.setDurationLimitMillis(limit965*1000L)
+                vc.output.prepareRecording(a,fd.build())
+            }else{
+                check(drive==null)
+                CineMedia94.write(f,j)
+                val output=FileOutputOptions.Builder(f).apply{
+                    if(limit965>0)setDurationLimitMillis(limit965*1000L)
+                }.build()
+                vc.output.prepareRecording(a,output)
+            }
             if(audio)pending.withAudioEnabled()
             load9711=Load9711()
             synchronized(samples963){
@@ -551,6 +585,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         .put("captureInterrupted9712",stopReason.isNotBlank()&&stopReason!="Duration limit")
                         .put("reducedView9712",reducedView9712)
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
+                    observed33?.session?.event("Finalize ${e.error} · "+stopReason.ifBlank{"Stop"})
+                    drive?.close()
                     val discarded98=observed33?.session?.armed==true
                     val summary33=observed33?.end().orEmpty()
                     if(discarded98){
@@ -567,12 +603,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     val count34=observed33?.receipt?.count?:0
                     slate32?.put("written34",count34)
                     j.put("pcm33",summary33).put("written34",count34)
-                    lastFile=f
+                    lastFile=if(drive==null)f else null
                     if(!test965&&(!e.hasError()||limit)&&bytes>0&&duration>0)Coach32.remember(ctx,"Cinematic   "+m.key+"   "+rateText+" fps")
                     if(production32!=null&&slate32!=null&&(!e.hasError()||limit)&&bytes>0&&duration>0){
                         runCatching{
                             slate32.put("captureGaps",gaps)
-                            production32.commit(slate32,CineMedia94.uri(ctx,f),duration/1000000,bytes,readings32,emptyList())
+                            production32.commit(slate32,drive?.uri?:CineMedia94.uri(ctx,f),duration/1000000,bytes,readings32,emptyList())
                         }.onFailure{alert("Saved in Cinematic. Check the production journal.")}
                     }
                     val finished=after9711
@@ -610,7 +646,17 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                                 .put("sensorStatus",if(j.optBoolean("sensorClean9711"))"Requested rate measured" else "Review full take")
                         }
                         var inspected:JSONObject?=null
-                        val state=runCatching{
+                        val state=if(drive!=null){
+                            val info=runCatching{
+                                val report=CineMedia94.inspect(app,drive.uri,bytes)
+                                check(report.duration>0)
+                                Vault98.note(app,"driveUri",drive.uri.toString())
+                                report.summary
+                            }.getOrNull()
+                            val status=if(info==null || (e.hasError()&&!limit))"Drive interrupted · check file on drive" else "Saved to removable drive"
+                            Vault98.note(app,"driveReport",status+"\n"+info.orEmpty())
+                            status
+                        }else runCatching{
                             CineMedia94.write(f,j)
                             require(f.length()>0)
                             val report=CineMedia94.review(app,f)
@@ -627,6 +673,6 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 }
             }
             update()
-        }.onFailure{pcm33?.end();checking966=0;rolling=false;alert("Could not record. Check camera and microphone permissions.");update()}
+        }.onFailure{pcm33?.end();checking966=0;rolling=false;alert(if(drive==null)"Could not record. Check camera and microphone permissions." else "Drive recording unavailable. Check permission and space.");update()}
     }
 }

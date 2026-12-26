@@ -138,9 +138,29 @@ internal class Loudness98(val rate:Int,val channels:Int){
     }
 }
 
-/** Forward, non-drop SMPTE LTC. Require consecutive BCD frames before lock. */
+/** Forward SMPTE LTC. Require consecutive BCD frames before lock. */
 internal class Ltc98(rate:Int,private val fps:Int){
-    private val width=rate.toDouble()/(80*fps)
+    companion object {
+        fun title(code:Int)=when(code){
+            0->"Off";2997->"29.97 DF";2998->"29.97 NDF";2398->"23.976 NDF";else->"$code fps"
+        }
+        fun index(h:Int,m:Int,s:Int,f:Int,nominal:Int,drop:Boolean):Int{
+            if(h !in 0..23||m !in 0..59||s !in 0..59||f !in 0 until nominal)return -1
+            val minutes=h*60+m
+            if(drop && (nominal!=30 || (m%10!=0 && s==0 && f<2)))return -1
+            return (minutes*60+s)*nominal+f-(if(drop)2*(minutes-minutes/10) else 0)
+        }
+    }
+    private val drop=fps==2997
+    private val nominal=when(fps){2997,2998->30;2398->24;else->fps}
+    private val day=nominal*86400-if(drop)2592 else 0
+    private val width=rate.toDouble()*(if(fps>100)1.001 else 1.0)/(80*nominal)
+    var losses=0;private set
+    private var locked=false
+    private fun unlock(){
+        if(locked)losses++
+        locked=false;previous=-2;label="Searching"
+    }
     private var at=0
     private var high=false
     private var half=false
@@ -150,7 +170,7 @@ internal class Ltc98(rate:Int,private val fps:Int){
     private var previous=-2
     var label="Searching";private set
     fun sample(v:Int){
-        if(++at>width*160){label="Searching";previous=-2;seen=0;at=0;half=false}
+        if(++at>width*160){unlock();seen=0;at=0;half=false}
         if(if(high)v>=-900 else v<=900)return
         high=!high
         val span=at/width;at=0
@@ -159,7 +179,7 @@ internal class Ltc98(rate:Int,private val fps:Int){
             if(!half)bit(true)
         }else if(span in .73..1.28){
             half=false;bit(false)
-        }else{half=false;seen=0;previous=-2;label="Searching"}
+        }else{half=false;seen=0;unlock()}
     }
     private fun bit(value:Boolean){
         bits[pos]=value;pos=(pos+1)%80
@@ -173,11 +193,14 @@ internal class Ltc98(rate:Int,private val fps:Int){
         seen=0
         fun bcd(i:Int,n:Int)=get(i,4)+10*get(i+8,n)
         val f=bcd(0,2);val s=bcd(16,3);val m=bcd(32,3);val h=bcd(48,2)
-        if(get(10,1)!=0||f>=fps||s>59||m>59||h>23||(0..48 step 16).any{get(it,4)>9}){
-            label="Invalid / drop frame";previous=-2;return
+        val index=index(h,m,s,f,nominal,drop)
+        if((get(10,1)==1)!=drop || index<0 || (0..48 step 16).any{get(it,4)>9}){
+            unlock();label="Invalid LTC / check rate";return
         }
-        val index=((h*60+m)*60+s)*fps+f
-        label=if(index==(previous+1)%(86400*fps))String.format(Locale.US,"%02d:%02d:%02d:%02d",h,m,s,f) else "Searching"
+        if(index==(previous+1)%day){
+            locked=true
+            label=String.format(Locale.US,if(drop)"%02d:%02d:%02d;%02d" else "%02d:%02d:%02d:%02d",h,m,s,f)
+        }else unlock()
         previous=index
     }
 }

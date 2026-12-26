@@ -20,7 +20,7 @@ internal class Desk98(private val a:Activity){
             val u=data?.data?:return
             runCatching{
                 a.contentResolver.takePersistableUriPermission(u,data.flags and 3)
-                Vault98.prefs(a).edit().putString("tree",u.toString()).putInt("external",1).apply()
+                Vault98.prefs(a).edit().putString("tree",u.toString()).putInt("external",1).putInt("direct",0).apply()
                 Toast.makeText(a,"Companion folder saved",Toast.LENGTH_LONG).show()
             }.onFailure{Toast.makeText(a,"Choose a writable local folder",Toast.LENGTH_LONG).show()}
         }
@@ -89,7 +89,7 @@ internal class Desk98(private val a:Activity){
         root.background=panel(0xf109101c.toInt(),0xff45576a.toInt())
         root.setPadding(dp(11),dp(12),dp(11),dp(10))
         val h=row(root)
-        h.addView(TextView(a).apply{text="DU   /   98.1\nRecording & sound";textSize=16f;setTextColor(white)
+        h.addView(TextView(a).apply{text="DU   /   98.1.1\nRecording & sound";textSize=16f;setTextColor(white)
             setPadding(dp(49),0,0,0)},LinearLayout.LayoutParams(0,-2,2.55f))
         key(h,"Done","done"){dialog.dismiss()}
         root.addView(LinearLayout(a))
@@ -121,6 +121,10 @@ internal class Desk98(private val a:Activity){
                     pick(it,"segment","Recovery parts",listOf(0,5,15,30,60)){n->if(n==0)"Off" else "$n s + keyframe"}
                 }
                 row().also{toggle(it,"health","Live stats",1);toggle(it,"continue","Mic fallback")}
+                toggle(row(),"journal","Rescue unfinished part")
+                note("Requires internal recovery parts. Writes one extra temporary copy of the current part. After a crash, open Files to rebuild its readable prefix.")
+                toggle(row(),"align","Align pre-roll to sound",1)
+                note("Alignment can trim the armed lead-in to a matching keyframe if audio starts over 80 ms late. See Last recording for the cut.")
                 note("Pre-roll   ·   Confirm Arm in Cinematic, then tap Record to keep recent frames. The limit depends on memory and keyframes. WAV copies start at Keep. Use an untimed single master.")
                 note("Buffer queues up to 8 MB for busy storage. Recovery parts use extra space. Mic fallback lets Main and Live keep filming if Android changes the audio input. Check the new route.")
                 note("Last recording",mint)
@@ -130,10 +134,12 @@ internal class Desk98(private val a:Activity){
                 note("Microphone & copies",white,19)
                 row().also{toggle(it,"wav","Original WAV");toggle(it,"loud","LUFS meter")}
                 row().also{
-                    pick(it,"safe","Safety WAV",listOf(0,6,12,18)){n->if(n==0)"Off" else "−$n dB"}
+                    pick(it,"safe","Safety WAV",listOf(0,6,12,18,99)){n->when(n){0->"Off";99->"Split L/R";else->"−$n dB"}}
                     pick(it,"listen","Headphones",listOf(0,5,10,20)){n->if(n==0)"Off" else "$n%"}
                 }
-                note("WAVs use the 16-bit recorder input. A safety copy cannot undo mic clipping. Monitor at low volume. Android can reroute playback when headphones disconnect. Bluetooth adds delay.")
+                if(a is Cinema94 && Build.VERSION.SDK_INT>=31)toggle(row(),"packed","Request PCM24 WAV")
+                note("PCM24 requires an explicit input, camera reopen and a matching 24-bit device format. Check the report. Split L/R saves both stereo feeds at 16-bit. Set a lower right gain on your receiver before recording.")
+                note("Standard WAVs use the 16-bit recorder input. A safety copy cannot undo mic clipping. Monitor at low volume. Android can reroute playback when headphones disconnect. Bluetooth adds delay.")
                 val devices=runCatching{Vault98.inputs(a)}.getOrDefault(emptyList())
                 val selected=p.getString("input98",null)
                 fun label(d:android.media.AudioDeviceInfo)=Review32.type(d.type)+"  ·  "+d.productName
@@ -147,12 +153,15 @@ internal class Desk98(private val a:Activity){
                 }
                 note("Reopen the camera after changing input. A mode-specific microphone takes priority. Verify the actual route when recording.")
                 key(row(),"Test connected microphones","input"){InputProbe35.choose(a as androidx.activity.ComponentActivity)}
+                key(row(),"Measure headphone round trip","loop"){Loop9811.ask(a as androidx.activity.ComponentActivity)}
+                p.getString("loopReport",null)?.let{note(it)}
+                p.getString("probe98",null)?.let{note(it)}
                 note("Linear timecode",mint)
                 row().also{
-                    pick(it,"ltc","LTC source",listOf(0,24,25,30)){n->if(n==0)"Off" else "$n fps"}
+                    pick(it,"ltc","LTC source",listOf(0,2398,24,25,2997,2998,30),Ltc98::title)
                     pick(it,"tcChannel","Channel",listOf(0,1)){n->if(n==0)"Left / mono" else "Right"}
                 }
-                note("Forward non-drop LTC at 16 kHz or above. First lock is stored in the session report. The source signal is audible on the original. Monitoring is disabled for LTC.")
+                note("Forward LTC including 29.97 drop-frame at 16 kHz or above. First lock is stored in the session report. The source signal is audible on the original. Monitoring is disabled for LTC.")
             }
             2->{
                 note("Restoration mix",white,19)
@@ -186,14 +195,28 @@ internal class Desk98(private val a:Activity){
                     .onSuccess{dialog.dismiss()}.onFailure{Toast.makeText(a,"No folder picker",Toast.LENGTH_LONG).show()}
             }
         }else note("Choose a USB folder from Cinematic on Android 8+.")
-        if(tree!=null)toggle(row(),"external","Write to selected folder")
-        note(if(external)"MP4 parts go to ${Uri.parse(tree).lastPathSegment}. Default part length 30 s. The master stays on the phone. A failed external copy can lose the current part." else "Internal storage   ·   WAV and recovery files")
+        val direct=Drive9811.enabled(a)
+        if(a is Cinema94 && (tree!=null||direct)){
+            key(row(),if(direct)"Drive only   ·   On" else "Drive only   ·   Off","direct",direct){
+                if(direct)save("direct",0) else AlertDialog.Builder(a).setTitle("Keep the only master on the drive?")
+                    .setMessage("Cinematic single takes only. No phone video or recovery parts. Removing the drive can lose the whole take. Optional WAVs and reports stay on the phone.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Drive only"){_,_->save("direct",1)}.show()
+            }
+        }
+        if(tree!=null)toggle(row(),"external","Companion parts on drive")
+        if(direct)note("Cinematic → drive only. Turn off pre-roll, paired recording and automatic restart. Companion parts apply to other modes.",gold)
+        else note(if(external)"MP4 parts go to ${Uri.parse(tree).lastPathSegment}. Default part length 30 s. The master stays on the phone. A failed external copy can lose the current part." else "Internal storage   ·   WAV and recovery files")
+        p.getString("driveReport",null)?.let{note(it)}
+        p.getString("driveUri",null)?.let{uri->key(row(),"Open last verified drive video","driveView"){
+            runCatching{a.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri),"video/mp4").addFlags(1))}
+                .onFailure{Toast.makeText(a,"Reconnect drive or open Files",Toast.LENGTH_LONG).show()}
+        }}
         key(row(),"Test speed   ·   96 MiB","speed"){job{
-            val r=Files98.test(a,if(external)tree else null);Vault98.note(a,"speed98",r);r
+            val r=Files98.test(a,if(external||direct)tree else null);Vault98.note(a,"speed98",r);r
         }}
         note(p.getString("speed98","Short write test. Verify sustained speed before long recordings.")!!)
         note(p.getString("parts98","Private recordings")!!,mint)
-        val all=Vault98.dir(a).listFiles().orEmpty().sortedByDescending{it.lastModified()}
+        val all=Vault98.dir(a).listFiles().orEmpty().filter{it.extension!="partial"}.sortedByDescending{it.lastModified()}
         val parts=all.filter{it.name.contains("_part")&&it.extension=="mp4"}.groupBy{it.name.substringBefore("_part")}
         for((id,group)in parts.entries.take(8))if(group.size>1)key(row(),"Rebuild ${group.size} parts   ·   "+id.takeLast(9),"rebuild$id"){job{
             "Saved "+Files98.join(a,group).name+"\nReview cuts at keyframes."
@@ -205,7 +228,15 @@ internal class Desk98(private val a:Activity){
             if(all.size>(page+1)*20)key(b,"Next","next"){page++;draw()}
         }
         all.drop(page*20).take(20).forEachIndexed{i,f->
-            if(f.name.endsWith(".part")){
+            if(f.extension=="duj"){
+                if(f !in Vault98.writing) {
+                    key(row(),"Rescue unfinished part   ·   "+f.name,"rescue$i"){job{Journal9811.recover(a,f)}}
+                    key(row(),"Delete rescue journal","deleteJournal$i"){
+                        AlertDialog.Builder(a).setTitle("Delete ${f.name}?").setMessage("Only delete after verifying playback of your recovered file.")
+                            .setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->job{check(f !in Vault98.writing && f.delete());"Deleted journal"}}.show()
+                    }
+                }else note("Protecting current part")
+            }else if(f.name.endsWith(".part")){
                 if(f.name.endsWith(".wav.part") && f !in Vault98.writing && System.currentTimeMillis()-f.lastModified()>60_000)
                     key(row(),"Repair   "+f.name,"repair$i"){job{Vault98.seal(f);"WAV closed"}}
                 else note("Writing or incomplete   ·   "+f.name,gold)
