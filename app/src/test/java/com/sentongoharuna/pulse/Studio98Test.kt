@@ -27,6 +27,14 @@ class Studio98Test{
         assertEquals(2,stops)
         gate.reset();gate.allow(3_000_000)
         assertNull(gate.request(3_100_000){fail()})
+        val backlog=gate.request(9_000_000){stops++}!!
+        for(i in 1L..150L)assertTrue(gate.allow(3_000_000L+i*40_000L))
+        assertEquals(3,stops)
+        assertFalse(gate.allow(9_040_000))
+        gate.release(backlog)
+        assertEquals(3,stops)
+        assertTrue(gate.summary().contains("6000 ms"))
+        gate.reset();gate.allow(3_000_000)
         gate.pause()
         assertNull(gate.request(4_000_000){fail()})
     }
@@ -45,6 +53,15 @@ class Studio98Test{
         assertTrue(flow.lagging())
         flow.begin()
         assertFalse(flow.lagging())
+    }
+    @Test fun lateAudioPrecedesNewPart(){
+        val order=Interleave98(setOf(0,1))
+        val saved=mutableListOf<Long>()
+        fun send(track:Int,pts:Long)=order.put(Packet98(track,pts,0,byteArrayOf(1),track==0)){saved+=it.time}
+        send(0,0);send(1,10);send(0,100);send(0,200)
+        send(1,50);send(1,90);send(1,110);send(1,150)
+        order.drain(true){saved+=it.time}
+        assertEquals(listOf(0L,10L,50L,90L,100L,110L,150L,200L),saved)
     }
     @Test fun jitterWithoutDeviceClock(){
         val clock=androidx.camera.video.CaptureClock36(48000)

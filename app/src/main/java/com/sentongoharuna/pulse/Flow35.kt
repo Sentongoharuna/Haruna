@@ -41,6 +41,7 @@ internal class Flow35 {
         frames+=size
         resets=jumps
     }
+    @Volatile var drain98=""
     private var cached=""
     private var at=0L
     @Synchronized fun stats():String{
@@ -56,7 +57,7 @@ internal class Flow35 {
     private var pressureUntil=0L
     @Synchronized fun lagging()=active && video.last<pressureUntil && pressureUntil!=0L
     @Synchronized fun begin(){
-        video=Track();audio=Track();active=true;pressureUntil=0L;cached=""
+        video=Track();audio=Track();active=true;pressureUntil=0L;cached="";drain98=""
         rate=0;frames=0;resets=0;gapNs=0;nextNs=0
     }
     @Synchronized fun encoded(isVideo:Boolean,ptsUs:Long){
@@ -79,6 +80,7 @@ internal class Flow35 {
                 if(video.delivered>0&&audio.delivered>0)
                     append("\nEncoder audio minus video   ${(audio.first-video.first)/1000} ms start   ·   ${(audio.last-video.last)/1000} ms end")
             }
+            if(drain98.isNotEmpty())append("\n"+drain98)
             if(frames>0)append("\nMic   $rate Hz   ·   $frames frames   ·   $resets clock resets   ·   longest gap ${gapNs/1000000} ms")
             append("\nStart trimming and limits may omit samples. Check saved track timing separately.")
         }

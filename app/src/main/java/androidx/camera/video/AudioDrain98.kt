@@ -6,17 +6,24 @@ package androidx.camera.video
  */
 internal class AudioDrain98(private val timing:DuMicInput.Timing):DuMicInput.Timing by timing{
     @Volatile var cutoff=Long.MAX_VALUE;private set
+    private var held=0L
+    private var left=0L
+    private var expired=false
+    @Synchronized fun summary()=if(held==0L)"" else
+        "Audio at Stop   ${held/1000} ms behind   ·   ${left/1000} ms at handoff"+if(expired)"   ·   drain timeout" else ""
     private var last=Long.MIN_VALUE
     private var paused=false
     private var pending:(()->Unit)?=null
     private var generation=0L
     @Synchronized fun reset(){
         generation++
+        held=0L;left=0L;expired=false
         pending=null;last=Long.MIN_VALUE;paused=false;cutoff=Long.MAX_VALUE
     }
     @Synchronized fun pause(){paused=true}
     @Synchronized fun request(at:Long,stop:()->Unit):Long?{
-        if(at<=0||paused||last<=0||at-last !in 180_000L..4_000_000L)return null
+        if(at<=0||paused||last<=0||at-last<180_000L)return null
+        held=at-last
         cutoff=at
         pending=stop
         return ++generation
@@ -28,8 +35,9 @@ internal class AudioDrain98(private val timing:DuMicInput.Timing):DuMicInput.Tim
     }
     @Synchronized fun release(token:Long){
         if(token!=generation)return
-        val f=pending
+        val f=pending?:return
+        left=maxOf(0,cutoff-last);expired=left>80000
         pending=null
-        f?.invoke()
+        f.invoke()
     }
 }

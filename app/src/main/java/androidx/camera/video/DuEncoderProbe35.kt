@@ -36,7 +36,7 @@ internal object DuEncoderProbe35 {
                 override fun stop(expectedStopTimeUs:Long){
                     val token=drain?.request(expectedStopTimeUs){original.stop(expectedStopTimeUs)}
                     if(token==null)original.stop(expectedStopTimeUs)
-                    else timer.schedule({drain.release(token)},2200,TimeUnit.MILLISECONDS)
+                    else timer.schedule({drain.release(token)},8500,TimeUnit.MILLISECONDS)
                 }
                 override fun release(){drain?.reset();original.release()}
                 override fun stop()=original.stop()

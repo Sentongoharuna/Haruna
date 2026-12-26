@@ -138,12 +138,35 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
     }
 }
 
+/** Wait for both tracks at part boundaries so late audio for a departing
+ * part is written before the keyframe that opens the next part. Keep each
+ * track's codec order, including devices with reordered video. */
+internal class Interleave98(private val ids:Set<Int>){
+    private val queues=ids.associateWith{ArrayDeque<Packet98>()}
+    private var size=0L
+    private var count=0
+    fun put(p:Packet98,emit:(Packet98)->Unit){
+        queues.getValue(p.track).add(p)
+        size+=p.bytes.size;count++
+        drain(false,emit)
+    }
+    fun drain(final:Boolean,emit:(Packet98)->Unit){
+        while(count>0 && (final || count>=256 || size>=4_000_000L || queues.values.all{it.isNotEmpty()})){
+            val q=queues.values.filter{it.isNotEmpty()}.minWithOrNull(compareBy<ArrayDeque<Packet98>>{it.first.time}.thenBy{!it.first.key})!!
+            val p=q.removeFirst()
+            size-=p.bytes.size;count--
+            emit(p)
+        }
+    }
+}
+
 /** A slow companion device never blocks the primary muxer. */
 private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,val degrees:Int){
     private val app=session.app
     private val dir=Vault98.dir(app)
     private val duration=(session.protect.takeIf{it>0}?:30)*1_000_000L
     private val jobs=Vault98.worker("segments")
+    private val order=Interleave98(formats.keys)
     private val pending=AtomicInteger()
     private val tracks=mutableMapOf<Int,Int>()
     private var mux:MediaMuxer?=null
@@ -162,6 +185,10 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
             stopped=true;session.mirror="Copy queue full · original continues";return
         }
         jobs.execute{
+            try{order.put(p,::writePart)}finally{pending.addAndGet(-p.bytes.size)}
+        }
+    }
+    private fun writePart(p:Packet98){
             try{
                 if(p.key && (mux==null||p.time-first>=duration)){
                     finish()
@@ -178,8 +205,7 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
                 }else{
                     stopped=true;session.mirror="Copy interrupted · check storage"
                 }
-            }finally{pending.addAndGet(-p.bytes.size)}
-        }
+            }
     }
     private fun open(i:Int){
         val filename="${session.id}_part${i.toString().padStart(5,'0')}_t${first-checkNotNull(origin)}.mp4"
@@ -222,7 +248,7 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
         if(ended)return
         ended=true
         jobs.execute{
-            runCatching{finish()}.onFailure{session.mirror="Incomplete last part · check original"}
+            runCatching{order.drain(true,::writePart);finish()}.onFailure{session.mirror="Incomplete last part · check original"}
             Vault98.note(app,"parts98","${session.id}   ·   $written sealed\n${session.mirror}")
         }
         jobs.shutdown()

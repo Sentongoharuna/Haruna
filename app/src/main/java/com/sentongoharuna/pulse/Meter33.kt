@@ -78,6 +78,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     fun label()=if(!fresh())"" else if(stereo)"L $left   R $right dBFS" else "Mono $left dBFS"
     @Synchronized fun end():String{
         active=false
+        receipt.flow.drain98=timing98.summary()
         receipt.session?.end()
         receipt.session=null
         if(total==0L)return ""
