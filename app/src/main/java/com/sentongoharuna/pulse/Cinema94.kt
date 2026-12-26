@@ -1568,7 +1568,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   99.4.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   99.4.2",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -2162,7 +2162,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   97.2     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   99.4.2     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -2448,7 +2448,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   99.4.1","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   99.4.2","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2503,8 +2503,8 @@ class Cinema94:ComponentActivity(){
     private fun preview995(){
         val opt=rig.optics
         choose("Monitor only · recording format stays fixed",listOf(
-            "Eco · 640 × 360","Balanced · 1280 × 720","Full HD · 1920 × 1080 (default)",
-            "QHD · 2560 × 1440 where supported"
+            "Eco · 640 × 360","Balanced · 1280 × 720","Full HD · 1920 × 1080",
+            "QHD · 2560 × 1440 (default where supported)"
         ).mapIndexed{i,label->label+if(opt.preferred==Detail995.widths[i])"  ✓" else ""}){i->
             if(rig.rolling)return@choose
             val preference=Detail995.widths[i]
@@ -2634,13 +2634,20 @@ class Cinema94:ComponentActivity(){
         val options=rig.modes.distinctBy{it.lens}
         choose("Exposed cameras",options.map{rig.lens993(it)}){
             val l=options[it]
+            if(BestPicture994.detail(this)&&!rig.prefs.getBoolean("manualFormat996",false)){
+                val best=rig.bestForLens(l.lens)
+                if(best!=null){select(best,true);return@choose}
+            }
             val fit=rig.modes.firstOrNull{it.lens==l.lens&&it.name==rig.mode?.name&&it.mime==rig.mode?.mime&&it.hdr==rig.mode?.hdr}
             if(fit!=null)select(fit,true) else confirm("Use ${l.profile} on ${l.label}?","This lens starts with ${l.name} ${l.codec}, auto fps and exposure.","Use format"){select(l,true)}
         }
     }
     private fun formats(){
         val choices=rig.modes.filter{it.lens==rig.mode?.lens}
-        choose("Capture format · resets exposure",choices.map{it.name+"    "+it.profile+"   /   "+it.codec}){select(choices[it])}
+        choose("Capture format · resets exposure",choices.map{it.name+"    "+it.profile+"   /   "+it.codec}){
+            rig.prefs.edit().putBoolean("manualFormat996",true).apply()
+            select(choices[it])
+        }
     }
     private fun select(m:CineRig94.Mode,lens:Boolean=false){
         area993?.removeAllViews();sweep993?.cancel()

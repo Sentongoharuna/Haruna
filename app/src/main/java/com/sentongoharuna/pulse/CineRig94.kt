@@ -217,6 +217,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     }
     private var validateSwitch20=false
     private var startup994=emptyList<Mode>()
+    fun bestForLens(lens:String):Mode? {
+        startup994=modes.filter{it.lens==lens&&!it.hdr}
+            .sortedByDescending{PicturePolicy994.rank(it.short,it.mime==MediaFormat.MIMETYPE_VIDEO_AVC)}
+        return startup994.firstOrNull()
+    }
     fun select(m:Mode,lens:Boolean=false){
         validateSwitch20=false
         if(rolling)return
@@ -224,7 +229,10 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         val before=mode
         val switch=before!=null && before.lens!=m.lens
         if(switch){rack.requestedPhysical=null;rack.stabilization="Auto"}
-        if(before?.key!=m.key)optics.previewLimit=Int.MAX_VALUE
+        if(before?.key!=m.key){
+            optics.previewLimit=Int.MAX_VALUE
+            previewWidth=optics.width(if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else 0)
+        }
         mode=m
         if(!switch || before?.name!=m.name || before.mime!=m.mime || before.hdr!=m.hdr){
             rate=0;fps=0

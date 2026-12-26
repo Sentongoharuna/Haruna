@@ -807,16 +807,19 @@ open class DevelopUgandaPhotoSuiteActivity :
                         selectedFormat
                     )
 
-            imageCapture =
-                builder.build()
-
-            camera =
-                p.bindToLifecycle(
-                    this,
-                    selector,
-                    preview,
-                    imageCapture
-                )
+            fun bindPhoto(capture:ImageCapture){
+                imageCapture=capture
+                camera=p.bindToLifecycle(this,selector,preview,capture)
+            }
+            val standard=builder.build()
+            if(BestPicture994.detail(this)){
+                val high=androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                    .setAllowedResolutionMode(androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE)
+                    .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                    .build()
+                try{bindPhoto(builder.setResolutionSelector(high).build())}
+                catch(_:IllegalArgumentException){p.unbindAll();bindPhoto(standard)}
+            }else bindPhoto(standard)
 
             if (
                 modeId ==

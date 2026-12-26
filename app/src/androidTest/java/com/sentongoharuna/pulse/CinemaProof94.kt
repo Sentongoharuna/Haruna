@@ -16,6 +16,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
         fault?.let{throw it}
     }
     if(!preview99)fieldProof35(t,app)
+    if(preview99)verifyPictureUpdate996(app)
     val a=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
     val r=a.rig
     fun waitFor(seconds:Int,name:String,fn:()->Boolean){
@@ -47,6 +48,8 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
         Log.i("Cinema94","Capabilities "+r.survey)
         shot("Camera")
         if(preview99){
+            check(r.optics.preferred==2560)
+            DevelopUgandaCameraPage.entries.forEach{check(FinderPlan.read(app,it).lines==1440)}
             val window=a.window.decorView
             fun press993(id:String)=ui{check(checkNotNull(window.findViewWithTag<View>(id)){id}.performClick())}
             press993(LiveCoach.badgeTag)
@@ -723,4 +726,52 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
         }finally{ui{grade.finish()}}
         File(app.filesDir,"take94.json").writeText(j.toString(2))
     }finally{ui{a.finish()}}
+}
+
+// Isolate simulated upgrades from the camera's real settings, even on a developer phone.
+private fun verifyPictureUpdate996(app:Context){
+    val files=mutableSetOf<String>()
+    val prefix="du-test-996-"+java.util.UUID.randomUUID()+"-"
+    val sandbox=object:ContextWrapper(app){
+        override fun getSharedPreferences(name:String,mode:Int):SharedPreferences {
+            files.add(prefix+name)
+            return super.getSharedPreferences(prefix+name,mode)
+        }
+    }
+    try{
+        val cine=sandbox.duSharedPreferences("du.cinema94",0)
+        val live=sandbox.duSharedPreferences("develop_uganda_live_camera",0)
+        val main=sandbox.duSharedPreferences("develop_uganda_report_camera_v210_all_pro",0)
+        val state=sandbox.duSharedPreferences("du.picture994",0)
+        cine.edit().putInt("previewWidth",640).putInt("power971",2).putBoolean("audio",true).apply()
+        live.edit().putInt("live_quality_index",0).apply()
+        main.edit().putInt("quality_index",0).apply()
+        val workflow=WorkflowSetup.prefs(sandbox)
+        for(page in DevelopUgandaCameraPage.entries)FinderPlan(1080,true).save(sandbox,page)
+        state.edit().putLong("install",-1L).apply()
+        BestPicture994.startup(sandbox)
+        check(BestPicture994.hasBackup(sandbox))
+        check(!cine.contains("previewWidth")&&!cine.contains("power971")&&cine.getBoolean("audio",false))
+        check(!live.contains("live_quality_index")&&!main.contains("quality_index"))
+        for(page in DevelopUgandaCameraPage.entries){
+            check(!workflow.contains("finder.$page.lines")&&workflow.getBoolean("finder.$page.full",false))
+        }
+        cine.edit().putInt("previewWidth",1280).apply()
+        BestPicture994.startup(sandbox)
+        check(cine.getInt("previewWidth",0)==1280)
+        BestPicture994.restore(sandbox)
+        check(cine.getInt("previewWidth",0)==640&&cine.getInt("power971",0)==2)
+        check(live.getInt("live_quality_index",-1)==0&&main.getInt("quality_index",-1)==0)
+        for(page in DevelopUgandaCameraPage.entries)check(workflow.getInt("finder.$page.lines",0)==1080)
+        BestPicture994.auto(sandbox,false)
+        state.edit().putLong("install",-1L).apply()
+        BestPicture994.startup(sandbox)
+        check(cine.getInt("previewWidth",0)==640)
+        BestPicture994.auto(sandbox,true)
+        state.edit().putLong("install",-1L).apply()
+        BestPicture994.startup(sandbox)
+        check(!cine.contains("previewWidth"))
+    }finally{
+        for(name in files)app.deleteSharedPreferences(name)
+    }
 }

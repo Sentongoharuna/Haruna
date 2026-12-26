@@ -3,14 +3,14 @@ package com.sentongoharuna.pulse
 import kotlin.math.*
 
 internal object Detail995 {
-    const val DEFAULT=1920
+    const val DEFAULT=2560
     val widths=listOf(640,1280,1920,2560)
     fun width(preferred:Int,profile:Int,thermal:Int,risk:Boolean):Int {
         val width=preferred.takeIf{it in widths}?:DEFAULT
         return when{
             thermal>=3||profile==2->640
             thermal>=2||profile==1->min(width,1280)
-            risk->min(width,DEFAULT)
+            risk->min(width,1920)
             else->width
         }
     }

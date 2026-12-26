@@ -5,8 +5,8 @@ import org.junit.Assert.*
 
 class Detail995Test {
     @Test fun detailByDefault(){
-        assertEquals(1920,Detail995.width(Detail995.DEFAULT,0,0,false))
-        assertEquals(1920,Detail995.width(-3,0,0,false))
+        assertEquals(2560,Detail995.width(Detail995.DEFAULT,0,0,false))
+        assertEquals(2560,Detail995.width(-3,0,0,false))
         assertEquals(2560,Detail995.width(2560,0,0,false))
         assertEquals(640,Detail995.width(640,0,0,false))
     }

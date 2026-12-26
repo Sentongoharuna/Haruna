@@ -2357,6 +2357,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                                     hdrQualities.contains(
                                         Quality.UHD
                                     ) -> Quality.UHD
+                                    Quality.QHD in hdrQualities -> Quality.QHD
                                     hdrQualities.contains(
                                         Quality.FHD
                                     ) -> Quality.FHD
@@ -2398,7 +2399,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                                 selectedDynamicRange
                             )
                         val measuredQuality =
-                            resolution.order(listOf(selectedQuality,Quality.UHD,Quality.FHD,Quality.HD,Quality.SD))
+                            resolution.order(listOf(selectedQuality,Quality.UHD,Quality.QHD,Quality.FHD,Quality.HD,Quality.SD))
                                 .firstOrNull {
                                     supportedQualities.contains(it)
                                 }
@@ -2436,6 +2437,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                                 listOf(
                                     selectedQuality,
                                     Quality.UHD,
+                                    Quality.QHD,
                                     Quality.FHD,
                                     Quality.HD,
                                     Quality.SD
@@ -4029,6 +4031,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private fun liveQualityToken(value: Quality): String =
         when (value) {
             Quality.UHD -> "UHD"
+            Quality.QHD -> "1440p"
             Quality.FHD -> "FHD"
             Quality.HD -> "HD"
             Quality.SD -> "SD"
@@ -6734,7 +6737,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         liveQualityIndex =
             prefs.getInt(
                 "live_quality_index",
-                liveQualityIndex
+                if(BestPicture994.detail(this))PicturePolicy994.liveIndex else liveQualityIndex
             )
                 .coerceIn(
                     0,

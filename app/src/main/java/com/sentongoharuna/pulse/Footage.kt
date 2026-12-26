@@ -33,7 +33,7 @@ internal data class FinderPlan(val lines:Int=1080,val full:Boolean=false) {
     companion object {
         fun read(c:Context,p:DevelopUgandaCameraPage):FinderPlan {
             val s=WorkflowSetup.prefs(c)
-            return FinderPlan(s.getInt("finder.$p.lines",1080).takeIf {it==0||it==1080||it==1440} ?:1080,
+            return FinderPlan(s.getInt("finder.$p.lines",if(BestPicture994.detail(c))PicturePolicy994.finderLines else 1080).takeIf {it==0||it==1080||it==1440} ?:1080,
                 s.getBoolean("finder.$p.full",InterfaceSkin.active(c).defaultFit))
         }
     }

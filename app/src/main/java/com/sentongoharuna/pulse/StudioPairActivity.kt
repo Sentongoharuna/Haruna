@@ -45,7 +45,7 @@ class StudioPairActivity:AppCompatActivity(){
                 requireNotNull(pair){"No front and rear pair on this device"}
                 provider=cp;cp.unbindAll()
                 val layout=Studio19.get(this,p,"pair","Stacked")
-                val configs=listOf(CameraSelector.LENS_FACING_BACK,CameraSelector.LENS_FACING_FRONT).mapIndexed{index,facing->
+                val displays=listOf(CameraSelector.LENS_FACING_BACK,CameraSelector.LENS_FACING_FRONT).mapIndexed{index,facing->
                     val cam=pair.first{it.lensFacing==facing}
                     val view=PreviewView(this).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE}
                     panel.addView(view)
@@ -58,12 +58,26 @@ class StudioPairActivity:AppCompatActivity(){
                         }
                         if(view.width!=lp.width || view.height!=lp.height)view.layoutParams=lp
                     }
-                    val preview=Preview.Builder().build().apply{setSurfaceProvider(view.surfaceProvider)}
-                    val video=VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.HD,FallbackStrategy.lowerQualityOrHigherThan(Quality.HD))).build())
-                    captures.add(video)
-                    ConcurrentCamera.SingleCameraConfig(cam.cameraSelector,UseCaseGroup.Builder().addUseCase(preview).addUseCase(video).build(),this)
+                    cam to view
                 }
-                cp.bindToLifecycle(configs)
+                // Concurrency can impose a lower ceiling than either camera alone.
+                fun bindPair(quality:Quality){
+                    captures.clear()
+                    val configs=displays.map{(cam,view)->
+                        val preview=Preview.Builder().build().apply{setSurfaceProvider(view.surfaceProvider)}
+                        val selector=if(quality==Quality.HIGHEST)QualitySelector.from(quality)
+                            else QualitySelector.from(quality,FallbackStrategy.lowerQualityOrHigherThan(quality))
+                        val video=VideoCapture.withOutput(Recorder.Builder().setQualitySelector(selector).build())
+                        captures.add(video)
+                        ConcurrentCamera.SingleCameraConfig(cam.cameraSelector,UseCaseGroup.Builder().addUseCase(preview).addUseCase(video).build(),this)
+                    }
+                    cp.bindToLifecycle(configs)
+                }
+                val levels=if(BestPicture994.detail(this))listOf(Quality.HIGHEST,Quality.QHD,Quality.FHD,Quality.HD) else listOf(Quality.HD)
+                for(q in levels){
+                    try{bindPair(q);break}
+                    catch(e:Exception){cp.unbindAll();captures.clear();if(q==levels.last())throw e}
+                }
                 label.text="Rear + front • two independent clips";button.isEnabled=true
             }.onFailure{label.text="Dual capture unavailable • "+it.message}
         },main)

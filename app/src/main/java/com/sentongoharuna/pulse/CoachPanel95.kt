@@ -358,6 +358,7 @@ internal object CoachPanel95{
             row(toggle("Compact touch guide","compact994"))
             line("Tap ? on the camera for a turquoise outline and tool directions. Use Dashboard to return here.",14,hint76)
             row(choice("Best picture after updates","best994",BestPicture994.auto(a)){BestPicture994.auto(a,it)})
+            line("On first launch after each install, prefer the largest supported photo, recording and preview sizes. Later manual choices stay until the next update. Larger files can use more storage.",14,hint76)
             if(BestPicture994.hasBackup(a))row(action("Restore previous camera settings","undo994"){
                 confirm("Restore earlier capture choices?","Recover the saved camera settings from before this update. Reopen the camera afterwards."){
                     BestPicture994.restore(a);again()
