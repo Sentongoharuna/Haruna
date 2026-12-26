@@ -361,12 +361,13 @@ class Cinema94:ComponentActivity(){
     private var full=false
     private var fill983=true
     private var dock983=false
-    private fun filled983()=fill983 && rig.squeeze==1f && (dock983 || LensGlass16.mix(a).cinema)
+    private fun filled983()=fill983 && rig.squeeze==1f && (modern99 || dock983 || LensGlass16.mix(a).cinema)
     private lateinit var fly:LinearLayout
     private lateinit var side:LinearLayout
     private lateinit var fullRecord:TextView
 
     private fun immersive(value:Boolean){
+        if(modern99){clean99=value;show99();return}
         full=value
         side.visibility=if(value)View.GONE else View.VISIBLE
         fly.visibility=if(value)View.VISIBLE else View.GONE
@@ -605,7 +606,7 @@ class Cinema94:ComponentActivity(){
     private fun guides(){
         body.put(key(if(filled983())"Preview · Fill  /  tap to fit" else "Preview · Fit  /  tap to fill","fill983"){
             if(rig.squeeze!=1f)return@key note("Return de-squeeze to 1× for Fill")
-            if(!dock983 && !LensGlass16.mix(a).cinema)return@key note("Choose Glass → Overlay to fill the screen")
+            if(!modern99 && !dock983 && !LensGlass16.mix(a).cinema)return@key note("Choose Glass → Overlay to fill the screen")
             fill983=!fill983;rig.prefs.edit().putBoolean("fill983",fill983).apply()
             resizePreview();refresh();note(if(fill983)"Preview cropped to fill · recording unchanged" else "Entire frame · recording unchanged")
         },m=3)
@@ -896,6 +897,10 @@ class Cinema94:ComponentActivity(){
                 performClick()
                 val r=picture()
                 if(!r.contains(e.x,e.y))return true
+                if(modern99&&!compact99&&!clean99&&panel99?.let{p->
+                    val xy=IntArray(2);p.getLocationOnScreen(xy)
+                    e.rawY>xy[1]-unit(40)&&e.rawX>xy[0]-unit(25)&&e.rawX<xy[0]+p.width+unit(25)
+                }==true){compact99=true;show99()}
                 spotX=(e.x-r.left)/r.width();spotY=(e.y-r.top)/r.height()
                 if(tab!=2){
                     val raw=contentRect()
@@ -912,6 +917,8 @@ class Cinema94:ComponentActivity(){
         finder=PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;tag="cine94.preview"}
         finder.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(::overlay.isInitialized)resizePreview()}
         rig=CineRig94(this,finder,{refresh()},::note)
+        handed99=opt99("hand",if(Session20.left(this))1 else 0)==1
+        channel99=opt99("page");compact99=opt99("fold")==1
         dock983=state?.getBoolean("dock983")?:intent.getBooleanExtra("dock983",false)
         fill983=rig.prefs.getBoolean("fill983",true)
         if(state==null)detect9711()
@@ -973,14 +980,237 @@ class Cinema94:ComponentActivity(){
         layout()
         scroll.post{scroll.scrollTo(0,pos)}
     }
+    private val studio99 by lazy { duSharedPreferences("du.cine99",0) }
+    private fun opt99(k:String,def:Int=0)=studio99.getInt(k,def)
+    private fun set99(k:String,n:Int){studio99.edit().putInt(k,n).apply()}
+    private var compact99=false
+    private var clean99=false
+    private var channel99=0
+    private var panel99:LinearLayout?=null
+    private var header99:LinearLayout?=null
+    private var tools99:LinearLayout?=null
+    private var strip99:LinearLayout?=null
+    private var island99:TextView?=null
+    private var cleanKey99:TextView?=null
+    private var foldKey99:TextView?=null
+    private var other99:View?=null
+    private var recording99=false
+    private var handed99=false
+    private var modern99=true
+    private val accent99 get()=opt99("colour",0xffffcc7a.toInt())
+    private val pages99=listOf("Cinema","Sound","Exposure","Look","Coach")
+    private fun show99(){
+        if(!modern99)return
+        side.visibility=if(clean99||compact99)View.GONE else View.VISIBLE
+        fly.visibility=View.GONE
+        listOf(controls,format,readout,foldKey99,other99).forEach{
+            it?.visibility=if(clean99)View.GONE else View.VISIBLE
+        }
+        cleanKey99?.text=if(clean99)"Show" else "Clean"
+        foldKey99?.text=if(compact99)"Tools  ↑" else "Hide  ↓"
+        strip99?.let{it.visibility=if(clean99)View.GONE else View.VISIBLE}
+        tools99?.let{it.visibility=if(!clean99&&it.tag==1)View.VISIBLE else View.GONE}
+        val box=panel99?:return
+        val lp=box.layoutParams as? FrameLayout.LayoutParams?:return
+        lp.height=if(compact99)unit(if(tools99?.tag==1)102 else 56)else minOf(unit(432),maxOf(unit(190),((box.parent as View).height*(if(multi).95f else .57f)).toInt()).coerceAtMost(maxOf(unit(48),(box.parent as View).height-unit(46))))
+        lp.gravity=Gravity.BOTTOM or if(handed99)Gravity.START else Gravity.END
+        box.layoutParams=lp
+        full=clean99
+    }
+    private fun switch99(i:Int){
+        if(panel972!=null||rig.rolling&&i==3)return
+        clean99=false;compact99=false;show99()
+        controls.getChildAt(listOf(0,6,1,4,2,5,3).indexOf(i))?.performClick()
+    }
+    private fun workspace99(){
+        val names=listOf("Filmmaking","Interviews","Weddings","Documentaries","Music videos")
+        choose("Workspace · hold the Island for quick tools",names+listOf("Save this layout","Restore defaults")){
+            val keys=listOf("page","hand","fold","tab","wide","height","opacity","speed","align","colour")
+            val defaults=listOf(0,0,0,0,1,1,82,1,1,0xffffcc7a.toInt())
+            if(it==5){
+                choose("Save current layout to",names){n->
+                    val values=listOf(channel99,if(handed99)1 else 0,if(compact99)1 else 0,tab)
+                    val e=studio99.edit()
+                    keys.forEachIndexed{i,k->e.putInt("ws.$n.$k",values.getOrNull(i)?:opt99(k,defaults[i]))}
+                    e.apply();note("Saved · "+names[n])
+                }
+            }else{
+                val layout=listOf(listOf(3,0,0,6),listOf(1,0,0,4),listOf(0,1,1,0),listOf(2,0,1,1),listOf(3,0,0,5)).getOrNull(it)
+                keys.forEachIndexed{i,k->set99(k,if(layout==null)defaults[i] else opt99("ws.$it.$k",layout.getOrNull(i)?:defaults[i]))}
+                channel99=opt99("page");handed99=opt99("hand")==1;compact99=opt99("fold")==1
+                if(!rig.rolling){
+                    val newTab=opt99("tab")
+                    if(newTab==3)park("Library")else if(rig.suspended)wake()
+                    tab=newTab
+                }
+                size99();show99();refresh()
+            }
+        }
+    }
+    private fun size99(){
+        val v=island99?:return
+        val parent=v.parent as? FrameLayout?:return
+        val w=listOf(180,267,390)[opt99("wide",1)]
+        val h=listOf(40,48,54)[opt99("height",1)]
+        val gravity=listOf(Gravity.START,Gravity.CENTER_HORIZONTAL,Gravity.END)[opt99("align",1)]
+        v.layoutParams=FrameLayout.LayoutParams(min(unit(w),parent.width.takeIf{it>0}?:unit(w)),unit(h),gravity or Gravity.CENTER_VERTICAL)
+        v.background=plate(Color.argb(opt99("opacity",82)*255/100,6,12,17),30,Color.argb(150,Color.red(accent99),Color.green(accent99),Color.blue(accent99)))
+    }
+    private fun pulse99(v:View){
+        if(!IconDock973.allowed()||rig.rolling||opt99("speed",1)==3)return
+        v.animate().cancel();v.scaleX=.88f;v.scaleY=.93f
+        v.animate().scaleX(1f).scaleY(1f).setDuration(listOf(140L,260L,420L)[opt99("speed",1)])
+            .setInterpolator(android.view.animation.OvershootInterpolator(.92f)).start()
+    }
+    private fun settings99(){
+        choose("Cinematic Island",listOf("Width","Height","Tint","Opacity","Movement","Position","Default reading","Restore appearance")){
+            val k=listOf("wide","height","colour","opacity","speed","align","page")
+            if(it==7){
+                k.forEach{key->studio99.edit().remove(key).apply()};channel99=0;size99();refresh()
+            }else{
+                val which=it
+                val labels=listOf(listOf("Narrow","Balanced","Wide"),listOf("Low","Standard","Tall"),
+                    listOf("Champagne","Mint","Azure","Rose","Violet","White"),listOf("30%","55%","70%","82%","100%"),
+                    listOf("Quick","Liquid","Slow","Still"),listOf("Left","Centre","Right"),pages99)
+                choose("Island",labels[which]){i->
+                    set99(k[which],when(which){
+                        2->intArrayOf(0xffffcc7a.toInt(),0xff7ffadb.toInt(),0xff7dbdff.toInt(),0xffff91af.toInt(),0xffba9cff.toInt(),Color.WHITE)[i]
+                        3->listOf(30,55,70,82,100)[i]
+                        else->i
+                    })
+                    if(which==6)channel99=i
+                    size99();refresh();island99?.let{pulse99(it)}
+                }
+            }
+        }
+    }
+    private fun quick99(){
+        choose("DU   /   Cinematic",listOf("Precision controls","Film looks","Exposure","Focus","Sound & camera","Grade","Takes",
+            if(handed99)"Right-handed" else "Left-handed","Workspaces","Island appearance","Glass settings","Classic layout")){
+            when(it){
+                0->fine99()
+                in 1..6->switch99(listOf(0,6,1,4,0,5,3)[it])
+                7->{handed99=!handed99;set99("hand",if(handed99)1 else 0);show99()}
+                8->if(!rig.rolling)workspace99()else note("Finish the take before changing workspaces")
+                9->settings99()
+                10->if(!rig.rolling)LensGlass16.show(a){restyle20()}
+                11->if(!rig.rolling){set99("classic",1);full=false;clean99=false;layout()}
+            }
+        }
+    }
+    private fun fine99(){
+        val row=tools99?:return
+        row.removeAllViews()
+        if(row.tag==1){row.tag=0;row.visibility=View.GONE;show99();return}
+        row.tag=1;row.visibility=View.VISIBLE
+        val label=title("",12,ink,true).apply{gravity=Gravity.CENTER}
+        val seek99=SeekBar(a)
+        fun select(mode:Int){
+            val z=rig.zoom99()
+            if(mode==1&&rack.closest<=0){note("Manual focus unavailable");return}
+            if(mode==2&&(rig.printFilm||rig.rolling||rig.lookId==0)){note("Choose an SDR film stock first");return}
+            val min=if(mode==0)z.first else 0f
+            val max=when(mode){0->z.second;1->rack.closest;else->100f}
+            fun value(i:Int)=min+(max-min)*i/500f
+            fun paint(i:Int){
+                val x=CineMath94.text(value(i).toDouble(),2)
+                label.text=listOf("$x×","$x D","$x%")[mode]
+            }
+            seek99.setOnSeekBarChangeListener(null);seek99.max=500
+            val start=when(mode){0->z.third;1->rig.live.distance?:0f;else->rig.mix.toFloat()}
+            seek99.progress=((start-min)/maxOf(.001f,max-min)*500).roundToInt().coerceIn(0,500)
+            paint(seek99.progress)
+            seek99.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onStartTrackingTouch(b:SeekBar){}
+                override fun onProgressChanged(b:SeekBar,i:Int,user:Boolean){paint(i);if(user&&mode==0)rig.zoom(value(i))}
+                override fun onStopTrackingTouch(b:SeekBar){
+                    if(mode==1)rack.focus(value(b.progress))
+                    if(mode==2&&!rig.rolling&&!rig.printFilm){rig.mix=value(b.progress).roundToInt();grade(rig.lookId)}
+                }
+            })
+        }
+        listOf("Zoom","Focus","Mix").forEachIndexed{i,s->row.put(key(s,"fine$i"){select(i)}.apply{textSize=11f},49,44)}
+        row.put(seek99,0,44,1f);row.put(label,64,44);row.put(key("×","fineClose"){fine99()},40,44)
+        select(0);show99()
+    }
+    private fun glassLayout99(root:LinearLayout,top:LinearLayout,deck:FrameLayout,right:LinearLayout,action:LinearLayout,wide:Boolean){
+        top.removeAllViews()
+        top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},46,46)
+        val island=FrameLayout(a)
+        top.put(island,0,56,1f,4)
+        island99=title("DU   /   CINE",12,accent99,true).apply{
+            tag="cine94.island99";gravity=Gravity.CENTER;maxLines=2
+            setPadding(unit(9),0,unit(9),0);ellipsize=android.text.TextUtils.TruncateAt.END
+            if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            setOnClickListener{
+                if(rig.suspended)wake() else if(channel99==4)window.decorView.findViewWithTag<View>(LiveCoach.badgeTag)?.performClick()
+                else{channel99=(channel99+1)%5;pulse99(it);indicators()}
+            }
+            setOnLongClickListener{quick99();true}
+            var start=0f
+            setOnTouchListener{v,e->
+                if(e.actionMasked==MotionEvent.ACTION_DOWN)start=e.x
+                if(e.actionMasked==MotionEvent.ACTION_MOVE&&abs(e.x-start)>unit(12))v.cancelLongPress()
+                if(e.actionMasked==MotionEvent.ACTION_UP&&abs(e.x-start)>unit(28)){
+                    v.isPressed=false;channel99=(channel99+if(e.x>start)4 else 1)%5;pulse99(v);indicators();true
+                }else false
+            }
+        }
+        island.addView(island99);island.addOnLayoutChangeListener{_,l,_,r,_,pl,_,pr,_->if(r-l!=pr-pl)size99()}
+        top.put(key("•••","glass16"){quick99()},48,46)
+        val layer=FrameLayout(a)
+        val hud=row()
+        (format.parent as? ViewGroup)?.removeView(format)
+        format.maxWidth=unit(234);hud.put(format,0,40,1f)
+        hud.put(key("Adjust","adjust99"){fine99()},70,42,0f,2)
+        hud.put(key("Clean","expand"){clean99=!clean99;show99()}.also{cleanKey99=it},66,42)
+        layer.addView(hud,FrameLayout.LayoutParams(-1,unit(46),Gravity.TOP))
+        val stack=row(true);panel99=stack
+        right.removeView(action);right.removeView(controls)
+        stack.put(controls)
+        stack.put(right,-1,0,1f)
+        val fine=row().apply{tag=0;background=plate(0xbc0a131b.toInt(),24,edge)}
+        tools99=fine;stack.put(fine,-1,46)
+        val width=if(wide)min(494,resources.configuration.screenWidthDp*56/100).coerceAtLeast(334) else -1
+        layer.addView(stack,FrameLayout.LayoutParams(if(wide)unit(width)else -1,0,Gravity.BOTTOM))
+        layer.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->
+            val must=(layer.height-unit(48)).coerceAtLeast(unit(48))
+            val h=min(must,if(compact99)unit(if(fine.tag==1)102 else 56)else if(wide)unit(432)else max(unit(254),layer.height*57/100))
+            if(stack.layoutParams.height!=h){stack.layoutParams=stack.layoutParams.apply{height=h}}
+        }
+        root.put(layer,-1,0,1f)
+        (readout.parent as? ViewGroup)?.removeView(readout)
+        root.put(readout,-1,34)
+        action.removeAllViews()
+        val group=row();strip99=group
+        group.put(key("Takes","library99"){switch99(3)},0,46,1f)
+        group.put(key("Import","import"){if(!rig.rolling)importVideo()else note("Finish the take first")},0,46,1f)
+        action.put(group,0,-2,1f)
+        action.put(rec,68,68,0f,4)
+        val more=row(true)
+        foldKey99=key("Hide  ↓","fold99"){compact99=!compact99;show99();foldKey99?.let{pulse99(it)}}
+        more.put(foldKey99!!,-1,44);more.put(footer,-1,30)
+        action.put(more,0,-2,1f)
+        other99=hud.getChildAt(1)
+        root.put(action,-1,76)
+        right.tag="cine94.overlay"
+        right.background=plate(0x46051019,20,0x306c8799)
+        setContentView(FrameLayout(a).apply{addView(deck,-1,-1);addView(root,-1,-1)})
+        size99();show99();refresh()
+    }
+
+
     private fun layout(){
+        modern99=opt99("classic")==0
+        if(!modern99){island99=null;panel99=null}
+
         val cfg=resources.configuration
         val wide=cfg.screenWidthDp>=620||cfg.screenWidthDp>cfg.screenHeightDp
         val left20=Session20.left(this)
         val large20=Session20.size(this)==2 || cfg.fontScale>1.12f
         multi=wide
         val glass=LensGlass16.mix(this)
-        val layered=dock983 || glass.cinema
+        val layered=modern99 || dock983 || glass.cinema
         val root=row(true).apply{setBackgroundColor(if(layered)Color.TRANSPARENT else base)}
         ViewCompat.setOnApplyWindowInsetsListener(root){v,win->
             val p=win.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -989,7 +1219,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   98.2.5",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   99.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1037,7 +1267,7 @@ class Cinema94:ComponentActivity(){
         fly.put(toneButton("toneFull972"),92,46,0f,4)
         hud.addView(fly,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(14)})
         val right=row(true)
-        side=right;immersive(full)
+        side=right;if(!modern99)immersive(full)
         controls=row()
         right.put(controls)
         report=title("",12,dim).apply{tag="cine94.notice";setPadding(unit(5),unit(5),unit(5),unit(5));maxLines=3}
@@ -1057,6 +1287,8 @@ class Cinema94:ComponentActivity(){
         rec.addView(dot,FrameLayout.LayoutParams(unit(50),unit(50),Gravity.CENTER))
         action.put(rec,66,66,0f,3)
         action.put(key("Import","import"){if(!rig.rolling)importVideo() else note("Finish the take first")},0,-2,1f,5)
+        if(modern99){glassLayout99(root,top,deck,right,action,wide);return}
+        status.setOnLongClickListener{if(!rig.rolling){set99("classic",0);full=false;layout()};true}
         right.put(action,-1,76)
         if(layered){
             expand.background=LensGlass16.plate(a,glass.fill(),true,glass)
@@ -1772,7 +2004,7 @@ class Cinema94:ComponentActivity(){
     private fun info(value:String)=title(value,13,dim).apply{setPadding(unit(8),unit(8),unit(8),unit(8))}
     private fun refresh(){
         val mix=LensGlass16.mix(this)
-        if(mix.live && (mix.cinema || dock983) && ::side.isInitialized)side.post{
+        if(mix.live && (modern99 || mix.cinema || dock983) && ::side.isInitialized)side.post{
             if(!isDestroyed && side.isAttachedToWindow)GlassSurface16.paint(side,mix)
         }
         if(isDestroyed||isFinishing||!::body.isInitialized)return
@@ -1784,11 +2016,13 @@ class Cinema94:ComponentActivity(){
             controls.put(key(name,name,i==tab){
             if(panel972!=null){note("Apply or close the curve panel first");return@key}
             if(rig.rolling&&i==3){note("Finish the take first");return@key}
+            if(modern99){compact99=false;clean99=false;show99()}
             tab=i;scroll.scrollTo(0,0)
             Walk95.advance(this,window.decorView,name)
             if(tab==3)park("Library") else if(rig.suspended){wake();return@key}
             refresh()
         }.apply{
+            if(modern99&&i==tab){setTextColor(accent99);background=plate(0x9708151b.toInt(),23,accent99)}
             textSize=if(resources.configuration.screenWidthDp>=820)13f else 11f
             setPadding(0,0,0,0)
             if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
@@ -1857,7 +2091,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   98.2.5","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   99.1","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2294,6 +2528,47 @@ class Cinema94:ComponentActivity(){
         rec.alpha=if(rec.isEnabled)1f else .45f
         dot.background=if(rig.suspended)plate(0xff23423e.toInt(),44,mint) else plate(coral,if(rolling)6 else 44,coral)
         dot.scaleX=if(rolling).60f else 1f;dot.scaleY=dot.scaleX
+        if(modern99){
+            val hz=if(r.fps>0)CineMath94.text(r.fps)+" fps" else "— fps"
+            val mic=if(!rig.audio)"Silent" else rig.pcm33?.label()?.takeIf{it.isNotBlank()}?:if(rolling)"Mic on" else "Mic selected"
+            val remain="≈ "+Engine971.minutes(available,projected971())+" min"
+            val stock=toneLabel()?:Prism942.names[rig.lookId]
+            val aperture=r.aperture99?.let{"ƒ"+CineMath94.text(it.toDouble())}?:"ƒ—"
+            val focal=r.focal?.let{CineMath94.text(it.toDouble())+"mm"}?:m?.label?:"—"
+            val ev=rig.ev99()
+            val detail="$focal    $aperture    $ev"
+            if(!rig.suspended&&!Session20.paused(a))readout.append("   ·   "+detail)
+            val detail99=when(channel99){
+                1->mic
+                2->"ISO ${r.iso}    $liveAngle    $aperture    $ev"
+                3->stock+"   "+rig.mix+"%"+if(rig.printFilm)"  PRINT" else "  MONITOR"
+                4->budget.ifBlank{if(rig.issue.isNotBlank())rig.issue else "Tap for Live Coach"}
+                else->listOfNotNull(m?.name,m?.profile,hz,stock).joinToString("  ·  ")
+            }
+            val caption=when{
+                rig.stopping->"Saving take…"
+                pending961->"Developing look…"
+                rig.suspended->"Tap to resume"
+                rolling->"$mic    $remain"
+                !rig.ready->rig.issue.ifBlank{"Opening camera…"}
+                else->detail99
+            }
+            island99?.apply{
+                val next=when{
+                    rolling||rig.stopping->status.text.toString()+"   ·   "+remain
+                    else->"DU    /    "+pages99[channel99].uppercase(Locale.US)+"    ·    "+if(rig.ready)"READY" else "STANDBY"
+                }+"\n"+if(rolling&&channel99!=0)detail99 else caption.removeSuffix("    "+remain)
+                if(text.toString()!=next)text=next
+                setTextColor(if(rolling)0xffff9c90.toInt()else accent99)
+            }
+            if(recording99!=rolling){
+                recording99=rolling
+                if(IconDock973.allowed())dot.animate().scaleX(if(rolling).6f else 1f).scaleY(if(rolling).6f else 1f).setDuration(210).start()
+            }
+            val ring=if(rolling)Color.argb((168+76*sin(t/220.0)).toInt(),255,99,82) else if(rig.ready)accent99 else edge
+            rec.background=plate(0x99071218.toInt(),50,ring).apply{setStroke(unit(3),ring)}
+            footer.text=if(rolling)status.text else "$remain  ·  "+CineMath94.text(available/1e9)+" GB"
+        }
         if(!rig.suspended&&(tab==2||rolling)&&::meterLine.isInitialized){
 
             val s=rig.meter

@@ -9,13 +9,13 @@ import android.widget.TextView
 import android.util.Log
 import java.io.File
 
-internal fun proveCinema94(t:Instrumentation,app:Context){
+internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false){
     fun ui(fn:()->Unit){
         var fault:Throwable?=null
         t.runOnMainSync{try{fn()}catch(x:Throwable){fault=x}}
         fault?.let{throw it}
     }
-    fieldProof35(t,app)
+    if(!preview99)fieldProof35(t,app)
     val a=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
     val r=a.rig
     fun waitFor(seconds:Int,name:String,fn:()->Boolean){
@@ -45,6 +45,17 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         waitFor(32,"ready"){r.ready}
         Log.i("Cinema94","Capabilities "+r.survey)
         shot("Camera")
+        if(preview99){
+            tab("Film");shot("Film99")
+            tab("fold99");shot("Compact99")
+            tab("adjust99");shot("Adjust99")
+            tab("fineClose");tab("expand");shot("Clean99");tab("expand")
+            tab("island99");shot("Sound99")
+            tab("Exposure");shot("Exposure99")
+            tab("island99");tab("island99");tab("Grade");shot("Grade99")
+            ui{check(a.window.decorView.findViewWithTag<View>("cine94.record").isShown)}
+            return
+        }
         fun sheetShot(name:String){
             shot(name)
             ui{
@@ -509,8 +520,10 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
                 shot("Reference")
             }finally{sample965.delete()}
             change("Adaptive")
+            change("Detail")
             tap("Film")
             tap("Film FX")
+            val baseFX99=grade.after!!
             change("Ember")
             check(fx["Halation"]==48)
             shot("Halation")
@@ -524,8 +537,8 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             check(fx["Vignette"]==22&&fx["Defocus"]>0)
             shot("Lens")
             val developed=grade.after
-            check(!developed!!.sameAs(lit))
-            change("Bypass FX");check(grade.after!!.sameAs(lit))
+            check(!developed!!.sameAs(baseFX99))
+            change("Bypass FX");check(grade.after!!.sameAs(baseFX99))
             change("Enable FX");check(grade.after!!.sameAs(developed))
             check(Recipe943.read(grade.recipe.encode()).finish==fx)
             tap("Film")

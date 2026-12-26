@@ -124,7 +124,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     }
     data class Sample(val iso:Int=0,val ns:Long=0,val fps:Double=0.0,val gains:FloatArray?=null,
         val locked:Boolean=false,val balanced:Boolean=false,val physical:String?=null,val distance:Float?=null,val skew:Long=0,
-        val stabilizer:Int?=null,val optical:Int?=null,val focal:Float?=null){
+        val stabilizer:Int?=null,val optical:Int?=null,val focal:Float?=null,val aperture99:Float?=null){
         val shutter get()=if(ns==0L)"—" else "1/"+(1e9/ns).roundToInt()
     }
     @Volatile var live=Sample()
@@ -237,6 +237,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         videoFilm?.close();videoFilm=null
         preview=null;video=null;camera=null;frames=0;live=Sample();meter=null
     }
+    fun zoom99()=camera?.cameraInfo?.zoomState?.value?.let{Triple(it.minZoomRatio,it.maxZoomRatio,it.zoomRatio)}?:Triple(1f,1f,1f)
+    fun ev99():String{
+        val e=camera?.cameraInfo?.exposureState?:return "EV —"
+        return if(requested>0||!e.isExposureCompensationSupported)"EV —" else "EV "+CineMath94.text(e.exposureCompensationStep.toDouble()*e.exposureCompensationIndex)
+    }
     fun zoom(value:Float){
         val device=camera?:return
         val range=device.cameraInfo.zoomState.value?:return
@@ -327,7 +332,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                         g?.let{floatArrayOf(it.red,it.greenEven,it.greenOdd,it.blue)},result[F.CONTROL_AE_LOCK]==true,
                         result[F.CONTROL_AWB_LOCK]==true,physical,
                         result[F.LENS_FOCUS_DISTANCE],result[F.SENSOR_ROLLING_SHUTTER_SKEW]?:0L,
-                        result[F.CONTROL_VIDEO_STABILIZATION_MODE],result[F.LENS_OPTICAL_STABILIZATION_MODE],result[F.LENS_FOCAL_LENGTH])
+                        result[F.CONTROL_VIDEO_STABILIZATION_MODE],result[F.LENS_OPTICAL_STABILIZATION_MODE],result[F.LENS_FOCAL_LENGTH],result[F.LENS_APERTURE])
                     if(rolling&&recordedLens!=null&&live.physical!=null&&recordedLens!=live.physical)lensChanged=true
                     if(++frames==2)main.execute{if(ticket==generation){confirm953();update()}}
                 }
