@@ -47,6 +47,28 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
         Log.i("Cinema94","Capabilities "+r.survey)
         shot("Camera")
         if(preview99){
+            val window=a.window.decorView
+            fun press993(id:String)=ui{check(checkNotNull(window.findViewWithTag<View>(id)){id}.performClick())}
+            press993(LiveCoach.badgeTag)
+            waitFor(8,"compact guide"){window.findViewWithTag<View>("coach994.card")?.height in 1..window.height/2}
+            val centre=IntArray(2)
+            ui{
+                val v=checkNotNull(window.findViewWithTag<View>("cine94.record"))
+                v.getLocationOnScreen(centre);centre[0]+=v.width/2;centre[1]+=v.height/2
+            }
+            val now=SystemClock.uptimeMillis()
+            for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)){
+                val event=android.view.MotionEvent.obtain(now,SystemClock.uptimeMillis(),action,centre[0].toFloat(),centre[1].toFloat(),0)
+                try{t.sendPointerSync(event)}finally{event.recycle()}
+            }
+            shot("Touch994")
+            ui{
+                val label=checkNotNull(window.findViewWithTag<TextView>("coach994.title")).text.toString()
+                check(label.contains("record",true)&&!r.rolling){"Record must be explained without activating it. Got $label"}
+            }
+            press993("coach994.mode")
+            shot("Follow994")
+            press993("coach994.close")
             tab("Film");shot("Film99")
             tab("fold99");shot("Compact99")
             tab("adjust99");shot("Adjust99")

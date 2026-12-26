@@ -207,7 +207,7 @@ class Studio943:Activity(){
             }
         }
     }
-    override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(desk986)page986(9) else super.onBackPressed()}
+    override fun onBackPressed(){if(TouchCoach994.dismiss(window.decorView))return;if(panel972!=null)panel972?.close(false) else if(desk986)page986(9) else super.onBackPressed()}
     override fun onConfigurationChanged(c:Configuration){panel972?.close(false);super.onConfigurationChanged(c);layout()}
     override fun onStop(){
         if(share972!=null)stop972() else if(exporting)ticket++

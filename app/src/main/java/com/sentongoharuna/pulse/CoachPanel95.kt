@@ -354,6 +354,15 @@ internal object CoachPanel95{
             val local="level/$key"
             fun next(id:String,n:Int){p.edit().putInt(id,(n+1)%g.levels.size).apply();again()}
             val global=p.getInt("level",2).coerceIn(0,4)
+            section("Camera guidance")
+            row(toggle("Compact touch guide","compact994"))
+            line("Tap ? on the camera for a turquoise outline and tool directions. Use Dashboard to return here.",14,hint76)
+            row(choice("Best picture after updates","best994",BestPicture994.auto(a)){BestPicture994.auto(a,it)})
+            if(BestPicture994.hasBackup(a))row(action("Restore previous camera settings","undo994"){
+                confirm("Restore earlier capture choices?","Recover the saved camera settings from before this update. Reopen the camera afterwards."){
+                    BestPicture994.restore(a);again()
+                }
+            })
             section("How often to help")
             row(action("All   ·   "+g.levels[global],"level"){next("level",global)},action("Here   ·   "+if(p.contains(local))g.levels[g.level(a,key)] else "Inherit","local"){next(local,g.level(a,key))})
             line(listOf("Manual help only.","Show urgent issues only.","Show a steady dot for important checks.","Show checks and prioritise instrument readings.","Include setup and learning hints.")[g.level(a,key)],14,hint76)

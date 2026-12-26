@@ -212,11 +212,39 @@ internal object LiveCoach {
         val usage=if(v.isEnabled)(v.getTag(R.id.du_requirement953) as? String)?.let{" Availability • "+it}.orEmpty() else ""
         return explanation+state+Atlas953.state(v)+reason+usage
     }
+    /** Search the topmost visible branch only. Reading every on-screen control on a camera touch
+     * would waste a frame and could include unrelated content. */
+    internal fun hit994(root:View,x:Int,y:Int):Item?{
+        val origin=IntArray(2);root.getLocationOnScreen(origin)
+        fun visit(v:View):Item?{
+            if(!v.isShown||v.alpha<=.02f||v.tag==TouchCoach994.TAG||v.tag==badgeTag||
+                v.tag==Beacon95.tag||v.tag==guideTag||v is EditText||v is WebView)return null
+            val r=Rect()
+            if(!v.getGlobalVisibleRect(r))return null
+            r.offset(origin[0],origin[1]);if(!r.contains(x,y))return null
+            var labelChild:Item?=null
+            if(v is ViewGroup){
+                for(i in v.childCount-1 downTo 0){
+                    val hit=visit(v.getChildAt(i))?:continue
+                    if(hit.action)return hit
+                    labelChild=hit
+                    break
+                }
+            }
+            val action=v.isClickable||v.isLongClickable||v is SeekBar||v is Spinner||
+                v is Ring993||v.parent is AdapterView<*>||v !is ViewGroup&&v.javaClass.name.startsWith("com.sentongoharuna.")
+            if(!action&&labelChild!=null)return labelChild
+            if(!action&&v !is TextView)return null
+            val text=label(v).ifBlank{labelChild?.title?:return null}
+            return Item(text,helper(v,text,action),r,action,v)
+        }
+        return visit(root)
+    }
     internal fun items(root:View):List<Item> {
         val list=mutableListOf<Item>()
         val rootXY=IntArray(2);root.getLocationOnScreen(rootXY)
         fun visit(v:View){
-            if(!v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==Beacon95.tag || v.tag==guideTag)return
+            if(v.tag==TouchCoach994.TAG || !v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==Beacon95.tag || v.tag==guideTag)return
             val rect=Rect()
             if(!v.getGlobalVisibleRect(rect) || rect.isEmpty)return
             val action=v is ScrollView || v is HorizontalScrollView || v is AbsListView || v is android.widget.RatingBar || v.isClickable || v.hasOnClickListeners() || v.isLongClickable || v is RadioGroup || v is NumberPicker || v is android.widget.CheckedTextView || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null

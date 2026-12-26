@@ -177,6 +177,7 @@ class DevelopUgandaFivemods8Application : Application() {
         // is idempotent and repairs legacy String ON/OFF values in place.
         runOptionalStartupStep("RUNTIME DIAGNOSTICS") { DevelopUgandaV28012RuntimeGuard.install(this) }
         runOptionalStartupStep("PREFERENCE MIGRATION") { DevelopUgandaPreferenceMigration.run(this) }
+        runOptionalStartupStep("Camera install defaults") { BestPicture994.startup(this) }
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
                 runOptionalStartupStep("WINDOW INSETS") {
@@ -217,7 +218,10 @@ class DevelopUgandaFivemods8Application : Application() {
                     }
                 }
             }
-            override fun onActivityPaused(activity: Activity) = LensGlass16.resume(activity,false)
+            override fun onActivityPaused(activity: Activity) {
+                TouchCoach994.dismiss(activity.window.decorView)
+                LensGlass16.resume(activity,false)
+            }
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) {

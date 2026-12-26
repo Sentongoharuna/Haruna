@@ -33,7 +33,8 @@ internal object Beacon95 {
         var advisedAt=-60000L
         fun look(){
             val dock=IconDock973.forHost(a)?.takeIf{prefs.getBoolean("solid32",true)}
-            val colour=dock?.let{when{it.rolling->SignalLights.RED;it.saved->SignalLights.MINT;else->it.hue}}?:prefs.getInt("tint",0xffa8e6ff.toInt()).takeIf{Rgb18.valid(it)}?:0xffa8e6ff.toInt()
+            val inspecting=root.findViewWithTag<View>(TouchCoach994.TAG)!=null
+            val colour=if(inspecting)0xff59f2ea.toInt() else dock?.let{when{it.rolling->SignalLights.RED;it.saved->SignalLights.MINT;else->it.hue}}?:prefs.getInt("tint",0xffa8e6ff.toInt()).takeIf{Rgb18.valid(it)}?:0xffa8e6ff.toInt()
             val opacity=prefs.getInt("fill",0).coerceIn(0,100)
             val width=prefs.getInt("line",10).coerceIn(5,30)
             val wanted=if(floating)prefs.getInt("size",48).coerceIn(48,72)else 48
@@ -129,9 +130,14 @@ internal object Beacon95 {
         fun open(tab:Int){
             if(blocked(a))return
             if(prefs.getBoolean("haptic",true))b.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            TouchCoach994.dismiss(root)
             CoachPanel95.open(a,root,tab)
         }
-        b.setOnClickListener{open(0)}
+        b.setOnClickListener{
+            if(TouchCoach994.supports(a)&&prefs.getBoolean("compact994",true)){
+                TouchCoach994.toggle(a,root,b)
+            }else open(0)
+        }
         b.setOnLongClickListener{
             if(!blocked(a)){
                 if(Guidance95.busy(a))open(1)else Coach87.open(a,key,true)
@@ -188,7 +194,7 @@ internal object Beacon95 {
                 if(root.hasWindowFocus() && !blocked(a)&&b.isShown){
                     if(root===a.window.decorView)key=Guidance95.key(a,root)
                     val level=Guidance95.level(a,key)
-                    val allowed=level>0 && (a !is DevelopUgandaCameraActivity || !a.quietInterviewCoach()) && DevelopUgandaV271LiveCoach.bool(a,"live_coach",true) && !Guidance95.busy(a)&&prefs.getBoolean("tips",true)
+                    val allowed=root.findViewWithTag<View>(TouchCoach994.TAG)==null && level>0 && (a !is DevelopUgandaCameraActivity || !a.quietInterviewCoach()) && DevelopUgandaV271LiveCoach.bool(a,"live_coach",true) && !Guidance95.busy(a)&&prefs.getBoolean("tips",true)
                     val tip=if(allowed)Guidance95.analyse(a,key).firstOrNull{it.priority>=if(level==1)3 else 1} else null
                     active=tip!=null && (tip.priority>=2 || level>=4)
                     if(level==4 && tip!=null && lastLesson!=tip.title && !Guidance95.privatePage(a)

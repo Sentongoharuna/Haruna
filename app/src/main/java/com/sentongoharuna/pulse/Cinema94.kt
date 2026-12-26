@@ -1099,7 +1099,7 @@ class Cinema94:ComponentActivity(){
     }
     override fun onDestroy(){matchPanel982?.dispose();depth32.shutdown();panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
-    override fun onBackPressed(){if(cover993!=null)return tell993("Hold Unlock first");if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
+    override fun onBackPressed(){if(TouchCoach994.dismiss(window.decorView))return;if(cover993!=null)return tell993("Hold Unlock first");if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     internal fun restyle20(){
         val pos=scroll.scrollY
         dock983=false
@@ -1559,7 +1559,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   99.3",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   99.4",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -2437,7 +2437,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   99.3","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   99.4","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){

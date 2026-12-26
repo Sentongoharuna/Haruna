@@ -117,6 +117,9 @@ internal class RecordingResolution(
         Footage.bound(host,page,screen,output,bits,photo)
     }
     fun order(standard: List<Quality>):List<Quality> {
+        if(wanted=="Auto" && BestPicture994.detail(host) && standard.firstOrNull()!=Quality.HD){
+            return (listOf(Quality.UHD,Quality.QHD,Quality.FHD,Quality.HD,Quality.SD)+standard).distinct()
+        }
         val priorities=if(wanted=="Auto" && standard.firstOrNull()!=Quality.HD && Clarity.cameraStyle(host,page).uhd)
             (listOf(Quality.UHD,Quality.QHD)+standard).distinct() else standard
         return ordered(wanted,fallback,priorities)

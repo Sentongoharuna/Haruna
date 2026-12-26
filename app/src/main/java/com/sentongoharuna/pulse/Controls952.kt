@@ -74,7 +74,7 @@ internal object Controls952{
         val host=root.context as? DevelopUgandaCameraActivity
         val fill=if(host!=null && root===host.window.decorView)Finder952.active(host).buttonAlpha else if(mix.live)mix.fill() else 0
         fun visit(v:View){
-            if(v.tag=="du.task992"||v.tag=="crystal992"||v.tag=="lens16.card"||v.tag=="spectrum18.field")return
+            if(v.tag==TouchCoach994.TAG||v.tag=="du.task992"||v.tag=="crystal992"||v.tag=="lens16.card"||v.tag=="spectrum18.field")return
             if(v is android.webkit.WebView || v is android.view.SurfaceView || v is android.view.TextureView ||
                 v is androidx.camera.view.PreviewView || v is NumberPicker || v is Spinner || v is ProgressBar ||
                 v.tag=="appearanceSample16")return

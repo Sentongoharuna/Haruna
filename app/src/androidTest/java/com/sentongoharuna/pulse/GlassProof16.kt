@@ -151,6 +151,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             ui{
                 val button=checkNotNull(camera.window.decorView.findViewWithTag<View>(Beacon95.tag))
                 check(button.isShown && button.performClick())
+                camera.window.decorView.click("coach994.dashboard")
             }
             shot("Coach")
             ui{
@@ -623,6 +624,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             shot("Overlay")
             ui{
                 c.window.decorView.click(LiveCoach.badgeTag)
+                c.window.decorView.click("coach994.dashboard")
                 coach().click("coach95.tab2")
                 coach().click("coach95.suggested")
                 check(Session951.job(c)==2)

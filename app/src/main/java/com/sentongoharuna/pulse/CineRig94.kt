@@ -188,7 +188,11 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 modes=options
                 survey=report.toString()
                 val saved=prefs.getString("mode",null)
-                val m=options.firstOrNull{it.key==saved}?:options.firstOrNull()
+                val primary=options.firstOrNull()?.lens
+                val candidates=options.filter{it.lens==primary&&!it.hdr}
+                    .sortedByDescending{PicturePolicy994.rank(it.short,it.mime==MediaFormat.MIMETYPE_VIDEO_AVC)}
+                startup994=if(saved==null&&BestPicture994.detail(a))candidates else emptyList()
+                val m=options.firstOrNull{it.key==saved}?:startup994.firstOrNull()?:options.firstOrNull()
                 if(m==null){issue="No supported recorder";update()}
                 else if(saved!=null&&saved!=m.key){mode=m;issue="Saved mode unavailable. Choose format to confirm.";update()}
                 else select(m)
@@ -196,6 +200,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         },main)
     }
     private var validateSwitch20=false
+    private var startup994=emptyList<Mode>()
     fun select(m:Mode,lens:Boolean=false){
         validateSwitch20=false
         if(rolling)return
@@ -410,9 +415,24 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 p.bindToLifecycle(a,selector,group)
             }
             issue=""
+            startup994=emptyList()
             prefs.edit().putString("mode",m.key).apply()
             apply()
-        }.onFailure{detach();issue="Unavailable combination. Choose format or auto fps.";alert(it.message?.take(115)?:"Cannot start camera")}
+        }.onFailure{error->
+            detach()
+            val next=if(startup994.firstOrNull()==m)startup994.drop(1) else emptyList()
+            startup994=next
+            if(next.isNotEmpty()&&!rolling&&!suspended){
+                val restore=generation
+                issue="Checking "+next.first().name
+                main.execute{
+                    if(generation==restore&&!a.isDestroyed&&!a.isFinishing&&!rolling&&!suspended)select(next.first())
+                }
+            }else{
+                issue="Unavailable combination. Choose format or auto fps."
+                alert(error.message?.take(115)?:"Cannot start camera")
+            }
+        }
         update()
     }
     fun apply(focusOnly:Boolean=false){
