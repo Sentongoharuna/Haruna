@@ -1,0 +1,22 @@
+DU Camera 98.2.3 V299.47 local verification
+4054196cbb955c6211469cfe883c9dcf603239aa
+BUILD SUCCESSFUL in 14s
+app 318 passed
+callserver 45 passed
+PASS: committed-source contracts verified
+28 ARM64 libraries verified
+Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+package: name='com.sentongoharuna.pulse.camera90' versionCode='29947' versionName='299.47-film98.2.3' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Case 0
+Case 1
+Case 2
+Case 3
+Case 4
+Case 5
+Case 6
+Case 7
+Case 8
+Case 9
+mask centroid by frame [64, 77, 90, 102, 115, 128, 141, 154, 166, 179]
+mask centroid by frame [64, 77, 90, 102, 115, 128, 141, 154, 166, 179]
+Ten synthetic FFmpeg graph cases completed. Both mask trajectories agree with expected centres. Physical phone tests pending.
