@@ -92,6 +92,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             sheet100("check100")
             Thread.sleep(1500)
             shot("Check100")
+            tab("fold99");shot("Clear100");tab("fold99")
             press993("cine94.detail995")
             sheet100("detail100")
             sheet100("check100")
@@ -559,6 +560,13 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             }
             waitFor(45,"print lab preview"){grade.after!==noir}
             check(!grade.after!!.sameAs(noir))
+            // Adaptive preview can cross its 1150 ms budget between renders. Compare
+            // identical pixel grids. Eco and Adaptive are separately exercised below.
+            val adaptiveFrame=checkNotNull(grade.after)
+            tap("Field")
+            tap("Detail")
+            waitFor(45,"fixed detail grid"){grade.after!==adaptiveFrame}
+            tap("Film")
             tap("Colour lab")
             tap("Skin lock")
             check(activeLayer["Skin lock"]==1)
@@ -581,7 +589,10 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             val off=grade.after
             tap("Enable lab")
             waitFor(45,"reapply lab"){grade.after!==off}
-            check(grade.after!!.sameAs(lit))
+            val reapplied=checkNotNull(grade.after)
+            check(reapplied.sameAs(lit)){
+                "Reapplied lab differs on fixed grid: ${lit?.width}x${lit?.height} vs ${reapplied.width}x${reapplied.height}"
+            }
             page("Input")
             page("Film")
             val fx=grade.recipe.finish
