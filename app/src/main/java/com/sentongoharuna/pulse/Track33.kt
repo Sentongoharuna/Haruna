@@ -46,7 +46,7 @@ internal class Track33(private val amount:Int):ByteBufferGlEffect.Processor<Trac
                 val m=FloatArray(w*h)
                 result.buffer.apply{rewind()}.asFloatBuffer().get(m)
                 processed++
-                if(m.none{it>.65f})return@Callable Mask(null)
+                if(!Subject34.plausible(m))return@Callable Mask(null)
                 val pixels=IntArray(w*h)
                 b.getPixels(pixels,0,w,0,0,w,h)
                 Portrait33.refine(m,pixels,w)

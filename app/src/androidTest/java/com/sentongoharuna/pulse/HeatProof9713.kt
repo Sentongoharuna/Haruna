@@ -160,6 +160,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         shot("Delivery32")
         action("render")
         waitFor(230,"Delivery saved and checked"){
+            check(field.text("exportError34").isEmpty()){field.text("exportError34")}
             field.text("delivered")==entry.optString("id")&&
                 FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_exported")!=null
         }

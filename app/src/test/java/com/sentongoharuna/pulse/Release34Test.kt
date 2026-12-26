@@ -49,4 +49,19 @@ class Release34Test {
         assertTrue(Radio34.signal(listOf(-65,-42)).contains("-53.5 dBm"))
         assertTrue(Radio34.signal(listOf(-57,-50,-58)).contains("-57 dBm"))
     }
+    @Test fun depthRequiresStableSubjectInSameTake(){
+        val gate=Subject34()
+        val fleck=FloatArray(10000){if(it<50).95f else 0f}
+        val ghost=FloatArray(10000){.70f}
+        val person=FloatArray(10000){if(it in 100..1800).97f else .04f}
+        assertFalse(gate.accept(fleck,1,0))
+        assertFalse(gate.accept(ghost,1,150))
+        assertFalse(gate.accept(person,1,300))
+        assertTrue(gate.accept(person,1,450))
+        assertFalse(gate.accept(person,2,600))
+        assertFalse(gate.accept(person,2,1300))
+        assertTrue(gate.accept(person,2,1500))
+        assertFalse(gate.accept(fleck,2,1600))
+        assertFalse(gate.accept(person,2,1700))
+    }
 }

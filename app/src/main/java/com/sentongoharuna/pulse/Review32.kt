@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 internal object Review32 {
+    private class InvalidDelivery(reason:String):Exception(reason)
     val names=listOf("Natural sound","Interview","Outdoor","Studio","Concert","Documentary")
     val profiles=listOf(listOf(0,0,0),listOf(90,55,32),listOf(155,28,46),listOf(55,20,8),listOf(38,0,0),listOf(85,35,20))
     val io=Executors.newSingleThreadExecutor()
@@ -111,6 +112,7 @@ internal object Review32 {
     fun estimate(ms:Long,mbps:Int,audio:Boolean)=ceil(ms*(mbps+if(audio).192 else .0)/8000.0).toLong()
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun export(a:Activity,u:Uri,s:FieldStore9732,info:ClarityExport.Info,done:(Uri)->Unit){
+        s.put("exportError34","")
         val mbps=s.read("mb",12)
         val height=s.read("height",0).takeIf{it<info.h}?:0
         val cap=s.read("cap",0).takeIf{it<info.fps}?:0
@@ -136,20 +138,39 @@ internal object Review32 {
         val path=File.createTempFile("delivery32",".mp4",a.cacheDir)
         val window=AlertDialog.Builder(a).setTitle("Exporting a new copy").setMessage("The original stays in your library.").setCancelable(false)
             .setNegativeButton("Cancel",null).show()
-        fun fail(){path.delete();if(!a.isDestroyed){window.dismiss();Toast.makeText(a,"Export failed. Check storage, try AVC, or switch tracking off.",Toast.LENGTH_LONG).show()}}
+        fun fail(reason:String){
+            path.delete()
+            s.put("exportError34",reason)
+            if(!a.isDestroyed && !a.isFinishing){
+                window.dismiss()
+                AlertDialog.Builder(a).setTitle("Export stopped").setMessage(reason+"\nYour original is still in the library.")
+                    .setPositiveButton("Close",null).show()
+            }
+        }
         runCatching{
             val encoder=DefaultEncoderFactory.Builder(a).setEnableFallback(false)
                 .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mbps*1000000).build()).build()
-            val transformer=Transformer.Builder(a).setEncoderFactory(encoder)
+            // First-time model startup and GPU readback can delay the first video
+            // samples on slower devices. Keep the normal timeout for ordinary copies.
+            val transformer=Transformer.Builder(a).apply{
+                if(track!=null)setMaxDelayBetweenMuxerSamplesMs(45_000L)
+            }.setEncoderFactory(encoder)
                 .setVideoMimeType(if(hevc)MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
                 .addListener(object:Transformer.Listener{
-                    override fun onError(composition:Composition,result:ExportResult,exception:ExportException)=fail()
+                    override fun onError(composition:Composition,result:ExportResult,exception:ExportException){
+                        fail("Encoder or processing error (${exception.errorCodeName}). "+
+                            if(track!=null)"Try disabling people tracking or lowering the export height."
+                            else "Try AVC at a lower resolution and check available storage.")
+                    }
                     override fun onCompleted(composition:Composition,result:ExportResult){
                         if(!a.isDestroyed)window.getButton(-2).isEnabled=false
                         io.execute{
                             val saved=runCatching{
                                 val meta=ClarityExport.info(a,Uri.fromFile(path))
-                                check(meta.duration>0 && abs(meta.duration-info.duration)<max(500L,info.duration/100) && (!info.audio||meta.audio))
+                                if(meta.duration<=0 || abs(meta.duration-info.duration)>=max(500L,info.duration/100))
+                                    throw InvalidDelivery("Export duration differs from the source. Check the source timing before retrying.")
+                                if(info.audio&&!meta.audio)
+                                    throw InvalidDelivery("Missing audio track. Try exporting with audio processing bypassed.")
                                 ClarityExport.publish(a,path,"DU_Delivery")
                             }
                             path.delete()
@@ -163,7 +184,10 @@ internal object Review32 {
                                         if(send)runCatching{a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{
                                             type="video/mp4";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         },"Share delivery"))}
-                                    },{fail()})
+                                    },{e->
+                                        val problem=(e as? InvalidDelivery)?.message
+                                        fail(problem?:"Could not verify or save this copy. Check available space and source access.")
+                                    })
                                 }
                             }
                         }
@@ -171,6 +195,6 @@ internal object Review32 {
                 }).build()
             window.getButton(-2).setOnClickListener{transformer.cancel();path.delete();window.dismiss()}
             transformer.start(composition,path.absolutePath)
-        }.onFailure{fail()}
+        }.onFailure{fail("Could not start the export. Check source access, storage and the chosen output format.")}
     }
 }

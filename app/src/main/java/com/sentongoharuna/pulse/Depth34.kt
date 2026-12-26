@@ -14,6 +14,31 @@ import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.*
 
+/** Ignore isolated high-confidence specks and single-frame false positives. */
+internal class Subject34 {
+    private var previous=-1L
+    private var lastAt=-1L
+    fun accept(values:FloatArray,take:Long,now:Long):Boolean{
+        val enough=plausible(values)
+        val stable=enough && previous==take && now-lastAt in 1L..650L
+        previous=if(enough)take else -1L
+        lastAt=now
+        return stable
+    }
+    companion object {
+        fun plausible(values:FloatArray):Boolean{
+            if(values.isEmpty())return false
+            var core=0
+            var area=0
+            for(c in values){
+                if(c>=.88f)core++
+                if(c>=.65f)area++
+            }
+            return core>=max(12,values.size/100) && area>=max(24,values.size/50)
+        }
+    }
+}
+
 /** CameraX video-only SDR path. One inference at a time. Never wait for the model on EGL.
  * Snapshot and mask share one inverse texture transform including device rotation. */
 @Suppress("RestrictedApi")
@@ -22,6 +47,7 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
     private val detector=lazy{Segmentation.getClient(SelfieSegmenterOptions.Builder()
         .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE).build())}
     private data class Matte(val pixels:Bitmap?,val inverse:FloatArray,val time:Long,val take:Long)
+    private val subject=Subject34()
     private val pending=AtomicReference<Matte?>()
     @Volatile private var busy=false
     @Volatile private var closed=false
@@ -108,7 +134,7 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                     require(mask.width==w&&mask.height==h)
                     val values=FloatArray(w*h)
                     mask.buffer.apply{rewind()}.asFloatBuffer().get(values)
-                    val result=if(values.any{it>.65f}){
+                    val result=if(subject.accept(values,take,now)){
                         val p=IntArray(w*h)
                         image.getPixels(p,0,w,0,0,w,h)
                         Portrait33.refine(values,p,w)
@@ -123,7 +149,7 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                 finally{image.recycle();busy=false}
             }
         }
-        if(now<freshUntil){
+        if(SystemClock.elapsedRealtime()<freshUntil && session==take){
             val radius=strength*min(size.width,size.height)/175f
             glUniform2f(amount,radius/size.width,radius/size.height)
             applied++
