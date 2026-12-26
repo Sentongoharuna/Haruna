@@ -1,0 +1,36 @@
+DU Camera 98.2.5 V299.49 local verification
+56b6f879623b8826a4ab895b726699a985cf94d9
+BUILD SUCCESSFUL in 16s
+app 337 passed
+callserver 45 passed
+PASS: committed-source contracts verified
+28 ARM64 libraries verified
+Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+package: name='com.sentongoharuna.pulse.camera90' versionCode='29949' versionName='299.49-film98.2.5' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Case 0
+Case 1
+Case 2
+Case 3
+Case 4
+Case 5
+Case 6
+Case 7
+Case 8
+Case 9
+Case 10
+Case 11
+Case 12
+Case 13
+Case 14
+Case 15
+Case 16
+Case 17
+Case 18
+Case 19
+All 10 signature exports distinct, 10 frames each, recipe and curve persistence OK
+mask centroid by frame [64, 77, 90, 102, 115, 128, 141, 154, 166, 179]
+mask centroid by frame [64, 77, 90, 102, 115, 128, 141, 154, 166, 179]
+Desktop FFmpeg shot and camera match checks, 1080p30 input to 720p25
+mpeg4,1280,720,bt709,bt709,bt709,25/1
+prores,1280,720,bt2020nc,arib-std-b67,bt2020,25/1
+Instrumentation compiled. Physical phone, foldable, GPU and sustained queue checks remain.
