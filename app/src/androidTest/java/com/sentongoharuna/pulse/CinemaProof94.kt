@@ -77,6 +77,24 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             ui{check(Glass992.current(a).encode()==original)}
             waitFor(12,"ready after theme restore"){r.ready}
             tab("Camera");shot("Restored992")
+            tab("rings993");shot("Rings993")
+            ui{check(a.window.decorView.findViewWithTag<View>("float993.rings.×").performClick())}
+            tab("Film");shot("Stocks993");tab("rail993");shot("LUTs993")
+            val source=File(CineMedia94.dir(app),"bars993.mp4")
+            File(app.filesDir,"bars993.mp4").copyTo(source,true)
+            val grade=t.startActivitySync(Intent(app,Studio943::class.java).setData(CineMedia94.uri(app,source))
+                .putExtra("profile","SDR").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Studio943
+            try{
+                fun click(id:String){ui{check(grade.window.decorView.findViewWithTag<View>(id).performClick())}}
+                waitFor(38,"SDR bars"){grade.after!=null}
+                click("studio.DU Colour Studio")
+                click("studio.Wheels");click("float993.wheel.Gamma");shot("Wheel993")
+                click("float993.wheel.×");click("studio.Curve");click("float993.curve.+1");shot("Curve993")
+                click("float993.curve.×");click("studio.Meters");click("float993.scope.RGB");shot("Scopes993")
+                ui{grade.onBackPressed()}
+                click("studio.DU Colour Studio")
+                ui{check(grade.window.decorView.findViewWithTag<View>("float993.scope")!=null)}
+            }finally{ui{grade.finish()}}
             return
         }
         fun sheetShot(name:String){

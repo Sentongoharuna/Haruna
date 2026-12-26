@@ -282,6 +282,14 @@ class Studio943:Activity(){
         val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         override fun onDraw(c:Canvas){
             c.drawColor(Color.BLACK)
+            if(desk986&&hold993){
+                ungraded?.let{b->
+                    val f=min(width.toFloat()/b.width,height.toFloat()/b.height)
+                    val x=(width-b.width*f)/2;val y=(height-b.height*f)/2
+                    c.drawBitmap(b,null,RectF(x,y,width-x,height-y),pen)
+                }
+                return
+            }
             if(compare==5){four986(c,width,height);return}
             if(compare==4){drawThree(c,width,height,pen);return}
             val b=if(tab==10&&sampling962)ungraded?:return else after?:ungraded?:return
@@ -330,6 +338,7 @@ class Studio943:Activity(){
         override fun onTouchEvent(e:MotionEvent):Boolean{
             if(compare==4)return true
             if(exporting)return false
+            if(desk986&&compare==0&&drag993!=0)return grade993(e)
             if(compare==5||desk986&&compare!=2)return true
             if(tab==4&&drawing&&!rect.isEmpty){
                 if(e.actionMasked==MotionEvent.ACTION_CANCEL){outline.clear();invalidate();return true}
@@ -346,6 +355,7 @@ class Studio943:Activity(){
             if(tab==10&&sampling962&&e.actionMasked==MotionEvent.ACTION_UP&&rect.contains(e.x,e.y)){sampleSkin962((e.x-rect.left)/rect.width(),(e.y-rect.top)/rect.height());return true}
             if(compare==2&&!rect.isEmpty){
                 wipe=((e.x-rect.left)/rect.width()).coerceIn(0f,1f)
+                if(desk986&&e.actionMasked==MotionEvent.ACTION_UP)prefs.edit().putFloat("wipe993",wipe).apply()
                 if(tab==24)split964=(((e.x-rect.left)/rect.width())*100).roundToInt().coerceIn(1,99)
                 invalidate();return true
             }
@@ -423,8 +433,10 @@ class Studio943:Activity(){
             setTag(R.id.du_coach_help,"Drag right to increase red or down to increase blue. The centre is neutral. Compare with bypass and watch the RGB parade.")
         }
         val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        private var oldR=0;private var oldB=0
         override fun onDraw(c:Canvas){
             val x=width/2f;val y=height/2f;val r=min(x,y)-dp(10)
+            if(r<=0)return
             c.drawBitmap(wheelMap,null,RectF(x-r,y-r,x+r,y+r),paint)
             paint.color=base
             val u=x+r*l["$key red"]/100f;val v=y+r*l["$key blue"]/100f
@@ -434,10 +446,12 @@ class Studio943:Activity(){
             if(exporting)return false
             parent.requestDisallowInterceptTouchEvent(true)
             val x=e.x-width/2f;val y=e.y-height/2f
-            val r=max(hypot(x,y),min(width,height)/2f-dp(10))
+            if(e.actionMasked==MotionEvent.ACTION_DOWN){oldR=l["$key red"];oldB=l["$key blue"]}
+            if(e.actionMasked==MotionEvent.ACTION_CANCEL){l["$key red"]=oldR;l["$key blue"]=oldB;invalidate();preview();return true}
+            val r=max(1f,max(hypot(x,y),min(width,height)/2f-dp(10)))
             l["$key red"]=(x*100/r).roundToInt();l["$key blue"]=(y*100/r).roundToInt()
             invalidate()
-            if(e.actionMasked==MotionEvent.ACTION_UP)update()
+            if(e.actionMasked==MotionEvent.ACTION_UP)update()else if(desk986)sample993()
             return true
         }
     }
@@ -1738,6 +1752,7 @@ class Studio943:Activity(){
                 else->{layer=i;refresh()}
             }
         }
+        buttons(pill("Zoom −"){graph.scale993(-1)},pill("Zoom +"){graph.scale993(1)},pill(if(l.on)"Bypass" else "Enable"){l.on=!l.on;update()})
         body.add(HorizontalScrollView(this).apply{
             addView(graph);post{scrollTo(max(0,graph.offset()-width/2+dp(77)),0)}
         })
@@ -1958,7 +1973,7 @@ class Studio943:Activity(){
             panel.scopesOnly985=scopesOnly
             val back=if(tab==29)29 else 23
             panel.useFrame985={frame->
-                ref=frame;compare=0;page986(back)
+                ref=frame;compare=0;if(desk986)show993("ref")else page986(back)
             }
             panel.show()
         }
@@ -2169,7 +2184,7 @@ class Studio943:Activity(){
                     result.onSuccess{(before,b,raw)->
                         if(!eco&&SystemClock.elapsedRealtime()-started986>1150)slow986=4
                         else if(eco&&slow986>0)slow986--
-                        source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;cachedKnee983=r.knee983(useHlg);ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23||tab==27||tab==29){spot964="";refresh()};summary()}
+                        source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;cachedKnee983=r.knee983(useHlg);ungraded=before;after=b;display.invalidate();meter993?.let{it.data=frame964(b,"Grade");it.invalidate()};if(tab==6||tab==20||tab==23||tab==27||tab==29){spot964="";refresh()};summary()}
                         .onFailure{status.text="Frame failed · tap to retry";note(it.message?:"Frame error")}
                 }
             }
@@ -2275,23 +2290,163 @@ class Studio943:Activity(){
     private fun page986(i:Int){
         if(exporting)return
         val rebuild=desk986||screen
-        desk986=false;screen=false;tab=i;compare=0;drawing=false;sampling962=false
+        hold993=false;meter993=null;panels993.clear();notice993=null;desk986=false;screen=false;tab=i;compare=0;drawing=false;sampling962=false
         val needs=matte;matte=false
         if(rebuild)layout() else {scroll.scrollTo(0,0);refresh()}
         if(needs)preview()
     }
     internal fun colourCoach986()=page986(29)
+    private lateinit var area993:FrameLayout
+    private val panels993=mutableMapOf<String,Float993>()
+    private var meter993:Scope942?=null
+    private var hold993=false
+    private var last993=0L
+    private fun sample993(){
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(now-last993>110){last993=now;preview()}
+    }
+    private fun hide993(id:String){
+        panels993.remove(id)?.let{area993.removeView(it)}
+        if(id=="scope")meter993=null
+        prefs.edit().putBoolean("open993$id",false).apply()
+    }
+    private fun show993(id:String){
+        if(!desk986||exporting)return
+        if(id=="ref"&&ref==null){matchReference982(true);return}
+        hide993(id)
+        val caption=when(id){"wheel"->"Colour wheels";"scope"->"Scopes";"curve"->"Tone curve";else->"Reference"}
+        val f=Float993(area993,id,caption,if(id=="scope")310 else 264,if(id=="curve")306 else 260,
+            if(id=="wheel"||id=="ref")0f else 1f,if(id=="scope"||id=="ref")0f else 1f){hide993(id)}
+        panels993[id]=f
+        prefs.edit().putBoolean("open993$id",true).apply()
+        when(id){
+            "wheel"->{
+                val i=prefs.getInt("wheel993",0).coerceIn(0,3)
+                val r=f.row()
+                Paint943.zones.take(4).forEachIndexed{n,z->f.key(r,z,n==i){prefs.edit().putInt("wheel993",n).apply();show993(id)}}
+                f.fill(Wheel(Paint943.zones[i]))
+            }
+            "scope"->{
+                val scope=Scope942(this)
+                scope.kind=prefs.getInt("scope993",0).coerceIn(0,4)
+                scope.data=after?.let{frame964(it,"Grade")}
+                meter993=scope
+                val r=f.row()
+                listOf("Wave","RGB","Vector","Hist","RGB H").forEachIndexed{n,s->f.key(r,s,scope.kind==n){
+                    prefs.edit().putInt("scope993",n).apply();show993(id)
+                }}
+                f.fill(scope)
+            }
+            "curve"->curve993(f)
+            "ref"->{
+                val image=ImageView(this).apply{setImageBitmap(ref);scaleType=ImageView.ScaleType.FIT_CENTER}
+                f.fill(image)
+                f.row().addView(SeekBar(this).apply{
+                    contentDescription="Reference opacity";max=100;progress=prefs.getInt("opacity993",65);image.alpha=progress*.01f
+                    setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                        override fun onProgressChanged(b:SeekBar,n:Int,user:Boolean){image.alpha=n*.01f;f.title("Reference  $n%")}
+                        override fun onStartTrackingTouch(b:SeekBar){}
+                        override fun onStopTrackingTouch(b:SeekBar){prefs.edit().putInt("opacity993",b.progress).apply()}
+                    })
+                },-1,-1)
+            }
+        }
+        f.attach()
+    }
+    private fun curve993(f:Float993){
+        val ch=prefs.getInt("channel993",0).coerceIn(0,3)
+        val row=f.row()
+        Refine943.channels.take(4).forEachIndexed{i,name->f.key(row,name,i==ch){prefs.edit().putInt("channel993",i).apply();show993("curve")}}
+        var at=Refine943.points(l,ch).firstOrNull()?:50
+        fun key()=Refine943.key(ch,at)
+        fun edit(v:Int):Boolean{
+            if(exporting)return false
+            if(at !in Refine943.points(l,ch)&&Refine943.points(l,ch).size>=10)return false
+            l[key()]=v.coerceIn(-100,100)
+            f.title("In $at   Δ "+l[key()])
+            return true
+        }
+        val plot=object:View(this){
+            val p=Paint(Paint.ANTI_ALIAS_FLAG)
+            var old:Int?=null
+            override fun onDraw(c:Canvas){
+                val curve=Refine943.Curve(l,ch)
+                fun y(i:Int)=height*(1f-i*.01f-curve.at(i.toDouble()).toFloat()*.005f)
+                p.strokeWidth=dp(1).toFloat();p.color=0x537a9cb2
+                for(i in 1..3){c.drawLine(width*i*.25f,0f,width*i*.25f,height.toFloat(),p);c.drawLine(0f,height*i*.25f,width.toFloat(),height*i*.25f,p)}
+                p.color=teal;p.strokeWidth=dp(2).toFloat()
+                for(i in 0..99)c.drawLine(i*width*.01f,y(i),(i+1)*width*.01f,y(i+1),p)
+                for(i in Refine943.points(l,ch)){p.color=if(i==at)amber else Color.WHITE;c.drawCircle(i*width*.01f,y(i),dp(5).toFloat(),p)}
+            }
+            override fun onTouchEvent(e:MotionEvent):Boolean{
+                if(exporting)return false
+                if(e.actionMasked==MotionEvent.ACTION_DOWN){
+                    val x=(e.x*100/width).roundToInt().coerceIn(1,99)
+                    val near=Refine943.points(l,ch).minByOrNull{abs(x-it)}?.takeIf{abs(x-it)<=4}
+                    at=near?:x;old=l.p[key()]
+                    if(near!=null){f.title("In $at   Δ "+l[key()]);invalidate();return true}
+                    if(Refine943.points(l,ch).size>=10){note("Select or remove a point first");return false}
+                }
+                when(e.actionMasked){
+                    MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE->if(edit(((1-e.y/height)*200-2*at).roundToInt()))sample993()
+                    MotionEvent.ACTION_CANCEL->{old?.let{l[key()]=it}?:l.p.remove(key());preview()}
+                    MotionEvent.ACTION_UP->update()
+                }
+                invalidate();return true
+            }
+        }
+        f.fill(plot)
+        val r=f.row()
+        for(i in listOf(-1,1))f.key(r,if(i<0)"−1" else "+1"){if(edit(l[key()]+i)){plot.invalidate();update()}}
+        f.key(r,"Remove"){l.p.remove(key());plot.invalidate();update()}
+    }
+    private var drag993=0
+    private var anchor993=PointF()
+    private var dragKey993=""
+    private var start993=0
+    private fun grade993(e:MotionEvent):Boolean{
+        when(e.actionMasked){
+            MotionEvent.ACTION_DOWN->{anchor993.set(e.x,e.y);dragKey993=""}
+            MotionEvent.ACTION_MOVE->{
+                val dx=e.x-anchor993.x;val dy=anchor993.y-e.y
+                if(dragKey993.isEmpty()){
+                    if(max(abs(dx),abs(dy))<dp(9))return true
+                    val horizontal=abs(dx)>abs(dy)
+                    dragKey993=if(drag993==1){if(horizontal)"Warmth" else "Exposure"}else if(horizontal)"Chroma" else "Contrast"
+                    start993=l[dragKey993]
+                }
+                val delta=if(dragKey993=="Warmth"||dragKey993=="Chroma")dx/display.width else dy/display.height
+                val range=when(dragKey993){"Exposure"->-300..300;"Contrast"->-95..100;else->-100..100}
+                l[dragKey993]=Touch993.axis(start993,delta,range,false)
+                notice993?.text=dragKey993+"   "+l[dragKey993]
+                sample993()
+            }
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
+                if(dragKey993.isNotEmpty()){
+                    if(e.actionMasked==MotionEvent.ACTION_CANCEL){l[dragKey993]=start993;preview()}else update()
+                }
+                dragKey993="";notice993?.text="DU   /   COLOUR"
+            }
+        }
+        return true
+    }
+    private var notice993:TextView?=null
     private fun studio986(){
         if(!inputReady){page986(8);return note("Confirm the input profile first")}
         if(exporting)return
         val needs=matte
-        matte=false;compare=0;tab=9;desk986=true;screen=true
+        matte=false;compare=prefs.getInt("compare993",0);tab=9;desk986=true;screen=true
         layout()
         if(needs)preview()
     }
     private fun glass986():FrameLayout{
         val box=FrameLayout(this)
         box.addView(display,-1,-1)
+        panels993.clear();hold993=false;meter993=null;drag993=prefs.getInt("drag993",0)
+        display.wipe=prefs.getFloat("wipe993",.5f)
+        area993=FrameLayout(this)
+        box.addView(area993,FrameLayout.LayoutParams(-1,-1).apply{topMargin=dp(49);bottomMargin=dp(50)})
+        for(id in listOf("wheel","curve","scope","ref"))if(prefs.getBoolean("open993$id",false)&&(id!="ref"||ref!=null))show993(id)
         val bar=row()
         val island=pill("DU   /   COLOUR",true){
             pick("Colour Studio",listOf("Colour Coach","Nodes","Masks","Signature looks","Reference and scopes","Shot queue","Versions","Delivery centre")){i->
@@ -2309,9 +2464,25 @@ class Studio943:Activity(){
             v.background=GradientDrawable().apply{cornerRadius=dp(23).toFloat();setColor(0x90101d28.toInt());setStroke(dp(1),0xb0779aa9.toInt())}
             tools.add(v,-2,44,0f,3)
         }
-        button("Wheels"){toneEditor(1)}
+        notice993=island
+        tools.add(pill("Hold original"){}.apply{
+            tag="hold993"
+            setOnTouchListener{v,e->
+                hold993=e.actionMasked==MotionEvent.ACTION_DOWN||e.actionMasked==MotionEvent.ACTION_MOVE
+                v.parent.requestDisallowInterceptTouchEvent(hold993);v.isPressed=hold993;this@Studio943.display.invalidate();true
+            }
+        },-2,44,0f,3)
+        button("Wheels"){show993("wheel")}
+        button("Curve"){show993("curve")}
+        button("Meters"){show993("scope")}
+        button("Overlay"){show993("ref")}
+        button("Gestures"){pick("Drag on the picture",listOf("Off","↔ Warmth   ↕ Exposure","↔ Saturation   ↕ Contrast")){i->
+            drag993=i;compare=0;display.invalidate();prefs.edit().putInt("drag993",i).putInt("compare993",0).apply()
+        }}
+        button("Nodes"){page986(28)}
+        button("All wheels"){toneEditor(1)}
         button("Sliders"){toneEditor(2)}
-        button("Wipe"){compare=if(compare==2)0 else 2;display.wipe=.5f;display.invalidate()}
+        button("Wipe"){compare=if(compare==2)0 else 2;prefs.edit().putInt("compare993",compare).apply();display.invalidate()}
         button("Pin B"){after?.let{alt986=it;altTime986=pos;note("Current frame pinned as B")}}
         button("Four views"){
             if(compare==5)compare=0

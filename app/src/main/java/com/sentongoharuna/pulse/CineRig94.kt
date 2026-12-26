@@ -238,6 +238,35 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         preview=null;video=null;camera=null;frames=0;live=Sample();meter=null
     }
     fun zoom99()=camera?.cameraInfo?.zoomState?.value?.let{Triple(it.minZoomRatio,it.maxZoomRatio,it.zoomRatio)}?:Triple(1f,1f,1f)
+    fun valid993(iso:Int,angle:Int,hz:Int):Boolean{
+        val c=settings?:return false
+        val ns=shutter961(hz,angle)
+        val period=Film961.period(hz,fractional)
+        val fit=SensorSetting.fit(c,iso,ns,period)?:return false
+        return fit.iso==iso&&fit.period==period&&abs(fit.shutter-ns)<=1000
+    }
+    fun ev993()=camera?.cameraInfo?.exposureState?.takeIf{it.isExposureCompensationSupported&&iso==0&&!aeLock}
+    fun bias993(value:Int,done:(Boolean)->Unit){
+        val device=camera?:return done(false)
+        val state=ev993()?:return done(false)
+        val target=state.exposureCompensationRange.clamp(value)
+        val future=device.cameraControl.setExposureCompensationIndex(target)
+        future.addListener({if(camera===device)done(runCatching{future.get()==target}.getOrDefault(false))},main)
+    }
+    fun lens993(m:Mode):String{
+        fun optics(mode:Mode):Pair<String,Float?>{
+            val info=Camera2CameraInfo.from(mode.info)
+            val lens=info.getCameraCharacteristic(C.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.filter{it>0f}?:emptyList()
+            val width=info.getCameraCharacteristic(C.SENSOR_INFO_PHYSICAL_SIZE)?.width
+            return (if(lens.isEmpty())"Focal length unknown" else lens.joinToString("/")+" mm") to
+                width?.takeIf{it>0}?.let{w->lens.minOrNull()?.div(w)}
+        }
+        val (length,angle)=optics(m)
+        val current=mode?.let{optics(it).second}
+        val relative=if(angle!=null&&current!=null)"   ≈"+CineMath94.text((angle/current).toDouble(),2)+"× current base" else ""
+        val fit=modes.any{it.lens==m.lens&&it.name==mode?.name&&it.mime==mode?.mime&&it.hdr==mode?.hdr}
+        return m.label+"   ·   "+length+relative+"\n"+if(fit)"Current format available" else "Switch to "+m.name+" "+m.profile
+    }
     fun ev99():String{
         val e=camera?.cameraInfo?.exposureState?:return "EV —"
         return if(requested>0||!e.isExposureCompensationSupported)"EV —" else "EV "+CineMath94.text(e.exposureCompensationStep.toDouble()*e.exposureCompensationIndex)

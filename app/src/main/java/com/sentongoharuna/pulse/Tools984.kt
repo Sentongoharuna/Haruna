@@ -121,7 +121,16 @@ internal class Graph984(c:Context,private val layers:List<Layer943>,private val 
     private val groups=Nodes984.groups(layers)
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val boxes=linkedMapOf<Int,RectF>()
-    private val d=resources.displayMetrics.density
+    private val prefs=context.duSharedPreferences("du.graph993",0)
+    private val d get()=resources.displayMetrics.density*prefs.getInt("zoom",100)/100f
+    fun scale993(delta:Int){
+        prefs.edit().putInt("zoom",(prefs.getInt("zoom",100)+delta*15).coerceIn(70,175)).apply()
+        requestLayout();invalidate()
+    }
+    private var drag:Int?=null
+    private var origin=0f
+    private var start=0f
+    private var moving=false
     private val rows=groups.maxOf{it.size}
     private val line=0xff577289.toInt()
     private val mint=0xff6de3ca.toInt()
@@ -130,7 +139,7 @@ internal class Graph984(c:Context,private val layers:List<Layer943>,private val 
         tag="studio.graph984"
     }
     override fun onMeasure(w:Int,h:Int){
-        setMeasuredDimension(((groups.size+2)*154*d).roundToInt(),((rows*74+18)*d).roundToInt())
+        setMeasuredDimension(((groups.size+2)*154*d).roundToInt(),((rows*74+114)*d).roundToInt())
     }
     fun offset()=((groups.indexOfFirst{active in it}+1)*154*d).toInt()
     override fun onDraw(c:Canvas){
@@ -146,7 +155,7 @@ internal class Graph984(c:Context,private val layers:List<Layer943>,private val 
             val selected=active==id
             pen.style=Paint.Style.FILL;pen.color=if(selected)0xff103631.toInt() else 0xff101e2b.toInt()
             c.drawRoundRect(rect,13*d,13*d,pen)
-            pen.color=if(selected)mint else line;pen.style=Paint.Style.STROKE;pen.strokeWidth=d
+            pen.color=if(selected)mint else if(!enabled||id<0)line else if(layers[id]["Effect984"]>0)0xffffb956.toInt()else 0xff799eff.toInt();pen.style=Paint.Style.STROKE;pen.strokeWidth=d
             c.drawRoundRect(rect,13*d,13*d,pen)
             pen.style=Paint.Style.FILL;pen.textAlign=Paint.Align.CENTER
             pen.textSize=d*12;pen.color=if(enabled)Color.WHITE else 0xff94a1ac.toInt()
@@ -159,7 +168,7 @@ internal class Graph984(c:Context,private val layers:List<Layer943>,private val 
             val cx=(77+(n+1)*154)*d
             line(cx-94*d,mid,cx-77*d,mid)
             for((lane,i) in group.withIndex()){
-                val y=mid+(lane-(group.size-1)*.5f)*74*d
+                val y=mid+((lane-(group.size-1)*.5f)*74+prefs.getFloat("shift$i",0f))*d
                 val l=layers[i]
                 line(cx-77*d,mid,cx-77*d,y);line(cx-77*d,y,cx-60*d,y)
                 line(cx+60*d,y,cx+77*d,y);line(cx+77*d,y,cx+77*d,mid)
@@ -172,7 +181,23 @@ internal class Graph984(c:Context,private val layers:List<Layer943>,private val 
         box(-2,groups.size+1,mid,"Finish","OUTPUT",true)
     }
     override fun onTouchEvent(e:MotionEvent):Boolean{
-        if(e.actionMasked==MotionEvent.ACTION_UP){
+        when(e.actionMasked){
+            MotionEvent.ACTION_DOWN->{
+                moving=false;drag=boxes.entries.firstOrNull{it.key>=0&&it.value.contains(e.x,e.y)}?.key
+                start=e.y;origin=prefs.getFloat("shift$drag",0f)
+                if(drag!=null)parent.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_MOVE->drag?.let{i->
+                val delta=(e.y-start)/d
+                if(kotlin.math.abs(delta)>4||moving){
+                    moving=true
+                    val limit=if(groups.any{it.size>1&&i in it})7f else 52f
+                    prefs.edit().putFloat("shift$i",(origin+delta).coerceIn(-limit,limit)).apply();invalidate()
+                }
+            }
+            MotionEvent.ACTION_CANCEL->{drag?.let{prefs.edit().putFloat("shift$it",origin).apply()};invalidate()}
+        }
+        if(e.actionMasked==MotionEvent.ACTION_UP&&!moving){
             performClick()
             boxes.entries.firstOrNull{it.value.contains(e.x,e.y)}?.let{click(it.key)}
         }

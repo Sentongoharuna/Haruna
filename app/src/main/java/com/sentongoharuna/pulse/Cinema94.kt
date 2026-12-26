@@ -379,9 +379,30 @@ class Cinema94:ComponentActivity(){
         side.visibility=if(value)View.GONE else View.VISIBLE
         fly.visibility=if(value)View.VISIBLE else View.GONE
     }
+    private val carousel993=mutableMapOf<Int,TextView>()
+    private fun carousel993(){
+        val strip=row()
+        val lut=opt99("rail993")==1
+        val choices=if(lut)1 until Film961.FIRST else Film961.FIRST until Prism942.names.size
+        val change=key(if(lut)"LUTs ⇄" else "Stocks ⇄","rail993"){set99("rail993",if(lut)0 else 1);refresh()}.apply{textSize=11f}
+        for(at in choices){
+            val tile=key(Prism942.names[at].removePrefix("DU "),"thumb993$at",rig.lookId==at){
+                if(editable961()){
+                    if(!lut)family961=(at-Film961.FIRST)/3
+                    rig.shoulder=0;if(rig.mix==0)rig.mix=100;grade(at)
+                }
+            }.apply{textSize=11f;maxLines=2;gravity=Gravity.CENTER}
+            carousel993[at]=tile;strip.put(tile,112,86,m=2)
+        }
+        val rail=HorizontalScrollView(a).apply{
+            addView(strip);isHorizontalScrollBarEnabled=true
+            post{carousel993[rig.lookId]?.let{scrollTo(max(0,it.left-width/2),0)}}
+        }
+        body.put(row().apply{put(change,80,88);put(rail,0,90,1f)})
+    }
     private fun thumbnails(pixels:IntArray,w:Int,h:Int){
         if(heat>0||power971.slow||tab !in 5..6||full)return
-        for((id,v) in thumbs){
+        for((id,v) in thumbs.asSequence()+carousel993.asSequence()){
             if(!v.getLocalVisibleRect(Rect()))continue
             val image=Bitmap.createBitmap(32,24,Bitmap.Config.ARGB_8888)
             val height=minOf(h,w*3/4)
@@ -429,6 +450,7 @@ class Cinema94:ComponentActivity(){
         }
         body.put(title(state,12,if(rig.printFilm)coral else mint,true).apply{setPadding(unit(8),unit(3),0,unit(2))})
         if(!rig.printFilm)pair(toneButton(),key("Signature looks","signature985"){toneEditor(4)})
+        if(modern99&&rig.mode?.hdr==false&&!rig.printFilm)carousel993()
         val strip=row()
         for((family,name) in Film961.collections.withIndex()){
             strip.put(key(name,"family$family",family961==family){
@@ -939,16 +961,16 @@ class Cinema94:ComponentActivity(){
             }
             c.restore()
         }
-        override fun onTouchEvent(e:MotionEvent):Boolean{
-            if(rig.suspended)return false
-            if(e.actionMasked==MotionEvent.ACTION_UP){
-                performClick()
-                val r=picture()
-                if(!r.contains(e.x,e.y))return true
-                if(modern99&&!compact99&&!clean99&&panel99?.let{p->
-                    val xy=IntArray(2);p.getLocationOnScreen(xy)
-                    e.rawY>xy[1]-unit(40)&&e.rawX>xy[0]-unit(25)&&e.rawX<xy[0]+p.width+unit(25)
-                }==true){compact99=true;show99()}
+        private fun touchFocus993(e:MotionEvent){
+            if(!isAttachedToWindow||rig.suspended||cover993!=null)return
+            val r=picture()
+            if(!r.contains(e.x,e.y))return
+            performClick()
+            if(modern99&&!compact99&&!clean99&&panel99?.let{p->
+                val xy=IntArray(2);p.getLocationOnScreen(xy)
+                e.rawY>xy[1]-unit(40)&&e.rawX>xy[0]-unit(25)&&e.rawX<xy[0]+p.width+unit(25)
+            }==true){compact99=true;show99()}
+            if(tab==2||!modern99||enabled993(0)){
                 spotX=(e.x-r.left)/r.width();spotY=(e.y-r.top)/r.height()
                 if(tab!=2){
                     val raw=contentRect()
@@ -956,6 +978,58 @@ class Cinema94:ComponentActivity(){
                 }
                 invalidate()
             }
+            if(modern99&&tab!=2&&enabled993(1))evSlider993(e.rawX,e.rawY)
+        }
+        private var multi993=false
+        private var originZoom993=1f
+        private var originEv993=0
+        private val pinch993=ScaleGestureDetector(a,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){
+            override fun onScale(d:ScaleGestureDetector):Boolean{
+                if(modern99&&enabled993(5)){
+                    sweep993?.cancel()
+                    val z=rig.zoom99()
+                    originZoom993=(originZoom993*d.scaleFactor).coerceIn(z.first,z.second)
+                    rig.zoom(originZoom993)
+                }
+                return true
+            }
+        }).apply{isQuickScaleEnabled=false}
+        private val taps993=GestureDetector(a,object:GestureDetector.SimpleOnGestureListener(){
+            override fun onDown(e:MotionEvent)=true
+            override fun onSingleTapUp(e:MotionEvent):Boolean{
+                if(!multi993&&(!modern99||!enabled993(2)))touchFocus993(e)
+                return true
+            }
+            override fun onSingleTapConfirmed(e:MotionEvent):Boolean{
+                if(modern99&&!multi993&&enabled993(2))touchFocus993(e)
+                return true
+            }
+            override fun onDoubleTap(e:MotionEvent):Boolean{
+                if(modern99&&enabled993(2))change993(5,0,true)
+                return true
+            }
+            override fun onLongPress(e:MotionEvent){if(modern99&&!multi993&&enabled993(6))rings993()}
+            override fun onScroll(first:MotionEvent?,e:MotionEvent,dx:Float,dy:Float):Boolean{
+                if(first==null||multi993||!modern99)return false
+                val x=e.x-first.x;val y=first.y-e.y
+                if(abs(x)>abs(y)&&enabled993(4)){
+                    sweep993?.cancel();rig.zoom(originZoom993*4f.pow(x/max(1,width)))
+                }else if(abs(y)>abs(x)&&enabled993(3)){
+                    val r=rig.ev993()?.exposureCompensationRange?:return false
+                    val n=Touch993.axis(originEv993,y/max(1,height),r.lower..r.upper,false)
+                    rig.bias993(n){if(it)tell993(rig.ev99())}
+                }
+                return true
+            }
+        })
+        override fun onTouchEvent(e:MotionEvent):Boolean{
+            if(rig.suspended)return false
+            if(e.actionMasked==MotionEvent.ACTION_DOWN){
+                originZoom993=rig.zoom99().third;originEv993=rig.ev993()?.exposureCompensationIndex?:0;multi993=false
+                taps993.setIsLongpressEnabled(modern99&&enabled993(6))
+            }
+            if(e.pointerCount>1)multi993=true
+            pinch993.onTouchEvent(e);taps993.onTouchEvent(e)
             return true
         }
         override fun performClick():Boolean{super.performClick();return true}
@@ -1006,6 +1080,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     override fun onPause(){
+        clear993();sweep993?.cancel()
         if(!rig.rolling)cancelSweep9711() else{
             queue9711=emptyList()
             if(restoreRate9711!=null)rig.after9711={cancelSweep9711()}
@@ -1022,7 +1097,7 @@ class Cinema94:ComponentActivity(){
     }
     override fun onDestroy(){matchPanel982?.dispose();depth32.shutdown();panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
-    override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
+    override fun onBackPressed(){if(cover993!=null)return tell993("Hold Unlock first");if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     internal fun restyle20(){
         val pos=scroll.scrollY
         dock983=false
@@ -1072,6 +1147,7 @@ class Cinema94:ComponentActivity(){
         lp.height=if(compact99)unit(if(tools99?.tag==1)102 else 56)else minOf(unit(432),maxOf(unit(190),((box.parent as View).height*(if(multi).95f else .57f)).toInt()).coerceAtMost(maxOf(unit(48),(box.parent as View).height-unit(46))))
         lp.gravity=Gravity.BOTTOM or if(handed99)Gravity.START else Gravity.END
         box.layoutParams=lp
+        if(clean99)area993?.removeAllViews()
         full=clean99
         if(!rig.rolling)rec.contentDescription=if(rig.suspended)"Resume camera" else "Start recording"
     }
@@ -1150,9 +1226,177 @@ class Cinema94:ComponentActivity(){
             }
         }
     }
+    private var area993:FrameLayout?=null
+    private var cover993:View?=null
+    private var sweep993:android.animation.ValueAnimator?=null
+    private var value993=""
+    private var until993=0L
+    private fun tell993(s:String){
+        value993=s;until993=SystemClock.elapsedRealtime()+1700
+        indicators()
+    }
+    private fun clear993(){
+        (cover993?.parent as? ViewGroup)?.removeView(cover993)
+        cover993=null
+    }
+    private fun lock993(){
+        if(!rig.rolling||rig.stopping||cover993!=null)return
+        sweep993?.cancel();area993?.removeAllViews()
+        val root=findViewById<ViewGroup>(android.R.id.content)
+        val blocker=FrameLayout(a).apply{
+            isClickable=true;isFocusableInTouchMode=true;tag="cine94.locked993"
+            setOnClickListener{tell993("Locked  ·  hold Unlock")}
+            addView(key("Locked   ·   Hold to unlock","unlock993",true){}.apply{
+                setOnLongClickListener{clear993();tell993("Controls unlocked");true}
+            },FrameLayout.LayoutParams(unit(226),unit(60),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(82)})
+        }
+        root.addView(blocker,-1,-1);cover993=blocker;blocker.requestFocus()
+        tell993("Touch controls locked")
+    }
+    override fun dispatchKeyEvent(e:KeyEvent):Boolean{
+        if(cover993!=null&&e.keyCode in listOf(KeyEvent.KEYCODE_CAMERA,KeyEvent.KEYCODE_FOCUS,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_DPAD_CENTER))return true
+        return super.dispatchKeyEvent(e)
+    }
+    private fun change993(i:Int,n:Int,reset:Boolean=false){
+        if(rig.suspended||rig.stopping||cover993!=null)return
+        if(rig.rolling&&i !in listOf(2,3,5))return tell993("Finish recording first")
+        when(i){
+            0,1->{
+                val range=rig.settings?.iso?:return tell993("Manual sensor unavailable")
+                val iso=if(reset)0 else if(i==0)n else range.clamp(if(rig.iso>0)rig.iso else rig.live.iso)
+                val angle=if(reset)180 else if(i==1)n else rig.angle
+                val hz=if(rig.fps>0)rig.fps else rig.project
+                if(!reset&&!rig.valid993(iso,angle,hz))return tell993("Outside sensor range")
+                rig.iso=iso;rig.angle=angle;rig.aeLock=false;rig.lightingTrim=0;rig.apply()
+                tell993(if(reset)"Auto exposure" else "Request   ISO $iso   /   $angle°")
+            }
+            2->if(reset){rig.autoFocus();tell993("Autofocus")}else{rack.focus(n/100f);tell993("Focus  "+rack.label(n/100f))}
+            3->rig.bias993(if(reset)0 else n){ok->if(!isFinishing&&!isDestroyed)tell993(if(ok)rig.ev99() else "EV unavailable")}
+            4->if(reset){rig.manualGains=null;rig.wbLock=false;rig.wbName="Auto";rig.apply();tell993("Auto WB")}
+               else{setWB(n,rig.tint);tell993("WB   "+rig.wbName)}
+            5->{sweep993?.cancel();rig.zoom(if(reset)1f else n*.01f);tell993(if(reset)"Zoom  1×" else "Zoom   "+CineMath94.text(n*.01,2)+"×")}
+        }
+        if(!rig.rolling)refresh()
+    }
+    private fun rings993(i:Int=5){
+        val area=area993?:return
+        val z=rig.zoom99()
+        val sensor=rig.settings?.iso
+        val ev=rig.ev993()
+        val name=listOf("ISO","Shutter","Focus","EV","WB","Zoom")[i]
+        var start=0
+        val span=when(i){
+            0->{start=if(rig.iso>0)rig.iso else rig.live.iso;sensor?.let{it.lower..it.upper}}
+            1->{start=rig.angle;sensor?.let{5..360}}
+            2->{start=((rack.request?:rig.live.distance?:0f)*100).roundToInt();if(rack.closest>0f)0..(rack.closest*100).roundToInt() else null}
+            3->{start=ev?.exposureCompensationIndex?:0;ev?.exposureCompensationRange?.let{it.lower..it.upper}}
+            4->{start=rig.kelvin;if(rig.wbControl)2500..8500 else null}
+            else->{start=(z.third*100).roundToInt();(z.first*100).roundToInt()..(z.second*100).roundToInt()}
+        }
+        area.removeAllViews()
+        val f=Float993(area,"rings",name+"   /   Precision",304,344,.5f,.14f){area.removeAllViews()}
+        val row=f.row()
+        listOf("ISO","Time","Focus","EV","WB","Zoom").forEachIndexed{j,s->f.key(row,s,i==j){rings993(j)}}
+        val hz=rig.fps.takeIf{it>0}?:rig.project
+        fun label(n:Int)=when(i){
+            0->"ISO $n"
+            1->"$n°   1/"+CineMath94.text(1e9/rig.shutter961(hz,n),1)
+            2->rack.label(n*.01f)
+            3->"EV "+CineMath94.text(n*(ev?.exposureCompensationStep?.toDouble()?:0.0),2)
+            4->"$n K"
+            else->CineMath94.text(n*.01,2)+"×"
+        }
+        fun reset(){change993(i,0,true);area.postDelayed({if(f.parent===area)rings993(i)},280)}
+        if(span!=null&&span.last>span.first&&(!rig.rolling||i in listOf(2,3,5))){
+            f.fill(Ring993(a,span,start,::label,::reset){n->change993(i,n)}.apply{tag="cine94.precision993";contentDescription="Turn $name, hold for fine, double tap to reset"})
+        }else f.fill(title(when{
+            rig.rolling->"Finish recording first"
+            i==3->"EV requires unlocked auto exposure"
+            else->"$name unavailable on this lens"
+        },14,ink,true).apply{gravity=Gravity.CENTER})
+        if(i==5){
+            val r=f.row()
+            for(id in listOf("A","B"))f.key(r,"Set $id"){
+                val v=(rig.zoom99().third*100).roundToInt();set99("z993$id",v);f.title(id+"   "+label(v))
+            }
+            f.key(r,"A → B"){animate993()}
+            f.key(r,"Timing"){timing993()}
+        }else if(i==2){
+            val r=f.row()
+            for(id in listOf("A","B"))f.key(r,"Set $id"){rack.remember(id)}
+            f.key(r,"A → B"){rack.pull(false)}
+            f.key(r,"Peaking",peak!=0){peak=if(peak==0)mint else 0;rings993(2)}
+            val marks=f.row()
+            for(n in listOf(0,25,50,100,200).filter{it<=100*rack.closest})f.key(marks,label(n)){change993(2,n);rings993(2)}
+        }
+        val actions=f.row()
+        f.key(actions,"Reset"){reset()}
+        f.key(actions,"Lenses"){if(!rig.rolling){area.removeAllViews();lenses()}else tell993("Finish take first")}
+        f.key(actions,"Gestures"){gestures993()}
+        f.attach()
+    }
+    private fun timing993(){
+        val seconds=listOf(1,2,3,5,8,12,20,30)
+        choose("Zoom duration",seconds.map{"$it seconds"}){i->
+            set99("seconds993",seconds[i])
+            choose("Zoom easing",listOf("Linear","Smooth start and stop","Accelerate")){set99("ease993",it)}
+        }
+    }
+    private fun animate993(){
+        val z=rig.zoom99()
+        val from=opt99("z993A",-1)/100f;val to=opt99("z993B",-1)/100f
+        if(from==to||from !in z.first..z.second||to !in z.first..z.second)return tell993("Save A and B on this lens")
+        sweep993?.cancel()
+        val mode=opt99("ease993",1)
+        sweep993=android.animation.ValueAnimator.ofFloat(0f,1f).apply{
+            duration=opt99("seconds993",3)*1000L
+            interpolator=android.view.animation.LinearInterpolator()
+            addUpdateListener{v->
+                if(rig.stopping||rig.suspended||cover993!=null)v.cancel()
+                else rig.zoom(Touch993.zoom(from,to,v.animatedFraction,mode))
+            }
+            start()
+        }
+    }
+    private fun gestures993(){
+        val names=listOf("Tap · focus","Tap · show EV","Double tap · reset zoom","Swipe vertically · EV","Swipe horizontally · zoom","Pinch · zoom","Hold · precision rings")
+        choose("Viewfinder gestures",names.mapIndexed{i,n->n+if(opt99("g993$i",if(i==0)1 else 0)==1)"   ✓" else "   –"}+"Restore tap focus only"){i->
+            if(i==names.size)names.indices.forEach{set99("g993$it",if(it==0)1 else 0)}
+            else set99("g993$i",if(enabled993(i))0 else 1)
+            gestures993()
+        }
+    }
+    private fun enabled993(i:Int)=opt99("g993$i",if(i==0)1 else 0)==1
+    private fun evSlider993(px:Float,py:Float){
+        val area=area993?:return
+        val ev=rig.ev993()?:return tell993("EV needs unlocked auto exposure")
+        val range=ev.exposureCompensationRange
+        area.removeAllViews()
+        val xy=IntArray(2);area.getLocationOnScreen(xy)
+        val panel=row().apply{background=plate(0xc50c1825.toInt(),22,edge);tag="cine94.bias993";isClickable=true}
+        val text=title(rig.ev99(),11,ink,true)
+        panel.put(text,64,46)
+        val slider=SeekBar(a).apply{
+            precision993{progress=-range.lower;change993(3,0,true)}
+            contentDescription="Exposure compensation"
+            max=range.upper-range.lower;progress=ev.exposureCompensationIndex-range.lower
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onStartTrackingTouch(b:SeekBar){}
+                override fun onStopTrackingTouch(b:SeekBar){change993(3,b.progress+range.lower)}
+                override fun onProgressChanged(b:SeekBar,n:Int,user:Boolean){text.text="EV "+CineMath94.text((range.lower+n)*ev.exposureCompensationStep.toDouble(),2)}
+            })
+        }
+        panel.put(slider,0,46,1f)
+        panel.put(key("×","closeEV993"){area.removeView(panel)},44,46)
+        val w=minOf(area.width,unit(245));val h=unit(48)
+        area.addView(panel,w,h)
+        panel.x=(px-xy[0]-w/2).coerceIn(0f,(area.width-w).coerceAtLeast(0).toFloat())
+        val y=py-xy[1]
+        panel.y=(if(y>h+unit(30))y-h-unit(30) else y+unit(30)).coerceIn(0f,max(0,area.height-h).toFloat())
+    }
     private fun quick99(){
         choose("DU   /   Cinematic",listOf("Precision controls","Film looks","Exposure","Focus","Sound & camera","Grade","Takes",
-            if(handed99)"Right-handed" else "Left-handed","Workspaces","Island appearance","Glass settings","Classic layout","Glass studio · themes and colours")){
+            if(handed99)"Right-handed" else "Left-handed","Workspaces","Island appearance","Glass settings","Classic layout","Glass studio · themes and colours","Precision rings","Gesture centre","Lock while recording")){
             when(it){
                 0->fine99()
                 in 1..6->switch99(listOf(0,6,1,4,0,5,3)[it])
@@ -1160,6 +1404,9 @@ class Cinema94:ComponentActivity(){
                 8->if(!rig.rolling)workspace99()else note("Finish the take before changing workspaces")
                 9->settings99()
                 10->if(!rig.rolling)LensGlass16.show(a){restyle20()}
+                13->rings993()
+                14->gestures993()
+                15->if(rig.rolling)lock993()else tell993("Hold Record during a take to lock")
                 12->if(!rig.rolling)ThemeStudio992(a).show()
                 11->if(!rig.rolling){set99("classic",1);full=false;clean99=false;layout()}
             }
@@ -1187,11 +1434,20 @@ class Cinema94:ComponentActivity(){
             val start=when(mode){0->z.third;1->rig.live.distance?:0f;else->rig.mix.toFloat()}
             seek99.progress=((start-min)/maxOf(.001f,max-min)*500).roundToInt().coerceIn(0,500)
             paint(seek99.progress)
+            seek99.precision993{
+                when(mode){
+                    0->change993(5,0,true)
+                    1->change993(2,0,true)
+                    2->if(!rig.rolling&&!rig.printFilm){rig.mix=100;grade(rig.lookId)}
+                }
+                seek99.progress=when(mode){0->((1f-min)*500/max(.001f,max-min)).roundToInt();1->0;else->500}
+            }
             seek99.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                 override fun onStartTrackingTouch(b:SeekBar){}
                 override fun onProgressChanged(b:SeekBar,i:Int,user:Boolean){paint(i);if(user&&mode==0)rig.zoom(value(i))}
                 override fun onStopTrackingTouch(b:SeekBar){
                     if(mode==1)rack.focus(value(b.progress))
+                    tell993(label.text.toString())
                     if(mode==2&&!rig.rolling&&!rig.printFilm){rig.mix=value(b.progress).roundToInt();grade(rig.lookId)}
                 }
             })
@@ -1251,6 +1507,7 @@ class Cinema94:ComponentActivity(){
             val h=min(must,if(compact99)unit(if(fine.tag==1)102 else 56)else if(wide)unit(432)else max(unit(254),layer.height*57/100))
             if(stack.layoutParams.height!=h){stack.layoutParams=stack.layoutParams.apply{height=h}}
         }
+        area993=FrameLayout(a).also{layer.addView(it,FrameLayout.LayoutParams(-1,-1).apply{topMargin=unit(45)})}
         root.put(layer,-1,0,1f)
         (readout.parent as? ViewGroup)?.removeView(readout)
         root.put(readout,-1,34)
@@ -1274,6 +1531,7 @@ class Cinema94:ComponentActivity(){
 
 
     private fun layout(){
+        area993=null
         modern99=opt99("classic")==0
         if(!modern99){island99=null;panel99=null}
 
@@ -1292,7 +1550,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   99.2",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   99.3",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1355,6 +1613,7 @@ class Cinema94:ComponentActivity(){
         rec=FrameLayout(a).apply{
             background=plate(0xff19191e.toInt(),50,ink);tag="cine94.record";isFocusable=true
             setOnClickListener{WorkflowTouch.action(it);recordButton98()}
+            setOnLongClickListener{if(rig.rolling)lock993()else if(modern99)rings993();true}
         }
         dot=View(a)
         rec.addView(dot,FrameLayout.LayoutParams(unit(50),unit(50),Gravity.CENTER))
@@ -2113,7 +2372,7 @@ class Cinema94:ComponentActivity(){
             body.put(info("Testing ${rig.fps} fps   ·   ${queue9711.size} remaining. Keep this screen open."))
             indicators();return
         }
-        thumbs.clear();scope=null;stats985=null;lab=null;readSpot=null;lastSample=0
+        thumbs.clear();carousel993.clear();scope=null;stats985=null;lab=null;readSpot=null;lastSample=0
         if(rig.suspended){
             body.put(key("Resume camera","resume",true){wake()},m=3)
             overlay.invalidate()
@@ -2127,7 +2386,9 @@ class Cinema94:ComponentActivity(){
         overlay.invalidate()
         val m=rig.mode
         health98=null
+        if(modern99&&tab==0&&!rig.rolling)pair(key("Precision rings","rings993"){rings993()},key("Gestures","gestures993"){gestures993()})
         if(rig.rolling){
+            if(!rig.stopping)body.put(key("Lock controls   ·   Hold to unlock","lock993"){lock993()})
             if(rig.pcm33?.session?.armed==true){
                 body.put(key("Keep pre-roll and record","keep98",true){recordButton98()})
                 body.put(key("Discard buffer","discard98"){rig.stop()})
@@ -2167,7 +2428,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   99.2","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   99.3","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2241,7 +2502,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun lenses(){
         val options=rig.modes.distinctBy{it.lens}
-        choose("Exposed cameras",options.map{it.label+"  ·  "+it.name+" "+it.profile}){
+        choose("Exposed cameras",options.map{rig.lens993(it)}){
             val l=options[it]
             val fit=rig.modes.firstOrNull{it.lens==l.lens&&it.name==rig.mode?.name&&it.mime==rig.mode?.mime&&it.hdr==rig.mode?.hdr}
             if(fit!=null)select(fit,true) else confirm("Use ${l.profile} on ${l.label}?","This lens starts with ${l.name} ${l.codec}, auto fps and exposure.","Use format"){select(l,true)}
@@ -2252,6 +2513,7 @@ class Cinema94:ComponentActivity(){
         choose("Capture format · resets exposure",choices.map{it.name+"    "+it.profile+"   /   "+it.codec}){select(choices[it])}
     }
     private fun select(m:CineRig94.Mode,lens:Boolean=false){
+        area993?.removeAllViews();sweep993?.cancel()
         depth32.clear()
         if(look)setLook(false)
         clearGrade();clearSample();ndRef=0L to 0;table.clear();sensitivity.clear();chartPoints.clear();rig.select(m,lens)
@@ -2533,6 +2795,7 @@ class Cinema94:ComponentActivity(){
         val t=SystemClock.elapsedRealtime()
         val r=rig.live
         val rolling=rig.rolling
+        if(!rolling&&cover993!=null)clear993()
         val elapsed=if(rig.started==0L)0 else (t-rig.started)/1000
         val liveAngle=if(r.ns>0&&r.fps>0)CineMath94.degrees(r.fps.roundToInt(),r.ns).roundToInt().toString()+"°" else "—"
         val warning=when{
@@ -2625,6 +2888,7 @@ class Cinema94:ComponentActivity(){
             val task992=if(!rolling&&channel99==0)Task992.line(a)else null
             val caption=when{
                 rig.stopping->"Saving take…"
+                t<until993->value993
                 !rolling&&copying99!=null&&theme992.on("progress")->copying99.orEmpty()
                 pending961->"Developing look…"
                 rig.suspended->"Tap to resume"
@@ -2642,6 +2906,7 @@ class Cinema94:ComponentActivity(){
                 setTextColor(if(rolling)0xffff9c90.toInt()else accent99)
             }
             if(recording99!=rolling){
+                if(!rolling)clear993() else area993?.removeAllViews()
                 recording99=rolling
                 if(IconDock973.allowed())dot.animate().scaleX(if(rolling).6f else 1f).scaleY(if(rolling).6f else 1f).setDuration(210).start()
             }

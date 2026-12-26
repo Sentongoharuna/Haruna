@@ -277,7 +277,7 @@ internal class FieldDesk9732(private val dock:IconDock973){
         note("Tap the image to read RGB. Sample again to refresh. The histogram uses display values, with square-root bar heights.")
     }
     private fun sound(){
-        key(row(),"DU 99.2   ·   Recording & sound","desk98"){Desk98(a).show(1)}
+        key(row(),"DU 99.3   ·   Recording & sound","desk98"){Desk98(a).show(1)}
         val s=feed.sound32
         title(if(feed.recording)"Recording levels" else "Most recent levels in this session")
         val chart=FieldPlot9732(a).apply{sound=s}
