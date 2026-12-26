@@ -1,5 +1,5 @@
-eaec2c541cbb730668178c25ab673d17d398f297
-BUILD SUCCESSFUL in 23s
+bacda9d07f05ba01adfd950bd4d51530533f88aa
+BUILD SUCCESSFUL in 16s
 app 354 passed
 callserver 45 passed
 PASS: committed-source contracts verified
@@ -12,4 +12,4 @@ Window dimming 14
 Brightness overrides 6
 Custom touch handlers 46
 Blocking sleep candidates 7
-35d7ed02200a699547a3bbcb423d1b9dccc2af57642ac0a942f1d4b03eaf1a9f  /dev/shm/du993/release/DU-Camera-99.3-V299.52.apk
+2919052fdc564c7025292c0b021d6e4249ae64ed99ace96d39aa7bfa2b328af4  /dev/shm/du993/release/DU-Camera-99.3-V299.52.apk
