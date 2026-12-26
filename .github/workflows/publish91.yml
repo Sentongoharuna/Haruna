@@ -1,4 +1,4 @@
-name: Publish signed DU 98.2.3 test assets
+name: Publish signed DU 98.2.4 test assets
 on:
   push:
     branches: [codex/du91-test-assets]
@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - name: Reassemble local test build and verify artifacts
         run: |
-          cat parts/camera-* > files/DU-Camera-98.2.3-V299.47.apk
+          cat parts/camera-* > files/DU-Camera-98.2.4-V299.48.apk
           cd files
           sha256sum -c SHA256SUMS.txt
           for apk in *.apk; do
@@ -26,5 +26,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/498552924 | jq -e '.draft and .tag_name=="du-98-29947" and .target_commitish=="4054196cbb955c6211469cfe883c9dcf603239aa"'
-          gh release upload du-98-29947 files/* --repo Sentongoharuna/Haruna --clobber
+          gh api repos/Sentongoharuna/Haruna/releases/498571866 | jq -e '.draft and .tag_name=="du-98-29948" and .target_commitish=="a2ad271762bc2e1e54d0b8e12ea23849035b6e0a"'
+          gh release upload du-98-29948 files/* --repo Sentongoharuna/Haruna --clobber
