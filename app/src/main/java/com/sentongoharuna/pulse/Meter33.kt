@@ -12,6 +12,7 @@ import org.json.JSONObject
 /** One observer per recorder, no second mic, no samples retained or changed. */
 internal class Meter33 : PassthroughAudioProcessor() {
     val receipt=Receipt34()
+    val timing98=androidx.camera.video.AudioDrain98(receipt.flow::input)
     private var peaks=Plateau34()
     private var channels=0
     private var rate=0
@@ -35,6 +36,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     val session get()=receipt.session
     fun prepare98(app:android.content.Context,name:String,pre:Int=0){
         receipt.session?.end()
+        timing98.reset()
         receipt.session=Session98(app.applicationContext,name,receipt.flow,pre)
         begin()
     }
@@ -46,7 +48,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     }
     override fun onAudioBuffer(buffer:ByteBuffer){observe(buffer,System.nanoTime())}
     @Synchronized fun observe(buffer:ByteBuffer,now:Long){
-        if(!active||channels !in 1..2||rate<=0)return
+        if(!active||timing98.cutoff!=Long.MAX_VALUE||channels !in 1..2||rate<=0)return
         session?.offer(buffer,rate,channels)
         buffer.order(ByteOrder.nativeOrder())
         var pos=buffer.position()
@@ -85,7 +87,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     }
     companion object {
         fun attach(b:Recorder.Builder)=Meter33().also{
-            androidx.camera.video.DuEncoderProbe35.install(b,it.receipt.flow::encoded,it.receipt.flow::input)
+            androidx.camera.video.DuEncoderProbe35.install(b,it.receipt.flow::encoded,it.timing98)
             b.setAudioProcessors(listOf(it)).setMuxerFactory(it.receipt)}
         fun write(t:JSONObject?,line:String,failures:Int,lost:Int){
             t?.put("pcm33",line)?.put("issues33","Camera failures  $failures   ·   Lost buffers  $lost")

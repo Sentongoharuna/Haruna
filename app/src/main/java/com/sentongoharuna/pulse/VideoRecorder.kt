@@ -118,13 +118,13 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     }
     fun observe33(b:Recorder.Builder){
         pcm33=Meter33.attach(b)
-        route=DuMicInput.attach(b,app,Vault98.selected(app),checkNotNull(pcm33).receipt.flow::input)
+        route=DuMicInput.attach(b,app,Vault98.selected(app),checkNotNull(pcm33).timing98)
     }
     fun configure(b:Recorder.Builder){
         observe33(b)
         val reserve44=Studio41.on(app,page,78)
         val selected=if(plan.input<0)plan.copy(input=Vault98.selected(app)) else plan
-        route=VideoEngine.configure(app,b,selected,format,checkNotNull(pcm33).receipt.flow::input)
+        route=VideoEngine.configure(app,b,selected,format,checkNotNull(pcm33).timing98)
         if(reserve44)b.setRequiredFreeStorageBytes(384_000_000L)
     }
     fun bound(cam:Camera?,size:android.util.Size?) {

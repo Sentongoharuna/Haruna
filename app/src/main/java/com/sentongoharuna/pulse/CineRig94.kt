@@ -273,7 +273,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             val rec=Recorder.Builder().setVideoMimeType(m.mime).setQualitySelector(QualitySelector.from(m.quality))
                 .setRequiredFreeStorageBytes(Engine971.guard((rate.takeIf{it>0}?:Engine971.speed(m.short,fps,m.codec=="HEVC"))*1000000L))
             pcm33=Meter33.attach(rec)
-            route98=androidx.camera.video.DuMicInput.attach(rec,ctx,Vault98.selected(ctx),checkNotNull(pcm33).receipt.flow::input)
+            route98=androidx.camera.video.DuMicInput.attach(rec,ctx,Vault98.selected(ctx),checkNotNull(pcm33).timing98)
             if(rate>0)rec.setTargetVideoEncodingBitRate(rate*1000000)
             val b=Preview.Builder()
             // Cap only the monitoring stream. The recorder has its own QualitySelector.

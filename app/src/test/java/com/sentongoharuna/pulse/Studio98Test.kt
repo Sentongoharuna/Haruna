@@ -6,6 +6,30 @@ import java.nio.*
 import kotlin.math.*
 
 class Studio98Test{
+    @Test fun cutoffDrainsOnlyPreviouslyCapturedPackets(){
+        val gate=androidx.camera.video.AudioDrain98{_,_,_,_->}
+        var stops=0
+        assertTrue(gate.allow(1_000_000))
+        val token=gate.request(2_000_000){stops++}!!
+        assertTrue(gate.allow(1_600_000))
+        assertEquals(0,stops)
+        assertTrue(gate.allow(1_960_000))
+        assertTrue(gate.allow(2_000_000))
+        assertFalse(gate.allow(2_000_001))
+        gate.release(token)
+        assertEquals(1,stops)
+        gate.reset()
+        assertTrue(gate.allow(3_000_000))
+        val next=gate.request(4_000_000){stops++}!!
+        gate.release(token)
+        assertEquals(1,stops)
+        gate.release(next)
+        assertEquals(2,stops)
+        gate.reset();gate.allow(3_000_000)
+        assertNull(gate.request(3_100_000){fail()})
+        gate.pause()
+        assertNull(gate.request(4_000_000){fail()})
+    }
     @Test fun pressureRelaxesAfterRecovery(){
         val flow=Flow35()
         flow.begin()

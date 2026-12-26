@@ -77,15 +77,33 @@ internal class TimedStream36(
     private val rate=settings.captureSampleRate
     private val stride=settings.bytesPerFrame
     private val clock=CaptureClock36(rate)
+    private val drain=observe as? AudioDrain98
+    private var halted=false
+    override fun stop(){if(!halted)input.stop()}
     private val limit=minOf(1024,rate/25)*stride
     override fun start(){
-        clock.reset()
+        if(drain!=null && drain.cutoff!=Long.MAX_VALUE)drain.reset()
+        clock.reset();halted=false
         input.start()
     }
     override fun read(byteBuffer:ByteBuffer):AudioStream.PacketInfo{
         // AudioRecord reads up to buffer capacity even with a shorter limit.
         val target=byteBuffer.slice()
         target.limit(minOf(target.remaining(),limit))
+        val cut=drain?.cutoff?:Long.MAX_VALUE
+        if(cut!=Long.MAX_VALUE){
+            // Already captured audio is in CameraX's BufferedAudioStream. Stop
+            // the microphone on its own reader thread. Out-of-range silence
+            // signals the time boundary to the codec. The callback also rejects
+            // every packet beyond the operator's stop point.
+            if(!halted){input.stop();halted=true}
+            val size=target.remaining()/stride*stride
+            val duration=size.toLong()/stride*1_000_000_000L/rate
+            java.util.concurrent.locks.LockSupport.parkNanos(duration)
+            repeat(size){target.put(0.toByte())}
+            byteBuffer.limit(byteBuffer.position()+size)
+            return AudioStream.PacketInfo.of(size,maxOf((cut+1)*1000L,System.nanoTime()-duration))
+        }
         val packet=input.read(target.slice())
         val now=System.nanoTime()
         val bytes=packet.sizeInBytes
