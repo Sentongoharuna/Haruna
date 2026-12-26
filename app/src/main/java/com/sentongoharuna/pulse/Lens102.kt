@@ -5,6 +5,9 @@ import kotlin.math.*
 /** Angles are relative to the logical camera's base view, never advertised as optical proof. */
 internal object Lens102 {
     data class Lens(val id:String,val ratio:Float,val near:Float,val aperture:Float,val width:Float)
+    // Require a calibrated lens capable of focusing within 50 cm.
+    fun nearLimit(calibrated:Boolean,near:Float,distance:Float?)=
+        calibrated&&near.isFinite()&&near>=2f&&distance!=null&&distance in near*.95f..near*1.05f
     fun pick(lenses:List<Lens>,zoom:Float,iso:Int,diopters:Float):Lens? {
         val possible=lenses.filter{it.ratio>0&&it.ratio<=zoom*1.05f}
         val viable=possible.filter{diopters<=0||it.near>=diopters}

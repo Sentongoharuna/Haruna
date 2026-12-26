@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Lens102Test {
+    @Test fun ignoreDistantOrUncalibratedNearLimits(){
+        assertFalse(Lens102.nearLimit(true,.1f,.1f))
+        assertFalse(Lens102.nearLimit(false,10f,10f))
+        assertFalse(Lens102.nearLimit(true,10f,null))
+        assertFalse(Lens102.nearLimit(true,10f,1.5f))
+        assertTrue(Lens102.nearLimit(true,10f,9.7f))
+    }
     @Test fun opticalChoiceRespectsFocusLightAndFraming(){
         val set=listOf(Lens102.Lens("wide",1f,10f,1.8f,9f),Lens102.Lens("tele",3f,2f,3f,4f))
         assertEquals("tele",Lens102.pick(set,3f,100,1f)?.id)

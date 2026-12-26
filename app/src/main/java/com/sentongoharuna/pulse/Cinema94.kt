@@ -989,7 +989,7 @@ class Cinema94:ComponentActivity(){
             }
             if(guide102&&SystemClock.elapsedRealtime()-sampleTime102<8000L&&rig.mode?.hdr==false&&(!rig.rolling||(!power971.slow&&heat==0))){
                 light102?.let{reading->
-                    val line=if(rack.closest>0&&(rig.live.distance?:0f)>=rack.closest*.95f)"Near limit · try Macro assist" else reading.advice
+                    val line=if(Lens102.nearLimit(rack.calibrated,rack.closest,rig.live.distance))"Near limit · try Macro assist" else reading.advice
                     val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=unit(13).toFloat();textAlign=Paint.Align.CENTER}
                     p.textSize*=min(1f,w*.85f/max(1f,p.measureText(line)))
                     val half=p.measureText(line)/2+unit(9)
@@ -2664,12 +2664,13 @@ class Cinema94:ComponentActivity(){
             val c=manager.getCameraCharacteristics(id)
             val width=c[CC102.SENSOR_INFO_PHYSICAL_SIZE]?.width?:return@runCatching null
             val f=c[CC102.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.firstOrNull()?:return@runCatching null
-            Lens102.Lens(id,f/width,c[CC102.LENS_INFO_MINIMUM_FOCUS_DISTANCE]?:0f,
+            val calibrated=c[CC102.LENS_INFO_FOCUS_DISTANCE_CALIBRATION]==CC102.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_CALIBRATED
+            Lens102.Lens(id,f/width,if(calibrated)c[CC102.LENS_INFO_MINIMUM_FOCUS_DISTANCE]?:0f else 0f,
                 c[CC102.LENS_INFO_AVAILABLE_APERTURES]?.minOrNull()?:0f,width)
         }.getOrNull()
         val base=lens(m.lens)
         val all=rack.physical.mapNotNull{lens(it)}.mapNotNull{l->base?.let{l.copy(ratio=l.ratio/it.ratio)}}.sortedBy{it.ratio}
-        val target=Lens102.pick(all,z.third,rig.live.iso,rig.live.distance?:0f)
+        val target=Lens102.pick(all,z.third,rig.live.iso,if(rack.calibrated)rig.live.distance?:0f else 0f)
         val active=all.find{it.id==rig.live.physical}
         val live=rig.live
         val quality=when{
@@ -2697,13 +2698,17 @@ class Cinema94:ComponentActivity(){
             put(info(if(target==null)"No physical lens choice exposed. Use the lens map to check formats."
                 else "Suggested ID "+target.id+" near "+ratio102(target.ratio)+" base · considers zoom, ISO and focus distance. Switching restarts preview at base. Verify framing."))
             if(target!=null)put(key("Request lens "+target.id,"smart102"){leave{change(target.id)}},m=3)
-            val near=all.maxByOrNull{it.near}?.takeIf{it.near>0}
-            val close=if(rack.closest>0)"≈ "+(100/rack.closest).roundToInt()+" cm closest" else "Near limit unknown"
+            val near=all.maxByOrNull{it.near}?.takeIf{it.near>=2f}
+            val close=when{
+                !rack.calibrated||rack.closest<=0->"Near distance unverified"
+                rack.closest<2->"No close focus reported"
+                else->"≈ "+(100/rack.closest).roundToInt()+" cm closest"
+            }
             box966("02    /    FOCUS & SUPPORT",close+"  ·  "+rack.stabilization+"\nOIS "+(live.optical?:"—")+"   /   Video stabilisation "+(live.stabilizer?:"—"))
             duo966(key("Macro assist","near102"){leave{
-                if(near!=null&&near.near>rack.closest&&near.id!=rack.requestedPhysical)
+                if(near!=null&&(!rack.calibrated||near.near>rack.closest)&&near.id!=rack.requestedPhysical)
                     confirm("Request closer lens?","ID "+near.id+" reports about "+(100/near.near).roundToInt()+" cm. Check focus after switching.","Switch"){change(near.id)}
-                else if(rack.closest>0){rack.focus(rack.closest);note("Near focus · move slowly toward sharpness. Use AF to reset.")}
+                else if(rack.calibrated&&rack.closest>=2f){rack.focus(rack.closest);note("Near focus · move slowly toward sharpness. Use AF to reset.")}
                 else {rig.autoFocus();note("Tap the subject, then back away until sharp")}
             }},key("Steady tele","steady102"){leave{
                 rack.stabilization=when{rack.ois->"Handheld";rack.eis->"Walk";else->return@leave note("No selectable stabiliser")}
