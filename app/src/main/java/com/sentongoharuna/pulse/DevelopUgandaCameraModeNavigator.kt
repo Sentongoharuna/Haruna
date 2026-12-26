@@ -238,6 +238,31 @@ object DevelopUgandaCameraModeNavigator {
             }
         }
         strip.addView(workflow, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val cine=DevelopUgandaCameraModeGlyphView(activity,null,false,"camera_tab_CINEMATIC","Cine").apply {
+            contentDescription="Cinematic camera"
+            if(Build.VERSION.SDK_INT>=26)tooltipText="Cinematic"
+            isFocusable=true
+            WorkflowTouch.bind(this,WorkflowTouch.Group.ACTIONS)
+            setOnLongClickListener{ IconStudio973(strip.icons).show();true }
+            fun openCine(){
+                if(handoffInFlight || !activity.hasWindowFocus() || activity.isFinishing || activity.isDestroyed)return
+                val island=activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+                if(!canNavigate() || island?.canOpenWorkflow()==false || ModeFaces.session()!=null){
+                    Toast.makeText(activity,"Finish the current camera task before opening Cinematic",Toast.LENGTH_SHORT).show()
+                    return
+                }
+                WorkflowTouch.action(this)
+                DevelopUgandaModeProfiles.rememberSelected(activity,ModeManager.identity(activity,current))
+                // Same lifecycle handoff as Workflow. Back restores the active camera.
+                Cinema94.open(activity,dockEntry=true)
+            }
+            setOnClickListener{
+                if(strip.icons.access.flags and 192==0)openCine()
+                else android.app.AlertDialog.Builder(activity).setMessage("Open Cinematic?")
+                    .setPositiveButton("Switch"){_,_->post{openCine()}}.setNegativeButton("Cancel",null).show()
+            }
+        }
+        strip.addView(cine,LinearLayout.LayoutParams(0,dp(48),1f))
         return outer
     }
 }
@@ -251,7 +276,7 @@ internal class DevelopUgandaCameraModeGlyphView(
     tagName: String,
     private val label: String,
 ) : View(activity) {
-    private val slot=glyph?.ordinal?:5
+    private val slot=glyph?.ordinal?:if(tagName=="camera_tab_CINEMATIC")6 else 5
     private val artist=Glyph973(this,slot)
     private val dock get()=(parent as? FoldDock63)?.icons
     fun feedback973()=if(dock?.access?.has(5)==true)0 else dock?.look?.slots?.get(slot)?.get(15)?:1
@@ -298,7 +323,11 @@ internal class DevelopUgandaCameraModeGlyphView(
                 moveTo(12f, 18.25f); lineTo(12f, 22f)
                 moveTo(8f, 22f); lineTo(16f, 22f)
             }
-            null -> {
+            null -> if(slot==6){
+                addRoundRect(2f,10f,22f,21f,2f,2f,Path.Direction.CW)
+                moveTo(2f,9f);lineTo(1f,5f);lineTo(21f,1f);lineTo(22f,5f);close()
+                moveTo(10f,13f);lineTo(15f,15.5f);lineTo(10f,18f);close()
+            }else{
                 addRoundRect(2f, 2f, 10f, 9f, 2f, 2f, Path.Direction.CW)
                 addRoundRect(14f, 15f, 22f, 22f, 2f, 2f, Path.Direction.CW)
                 moveTo(6f, 9f); lineTo(6f, 15.5f); quadTo(6f, 18.5f, 9f, 18.5f); lineTo(14f, 18.5f)

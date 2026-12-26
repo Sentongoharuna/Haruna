@@ -93,7 +93,7 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             shot("Recovery973")
             ui{checkNotNull(IconStudio973.recovery.get()).dismiss()}
             ui{
-                for(i in 0..5)studio().click("dock973_icon$i")
+                for(i in 0..6)studio().click("dock973_icon$i")
                 studio().click("dock973_icon0")
                 studio().click("dock973_page1")
             }

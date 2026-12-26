@@ -90,6 +90,7 @@ class Studio943:Activity(){
     private var scene:String?=null
     private var clipFrame=-1
     private var cachedFrame961=-1
+    private var cachedKnee983=-1
     private fun effective():Recipe943{
         val r=recipe.snapshot()
         val linked=scene?.let{prefs.getString(it,null)}
@@ -432,10 +433,11 @@ class Studio943:Activity(){
     private var drawing=false
     private val outline=mutableListOf<Pair<Int,Int>>()
     private var panel972:TonePanel972?=null
-    private fun toneEditor(){
+    private fun toneEditor(page983:Int=0){
         if(Tone972.from(l)["m98.log"]==1)return note("Decode DU Log under Input first")
         if(!inputReady||matte||exporting)return note("Confirm input and close the matte or render first")
         if(panel972!=null)return
+        if(page983!=0 && (ungraded==null || clipFrame!=pos))return note("Wait for the normalised frame")
         val target=l
         val saved=Tone972.from(target)
         val take=intent.getStringExtra("tone972").orEmpty()
@@ -447,9 +449,10 @@ class Studio943:Activity(){
                 Tone972.put(target,p)
                 target.on=true;intent.removeExtra("tone972");update()
             }
-        }.also{it.show()}
+        }.also{it.show(page983)}
     }
     private fun curvePanel(){
+        buttons(pill("Colour wheels"){toneEditor(1)},pill("Selective"){toneEditor(3)})
         buttons(pill("DU Tone curves",true){toneEditor()})
         val c=curveChannel
         val circular=c in 4..6
@@ -1290,6 +1293,7 @@ class Studio943:Activity(){
                 animatePanel()
             }
             6->{
+                buttons(pill("Colour wheels"){toneEditor(1)},pill("Selective"){toneEditor(3)})
                 buttons(pill("Reference match",true){matchReference982()},pill("Pipeline"){pipeline982()})
                 recipe.layers.firstOrNull{it["t972.m98.version"]==1&&it["t972.m98.log"]==0}?.let{matched->
                     bar("Matched layer strength",0..100,matched["t972.m98.strength"],75){
@@ -1355,6 +1359,14 @@ class Studio943:Activity(){
                 buttons(pill("Input profile"){inputMenu()},pill("Range · $declaredRange"){pick("Source video range",listOf("Limited","Full")){clipFrame=-1;declaredRange=if(it==0)"tv" else "pc";update()}})
                 body.add(txt(report?.signal?.optString("identified").orEmpty(),teal,13))
                 buttons(pill("DU Log / LogC3 / PQ"){conversions982()},pill("Pipeline"){pipeline982()})
+                if(hlg||incoming==Profile982.PQ){
+                    val knees=(10..90 step 5).toList()
+                    buttons(pill("HDR knee · "+recipe.knee983(hlg)+"%"){
+                        pick("Start highlight compression",knees.map{"$it% of linear white"}){i->
+                            recipe.finish["HDR knee"]=knees[i];clipFrame=-1;update()
+                        }
+                    },pill("Default knee"){recipe.finish.p.remove("HDR knee");clipFrame=-1;update()})
+                }
                 inputTools962()
                 body.add(txt("Use a matching Log to Rec.709 cube once. Confirm curve, gamut and range with the camera operator. An SDR copy already converted by Gallery needs no input LUT.",dim,12))
             }
@@ -1663,6 +1675,7 @@ class Studio943:Activity(){
                 appendLine("L${i+1}    "+item.label+(if(!item.on)"   ·   bypass" else "")+(profile?.let{"   /   $it"}?:""))
                 if(item.on){
                     if(item["Look"]!=0)appendLine("    Stock   ·   "+Prism942.names[item["Look"]])
+                    if(Tone972.from(item).keys.any{it.startsWith(Colour983.prefix)})appendLine("    Primary and selective colour")
                     val active=item.p.filter{(k,v)->!k.startsWith(Tone972.prefix)&&v!=Layer943()[k]}.keys
                     if(active.isNotEmpty())appendLine("    "+active.joinToString())
                     if(profile==null&&Tone972.from(item).isNotEmpty())appendLine("    DU Tone curves")
@@ -1793,7 +1806,7 @@ class Studio943:Activity(){
         val p=pos;val crop=r.finish["Frame961"]
         val eco=eco965()
         if(clipFrame!=pos||cachedFrame961!=crop||eco!=lastEco965)comparison965=""
-        val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop&&eco==lastEco965};val transformFile=transform;val useHlg=hlg
+        val cache=ungraded.takeIf{clipFrame==pos&&cachedFrame961==crop&&eco==lastEco965&&cachedKnee983==r.knee983(hlg)};val transformFile=transform;val useHlg=hlg
         val three=compare==4
         if(three){source963=null;display.invalidate()}
         val mask=if(matte)layer else -1
@@ -1810,7 +1823,7 @@ class Studio943:Activity(){
                     return checkNotNull(BitmapFactory.decodeFile(f.path))
                 }
                 val clean=Recipe943(mutableListOf(),Layer943("Original").apply{this["Frame961"]=crop})
-                clean.incoming=r.incoming
+                clean.incoming=r.incoming;clean.finish["HDR knee"]=r.knee983(useHlg)
                 val before=cache?:draw(clean,-1)
                 val source=if(!three)null else if(!useHlg&&transformFile==null&&r.incoming==0)before else draw(clean.snapshot(),-1,true)
                 Triple(before,draw(r,mask),source)
@@ -1818,7 +1831,7 @@ class Studio943:Activity(){
             f.delete()
             runOnUiThread{
                 if(token==ticket&&!closed){
-                    result.onSuccess{(before,b,raw)->source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23||tab==27){spot964="";refresh()};summary()}
+                    result.onSuccess{(before,b,raw)->source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;cachedKnee983=r.knee983(useHlg);ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23||tab==27){spot964="";refresh()};summary()}
                         .onFailure{status.text="Frame failed · tap to retry";note(it.message?:"Frame error")}
                 }
             }

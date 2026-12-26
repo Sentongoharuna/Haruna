@@ -81,7 +81,176 @@ internal class TonePanel972(
     private fun strip(line:LinearLayout){
         panel.addView(HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false;addView(line)},-1,-2)
     }
-    fun show(){
+    private var page983=0
+    private var wheel983=0
+    private var bank983=0
+    private var param983="Exposure"
+    private var target983="Rotate"
+    private var isolated983=false
+    private var builtMask983=-1
+    private val mask983 get()=if(isolated983 && page983==3 && !accepting)bank983 else -1
+    private val group983 get()=Colour983.slot(bank983)
+    private fun value983(k:String)=Colour983.get(p,k)
+    private fun set983(k:String,value:Int)=Colour983.put(p,k,value)
+    private fun control983()=when(page983){
+        1->"W$wheel983.Level"
+        2->param983
+        else->group983+target983
+    }
+    private fun assign983(value:Int){
+        if(accepting)return
+        if(page983==3)set983(group983+"Enabled",1)
+        set983(control983(),value);refresh()
+    }
+    private val pad983=Pad983(a,::remember){x,y->
+        if(!accepting){
+            if(page983==1){set983("W$wheel983.X",x);set983("W$wheel983.Y",y)}
+            else{set983(group983+"Hue",x);set983(group983+"Enabled",1)}
+            refresh()
+        }
+    }
+    private val deck983=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;visibility=View.GONE;tag="tone972.controls983"}
+    private val modes983=LinearLayout(a)
+    private val extras983=LinearLayout(a)
+    private val scale983=SeekBar(a)
+    private val field983=chip("",mint){chooseControl983()}
+    private val bankLabel983=chip("",mint){
+        choose("Twelve colour selections",(0..11).map{i->
+            val s=Colour983.slot(i)
+            "${i+1}   ·   "+value983(s+"Hue")+"°     "+if(value983(s+"Enabled")==1)"On" else "Off"
+        }){bank983=it;page983(3)}
+    }
+    private fun chooseControl983(){
+        when(page983){
+            1->choose("Lift, gamma, gain, offset and log ranges",Colour983.wheels){wheel983=it;page983(1)}
+            2->{
+                val list=Colour983.primaries+Colour983.curves
+                choose("Primary adjustments",list.map{it+"    "+format983(it)}){param983=list[it];page983(2)}
+            }
+            3->choose("Selected colour",Colour983.secondary){target983=Colour983.secondary[it];page983(3)}
+        }
+    }
+    private fun format983(k:String):String{
+        val v=value983(k)
+        return when(k.substringAfter('.')){
+            "Exposure"->String.format(java.util.Locale.US,"%+.2f stops",v*.01)
+            "Hue","Width","Rotate"->"$v°"
+            else->"$v"
+        }
+    }
+    private fun setup983(){
+        val strip983=HorizontalScrollView(a).apply{addView(modes983);isHorizontalScrollBarEnabled=false}
+        deck983.addView(strip983,-1,-2)
+        pad983.tag="tone972.pad983"
+        deck983.addView(pad983,LinearLayout.LayoutParams(-1,0,1f))
+        val step=LinearLayout(a)
+        fun bump(d:Int){
+            val key=control983()
+            remember();assign983((value983(key)+d).coerceIn(Colour983.range(key)))
+        }
+        step.cell(chip("−"){bump(-1)})
+        step.cell(scale983,1f)
+        step.cell(chip("+"){bump(1)})
+        step.cell(chip("Zero"){change{
+            if(page983==1)for(axis in listOf("X","Y","Level"))p.remove(Colour983.prefix+"W$wheel983."+axis)
+            else p.remove(Colour983.prefix+control983())
+        }})
+        deck983.addView(step,-1,-2)
+        scale983.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+            override fun onStartTrackingTouch(s:SeekBar){remember()}
+            override fun onStopTrackingTouch(s:SeekBar){}
+            override fun onProgressChanged(s:SeekBar,n:Int,user:Boolean){
+                if(user)assign983(Colour983.range(control983()).first+n)
+            }
+        })
+        panel.addView(deck983,-1,dp(260))
+    }
+    private fun page983(value:Int){
+        if(value!=3)isolated983=false
+        if(value!=0)split=0f
+        page983=value
+        extras983.visibility=if(value==0)View.VISIBLE else View.GONE
+        (extras983.parent?.parent as? HorizontalScrollView)?.scrollTo(0,0)
+        (toolbar.parent as? HorizontalScrollView)?.scrollTo(0,0)
+        graph.visibility=if(value==0)View.VISIBLE else View.GONE
+        deck983.visibility=if(value==0)View.GONE else View.VISIBLE
+        channels()
+        if(value!=0){
+            modes983.removeAllViews()
+            (modes983.parent as? HorizontalScrollView)?.scrollTo(0,0)
+            pad983.visibility=if(value==2)View.GONE else View.VISIBLE
+            pad983.wheel=value==1
+            if(value==3)modes983.cell(bankLabel983)
+            modes983.cell(field983)
+            if(value==1){
+                modes983.cell(chip("Log ranges"){param983="Shadow end";page983(2)})
+                modes983.cell(chip("X / Y"){
+                    val k="W$wheel983."
+                    enter("Wheel X, Y  ·  −100 to 100",value983(k+"X").toString()+", "+value983(k+"Y")){s->
+                        val xy=s.split(',').map{it.trim().toInt()}
+                        require(xy.size==2&&xy.all{it in -100..100})
+                        change{set983(k+"X",xy[0]);set983(k+"Y",xy[1])}
+                    }
+                })
+            }
+            if(value==2){
+                modes983.cell(chip("Light → Sat"){param983="Dark sat";page983(2)})
+                modes983.cell(chip("Sat → Sat"){param983="Muted sat";page983(2)})
+            }
+            if(value==3){
+                modes983.cell(chip("Pick",gold){split=0f;sample()})
+                modes983.cell(chip(if(isolated983)"All colours" else "Isolate",gold){isolated983=!isolated983;page983(3)})
+                modes983.cell(chip("On / Off"){
+                    change{val k=group983+"Enabled";set983(k,1-value983(k))}
+                })
+                modes983.cell(chip("Clear slot"){change{p.keys.removeAll{it.startsWith(Colour983.prefix+group983)}}})
+            }
+            modes983.cell(chip("Next"){
+                when(value){
+                    1->wheel983=(wheel983+1)%7
+                    2->{val list=Colour983.primaries+Colour983.curves;param983=list[(list.indexOf(param983)+1)%list.size]}
+                    3->bank983=(bank983+1)%12
+                }
+                page983(value)
+            })
+        }
+        layout();refresh()
+    }
+    private fun labels983(){
+        val key=control983()
+        val range=Colour983.range(key)
+        scale983.max=range.last-range.first;scale983.progress=value983(key)-range.first
+        val label=when(page983){1->Colour983.wheels[wheel983];2->param983;else->target983}
+        field983.text=label+"  ▾"
+        scale983.contentDescription=label+" "+format983(key)
+        badge.text=(if(accepting)"Applying…" else if(isolated983)"Isolate · Preview" else "DU Colour  ·  "+n("Amount")+"%")
+        if(page983==1){
+            pad983.u=value983("W$wheel983.X");pad983.v=value983("W$wheel983.Y")
+            caption.text="$label  ·  X ${pad983.u}   Y ${pad983.v}   Level ${format983(key)}"
+            pad983.contentDescription="$label wheel. Drag to tint or choose X / Y."
+        }else if(page983==2){
+            caption.text=label+"    /    "+format983(key)
+        }else{
+            bankLabel983.text="${bank983+1} / 12 ▾"
+            pad983.u=value983(group983+"Hue")
+            pad983.widthHue=value983(group983+"Width");pad983.feather=value983(group983+"Softness")
+            pad983.contentDescription="Spectrum. Selected ${pad983.u} degrees"
+            caption.text=(if(value983(group983+"Enabled")==1)"On" else "Off")+"   ·   ${pad983.u}°    /    $label  "+format983(key)
+        }
+        pad983.invalidate()
+    }
+    private fun pick983(rgb:List<Int>){
+        val input=DoubleArray(3){rgb[it]/255.0}
+        // Sample the same pre-selection colour as the compiled transform.
+        val before=p.filterKeys{!Colour983.isBand(it)}.toMutableMap()
+        before["Amount"]=100
+        Tone972.Engine(before).map(input)
+        if(input.max()-input.min()<.015)return toast("Choose a more colourful area")
+        val h=Paint943.hue(input[0],input[1],input[2]).roundToInt()%360
+        change{set983(group983+"Hue",h);set983(group983+"Enabled",1)}
+        if(live!=null && Build.VERSION.SDK_INT>=33){previewMode=false;root.removeView(preview)}
+    }
+    fun show(page:Int=0){
         panel.setPadding(dp(4),dp(4),dp(4),dp(4))
         val bar=LinearLayout(a)
         bar.cell(chip("×"){close(false)})
@@ -105,11 +274,13 @@ internal class TonePanel972(
         panel.addView(caption,-1,dp(22))
         graph.tag="tone972.graph";graph.contentDescription="Drag a point. Double tap to delete."
         panel.addView(graph,-1,dp(176))
+        setup983()
         val levels=LinearLayout(a)
         levels.cell(chip("Undo"){history(undo,redo)})
         levels.cell(strength,1f)
         levels.cell(chip("Redo"){history(redo,undo)})
         panel.addView(levels,-1,-2)
+        strength.contentDescription="Overall grade strength"
         strength.max=100
         strength.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
             override fun onStartTrackingTouch(s:SeekBar){remember()}
@@ -117,6 +288,10 @@ internal class TonePanel972(
             override fun onProgressChanged(s:SeekBar,value:Int,user:Boolean){if(user){p["Amount"]=value;refresh()}}
         })
         val tools=LinearLayout(a)
+        tools.addView(extras983)
+        extras983.cell(chip("Wheels",mint){page983(1)})
+        extras983.cell(chip("Primary",mint){page983(2)})
+        extras983.cell(chip("Selective",mint){page983(3)})
         tools.cell(chip("Looks",gold){presets()})
         tools.cell(chip("Shape"){shape()})
         tools.cell(chip("Colour"){colour()})
@@ -159,16 +334,19 @@ internal class TonePanel972(
             layout()
             if(previewMode||Build.VERSION.SDK_INT<33)sample()
         }
-        channels();refresh()
+        page983(page)
     }
     private fun move(x:Float,y:Float){
         panel.x=x.coerceIn(0f,max(0,root.width-panel.width).toFloat())
         panel.y=y.coerceIn(0f,max(0,root.height-panel.height).toFloat())
     }
     private fun layout(){
-        val w=min(root.width,dp(max(336,size+65)))
+        val w=min(root.width,dp(if(page983==0)max(336,size+65) else 380))
         val h=min(dp(size),max(dp(74),root.height-dp(255)))
         graph.layoutParams=graph.layoutParams.apply{height=h}
+        deck983.layoutParams=deck983.layoutParams.apply{
+            height=if(page983==2)dp(86) else min(dp(if(page983==1)max(size,280) else 182),max(dp(112),root.height-dp(232)))
+        }
         panel.layoutParams=panel.layoutParams.apply{width=w}
         panel.background=ring(Color.argb((100-prefs.getInt("clear",34))*255/100,8,18,27),0x997790a3.toInt())
         panel.post{
@@ -183,6 +361,14 @@ internal class TonePanel972(
         hold.setOnTouchListener{_,e->
             held=e.actionMasked!=MotionEvent.ACTION_UP&&e.actionMasked!=MotionEvent.ACTION_CANCEL
             display();true
+        }
+        if(page983!=0){
+            toolbar.cell(chip("Curves"){page983(0)})
+            toolbar.cell(chip("Wheels",if(page983==1)mint else Color.WHITE){page983(1)})
+            toolbar.cell(chip("Primary",if(page983==2)mint else Color.WHITE){page983(2)})
+            toolbar.cell(chip("Selective",if(page983==3)mint else Color.WHITE){page983(3)})
+            toolbar.cell(hold)
+            return
         }
         toolbar.cell(hold)
         toolbar.cell(chip("Wipe"){adjust("Original on left",0..100,(split*100).roundToInt()){split=it/100f;display()}})
@@ -244,6 +430,7 @@ internal class TonePanel972(
         }
     }
     private fun labels(){
+        if(page983!=0)return labels983()
         badge.text=if(accepting)"Applying…" else "DU "+Tone972.names[n("Preset")]+"  ·  "+n("Amount")+"%"
         val y=Tone972.table(p,channel)[selected].roundToInt()
         caption.text=(if(fixed(channel,selected))"Locked   " else "")+Tone972.channels[channel]+"    /    IN  $selected     OUT  $y"+if(channel>=5)"    ·    128 neutral" else ""
@@ -252,23 +439,32 @@ internal class TonePanel972(
     private fun refresh(){
         strength.progress=n("Amount");labels()
         revision++
-        main.removeCallbacks(bake)
-        if(built==p&&table!=null){display();if(accepting)close(true)}
-        else main.postDelayed(bake,if(accepting)0 else listOf(135L,44L,16L)[prefs.getInt("speed",1)])
+        if(built==p&&table!=null && builtMask983==mask983){
+            main.removeCallbacks(bake);display();if(accepting)close(true)
+        }else if(!job&&!main.hasMessages(983)){
+            val msg=Message.obtain(main,bake);msg.what=983
+            main.sendMessageDelayed(msg,if(accepting)0 else listOf(135L,44L,16L)[prefs.getInt("speed",1)])
+        }
     }
     private val bake=object:Runnable{
         override fun run(){
             if(job||closed)return
-            val snapshot=p.toMap();val ticket=revision;job=true
+            val snapshot=p.toMap();val ticket=revision;val mask=mask983;job=true
             worker.execute{
-                val next=runCatching{MonitorCube942(0,100,0,Tone972.Engine(snapshot))}
+                val next=runCatching{MonitorCube942(0,100,0,Tone972.Engine(snapshot,mask))}
                 main.post{
                     job=false
                     if(!closed&&!a.isDestroyed){
-                        if(ticket!=revision){if(built!=p)main.post(this);return@post}
+                        if(ticket!=revision){
+                            if(!accepting && next.isSuccess && mask==mask983 && (built!=p||builtMask983!=mask983)){
+                                table=next.getOrThrow();built=snapshot;builtMask983=mask;display()
+                            }
+                            if(built!=p||builtMask983!=mask983||accepting)main.post(this)
+                            return@post
+                        }
                         if(next.isFailure){accepting=false;toast("Unable to build this grade")}
                         else{
-                            table=next.getOrThrow();built=snapshot;display()
+                            table=next.getOrThrow();built=snapshot;builtMask983=mask;display()
                             if(accepting)close(true)
                         }
                     }
@@ -284,6 +480,7 @@ internal class TonePanel972(
     fun dispose(){closed=true;main.removeCallbacks(bake);worker.shutdown()}
     internal fun close(commit:Boolean){
         if(closed)return
+        if(commit && builtMask983>=0)return
         dispose()
         root.removeView(panel);root.removeView(preview)
         result(if(commit)p.toMap() else null,if(commit)table else null)
@@ -307,7 +504,7 @@ internal class TonePanel972(
     }
     fun selectPreset(i:Int){
         val next=Tone972.preset(i)
-        for((k,v)in p)if(k.startsWith("lut")||k in listOf("Stock","Mix","Look B","Blend","Before","Cube A","Cube B"))next[k]=v
+        for((k,v)in p)if(k.startsWith(Colour983.prefix)||k.startsWith("lut")||k in listOf("Stock","Mix","Look B","Blend","Before","Cube A","Cube B"))next[k]=v
         replace(next)
     }
     private fun presets(){
@@ -500,6 +697,7 @@ internal class TonePanel972(
                     val pixel=b.getPixel(((e.x-box.left)*b.width/box.width()).toInt().coerceIn(0,b.width-1),
                         ((e.y-box.top)*b.height/box.height()).toInt().coerceIn(0,b.height-1))
                     val rgb=listOf(Color.red(pixel),Color.green(pixel),Color.blue(pixel))
+                    if(page983==3){pick983(rgb);return true}
                     val hue=Paint943.hue(rgb[0].toDouble(),rgb[1].toDouble(),rgb[2].toDouble()).toInt()
                     choose("RGB "+rgb.joinToString(" / "),listOf("Select hue $hue°","Balance this neutral","Select curve input")){i->
                         when(i){

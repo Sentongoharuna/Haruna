@@ -51,7 +51,7 @@ internal object Prism942 {
     fun panSeconds(skewNs:Long,pct:Double=1.0)=skewNs*1e-9*100/pct
     fun progress(t:Double,smooth:Boolean)=t.coerceIn(0.0,1.0).let{if(smooth)it*it*(3-2*it)else it}
     // RGB float intermediates retain negatives and over-range values until output mapping.
-    fun map(v:DoubleArray,look:Int,mix:Int=100,shoulder:Int=0,inputHlg:Boolean=false,peak:Int=1000){
+    fun map(v:DoubleArray,look:Int,mix:Int=100,shoulder:Int=0,inputHlg:Boolean=false,peak:Int=1000,kneePercent:Int=45){
         if(!inputHlg&&(look==0||mix==0)&&shoulder==0)return
         var r:Double;var g:Double;var b:Double
         if(inputHlg){
@@ -67,7 +67,7 @@ internal object Prism942 {
         }
         val lum=.2627*r+.678*g+.0593*b
         val y=if(inputHlg||shoulder>0||look==13){
-            val knee=if(inputHlg).45 else if(look==13) .97-.35*mix/100.0-.15*shoulder/100.0 else .97-.55*shoulder/100.0
+            val knee=if(inputHlg)kneePercent.coerceIn(10,90)*.01 else if(look==13) .97-.35*mix/100.0-.15*shoulder/100.0 else .97-.55*shoulder/100.0
             if(lum<knee)lum else knee+(1-knee)*(1-exp(-(lum-knee)/(1-knee)))
         }else lum
         val scale=if(abs(lum)>1e-10)y/lum else 1.0

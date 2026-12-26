@@ -66,6 +66,7 @@ internal object Tone972 {
         for(k in raw.keys()){
             val v=raw.getInt(k)
             require(when{
+                k.startsWith(Colour983.prefix)->Colour983.valid(k,v)
                 k.startsWith(Match982.prefix)->Match982.valid(k,v)
                 k in initial->v in limits(k)
                 pattern.matches(k)->k.substringAfter('.').toInt() in 0..255&&v in 0..255
@@ -149,10 +150,11 @@ internal object Tone972 {
             v[c]+=(sum.coerceIn(0.0,1.0)-v[c])*mix
         }
     }
-    class Engine(p:Map<String,Int>){
+    class Engine(p:Map<String,Int>,private val isolate:Int=-1){
+        private val colour=if(isolate>=0||p.keys.any{it.startsWith(Colour983.prefix)})Colour983.Engine(p,isolate) else null
         private val values=base().apply{putAll(p)}
         private val match=if(p["m98.version"]==1)Match982.Engine(p) else null
-        private val unchanged=values.filterKeys{!it.startsWith(Match982.prefix)}==initial
+        private val unchanged=values.filterKeys{!it.startsWith(Match982.prefix)&&!it.startsWith(Colour983.prefix)}==initial
 
         private fun n(k:String)=values.getValue(k)
         private val curves=Array(10){table(p,it)}
@@ -173,7 +175,18 @@ internal object Tone972 {
             cubes[1]?.let{sample(it,17,v,n("Cube B")*.01)}
         }
         fun map(v:DoubleArray){
-            if(n("Amount")==0)return
+            if(n("Amount")==0 && isolate<0)return
+            if(colour!=null){
+                val r=v[0];val g=v[1];val b=v[2]
+                develop(v)
+                colour.map(v)
+                if(isolate<0 && n("Amount")<100){
+                    val mix=n("Amount")*.01
+                    v[0]=r+(v[0]-r)*mix;v[1]=g+(v[1]-g)*mix;v[2]=b+(v[2]-b)*mix
+                }
+            }else develop(v)
+        }
+        private fun develop(v:DoubleArray){
             if(match?.log==true){match.map(v);return}
             if(unchanged){match?.map(v);return}
             val r=v[0];val g=v[1];val b=v[2]
@@ -209,7 +222,7 @@ internal object Tone972 {
             }
             for(i in 0..2)v[i]=v[i].coerceIn(0.0,1.0)
             if(n("Before")==1)stock(v)
-            val mix=n("Amount")*.01
+            val mix=if(colour!=null)1.0 else n("Amount")*.01
             v[0]=r+(v[0]-r)*mix;v[1]=g+(v[1]-g)*mix;v[2]=b+(v[2]-b)*mix
         }
     }

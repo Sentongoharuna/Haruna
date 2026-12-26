@@ -4,9 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Camera973Test {
-    @Test fun allSixDefaultsAreLinkedAndOpaque(){
+    @Test fun allSevenDefaultsAreLinkedAndOpaque(){
         val slots=IconLook973().slots
-        assertEquals(6,slots.size)
+        assertEquals(7,slots.size)
         for(row in slots){assertEquals(1,row[3]);assertEquals(100,row[5])}
         slots[0][1]=0
         assertNotEquals(0,slots[1][1])

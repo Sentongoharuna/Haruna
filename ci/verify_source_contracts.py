@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29945' in gradle and 'versionName = "299.45-film98.2.1"' in gradle,
+need('versionCode = 29946' in gradle and 'versionName = "299.46-film98.2.2"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -854,6 +854,7 @@ hardware_shaders = {
     # Two cached axes for the interactive hue and saturation picker.
     "IconDock973.kt": {"LinearGradient": 4, "RadialGradient": 1},
     "IconStudio973.kt": {"RadialGradient": 1, "SweepGradient": 1},
+    "Pad983.kt": {"RadialGradient": 1, "SweepGradient": 1, "LinearGradient": 2},
     "Spectrum18.kt": {"LinearGradient": 2},
     "Edge60.kt": {"LinearGradient": 2},
     # Ceramic reflections are restricted to these cached UI shaders.
@@ -921,7 +922,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du-camera93-glass", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "299.45-film98.2.1", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du-camera93-glass", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "299.46-film98.2.2", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -935,7 +936,7 @@ need('if(large93)" of 12" else " of 8"' in read("MeetingStage79.kt") and
      'e.optBoolean("large93") && e.optBoolean("audio93"))12 else 8' in read("GroupMesh79.kt"),
      "Standard and voice-only meeting limits must match the displayed capacity")
 need('applicationIdSuffix = ".camera90"'  in gradle and
-     'DU Camera 98.2.1' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
+     'DU Camera 98.2.2' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
      "Camera 90 must install beside Camera 31")
 for anchor in (
     "      - 'codex/du29873-regression'",
@@ -1380,7 +1381,7 @@ report = {
     json.dumps(report, indent=2) + "\n", encoding="utf-8"
 )
 need("Field58.face(" not in navigator and "dock.background=Field58" not in read("LiveIsland.kt"),
-     "Camera 59 requires an unpainted six-icon row")
+     "Camera 59 requires an unpainted seven-icon row")
 for file, tokens in {
     "Pro59.kt": ["class KeyFace59","State.STOP","State.PHOTO","State.SAVING","pro59"],
     "Workflow59.kt": ["class StageTab59","All tools","Field58.show","Appearance"],
@@ -1416,7 +1417,7 @@ for layout in (ROOT / "app/src/main/res/layout").glob("fm61_*.xml"):
 for file, markers in {
     "Top62.kt":["lens.arrange", "onTouchEvent", "px(48)", "ToolFace60", "isTouchExplorationEnabled"],
     "Lens63.kt":["MotionEvent.ACTION_MOVE","MotionEvent.ACTION_CANCEL","range.contains","encode()","temp=encode()","pulse()"],
-    "FoldDock63.kt":["half>=dp(48)*6","pack(0,6","pack(3,3","onLayout"],
+    "FoldDock63.kt":["half>=dp(48)*7","pack(0,7","pack(3,4","onLayout"],
     "LiveIsland.kt":["is62_footer","panelWidth=max(1,w-2*dp(1))","bottom62-y-dp(48)","top62.arrange","q62_"],
     "SignalPanel61.kt":["Pulse62.items","fm62_lines","fm62_reel_3_30"],
     "Studio62.kt":["DU62-layout","OPTION_CLOSEST","getScaledFrameAtTime","mappings(cam)"],
@@ -1440,6 +1441,6 @@ for src, items in {
     "Workflow59.kt":["connect86(stage)", "DU shortcuts"],
 }.items():
     for item in items:
-        need(item in read(src), "Missing DU Camera 98.2.1 integration "+src+" / "+item)
+        need(item in read(src), "Missing DU Camera 98.2.2 integration "+src+" / "+item)
 need("android.appwidget.action.APPWIDGET_UPDATE" in phone_manifest,"Missing phone widget")
 print("PASS: committed-source contracts verified")

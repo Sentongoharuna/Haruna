@@ -15,6 +15,7 @@ internal class Recipe943(
 ){
     // Derived from the current file at render time. Never inherit another clip's colour space.
     var incoming=0
+    fun knee983(hlg:Boolean)=(finish.p["HDR knee"]?:if(hlg)45 else 60).coerceIn(10,90)
     var review=Review964()
     var proof=""
     var eco965=false
@@ -36,7 +37,11 @@ internal class Recipe943(
                 val a=list.getJSONObject(i)
                 val l=Layer943(a.getString("name"),a.getBoolean("enabled"))
                 val params=a.getJSONObject("params")
-                for(k in params.keys())l[k]=params.getInt(k)
+                for(k in params.keys()){
+                    val v=params.getInt(k)
+                    if(k.startsWith(Tone972.prefix+Colour983.prefix))require(Colour983.valid(k.removePrefix(Tone972.prefix),v))
+                    l[k]=v
+                }
                 require(l["Look"] in Prism942.names.indices && l["Frame961"] in Film961.ratios.indices)
                 require(l["Colour target"] in Optics963.targets.indices&&l["Delivery fps"] in Optics963.rates.indices&&l["Gauge"] in Optics963.gauges.indices)
                 if(i==list.length()-1&&a.optInt("rev",14)<15){
@@ -112,9 +117,9 @@ internal object Render943 {
         require(!hlg||input==null)
         if(recipe.incoming!=0){
             require(!hlg&&input==null)
-            g.append(",").append(cube("normalize"){Profile982.normalize(it,recipe.incoming)})
+            g.append(",").append(cube("normalize"){Profile982.normalize(it,recipe.incoming,recipe.knee983(false))})
         }
-        if(hlg)g.append(",").append(cube("hlg"){Prism942.map(it,0,inputHlg=true)})
+        if(hlg)g.append(",").append(cube("hlg"){Prism942.map(it,0,inputHlg=true,kneePercent=recipe.knee983(true))})
         if(input!=null)g.append(",lut3d=file=${input.path}:interp=tetrahedral")
         if(proof.comparison)g.append(",split[base964][grade964];[grade964]null")
         val end=recipe.finish

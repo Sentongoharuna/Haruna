@@ -109,6 +109,28 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         tab("filmBypass");check(!a.shaderActive);tab("filmBypass");check(a.shaderActive)
         tab("restore961");check(!a.shaderActive&&r.lookId==0)
         tab("Grade")
+        tab("wheels983")
+        waitFor(10,"wheel editor"){a.window.decorView.findViewWithTag<View>("tone972.pad983")?.isShown==true}
+        press972("+")
+        shot("Wheels983")
+        press972("Primary")
+        press972("+")
+        shot("Primary983")
+        press972("Selective")
+        press972("+")
+        press972("Isolate")
+        shot("Selective983")
+        press972("Apply")
+        waitFor(18,"selective grade"){a.panel972==null && r.tone972?.get("c983.S0.Rotate")==1}
+        ui{
+            val grade=checkNotNull(r.tone972)
+            check(grade["c983.W0.Level"]==1 && grade["c983.Exposure"]==1)
+            check(Tone972.decode(Tone972.encode(grade))==grade)
+            val cube=checkNotNull(r.toneTable972)
+            val green=cube.pixel(0xff00ff00.toInt())
+            check(Color.green(green)>Color.red(green)+100)
+        }
+        tab("resetLook")
         tab("match982")
         waitFor(12,"Match panel"){a.matchPanel982?.showing==true}
         val panel=checkNotNull(a.matchPanel982)

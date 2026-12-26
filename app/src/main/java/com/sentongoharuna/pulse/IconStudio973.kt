@@ -34,7 +34,7 @@ internal class IconStudio973(private val dock:IconDock973) {
     private val a=dock.a
     private val prefs=IconDock973.prefs(a)
     private var work=IconLook973.decode(dock.look.encode())
-    private var index=(0..5).firstOrNull{dock.strip.getChildAt(it)?.isSelected==true}?:0
+    private var index=(0..6).firstOrNull{dock.strip.getChildAt(it)?.isSelected==true}?:0
     private var page=0
     private var target=FIRST
     private val row get()=work.slots[index]
@@ -70,7 +70,7 @@ internal class IconStudio973(private val dock:IconDock973) {
     private fun choose(title:String,items:List<String>,fn:(Int)->Unit){
         AlertDialog.Builder(a).setTitle(title).setItems(items.toTypedArray()){_,i->fn(i)}.setNegativeButton("Cancel",null).show()
     }
-    private fun redraw(){for(i in 0..5)icons.getChildAt(i)?.invalidate()}
+    private fun redraw(){for(i in 0..6)icons.getChildAt(i)?.invalidate()}
     private fun slider(name:String,key:Int,min:Int=0,max:Int=100){
         val title=text("",13f);body.addView(title)
         fun label(){title.text="$name     ${row[key]}%"}
@@ -123,7 +123,7 @@ internal class IconStudio973(private val dock:IconDock973) {
     }
     private fun draw(){
         icons.removeAllViews();tabs.removeAllViews();body.removeAllViews()
-        for(i in 0..5){
+        for(i in 0..6){
             val name=IconLook973.names[i]
             val v=object:View(a){
                 private val glyph=Glyph973(this,i)
@@ -163,7 +163,7 @@ internal class IconStudio973(private val dock:IconDock973) {
                     slider("Icon opacity",ALPHA,1);slider("Icon size",SIZE,65,125)
                     body.addView(text("Touch areas and camera brightness stay unchanged.",13f,0xffb0c7d5.toInt()))
                 }
-                key(line(),"Copy style to all six","copy"){val src=row.clone();for(i in 0..5)work.slots[i]=src.clone();draw()}
+                key(line(),"Copy style to all seven","copy"){val src=row.clone();for(i in 0..6)work.slots[i]=src.clone();draw()}
             }
             1->colour()
             2->{
@@ -242,7 +242,7 @@ internal class IconStudio973(private val dock:IconDock973) {
         key(store,"Export","export"){pickFile(3)}
         body.addView(text("My profiles",15f,accent))
         val keys=prefs.all.keys.filter{it.startsWith("look.")}.sorted()
-        if(keys.isEmpty())body.addView(text("Save your six icons together to reuse this look.",13f))
+        if(keys.isEmpty())body.addView(text("Save your seven icons together to reuse this look.",13f))
         for(k in keys){
             val label=k.removePrefix("look.")
             val raw=prefs.getString(k,null)?:continue

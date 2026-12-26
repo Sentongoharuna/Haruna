@@ -21,9 +21,9 @@ import kotlin.math.*
 
 class Cinema94:ComponentActivity(){
     companion object {
-        fun open(a:Activity,film:Boolean=false){
+        fun open(a:Activity,film:Boolean=false,dockEntry:Boolean=false){
             if(ModeFaces.session()!=null){Toast.makeText(a,"Finish recording before opening Cinematic",Toast.LENGTH_SHORT).show();return}
-            a.startActivity(Intent(a,Cinema94::class.java).putExtra("film961",film))
+            a.startActivity(Intent(a,Cinema94::class.java).putExtra("film961",film).putExtra("dock983",dockEntry))
         }
     }
     private val ink=0xfff3f6fa.toInt()
@@ -159,7 +159,7 @@ class Cinema94:ComponentActivity(){
             }
         }
     }
-    private fun toneEditor(){
+    private fun toneEditor(page983:Int=0){
         if(rig.tone972?.get("m98.log")==1)return note("Reset DU Log in Grade before editing curves")
         if(rig.mode?.hdr!=false)return note("Open recorded HLG under Takes → Film Studio → Input first.")
         if(rig.printFilm)return note("Select Clean master before changing a printed look.")
@@ -177,6 +177,10 @@ class Cinema94:ComponentActivity(){
         val prefs=duSharedPreferences("du.curves972",0)
         val source=if(snapshot==null&&rig.lookId==0)runCatching{Tone972.decode(prefs.getString(lensKey,"")!!)}.getOrDefault(start) else start
         mixTicket++;pending961=false
+        // Temporarily clear the settings behind the floating editor without changing
+        // the camera session, its crop or the recording controls during a take.
+        val clearSide=!rig.rolling && !full && side.tag=="cine94.overlay"
+        if(clearSide)side.visibility=View.INVISIBLE
         panel972=TonePanel972(this,source,lensKey,{
             if(!finder.isAvailable972())null else runCatching{finder.bitmap}.getOrNull()
         },{table,wipe->
@@ -186,6 +190,7 @@ class Cinema94:ComponentActivity(){
             applyLook()
         }){p,table->
             panel972=null;split972=0f
+            if(clearSide)immersive(full)
             if(p!=null&&table!=null){
                 rig.tone972=p;rig.toneTable972=table
                 rig.lookId=0;rig.shoulder=0;rig.mix=100
@@ -195,11 +200,11 @@ class Cinema94:ComponentActivity(){
                 if(oldLook)setLook(true)
             }
             applyLook();refresh()
-        }.also{it.show()}
+        }.also{it.show(page983)}
     }
     private fun PreviewView.isAvailable972()=isShown&&previewStreamState.value==PreviewView.StreamState.STREAMING
     private fun toneButton(id:String="tone972")=key("Tone curves",id,rig.tone972!=null){toneEditor()}
-    private fun toneLabel()=rig.tone972?.let{Match982.label(it)?:"DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
+    private fun toneLabel()=rig.tone972?.let{Match982.label(it)?:if(it.keys.any{k->k.startsWith(Colour983.prefix)})"DU Colour · "+it["Amount"]+"%" else "DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
     private var mixTicket=0
     private var cube:MonitorCube942?=null
     private var bypass=false
@@ -347,6 +352,9 @@ class Cinema94:ComponentActivity(){
     }
     private val thumbs=mutableMapOf<Int,TextView>()
     private var full=false
+    private var fill983=true
+    private var dock983=false
+    private fun filled983()=fill983 && rig.squeeze==1f && (dock983 || LensGlass16.mix(a).cinema)
     private lateinit var fly:LinearLayout
     private lateinit var side:LinearLayout
     private lateinit var fullRecord:TextView
@@ -549,6 +557,7 @@ class Cinema94:ComponentActivity(){
             body.put(key("Clean master to unlock grading","unprint"){rig.setPrintFilm(false)})
             return
         }
+        pair(key("Colour wheels","wheels983"){toneEditor(1)},key("Selective","select983"){toneEditor(3)})
         pair(key("Reference match","match982",rig.tone972?.get("m98.version")==1){match982()},
             key("DU Log · software","log982",rig.tone972?.get("m98.log")==1){software982()})
         val selected=toneLabel()?:Prism942.names[rig.lookId]
@@ -587,6 +596,12 @@ class Cinema94:ComponentActivity(){
         body.put(info("Rec.709 input → linear BT.2020 → highlight and gamut mapping → DU look → SDR. For a Log source, load the correct input LUT once in the editor."))
     }
     private fun guides(){
+        body.put(key(if(filled983())"Preview · Fill  /  tap to fit" else "Preview · Fit  /  tap to fill","fill983"){
+            if(rig.squeeze!=1f)return@key note("Return de-squeeze to 1× for Fill")
+            if(!dock983 && !LensGlass16.mix(a).cinema)return@key note("Choose Glass → Overlay to fill the screen")
+            fill983=!fill983;rig.prefs.edit().putBoolean("fill983",fill983).apply()
+            resizePreview();refresh();note(if(fill983)"Preview cropped to fill · recording unchanged" else "Entire frame · recording unchanged")
+        },m=3)
         pair(option("Frame",if(rig.guideRatio==0f)"Full" else CineMath94.text(rig.guideRatio.toDouble(),2),"ratio"){
             choose("Composition and 90% action safe",Film961.ratios){
                 rig.guideRatio=Film961.aspects[it];refresh()
@@ -611,6 +626,8 @@ class Cinema94:ComponentActivity(){
     }
     private fun resizePreview(){
         val stretch=rig.squeeze
+        val scale=if(filled983())PreviewView.ScaleType.FILL_CENTER else PreviewView.ScaleType.FIT_CENTER
+        if(finder.scaleType!=scale)finder.scaleType=scale
         if(finder.width<=0)return
         val box=contentRect()
         val deck=finder.parent as? FrameLayout?:return
@@ -621,6 +638,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun contentRect():RectF{
         val w=finder.width.toFloat();val h=finder.height.toFloat()
+        if(finder.scaleType==PreviewView.ScaleType.FILL_CENTER)return RectF(0f,0f,w,h)
         val ratio=if(resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE)16f/9 else 9f/16
         val rw=min(w,h*ratio);val rh=min(h,w/ratio)
         return RectF((w-rw)/2,(h-rh)/2,(w+rw)/2,(h+rh)/2)
@@ -844,6 +862,8 @@ class Cinema94:ComponentActivity(){
         finder=PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;tag="cine94.preview"}
         finder.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(::overlay.isInitialized)resizePreview()}
         rig=CineRig94(this,finder,{refresh()},::note)
+        dock983=state?.getBoolean("dock983")?:intent.getBooleanExtra("dock983",false)
+        fill983=rig.prefs.getBoolean("fill983",true)
         if(state==null)detect9711()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         pendingReport966=state?.getString("result966")
@@ -859,7 +879,7 @@ class Cinema94:ComponentActivity(){
         if(checkSelfPermission(android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)rig.start()
         else requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941)
     }
-    override fun onSaveInstanceState(out:Bundle){out.putString("result966",pendingReport966);out.putBoolean("samsung965",returning965);out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);out.putBoolean("lab",labOutput);super.onSaveInstanceState(out)}
+    override fun onSaveInstanceState(out:Bundle){out.putBoolean("dock983",dock983);out.putString("result966",pendingReport966);out.putBoolean("samsung965",returning965);out.putString("destination",copying?.path);out.putBoolean("ffv",ffv);out.putBoolean("lab",labOutput);super.onSaveInstanceState(out)}
     override fun onRequestPermissionsResult(code:Int,permissions:Array<String>,res:IntArray){
         super.onRequestPermissionsResult(code,permissions,res)
         if(code==941){if(rig.suspended&&res.firstOrNull()==PackageManager.PERMISSION_GRANTED)wake()else if(!rig.suspended)rig.start()}
@@ -899,6 +919,7 @@ class Cinema94:ComponentActivity(){
     override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     internal fun restyle20(){
         val pos=scroll.scrollY
+        dock983=false
         layout()
         scroll.post{scroll.scrollTo(0,pos)}
     }
@@ -908,7 +929,9 @@ class Cinema94:ComponentActivity(){
         val left20=Session20.left(this)
         val large20=Session20.size(this)==2 || cfg.fontScale>1.12f
         multi=wide
-        val root=row(true).apply{setBackgroundColor(base)}
+        val glass=LensGlass16.mix(this)
+        val layered=dock983 || glass.cinema
+        val root=row(true).apply{setBackgroundColor(if(layered)Color.TRANSPARENT else base)}
         ViewCompat.setOnApplyWindowInsetsListener(root){v,win->
             val p=win.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(p.left+unit(10),p.top+unit(4),p.right+unit(10),p.bottom+unit(4));win
@@ -916,7 +939,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   98.2.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   98.2.2",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -939,20 +962,30 @@ class Cinema94:ComponentActivity(){
         deck.addView(overlay,-1,-1)
         deck.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->resizePreview()}
         format=title("",12,ink,true).apply{background=plate(0xcc090e16.toInt(),9,0x55597485);setPadding(unit(9),unit(4),unit(9),unit(4))}
-        deck.addView(format,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.START).apply{leftMargin=unit(10);topMargin=unit(10)})
-        val expand=key("⛶  Full","expand"){immersive(!full)}
-        deck.addView(expand,FrameLayout.LayoutParams(unit(74),unit(42),Gravity.TOP or Gravity.END).apply{rightMargin=unit(8);topMargin=unit(6)})
-        monitor.put(deck,-1,0,1f)
+        format.apply{
+            maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END
+            maxWidth=unit((if(wide && layered)cfg.screenWidthDp/2-28 else cfg.screenWidthDp-126).coerceAtLeast(88))
+        }
+        val hud=if(layered)FrameLayout(a) else deck
+        deck.tag="cine94.deck"
+        hud.addView(format,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.START).apply{leftMargin=unit(10);topMargin=unit(10)})
+        val expand=key("⛶  Full","expand"){if(panel972==null)immersive(!full)}
+        hud.addView(expand,FrameLayout.LayoutParams(unit(74),unit(42),Gravity.TOP or Gravity.END).apply{rightMargin=unit(8);topMargin=unit(6)})
+        monitor.put(hud,-1,0,1f)
         readout=title("",13,ink,true).apply{gravity=Gravity.CENTER;tag="cine94.readout"
             typeface=Typeface.MONOSPACE;maxLines=2
             if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)}
+        if(layered){
+            readout.background=plate(0x75050a10,18,0x446f8896)
+            brand.background=plate(0x66050a10,16,0)
+        }
         monitor.put(readout,-1,36)
         fly=row().apply{background=plate(0xcd0b141e.toInt(),34,0xbb465b6f.toInt())}
         fly.put(key("Controls","collapse"){immersive(false)},102,46,0f,4)
         fullRecord=key("Record","fullRecord",true){recordButton98()}
         fly.put(fullRecord,108,46,0f,4)
         fly.put(toneButton("toneFull972"),92,46,0f,4)
-        deck.addView(fly,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(14)})
+        hud.addView(fly,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=unit(14)})
         val right=row(true)
         side=right;immersive(full)
         controls=row()
@@ -975,8 +1008,7 @@ class Cinema94:ComponentActivity(){
         action.put(rec,66,66,0f,3)
         action.put(key("Import","import"){if(!rig.rolling)importVideo() else note("Finish the take first")},0,-2,1f,5)
         right.put(action,-1,76)
-        val glass=LensGlass16.mix(this)
-        if(glass.live && glass.cinema){
+        if(layered){
             expand.background=LensGlass16.plate(a,glass.fill(),true,glass)
             format.background=LensGlass16.plate(a,glass.fill(),true,glass)
             GlassSurface16.paint(fly,glass)
@@ -1000,7 +1032,8 @@ class Cinema94:ComponentActivity(){
             holder.setPadding(0,0,0,unit(36))
             layers.addView(holder,-1,-1)
             right.tag="cine94.overlay"
-            right.setBackgroundColor(Color.argb(glass.shadeAlpha(),3,9,17))
+            if(wide && left20)(format.layoutParams as FrameLayout.LayoutParams).gravity=Gravity.END or Gravity.TOP
+            right.setBackgroundColor(Color.argb(if(glass.live)glass.shadeAlpha() else 0,3,9,17))
             stage.put(layers,-1,-1)
         }else if(wide){
             if(left20)stage.put(right,0,-1,1f,3)
@@ -1011,7 +1044,10 @@ class Cinema94:ComponentActivity(){
             stage.put(right,-1,0,1f)
         }
         root.put(stage,-1,0,1f)
-        setContentView(root)
+        if(layered){
+            // Only the finder and its marks extend under the controls. Respect insets on every tap target.
+            setContentView(FrameLayout(a).apply{addView(deck,-1,-1);addView(root,-1,-1)})
+        }else setContentView(root)
         refresh()
     }
     internal var recordPrompt:AlertDialog?=null
@@ -1686,7 +1722,7 @@ class Cinema94:ComponentActivity(){
     private fun info(value:String)=title(value,13,dim).apply{setPadding(unit(8),unit(8),unit(8),unit(8))}
     private fun refresh(){
         val mix=LensGlass16.mix(this)
-        if(mix.live && mix.cinema && ::side.isInitialized)side.post{
+        if(mix.live && (mix.cinema || dock983) && ::side.isInitialized)side.post{
             if(!isDestroyed && side.isAttachedToWindow)GlassSurface16.paint(side,mix)
         }
         if(isDestroyed||isFinishing||!::body.isInitialized)return
@@ -1765,7 +1801,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   98.2.1","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   98.2.2","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){

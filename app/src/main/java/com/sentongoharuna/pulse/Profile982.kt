@@ -22,7 +22,7 @@ internal object Profile982{
         val q=x.coerceIn(0.0,1.0).pow(32.0/2523)
         return 10000*(max(q-3424.0/4096,0.0)/(2413.0/128-2392.0/128*q)).pow(16384.0/2610)
     }
-    fun normalize(v:DoubleArray,id:Int){
+    fun normalize(v:DoubleArray,id:Int,kneePercent:Int=60){
         if(id==DU){for(i in 0..2)v[i]=decode(v[i]);return}
         if(id==ARRI){
             val r=arri(v[0]);val g=arri(v[1]);val b=arri(v[2])
@@ -39,8 +39,9 @@ internal object Profile982{
             v[2]=-.018151*r-.100579*g+1.11873*b
         }else{Optics963.normalize(v,id);return}
         val y=.2126*v[0]+.7152*v[1]+.0722*v[2]
-        val mapped=if(y>.6)1-.4*exp(-2.5*(y-.6)) else y
-        for(i in 0..2)v[i]=Prism942.signal((v[i]*(if(y>.6)mapped/y else 1.0)).coerceIn(0.0,1.0))
+        val knee=kneePercent.coerceIn(10,90)*.01
+        val mapped=if(y>knee)1-(1-knee)*exp(-(y-knee)/(1-knee)) else y
+        for(i in 0..2)v[i]=Prism942.signal((v[i]*(if(y>knee)mapped/y else 1.0)).coerceIn(0.0,1.0))
     }
     fun identify(tr:String,space:String,prim:String,bits:String,tag:String):String{
         val wide=prim=="bt2020"&&space=="bt2020nc"

@@ -115,6 +115,10 @@ internal class Glyph973(private val v:View,private val index:Int) {
             lineTo(21f,5.7f);quadTo(23f,5.7f,23f,9f);lineTo(23f,18f);quadTo(23f,21f,20f,21f)
             lineTo(4f,21f);quadTo(1f,21f,1f,18f);lineTo(1f,9f);quadTo(1f,5.7f,3f,5.7f);close()
             addCircle(11.5f,13f,5.3f,Path.Direction.CW)
+        }else if(index==6){
+            fillType=Path.FillType.EVEN_ODD
+            addRoundRect(2f,9f,22f,22f,2f,2f,Path.Direction.CW)
+            moveTo(10f,12f);lineTo(16f,15.5f);lineTo(10f,19f);close()
         }else if(index==2){
             moveTo(10f,2f);lineTo(14f,2f);quadTo(15f,6f,20f,6.5f);lineTo(20f,10.5f)
             quadTo(17f,10.5f,14f,8.5f);lineTo(14f,16.5f);cubicTo(14f,24f,2f,24f,2f,16.5f)
@@ -197,6 +201,13 @@ internal class Glyph973(private val v:View,private val index:Int) {
                     c.drawRoundRect(8f,1f,16f,14f,4f,4f,p);paint(2.4f,alt)
                     c.drawArc(5f,3f,19f,17f,0f,180f,false,p);c.drawLine(12f,17f,12f,21.8f,p);c.drawLine(9f,22f,15f,22f,p)
                     if(!edge && state.mic>0)for(x in listOf(2f,22f))c.drawLine(x,12f,x,12f-9*state.mic,p)
+                }
+                6->{
+                    c.drawPath(outline,p)
+                    c.save();c.rotate(-11f,2f,8f);paint(line,alt)
+                    c.drawRoundRect(2f,3.6f,22f,8f,1f,1f,p)
+                    if(!edge){ink(Color.BLACK,1.35f,alpha);for(x in 6..18 step 6)c.drawLine(x+1f,4f,x-1f,7.6f,p)}
+                    c.restore()
                 }
                 else->for(i in 0..3){
                     val x=2f+i%2*11f;val y=2f+i/2*11f

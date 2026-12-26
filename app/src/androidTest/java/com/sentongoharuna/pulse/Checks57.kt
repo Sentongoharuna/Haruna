@@ -125,12 +125,12 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                         check(clear*100>pixels*62 && rim>14 && glyph>6 && lettering>15){"Check frame or text on "+key}
                     }
                     val dock=requireNotNull(find("field58_dock") as? ViewGroup)
-                    check(dock.background==null && dock.childCount==6)
-                    for(i in 0 until 6){
+                    check(dock.background==null && dock.childCount==7)
+                    for(i in 0 until dock.childCount){
                         val item=dock.getChildAt(i)
                         check(item.background==null && item.width>=cam.px15(48) && item.height>=cam.px15(48))
                     }
-                    Log.i("DU_DESIGN","59 $key $suffix six transparent controls")
+                    Log.i("DU_DESIGN","59 $key $suffix seven transparent controls")
                     val removed=listOf("camera_mode_settings","du.live.coach","power58","key60_jump","monitor58","v287_main_q_button","develop_uganda_v235_live_grade_panel")
                     check(removed.none{shown(it)}){"Legacy shortcut visible "+removed.filter{shown(it)}}
                     val top=mutableListOf("cam62_AF","cam62_Mode","cam62_Monitor","cam62_Q")
@@ -195,7 +195,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                         }
                         waitFor("Fold dock "+n){dock.arrangement==(if(wide)n else 0) && !dock.isLayoutRequested}
                         ui{
-                            val rects=(0..5).map{Rect().also{r->check(dock.getChildAt(it).getGlobalVisibleRect(r))}}
+                            val rects=(0 until dock.childCount).map{Rect().also{r->check(dock.getChildAt(it).getGlobalVisibleRect(r))}}
                             for((i,rect)in rects.withIndex()){
                                 check(rect.width()>=cam.px15(48) && rect.height()>=cam.px15(48))
                                 check(rects.drop(i+1).none{Rect.intersects(rect,it)})
@@ -204,9 +204,9 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                             if(wide)when(n){
                                 1->check(rects.all{it.right<=mid})
                                 2->check(rects.all{it.left>=mid})
-                                3->check(rects.take(3).all{it.right<=mid} && rects.takeLast(3).all{it.left>=mid})
-                                4->check(rects.dropLast(1).all{it.right<=mid} && rects.last().left>=mid)
-                                5->check(rects.dropLast(1).all{it.left>=mid} && rects.last().right<=mid)
+                                3->check(rects.take(3).all{it.right<=mid} && rects.takeLast(4).all{it.left>=mid})
+                                4->check(rects.take(5).all{it.right<=mid} && rects.takeLast(2).all{it.left>=mid})
+                                5->check(rects.take(5).all{it.left>=mid} && rects.takeLast(2).all{it.right<=mid})
                                 else->check(rects.first().left<mid && rects.last().right>mid)
                             }
                             Log.i("DU_DESIGN","63 dock "+n+" "+suffix+" "+rects)

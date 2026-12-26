@@ -3,7 +3,7 @@ package com.sentongoharuna.pulse
 /** Versioned, bounded profile. Each slot is independent of viewfinder and glass settings. */
 internal class IconLook973 {
     companion object {
-        val names=listOf("Main","Live","TikTok","Status","Interview","Workflow")
+        val names=listOf("Main","Live","TikTok","Status","Interview","Workflow","Cinematic")
         val styles=listOf("Solid","Outline","Two-tone","Glass","Classic DU")
         val blends=listOf("Flat","Horizontal","Vertical","Diagonal","Radial")
         val presets=listOf("DU Dynamic Glass","Liquid Crystal","Professional Black","Golden Cinema","Neon Night",
@@ -17,9 +17,9 @@ internal class IconLook973 {
         fun decode(raw:String):IconLook973 {
             require(raw.length<=1500)
             val rows=raw.trim().split("|")
-            require(rows.size==7 && rows.first()=="DU973.1")
+            require(rows.size in 7..8 && rows.first()=="DU973.1")
             return IconLook973().apply {
-                for(i in slots.indices){
+                for(i in 0 until rows.size-1){
                     val values=rows[i+1].split(",")
                     require(values.size==ranges.size)
                     for(j in values.indices)slots[i][j]=values[j].toInt().also{require(it in ranges[j])}
@@ -41,7 +41,7 @@ internal class IconLook973 {
             }}
         }
     }
-    val slots=Array(6){i->intArrayOf(if(i==2)2 else 0,0xa5efff,if(i==2)0xff627e else 0x78f6bd,1,
+    val slots=Array(names.size){i->intArrayOf(if(i==2)2 else 0,0xa5efff,if(i==2)0xff627e else 0x78f6bd,1,
         0,100,100,0x64dcff,90,40,70,20,100,100,55,1)}
     fun encode()=slots.joinToString("|","DU973.1|"){it.joinToString(",")}
 }

@@ -22,7 +22,7 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
         fun tabs() = root.findViewWithTag<ViewGroup>("fivemods_8_icon_strip")?.getChildAt(1) as? ViewGroup
         fun verifyColour(expected: Int) {
             val row = requireNotNull(tabs())
-            check(row.childCount == 6 && row.getChildAt(0).isSelected)
+            check(row.childCount == 7 && row.getChildAt(6).tag=="camera_tab_CINEMATIC" && row.getChildAt(0).isSelected)
             check(row.background==null){"Camera row was painted"}
             val outer=row.parent as ViewGroup
             check(outer.getChildAt(0).visibility==View.GONE)
@@ -58,6 +58,22 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             ui { verifyColour(Color.WHITE) }
             screen("Camera24Tint$suffix")
             ui { local.restore() }
+            val cineMonitor=test.addMonitor(Cinema94::class.java.name,null,false)
+            try {
+                click("camera_tab_CINEMATIC")
+                val cine=requireNotNull(test.waitForMonitorWithTimeout(cineMonitor,14000)) as Cinema94
+                try {
+                    val scene=cine.window.decorView
+                    waitFor("Cinematic overlay covering the viewfinder") {
+                        val deck=scene.findViewWithTag<View>("cine94.deck")
+                        val viewport=cine.findViewById<View>(android.R.id.content)
+                        cine.hasWindowFocus() && deck!=null && deck.width==viewport.width && deck.height==viewport.height &&
+                            scene.findViewWithTag<View>("cine94.overlay")?.isShown==true &&
+                            scene.findViewWithTag<View>("cine94.record")?.isShown==true
+                    }
+                }finally{ui{cine.finish()}}
+                waitFor("Return from Cinematic"){main.hasWindowFocus() && tabs()?.isShown==true}
+            }finally{test.removeMonitor(cineMonitor)}
             val hub = test.addMonitor(DevelopUgandaGeneralHubActivity::class.java.name, null, false)
             try {
                 click("camera_open_workflow")
