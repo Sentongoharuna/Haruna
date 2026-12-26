@@ -712,18 +712,26 @@ internal class TonePanel972(
         if(live!=null)toast("Tap the sample to pick a colour. Long press to hide.")
     }
     private fun placePreview(){
+        val floating=(a as? Studio943)?.desk986==true
         val side=root.width-panel.width
-        val w=if(side>=dp(168))side else root.width
-        val h=if(side>=dp(168))root.height else max(dp(65),root.height-panel.height-dp(42))
+        val w=if(!floating&&side>=dp(168))side else root.width
+        val h=if(floating||side>=dp(168))root.height else max(dp(65),root.height-panel.height-dp(42))
         if(preview.parent==null)root.addView(preview,root.indexOfChild(panel),FrameLayout.LayoutParams(w,h))
         else preview.layoutParams=FrameLayout.LayoutParams(w,h)
     }
     @Volatile private var lastTable:MonitorCube942?=null
     private var lastSample:Bitmap?=null
+    private var gpu986=false
     private fun drawSample(){
         preview.invalidate()
         val b=still?:return
         val lut=table?:return
+        if(Build.VERSION.SDK_INT>=33&&a is Studio943&&preview.isHardwareAccelerated){
+            val effect=if(held||split!=0f)null else runCatching{lut.effect()}.getOrNull()
+            preview.setRenderEffect(effect)
+            gpu986=effect!=null
+            if(gpu986||held){preview.invalidate();return}
+        }
         if(b===lastSample&&lastTable===lut)return
         lastTable=lut;lastSample=b
         worker.execute{
@@ -745,7 +753,7 @@ internal class TonePanel972(
             val dx=(width-s*b.width)/2;val dy=(height-s*b.height)/2
             box.set(dx,dy,width-dx,height-dy)
             c.drawBitmap(b,null,box,pen)
-            if(!held){
+            if(!held&&!gpu986){
                 c.save();val x=box.left+box.width()*split;c.clipRect(x,box.top,box.right,box.bottom)
                 after?.let{c.drawBitmap(it,null,box,pen)};c.restore()
                 if(split>0){pen.color=Color.WHITE;c.drawLine(x,box.top,x,box.bottom,pen)}

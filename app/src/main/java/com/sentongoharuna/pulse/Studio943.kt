@@ -106,7 +106,7 @@ class Studio943:Activity(){
     private val dim=0xffafc3d6.toInt()
     private val ink=0xffeef6ff.toInt()
     private val base=0xff080f17.toInt()
-    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report","Field","Nodes")
+    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report","Field","Nodes","Coach","Shots","Deliver")
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun row(vertical:Boolean=false)=LinearLayout(this).apply{orientation=if(vertical)1 else 0}
     private fun LinearLayout.add(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,gap:Int=0){
@@ -202,7 +202,7 @@ class Studio943:Activity(){
             }
         }
     }
-    override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else super.onBackPressed()}
+    override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(desk986)page986(9) else super.onBackPressed()}
     override fun onConfigurationChanged(c:Configuration){panel972?.close(false);super.onConfigurationChanged(c);layout()}
     override fun onStop(){
         if(share972!=null)stop972() else if(exporting)ticket++
@@ -224,13 +224,13 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   98.2.3    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(pill("DU Colour Studio",true){studio986()},0,46,1f,2)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
-        root.add(head,-1,54)
+        if(!desk986)root.add(head,-1,54)
         val stage=row(!wide)
         val left=row(true)
         display=Picture()
-        left.add(display,-1,0,1f)
+        left.add(if(desk986)glass986() else display,-1,0,1f)
         status=txt(if(exporting)"Rendering · tap to stop" else "Reading clip…",teal,12).apply{
             gravity=Gravity.CENTER;setOnClickListener{if(share972!=null)stop972() else if(exporting){ticket++;text="Stopping…"}else preview()}
         }
@@ -248,7 +248,7 @@ class Studio943:Activity(){
         controls.add(pill("Compare"){compare=if(compare==4)0 else (compare+1)%4;refresh();note(listOf("Grade",if(ref==null)"Input" else "Reference","Wipe · drag to compare","Side by side")[compare])},0,-1,1f,2)
         controls.add(pill("Film"){compare=0;sampling962=false;tab=9;scroll.scrollTo(0,0);if(matte){matte=false;preview()};refresh()},0,-1,1f,2)
         controls.add(pill(if(screen)"Controls" else "Full view"){screen=!screen;layout()},0,-1,1f,2)
-        left.add(controls,-1,50)
+        if(!desk986)left.add(controls,-1,50)
         val right=row(true).apply{tag="film.controls965"}
         strip=row()
         right.add(HorizontalScrollView(this).apply{addView(strip)},-1,53)
@@ -272,6 +272,7 @@ class Studio943:Activity(){
         val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         override fun onDraw(c:Canvas){
             c.drawColor(Color.BLACK)
+            if(compare==5){four986(c,width,height);return}
             if(compare==4){drawThree(c,width,height,pen);return}
             val b=if(tab==10&&sampling962)ungraded?:return else after?:ungraded?:return
             val w=if(compare==3)width/2f else width.toFloat()
@@ -279,7 +280,7 @@ class Studio943:Activity(){
             val x=(w-f*b.width)/2;val y=(height-f*b.height)/2
             rect.set(x,y,w-x,height-y)
             pen.style=Paint.Style.FILL
-            val orig=ref?:ungraded?:b
+            val orig=(if(desk986)ungraded else ref)?:ungraded?:b
             c.drawBitmap(b,null,rect,pen)
             if(tab==23&&compare==0)overlay964?.let{c.drawBitmap(it,null,rect,pen)}
             if(compare>0){
@@ -319,6 +320,7 @@ class Studio943:Activity(){
         override fun onTouchEvent(e:MotionEvent):Boolean{
             if(compare==4)return true
             if(exporting)return false
+            if(compare==5||desk986&&compare!=2)return true
             if(tab==4&&drawing&&!rect.isEmpty){
                 if(e.actionMasked==MotionEvent.ACTION_CANCEL){outline.clear();invalidate();return true}
                 if(e.actionMasked==MotionEvent.ACTION_DOWN)outline.clear()
@@ -966,9 +968,12 @@ class Studio943:Activity(){
         }
     }
     private fun cube964(){
-        val r=effective();val size=if(large)65 else 33
-        ask("Export $size³ creative LUT?","Includes global colour, stock blends and print chemistry in Rec.709. Excludes source conversion, spatial effects, texture, crop and output transforms."){
-            asset964("Rec709.cube","application/octet-stream"){f,_->Film964.creative(f,r,size)}
+        val r=effective()
+        pick("Creative LUT · Rec.709",listOf("17³ compact","33³ standard","65³ detailed")){i->
+            val size=listOf(17,33,65)[i]
+            ask("Export $size³ creative LUT?","Global colour, stocks, signature colour and chemistry. Excludes grain, diffusion, source conversion and output transforms. Bypass masks, animation, mixers and effect nodes first."){
+                asset964("Rec709-$size.cube","application/octet-stream"){f,_->Film964.creative(f,r,size)}
+            }
         }
     }
     private fun json964(){
@@ -1008,7 +1013,7 @@ class Studio943:Activity(){
     private fun eco965()=when(prefs.getInt("load965",0)){
         1->true
         2->false
-        else->Bench965.economy(true,heat965(),battery965())
+        else->slow986>0||Bench965.economy(true,heat965(),battery965())
     }
     private var lastEco965=false
     internal var comparison965=""
@@ -1294,6 +1299,7 @@ class Studio943:Activity(){
                 pick(Film961.collections[family],(first..first+2).map{Prism942.names[it]}){setStock(first+it)}
             }
         },pill("No stock"){setStock(0)})
+        buttons(pill("Colour Coach",true){page986(29)},pill("Shots"){page986(30)},pill("Deliver"){page986(31)})
         buttons(pill("Signature looks",true){toneEditor(4)},pill("Analysis"){open964(23)})
         buttons(pill("Nodes",true){open964(28)},pill("Masks"){open964(4)})
         buttons(pill("Colour lab"){openLab(labPage)},pill("Print tone"){openLab(2)},pill("Print lab"){openLab(3)})
@@ -1460,6 +1466,9 @@ class Studio943:Activity(){
             25->delivery964()
             26->receipt964()
             28->nodes984()
+            29->coach986()
+            30->shots986()
+            31->deliver986()
             27->bench965()
             8->{
                 body.add(txt(intent.getStringExtra("profile").orEmpty()+"   /   $declaration",amber))
@@ -1937,8 +1946,9 @@ class Studio943:Activity(){
             recipe.layers.add(0,target);layer=0;compare=0;update()
         }.also{panel->
             panel.scopesOnly985=scopesOnly
+            val back=if(tab==29)29 else 23
             panel.useFrame985={frame->
-                ref=frame;compare=0;open964(23)
+                ref=frame;compare=0;page986(back)
             }
             panel.show()
         }
@@ -2029,11 +2039,18 @@ class Studio943:Activity(){
         super.onActivityResult(req,result,data)
         if(match982?.receive(req,result,data)==true)return
         if(panel972?.receive(req,result,data)==true)return
-        val u=data?.data
+        val u=data?.data?:if(req==986)data?.clipData?.takeIf{it.itemCount>0}?.getItemAt(0)?.uri else null
         if(result!=RESULT_OK||u?.scheme!="content"){
             if(req==44){output?.delete();output=null}
             return
         }
+        if(req==986){
+            val parts=data?.clipData
+            val chosen=if(parts!=null)List(parts.itemCount){parts.getItemAt(it).uri} else listOf(u)
+            import986(chosen.filterNotNull().filter{it.scheme=="content"}.distinct())
+            return
+        }
+        if(req==987){run986(u);return}
         if(req==965){compare965(u);return}
         if(req==43){
             val label=pending
@@ -2122,6 +2139,7 @@ class Studio943:Activity(){
         status.text="Developing frame…"
         worker.execute{
             if(token!=ticket||closed)return@execute
+            val started986=SystemClock.elapsedRealtime()
             val f=File(cacheDir,"frame943-$token-${System.nanoTime()}.png")
             val result=runCatching{
                 fun draw(a:Recipe943,m:Int,raw:Boolean=false):Bitmap{
@@ -2138,7 +2156,10 @@ class Studio943:Activity(){
             f.delete()
             runOnUiThread{
                 if(token==ticket&&!closed){
-                    result.onSuccess{(before,b,raw)->source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;cachedKnee983=r.knee983(useHlg);ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23||tab==27){spot964="";refresh()};summary()}
+                    result.onSuccess{(before,b,raw)->
+                        if(!eco&&SystemClock.elapsedRealtime()-started986>1150)slow986=4
+                        else if(eco&&slow986>0)slow986--
+                        source963=raw;lastEco965=eco;clipFrame=p;cachedFrame961=crop;cachedKnee983=r.knee983(useHlg);ungraded=before;after=b;display.invalidate();if(tab==6||tab==20||tab==23||tab==27||tab==29){spot964="";refresh()};summary()}
                         .onFailure{status.text="Frame failed · tap to retry";note(it.message?:"Frame error")}
                 }
             }
@@ -2156,13 +2177,13 @@ class Studio943:Activity(){
         val target=recipe.finish["Colour target"]
         val seconds=(report?.duration?:0.0)*(tail964-head964)/1000
         if(seconds<.25)return note("Select a longer range in Delivery")
-        val choices=Render943.Delivery.entries.filter{target!=4||it!=Render943.Delivery.Share}
+        val choices=Render943.Delivery.entries.filter{target!=4||it!=Render943.Delivery.Share}.sortedBy{it!=format986}
         val details=Optics963.targets[target].name+" · "+Optics963.rateLabels[recipe.finish["Delivery fps"]]+" timing"
         pick("Export a graded copy",choices.map{it.title}){at->
-            val mode=choices[at]
+            val mode=choices[at];format986=mode
             val caution=if(mode==Render943.Delivery.Share)"Compact copy for playback." else
                 "Desktop master. Large temporary and final files. Test a short clip first. Higher bit depth cannot restore missing detail."
-            report985{check->ask(mode.title,"$check\n\n$caution $details, up to source size, ${if(muted964)"sound muted" else "first audio track if present"}. ${CineMath94.text(seconds,2)} s from Studio range. Keep DU open. Tap progress to cancel."){
+            report985{check->ask(mode.title,"$check\n\n$caution $details, ${Queue986.sizes[recipe.finish["Size986"].coerceIn(0,3)]} cap, up to source size, ${if(muted964)"sound muted" else "first audio track if present"}. ${CineMath94.text(seconds,2)} s from Studio range. Keep DU open. Tap progress to cancel."){
                 val full=head964==0&&tail964==1000
                 renderCopy(mode,Review964(0,head964*(report?.duration?:0.0)/1000,if(full)0.0 else seconds,muted964)){f->
                     save964(f,mode.mime,"Grade."+mode.suffix)
@@ -2226,5 +2247,330 @@ class Studio943:Activity(){
                 else{f.delete();note(result.exceptionOrNull()?.message?:"Cancelled")}
             }
         }
+    }
+    internal var desk986=false
+        private set
+    private var alt986:Bitmap?=null
+    private var altTime986=0
+    private var slow986=0
+    private var scene986=0
+    private var lesson986=0
+    private var snapshot986:Bitmap?=null
+    private var master986:Match982.Sample?=null
+    private var masterName986=""
+    private val shots986=mutableListOf<Queue986.Item>()
+    private var queue986=""
+    private var format986=Render943.Delivery.Share
+    private fun page986(i:Int){
+        if(exporting)return
+        val rebuild=desk986||screen
+        desk986=false;screen=false;tab=i;compare=0;drawing=false;sampling962=false
+        val needs=matte;matte=false
+        if(rebuild)layout() else {scroll.scrollTo(0,0);refresh()}
+        if(needs)preview()
+    }
+    internal fun colourCoach986()=page986(29)
+    private fun studio986(){
+        if(!inputReady){page986(8);return note("Confirm the input profile first")}
+        if(exporting)return
+        val needs=matte
+        matte=false;compare=0;tab=9;desk986=true;screen=true
+        layout()
+        if(needs)preview()
+    }
+    private fun glass986():FrameLayout{
+        val box=FrameLayout(this)
+        box.addView(display,-1,-1)
+        val bar=row()
+        val island=pill("DU   /   COLOUR",true){
+            pick("Colour Studio",listOf("Colour Coach","Nodes","Masks","Signature looks","Reference and scopes","Shot queue","Versions","Delivery centre")){i->
+                if(i==3)toneEditor(4) else page986(listOf(29,28,4,9,23,30,21,31)[i])
+            }
+        }
+        bar.add(pill("‹"){page986(9)},51,44,0f,2)
+        bar.add(island,0,44,1f,2)
+        bar.add(pill("?"){page986(29)},48,44,0f,2)
+        bar.add(pill("Deliver"){page986(31)},77,44,0f,2)
+        box.addView(bar,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+        val tools=row()
+        fun button(s:String,fn:()->Unit){
+            val v=pill(s,false,fn)
+            v.background=GradientDrawable().apply{cornerRadius=dp(23).toFloat();setColor(0x90101d28.toInt());setStroke(dp(1),0xb0779aa9.toInt())}
+            tools.add(v,-2,44,0f,3)
+        }
+        button("Wheels"){toneEditor(1)}
+        button("Sliders"){toneEditor(2)}
+        button("Wipe"){compare=if(compare==2)0 else 2;display.wipe=.5f;display.invalidate()}
+        button("Pin B"){after?.let{alt986=it;altTime986=pos;note("Current frame pinned as B")}}
+        button("Four views"){
+            if(compare==5)compare=0
+            else if(ref==null||alt986==null)return@button note("Choose a reference in Analysis and pin an alternative grade with Pin B.")
+            else compare=5
+            display.invalidate()
+        }
+        button("Reference"){matchReference982(true)}
+        button("Undo"){history986(-1)}
+        button("Redo"){history986(1)}
+        button("Scopes"){page986(23)}
+        button("LUT"){cube964()}
+        box.addView(HorizontalScrollView(this).apply{addView(tools)},FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
+        return box
+    }
+    private fun history986(n:Int){
+        val text=history964.move(n)?:return note("No further steps")
+        recipe=Recipe943.read(text);layer=0;update()
+    }
+    private fun four986(canvas:Canvas,w:Int,h:Int){
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val cw=w*.5f;val ch=(h-dp(100))*.5f
+        if(ch<=0)return
+        val shots=listOf("Input" to ungraded,"Reference" to ref,"Current" to after,"B · ${altTime986/10.0}%" to alt986)
+        shots.forEachIndexed{i,(name,b)->
+            val x=(i%2)*cw;val y=dp(50)+(i/2)*ch
+            if(b!=null){
+                val scale=min(cw/b.width,ch/b.height)
+                val dx=(cw-b.width*scale)*.5f;val dy=(ch-b.height*scale)*.5f
+                canvas.drawBitmap(b,null,RectF(x+dx,y+dy,x+cw-dx,y+ch-dy),paint)
+            }
+            paint.textSize=dp(12).toFloat();paint.color=0xb0081520.toInt()
+            canvas.drawRoundRect(RectF(x+4,y+4,x+dp(18)+paint.measureText(name),y+dp(25)),12f,12f,paint)
+            paint.color=teal;canvas.drawText(name,x+dp(8),y+dp(18),paint)
+        }
+    }
+    private fun add986(nodes:List<Layer943>){
+        if(recipe.layers.size+nodes.size>6)return note("Free ${nodes.size} node slot(s) first")
+        recipe.layers.addAll(nodes);layer=recipe.layers.lastIndex;compare=0;matte=false;update()
+    }
+    private fun instruction986(){
+        val box=EditText(this).apply{hint="Cool the background and keep the face warm";maxLines=3}
+        AlertDialog.Builder(this).setTitle("Describe a grade").setMessage("Offline commands · warmer, cooler, brighter, darker, softer, contrast, muted, vibrant, monochrome or a Signature look. Add slightly or very.").setView(box)
+            .setNegativeButton("Cancel",null).setPositiveButton("Suggest"){_,_->
+                val p=Colour986.parse(box.text.toString())?:return@setPositiveButton note("Try a colour, exposure or contrast instruction.")
+                val masked=p.background!=null||p.subject!=null
+                val desc=buildString{
+                    if(p.base.p.isNotEmpty()){appendLine(Colour986.explain(p.base));Signature985.label(Tone972.from(p.base))?.let{appendLine(it)}}
+                    p.background?.let{appendLine("Background warmth  $it")}
+                    p.subject?.let{appendLine("Person warmth  $it")}
+                    if(masked)append("This uses a person mask from one frame. Track it in Masks for motion.")
+                }
+                ask("Add editable nodes?",desc){
+                    if(!masked){add986(Colour986.layers(p,null));return@ask}
+                    val b=source984()?:return@ask
+                    val token=++ticket
+                    status.text="Separating people…"
+                    worker.execute{
+                        val result=runCatching{Colour986.layers(p,Mask984.people(requireNotNull(Vision32.mask(b)),b.width,b.height))}
+                        runOnUiThread{
+                            if(token!=ticket||closed)return@runOnUiThread
+                            summary()
+                            result.onSuccess{add986(it)}.onFailure{note("No reliable person mask. Use a manual window instead.")}
+                        }
+                    }
+                }
+            }.show()
+    }
+    private fun coach986(){
+        body.add(txt("DU   /   COLOUR COACH",teal,16))
+        val clean=ungraded;val final=after
+        if(clean==null||final==null||pos!=clipFrame){body.add(txt("Waiting for the selected frame…"));return}
+        val source=frame964(clean,"Input").pixels;val result=frame964(final,"Grade").pixels
+        val scan=Colour986.scan(result)
+        val choice=if(scene986==0)scan.scene else scene986
+        val suggestion=Colour986.first(scan,choice)
+        val intentLabel=intent.getStringExtra("profile").orEmpty()
+        val tech=hlg||incoming!=0||transform!=null
+        val risk=(tech&&(intentLabel.contains("PRINT",true)||intentLabel.contains("converted",true)))||
+            effective().layers.any{it.on&&(it["t972.m98.log"]==1||it.label.contains("log to ",true)||it.label.contains("log →",true))}
+        body.add(txt("$declaration   ·   ${Scopes985.pct(scan.levels.ire)} IRE\n"+
+            (if(scene986==0)"Suggested scene" else "Selected scene")+"   /   "+Colour986.scenes[choice],amber))
+        body.add(txt(listOf("","Keep whites textured and check skin against the dress.","Keep faces consistent between angles. Compare warm hues on the vectorscope.",
+            "Protect saturated stage lights. Compare clipping in each channel.","Balance foliage against sky. Check the horizon with a gradient window.",
+            "Lift sparingly. Look for shadow noise at full size.","Match a neutral patch before adding contrast.")[choice],ink))
+        val problems=Colour986.issues(source,result,risk,recipe.layers.any{it.on&&it["t972.du985.Look"]==10})
+        problems.forEach{body.add(txt(it,amber,13))}
+        body.add(txt(Colour986.explain(suggestion)+"\nExposure in hundredths of a stop. Review a suggestion before exporting.",dim,12))
+        buttons(pill("Scene"){pick("Scene override",Colour986.scenes){scene986=it;refresh()}},
+            pill("First grade",true){add986(listOf(suggestion))},pill("Describe"){instruction986()})
+        buttons(pill("Edit node"){page986(0)},pill("Studio"){studio986()},pill("Shots"){page986(30)})
+        val saved=prefs.getString("style986",null)?.let{runCatching{Recipe943.read(it).layers.first()}.getOrNull()}
+        val count=prefs.getInt("learn986",0)
+        body.add(txt("Personal style · $count examples\n"+(saved?.let{Colour986.explain(it)}?:"Teach DU the five primary settings of a selected node. No images saved."),dim,13))
+        buttons(pill("Learn node"){
+            ask("Learn ${l.label} locally?",Colour986.explain(l)){
+                val style=Colour986.learn(saved,l,count)
+                prefs.edit().putString("style986",Recipe943(mutableListOf(style)).encode()).putInt("learn986",count+1).apply();refresh()
+            }
+        },pill("Apply style"){if(saved==null)note("Learn a node first")else add986(listOf(saved))},
+            pill("Forget"){prefs.edit().remove("style986").remove("learn986").apply();refresh()})
+        val target=ref
+        buttons(pill("Select reference"){matchReference982(true)},pill("Saved still"){references()})
+        if(target==null)return
+        if(snapshot986!==target){snapshot986=target;lesson986=0}
+        val goal=Scopes985.read(frame964(target,"Reference").pixels,250)
+        val here=scan.levels
+        val step=lesson986
+        body.add(txt("Reference lesson · ${min(3,step+1)}/3\n"+Colour986.continuity(here,goal),teal,13))
+        if(step==3){
+            body.add(txt("Review the remaining differences with a wipe. Lighting and composition can change the measurements.",dim))
+            buttons(pill("Wipe"){compare=2;display.wipe=.5f;display.invalidate()},pill("Repeat"){lesson986=0;refresh()})
+        }else{
+            val lesson=Layer943(listOf("Exposure","Balance","Saturation")[step])
+            when(step){
+                0->lesson["Exposure"]=Colour986.ev(here.ire,goal.ire)
+                1->{lesson["Warmth"]=((goal.red-here.red)-(goal.blue-here.blue)).roundToInt().coerceIn(-40,40)
+                    lesson["Tint"]=((here.red+here.blue-goal.red-goal.blue)*.6).roundToInt().coerceIn(-30,30)}
+                2->lesson["Chroma"]=((goal.saturation-here.saturation)*100/max(8.0,here.saturation)).roundToInt().coerceIn(-45,45)
+            }
+            body.add(txt(listOf("Align average light first. Stop if highlights clip.","Match red and blue offsets to green. Check a neutral object.","Adjust colour spread last. Check skin and bright objects.")[step]+"\n"+Colour986.explain(lesson),ink))
+            buttons(pill("Try step"){if(recipe.layers.size==6)note("Free a node first")else{lesson986++;add986(listOf(lesson))}},
+                pill("Skip"){lesson986++;refresh()},pill("Compare"){compare=if(compare==3)0 else 3;display.invalidate()})
+        }
+    }
+
+    private fun import986(all:List<Uri>){
+        val picks=all.filter{uri->shots986.none{it.uri==uri}}
+        if(picks.isEmpty())return note("Choose additional clips")
+        if(picks.size+shots986.size>24)return note("Use up to 24 clips per queue")
+        val token=++ticket
+        exporting=true
+        status.text="Inspecting clips · tap to cancel"
+        worker.execute{
+            val ready=mutableListOf<Queue986.Item>()
+            val failed=mutableListOf<String>()
+            for((index,u) in picks.withIndex()){
+                if(closed||ticket!=token)break
+                runOnUiThread{if(!closed&&token==ticket)status.text="Reading ${index+1}/${picks.size} · tap to cancel"}
+                runCatching{Queue986.inspect(this,u,index+1){closed||token!=ticket}}
+                    .onSuccess{ready.add(it)}.onFailure{failed.add("Selection ${index+1} · "+(it.message?:"Unreadable source").take(120))}
+            }
+            runOnUiThread{
+                if(closed)return@runOnUiThread
+                exporting=false;summary()
+                if(ticket!=token)return@runOnUiThread
+                shots986.addAll(ready)
+                queue986="${ready.size} added. "+failed.joinToString("\n")
+                page986(30)
+            }
+        }
+    }
+    private fun selectMaster986(name:String,frame:Match982.Sample){
+        master986=frame;masterName986=name
+        shots986.forEach{it.match=0}
+        queue986="Master changed. Select Shot match or Camera match to recalculate."
+        refresh()
+    }
+    private fun shots986(){
+        body.add(txt("DU   /   SHOT QUEUE     ${shots986.size} / 24",teal,15))
+        body.add(txt("Checks one normalised middle frame per clip. Use comparable framing. Adjust order for continuity. Camera match uses stronger technical alignment on the selected master.",dim,12))
+        buttons(pill("Add clips",true){
+            runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),986)}.onFailure{note("Files unavailable")}
+        },pill("Current master"){
+            val b=ungraded?.takeIf{inputReady&&clipFrame==pos}?:return@pill note("Wait for a converted frame")
+            selectMaster986("Open take · ${pos/10.0}%",Match982.sample(frame964(b,"Input").pixels))
+        },pill("Delivery"){page986(31)})
+        val master=master986
+        body.add(txt("Master · "+masterName986.ifEmpty{"Choose a shot below"},amber))
+        fun match(mode:Int){
+            if(mode!=0&&master==null)return note("Select a master first")
+            for(shot in shots986)if(!shot.saved)shot.match=if(shot.fingerprint===master)0 else mode
+            refresh()
+        }
+        buttons(pill("Shot match"){match(1)},pill("Camera match"){match(2)},pill("No match"){match(0)})
+        buttons(pill("Auto exposure"){
+            for(shot in shots986)if(!shot.saved){
+                shot.exposure=Colour986.ev(shot.stats.ire,master?.let{it.d[0]*100}?:45.0)
+                shot.match=0
+            }
+            queue986="Exposure only · master mean or 45 IRE. Match disabled to avoid duplicate correction.";refresh()
+        },pill("Export queue",true){folder986()},pill("Clear"){
+            ask("Clear the queue?","Exported videos and source files stay in place."){
+                shots986.clear();master986=null;masterName986="";queue986="";refresh()
+            }
+        })
+        if(queue986.isNotBlank())body.add(txt(queue986,amber,12))
+        for((i,item) in shots986.withIndex()){
+            val mode=listOf("Grade only","Shot","Camera")[item.match]
+            body.add(txt("${i+1}   /   ${item.name}   ·   $mode",teal))
+            body.add(txt("${item.report.width} × ${item.report.height}   ·   ${item.report.codec}   ·   ${Scopes985.pct(item.stats.ire)} IRE",dim,12))
+            if(i>0)body.add(txt(Colour986.continuity(shots986[i-1].stats,item.stats),amber,12))
+            if(item.result.isNotEmpty())body.add(txt(item.result,if(item.saved)teal else amber,12))
+            buttons(pill("Master",item.fingerprint===master){selectMaster986(item.name,item.fingerprint)},
+                pill("Earlier"){if(i>0){shots986.removeAt(i);shots986.add(i-1,item);refresh()}},
+                pill("Remove"){shots986.removeAt(i);refresh()})
+            if(item.saved){
+                buttons(pill("Queue another copy"){item.saved=false;item.result="";refresh()})
+            }else{
+                bar("EV × 100",-200..200,item.exposure,0){item.exposure=it}
+                if(item.match!=0)bar("Match %",0..100,item.strength,75){item.strength=it}
+            }
+        }
+    }
+    private fun folder986(){
+        if(shots986.none{!it.saved})return note("Add clips to the queue first")
+        if(format986==Render943.Delivery.Share&&recipe.finish["Colour target"]==4)return note("Choose a master codec for HLG")
+        val warn=if(effective().layers.any{it["Shape"]!=0||it.path.isNotEmpty()})" Window positions and tracks are copied without re-tracking." else ""
+        ask("Export ${shots986.count{!it.saved}} full clips?",deliveryText986()+"\nEach copy uses its own input profile, then shot correction and the current grade.$warn Keep Studio open. Choose a writable folder. Tap the progress label to cancel."){
+            runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),987)}.onFailure{note("Folder picker unavailable")}
+        }
+    }
+    private fun run986(dir:Uri){
+        if(exporting||shots986.none{!it.saved})return
+        val items=shots986.filter{!it.saved}
+        val base=effective();val token=++ticket;val codec=format986;val big=large;val master=master986;val mute=muted964
+        exporting=true;status.text="Preparing queue · tap to cancel"
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        worker.execute{
+            for((i,item) in items.withIndex()){
+                if(token!=ticket||closed)break
+                runOnUiThread{if(!closed&&ticket==token)status.text="Rendering ${i+1}/${items.size} · tap to cancel"}
+                runCatching{
+                    val plan=Queue986.plan(item,base,master,mute)
+                    Queue986.render(this,item,plan,dir,codec,big,i+1){token!=ticket||closed}
+                }.onSuccess{item.result=it;item.saved=true}
+                    .onFailure{item.result=(it.message?:"Render failed").take(180)}
+                if(Render943.hot(this)||cacheDir.usableSpace<400000000)break
+            }
+            runOnUiThread{
+                if(closed)return@runOnUiThread
+                exporting=false;window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                queue986="${items.count{it.saved}} / ${items.size} copies verified. "+if(token!=ticket)"Stopped." else "Unverified items remain queued."
+                page986(30);summary()
+            }
+        }
+    }
+    private fun deliveryText986():String{
+        val f=recipe.finish;val colour=Optics963.targets[f["Colour target"]]
+        val rate=if(format986!=Render943.Delivery.Share)"Codec-managed rate" else if(f["Mbps986"]>0)"${f["Mbps986"]} Mb/s target" else "Auto quality"
+        return "${format986.title} maximum\n${Queue986.sizes[f["Size986"].coerceIn(0,3)]} · ${Optics963.rateLabels[f["Delivery fps"]]} fps · $rate\n"+
+            "${colour.name}   /   ${colour.primaries} · ${colour.transfer} · "+(if(format986==Render943.Delivery.Archive)"RGB" else colour.matrix)
+    }
+    private fun deliver986(){
+        val f=recipe.finish
+        body.add(txt("DU   /   DELIVERY CENTRE",teal,16))
+        if(f["Colour target"]==4&&format986==Render943.Delivery.Share)format986=Render943.Delivery.Print
+        body.add(txt(deliveryText986(),amber))
+        buttons(pill("Codec"){pick("Delivery codec",Render943.Delivery.entries.map{it.title}){i->
+            if(i==0&&f["Colour target"]==4)note("HLG requires a master codec")
+            else{format986=Render943.Delivery.entries[i];if(i==0&&f["Size986"]==3){f["Size986"]=2;save()};refresh()}
+        }},pill("Resolution"){pick("Fit inside bounds · never upscale",Queue986.sizes.take(if(format986==Render943.Delivery.Share)3 else 4)){
+            f["Size986"]=it;save();refresh()
+        }},pill("Bitrate"){
+            if(format986!=Render943.Delivery.Share)note("ProRes HQ and lossless FFV1 manage their own bitrate")
+            else pick("MP4 video target",Queue986.rates.map{if(it==0)"Auto quality" else "$it Mb/s"}){f["Mbps986"]=Queue986.rates[it];save();refresh()}
+        })
+        buttons(pill("Colour space"){pick("Delivery colour",Optics963.targets.map{it.name}){f["Colour target"]=it;save();refresh()}},
+            pill("Frame rate"){pick("Output timing",Optics963.rateLabels){f["Delivery fps"]=it;save();refresh()}},
+            pill(if(muted964)"Muted" else "Keep sound"){muted964=!muted964;refresh()})
+        body.add(txt("HLG output maps the Rec.709 grade to a BT.2020 container. Master codecs are intended for desktop editing. Trim applies to single exports only.",dim,12))
+        val seconds=(report?.duration?:0.0)*(tail964-head964)/1000
+        if(format986==Render943.Delivery.Share&&f["Mbps986"]>0)body.add(txt("Estimated ${Scopes985.pct(seconds*(f["Mbps986"]+if(muted964)0.0 else .16)/8)} MB for this range",dim,13))
+        buttons(pill("Range"){page986(25)},pill("Report"){report985(null)},pill("Render",true){exportDialog()})
+        buttons(pill("Queue"){page986(30)},pill("Create LUT"){cube964()},pill("Versions"){page986(21)})
+        buttons(pill("Output checks"){page986(26)},pill("Reset delivery"){
+            for(k in listOf("Size986","Mbps986","Delivery fps","Colour target"))f.p.remove(k)
+            format986=Render943.Delivery.Share;head964=0;tail964=1000;muted964=false;save();refresh()
+        })
+        if(proof964.isNotBlank())body.add(txt(proof964.take(600),dim,12))
     }
 }

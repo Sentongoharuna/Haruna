@@ -105,8 +105,9 @@ internal object Render943 {
               big:Boolean,matrix:String,range:String,delivery:Delivery,abort:()->Boolean):String{
         val master=delivery!=Delivery.Share
         val proof=recipe.review
-        val max=when{proof.frame->3840;recipe.eco965->384;still!=null||proof.trio->640;proof.kind==4->1280;master->3840;else->1920}
-        val limit=when{proof.frame->2160;recipe.eco965->216;still!=null->400;proof.trio->360;proof.kind==4->720;master->2160;else->1080}
+        val cap=if(still==null&&proof.kind==0)recipe.finish["Size986"] else 0
+        val max=when{cap==1->1280;cap==2->1920;proof.frame->3840;recipe.eco965->384;still!=null||proof.trio->640;proof.kind==4->1280;master->3840;else->1920}
+        val limit=when{cap==1->720;cap==2->1080;proof.frame->2160;recipe.eco965->216;still!=null->400;proof.trio->360;proof.kind==4->720;master->2160;else->1080}
         val m=when(matrix){"bt2020nc"->"bt2020";"smpte170m","bt470bg"->"bt601";else->"bt709"}
         val g=StringBuilder("[0:v:0]scale=w='min(iw,if(gt(iw,ih),$max,$limit))':h='min(ih,if(gt(iw,ih),$limit,$max))':force_original_aspect_ratio=decrease:force_divisible_by=2:in_color_matrix=$m:in_range=$range,setsar=1,format=gbrp16le")
         val size=if(big)65 else 33
@@ -258,9 +259,12 @@ internal object Render943 {
                 if(delivery==Delivery.Print)cmd+=listOf("-c:v","prores_ks","-profile:v","3","-colorspace",target.matrix,"-color_range","tv")
                 else cmd+=listOf("-c:v","ffv1","-level","3","-slicecrc","1","-colorspace","rgb","-color_range","pc")
             }
-            else cmd+=listOf("-map","0:a:0?","-c:v","mpeg4","-fps_mode:v","passthrough","-enc_time_base:v",clock,"-q:v","2","-pix_fmt","yuv420p",
+            else {
+                val mbps=if(r.review.kind==0)r.finish["Mbps986"].takeIf{it in Queue986.rates}?:0 else 0
+                cmd+=listOf("-map","0:a:0?","-c:v","mpeg4","-fps_mode:v","passthrough","-enc_time_base:v",clock,if(mbps==0)"-q:v" else "-b:v",if(mbps==0)"2" else "${mbps}M","-pix_fmt","yuv420p",
                 "-colorspace",target.matrix,"-color_trc",target.transfer,"-color_primaries",target.primaries,"-color_range","tv",
                 "-c:a","aac","-b:a","160k","-movflags","+faststart")
+            }
             if(r.review.mute)cmd+="-an"
             cmd+=out.path
             val done=CountDownLatch(1)
@@ -291,6 +295,9 @@ internal object Render943 {
                     check(video.optString("color_primaries")==target.primaries&&video.optString("color_transfer")==target.transfer&&
                         video.optString("color_space")==if(delivery==Delivery.Archive)"gbr" else target.matrix){"Check master colour tags"}
                 }
+                val w=video.optInt("width");val h=video.optInt("height")
+                val cap=when(if(r.review.kind==0)r.finish["Size986"] else 0){1->1280;2->1920;else->if(delivery==Delivery.Share)1920 else 3840}
+                if(r.review.kind==0)check(w>0&&h>0&&maxOf(w,h)<=cap){"Check delivery dimensions"}
                 val duration=info.allProperties.optJSONObject("format")?.optDouble("duration")?:0.0
                 val expectedSeconds=r.review.length.takeIf{it>0}?:sec
                 check(kotlin.math.abs(duration-expectedSeconds)<kotlin.math.max(.65,expectedSeconds*.02)){"Check master duration"}
@@ -302,7 +309,8 @@ internal object Render943 {
                     }
                     "Audio ${audio.optString("codec_name")} · start Δ ${delta("start_time")} · length Δ ${delta("duration")}"
                 }
-                r.proof="${video.optInt("width")} × ${video.optInt("height")} · $expected · ${delivery.pixel}\n"+
+                val speed=if(duration>0)CineMath94.text(out.length()*8e-6/duration,2) else "unknown"
+                r.proof="File average $speed Mb/s · "+ "${video.optInt("width")} × ${video.optInt("height")} · $expected · ${delivery.pixel}\n"+
                     "${target.name} · ${video.optString("color_transfer")} · ${video.optString("color_space")}\n"+
                     Film964.timing(video.optString("avg_frame_rate"),r.finish["Delivery fps"])+"\n$av\n${CineMath94.text(duration,2)} s · ${out.length()} bytes"
             }

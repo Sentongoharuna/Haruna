@@ -189,7 +189,7 @@ internal object Paint943 {
         }
     }
     fun write(file:File,size:Int,process:(DoubleArray)->Unit){
-        require(size==33||size==65)
+        require(size==17||size==33||size==65)
         val v=DoubleArray(3)
         val den=size-1.0
         file.bufferedWriter().use{out->

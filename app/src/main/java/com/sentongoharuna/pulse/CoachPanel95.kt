@@ -211,6 +211,7 @@ internal object CoachPanel95{
             row(action("Saved & history","history"){Assist951.lessons(a,key)},action("Device report","report"){Assist951.report(a)})
             if(a is Studio943){
                 section("Selected frame")
+                row(action("DU Colour Coach","colour986"){exit{a.colourCoach986()}})
                 line(a.scene951(),14)
                 row(action("Read scopes","scopes"){learn("Read the vectorscope")},action("Export","deliver"){stage=4;render(2)})
             }

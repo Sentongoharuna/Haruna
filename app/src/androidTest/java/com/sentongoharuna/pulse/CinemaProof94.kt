@@ -420,6 +420,14 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             }
             waitFor(35,"studio frame"){grade.after!=null}
             shot("Studio")
+            page("Coach")
+            page("Shots")
+            page("Deliver")
+            ui{check(grade.window.decorView.findViewWithTag<View>("studio.DU Colour Studio").performClick())}
+            shot("Studio986")
+            ui{check(grade.desk986);check(grade.window.decorView.findViewWithTag<View>("studio.Wipe").performClick())}
+            shot("Wipe986")
+            ui{grade.onBackPressed()}
             page("Film")
             val original=grade.after
             ui{grade.window.decorView.findViewWithTag<View>("studio.Make cinematic").performClick()}
