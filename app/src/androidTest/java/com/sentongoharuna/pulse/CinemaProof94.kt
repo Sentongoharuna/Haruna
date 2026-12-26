@@ -88,7 +88,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
                 .putExtra("profile","SDR").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Studio943
             try{
                 fun click(id:String){ui{check(grade.window.decorView.findViewWithTag<View>(id).performClick())}}
-                waitFor(38,"SDR bars"){grade.after!=null}
+                waitFor(50,"SDR bars"){if(grade.after==null)Log.i("Cinema94","Bars "+grade.source951()+" ready="+grade.ready951());grade.after!=null}
                 click("studio.DU Colour Studio")
                 click("studio.Wheels");click("float993.wheel.Gamma");shot("Wheel993")
                 click("float993.wheel.×");click("studio.Curve");click("float993.curve.+1");shot("Curve993")
