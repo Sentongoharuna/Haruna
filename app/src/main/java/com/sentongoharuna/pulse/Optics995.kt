@@ -22,6 +22,39 @@ internal class Optics995(private val rig:CineRig94,private val note:(String)->Un
     fun width(level:Int)=min(previewLimit,Detail995.width(preferred,rig.power971.profile,level,rig.power971.risk))
     var continuous=false
     var faces=false
+    var fullFaces=false
+    var eye=0
+    var eyeFound=false
+    var regions=false
+    var target:Detail100.Point?=null
+    var profile=0
+    private var dark=false
+    private var lastTune=0L
+    private fun slot()="detail100.profile.$lens"
+    fun chooseProfile(id:Int){
+        if(rig.rolling||rig.suspended)return
+        profile=id
+        prefs.edit().putInt(slot(),id).apply()
+        if(id==0){
+            edge=prefs.getInt("detail995.edge.$lens",-1).takeIf{it in edges}
+            nr=prefs.getInt("detail995.nr.$lens",-1).takeIf{it in noise}
+        }else adjust(rig.live.iso)
+        rig.apply()
+    }
+    private fun adjust(iso:Int):Boolean{
+        val (e,n)=Detail100.processing(profile,iso,dark,tracking)
+        dark=iso>=800||dark&&iso>=500
+        val next=e?.takeIf{it in edges}
+        val noiseMode=n?.takeIf{it in noise}?:1.takeIf{it in noise}
+        if(next==edge&&noiseMode==nr)return false
+        edge=next;nr=noiseMode
+        return true
+    }
+    fun trackAt(view:PreviewView,x:Float,y:Float){
+        if(!regions||!continuous||tapping||rig.rack.request!=null||rig.rack.pulling)return
+        val p=view.meteringPointFactory.createPoint(x,y)
+        if(p.x in 0f..1f&&p.y in 0f..1f)target=Detail100.Point(p.x,p.y)
+    }
     var edges=intArrayOf()
     var noise=intArrayOf()
     var hold=false
@@ -36,7 +69,7 @@ internal class Optics995(private val rig:CineRig94,private val note:(String)->Un
     fun recover():Boolean {
         if(bypass||(!continuous&&nr==null&&edge==null))return false
         bypass=true
-        tracking=false;faces=false;continuous=false;edge=null;nr=null
+        tracking=false;faces=false;continuous=false;edge=null;nr=null;target=null;profile=0
         note("Detail settings unavailable. Retrying with camera defaults.")
         return true
     }
@@ -46,17 +79,24 @@ internal class Optics995(private val rig:CineRig94,private val note:(String)->Un
     fun configure(c:Camera2CameraInfo) {
         bypass=false
         continuous=c.getCameraCharacteristic(C.CONTROL_AF_AVAILABLE_MODES)?.contains(R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)==true
-        faces=continuous&&(c.getCameraCharacteristic(C.CONTROL_MAX_REGIONS_AF)?:0)>0&&
-            c.getCameraCharacteristic(C.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.contains(R.STATISTICS_FACE_DETECT_MODE_SIMPLE)==true
+        regions=continuous&&(c.getCameraCharacteristic(C.CONTROL_MAX_REGIONS_AF)?:0)>0
+        val modes=c.getCameraCharacteristic(C.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?:intArrayOf()
+        fullFaces=regions&&R.STATISTICS_FACE_DETECT_MODE_FULL in modes
+        faces=fullFaces||regions&&R.STATISTICS_FACE_DETECT_MODE_SIMPLE in modes
         edges=c.getCameraCharacteristic(C.EDGE_AVAILABLE_EDGE_MODES)?:intArrayOf()
         noise=c.getCameraCharacteristic(C.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)?:intArrayOf()
         if(lens!=c.cameraId){lens=c.cameraId;tracking=false;hold=false}
         tracking=tracking&&faces
+        if(!fullFaces)eye=0
+        profile=prefs.getInt(slot(),0).coerceIn(0,3)
+        dark=false
         edge=prefs.getInt("detail995.edge.$lens",-1).takeIf{it in edges}
         nr=prefs.getInt("detail995.nr.$lens",-1).takeIf{it in noise}
+        if(profile!=0)adjust(0)
     }
     fun tune(sharp:Boolean,value:Int?){
         if(rig.rolling||rig.suspended)return
+        if(profile!=0)chooseProfile(0)
         val key=if(sharp)"edge" else "nr"
         if(sharp)edge=value else nr=value
         prefs.edit().putInt("detail995.$key.$lens",value?:-1).apply()
@@ -64,7 +104,7 @@ internal class Optics995(private val rig:CineRig94,private val note:(String)->Un
     }
     fun clear(){
         token++;main.removeCallbacksAndMessages(null)
-        tapping=false;face=null;lastRegion=0L;af="Auto";observed="Camera default"
+        tapping=false;face=null;target=null;eyeFound=false;lastRegion=0L;af="Auto";observed="Camera default"
     }
     fun options(b:CaptureRequestOptions.Builder,manual:Boolean){
         edge?.let{b.setCaptureRequestOption(R.EDGE_MODE,it)}
@@ -72,9 +112,9 @@ internal class Optics995(private val rig:CineRig94,private val note:(String)->Un
         if(!manual&&!tapping&&continuous){
             b.setCaptureRequestOption(R.CONTROL_AF_MODE,R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             if(tracking&&faces){
-                b.setCaptureRequestOption(R.STATISTICS_FACE_DETECT_MODE,R.STATISTICS_FACE_DETECT_MODE_SIMPLE)
-                face?.let{b.setCaptureRequestOption(R.CONTROL_AF_REGIONS,arrayOf(MeteringRectangle(it,900)))}
+                b.setCaptureRequestOption(R.STATISTICS_FACE_DETECT_MODE,if(fullFaces)R.STATISTICS_FACE_DETECT_MODE_FULL else R.STATISTICS_FACE_DETECT_MODE_SIMPLE)
             }
+            if(regions&&(tracking||target!=null))face?.let{b.setCaptureRequestOption(R.CONTROL_AF_REGIONS,arrayOf(MeteringRectangle(it,900)))}
         }
     }
     fun tap(camera:Camera,view:PreviewView,x:Float,y:Float){
@@ -107,18 +147,29 @@ internal class Optics995(private val rig:CineRig94,private val note:(String)->Un
         fun label(v:Int?)=when(v){0->"off";1->"fast";2->"HQ";3->"minimal";4->"ZSL";else->"—"}
         observed="Edge "+label(result[F.EDGE_MODE])+" · Noise "+label(result[F.NOISE_REDUCTION_MODE])
         if(!rig.ready&&!rig.rolling)return
-        if(!tracking||!faces||tapping||rig.rack.request!=null||rig.rack.pulling)return
         val now=SystemClock.elapsedRealtime()
-        if(now-lastRegion<600)return
+        if(profile!=0&&!bypass&&!tapping&&!rig.rack.pulling&&now-lastTune>=1500){
+            lastTune=now
+            if(adjust(result[F.SENSOR_SENSITIVITY]?:0))rig.apply(true)
+        }
+        if(!regions||(!tracking&&target==null)||tapping||rig.rack.request!=null||rig.rack.pulling)return
+        if(now-lastRegion<280)return
         lastRegion=now
         val crop=result[F.SCALER_CROP_REGION]?:return
         val old=face
-        val candidates=result[F.STATISTICS_FACES]?.mapNotNull{f->
-            Rect(f.bounds).takeIf{f.score>=50&&it.intersect(crop)&&!it.isEmpty}
-        }?:emptyList()
-        val next=if(old==null)candidates.maxByOrNull{it.width()*it.height()} else candidates.minByOrNull{
-            abs(it.centerX()-old.centerX())+abs(it.centerY()-old.centerY())
-        }
+        fun box(x:Int,y:Int,r:Int)=Rect(x-r,y-r,x+r,y+r).takeIf{it.intersect(crop)&&!it.isEmpty}
+        eyeFound=false
+        val next=target?.let{p->box(crop.left+(crop.width()*p.x).toInt(),crop.top+(crop.height()*p.y).toInt(),max(4,min(crop.width(),crop.height())/16))}
+            ?:if(tracking&&faces){
+                val choices=result[F.STATISTICS_FACES].orEmpty().filter{it.score>=50&&Rect.intersects(it.bounds,crop)}
+                val f=if(old==null)choices.maxByOrNull{it.bounds.width()*it.bounds.height()}
+                    else choices.minByOrNull{abs(it.bounds.centerX()-old.centerX())+abs(it.bounds.centerY()-old.centerY())}
+                val point=when(eye){1->f?.leftEyePosition;2->f?.rightEyePosition;else->null}
+                if(f!=null&&point!=null&&crop.contains(point.x,point.y)){
+                    eyeFound=true
+                    box(point.x,point.y,max(5,f.bounds.width()/9))
+                }else f?.let{Rect(it.bounds).takeIf{rect->rect.intersect(crop)}}
+            }else null
         if(next==null&&old==null)return
         if(next!=null&&old!=null&&abs(next.centerX()-old.centerX())<max(1,old.width()/5)&&
             abs(next.centerY()-old.centerY())<max(1,old.height()/5)&&abs(next.width()-old.width())<max(1,old.width()/4))return

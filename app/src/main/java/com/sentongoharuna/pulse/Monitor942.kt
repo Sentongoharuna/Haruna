@@ -125,14 +125,14 @@ internal class Frame942(val pixels:IntArray,val w:Int,val h:Int,val label:String
         }
         return Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888)
     }
-    fun mask(peaking:Int,zebra:Int,high:Int,falseColour:Boolean,palette:Int=0):Bitmap?{
+    fun mask(peaking:Int,zebra:Int,high:Int,falseColour:Boolean,palette:Int=0,threshold:Float=.37f):Bitmap?{
         if(peaking==0&&zebra==0&&!falseColour)return null
         val out=IntArray(pixels.size)
         for(i in pixels.indices){
             val q=y(i)*100
             val x=i%w;val row=i/w
             out[i]=when{
-                peaking!=0&&x in 1 until w-1&&row in 1 until h-1&&abs(y(i+1)-y(i-1))+abs(y(i+w)-y(i-w))>.37f->peaking
+                peaking!=0&&x in 1 until w-1&&row in 1 until h-1&&abs(y(i+1)-y(i-1))+abs(y(i+w)-y(i-w))>threshold->peaking
                 zebra>0 && q>=high && (x+row)%6<3->0xeaff4545.toInt()
                 zebra>0 && abs(q-zebra)<2.5f && (x-row+1024)%6<3->0xeaffdc5e.toInt()
                 falseColour->Scopes985.falseRGB(q,grey,palette)

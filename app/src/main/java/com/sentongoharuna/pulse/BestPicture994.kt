@@ -11,7 +11,7 @@ internal object PicturePolicy994 {
     const val liveIndex=2 // UHD 30, with normal device fallbacks.
     const val finderLines=1440
     fun cinematic(key:String)=key in setOf("mode","previewWidth","power971","manualFormat996")||
-        key.startsWith("detail995.edge.")||key.startsWith("detail995.nr.")
+        key.startsWith("detail100.profile.")||key.startsWith("detail995.edge.")||key.startsWith("detail995.nr.")
     fun report(key:String)=key in setOf("look_index","quality_index","auto_director")
     fun active(key:String):Boolean {
         val last=key.substringAfterLast('.')

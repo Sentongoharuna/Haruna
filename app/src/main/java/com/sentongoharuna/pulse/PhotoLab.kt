@@ -153,6 +153,10 @@ internal object PhotoLab {
         }.apply {minHeight=a.dpPhoto(50); studioMark(listOf("clarity","frame_check","spot","Shoot")[i],skin.stage(WorkflowSetup.stages[i]))})
         engine.setOnClickListener { PhotoControls.show(a,page){engineTitle();update();if(!inside)changed()} }
         main.addView(engine);main.addView(header);main.addView(grid);main.addView(tip);main.addView(switches)
+        if(android.os.Build.VERSION.SDK_INT>=29)main.addView(WorkflowSetup.button(a,"Open Cinematic · Maximum JPEG","sensor100"){
+            if(ModeFaces.session()==null)a.startActivity(Intent(a,Cinema94::class.java).putExtra("sensor100",true))
+            else Toast.makeText(a,"Finish recording first",Toast.LENGTH_SHORT).show()
+        })
         if(a is androidx.activity.ComponentActivity)main.addView(WorkflowSetup.button(a,"Photo studio   ·   Edit a copy","photo_studio32"){
             if(!Guidance95.busy(a))PhotoStudio32(a).show(null,last(a,page))
         })

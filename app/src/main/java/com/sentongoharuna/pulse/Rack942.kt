@@ -80,6 +80,14 @@ internal class Rack942(private val rig:CineRig94,private val note:(String)->Unit
         val a=mark(if(reverse)"B" else "A")
         val b=mark(if(reverse)"A" else "B")
         if(closest<=0||a==null||b==null||abs(a-b)<.001)return note("Save two different positions on this lens first")
+        runPath(listOf(a,b),reverse)
+    }
+    fun sequence(count:Int){
+        val points=listOf("A","B","C","D").take(count).map{mark(it)?:return note("Save $it first on this lens")}
+        if(closest<=0||points.distinct().size<2)return note("Save different focus positions")
+        runPath(points,false)
+    }
+    private fun runPath(points:List<Float>,reverse:Boolean){
         rig.autoFocus()
         cancel()
         val k=turn
@@ -89,7 +97,7 @@ internal class Rack942(private val rig:CineRig94,private val note:(String)->Unit
             if(turn!=k)return
             val t=(SystemClock.elapsedRealtime()-start)/(time*1000.0)
             val pos=Prism942.progress(t,smooth).toFloat()
-            request=a+(b-a)*pos
+            request=Detail100.sequence(points,t,smooth)
             if(compensation!=0){
                 val f=if(reverse)1-pos else pos
                 rig.zoom(1f+abs(compensation)*.01f*if(compensation>0)f else 1f-f)

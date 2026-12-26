@@ -247,6 +247,7 @@ class Cinema94:ComponentActivity(){
         clearSample()
     }
     private fun wake(){
+        if(jpeg100!=null)return
         if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(arrayOf(android.Manifest.permission.CAMERA),941);return
         }
@@ -715,6 +716,7 @@ class Cinema94:ComponentActivity(){
         body.put(info(if(rig.optics.hold)"Tap to hold focus. Use Return to AF to release." else "Tap a subject for 3 seconds of focus, then return to auto."))
         body.put(info("").also{detailLine995=it})
         body.put(key("Picture detail","detailFocus995"){detail995()})
+        body.put(key("Detail studio    /    Focus path","studio100"){picture100()})
         pair(key("Save detail sample","save995"){compare995(true)},key("Compare detail","compare995"){compare995(false)})
         pair(key("Peaking","peaking",peak!=0){
             choose("SDR edge colour",listOf("Off","Mint","Gold","Red")){peak=listOf(0,mint,gold,coral)[it];refresh()}
@@ -747,6 +749,10 @@ class Cinema94:ComponentActivity(){
     }
     private fun pulls(){
         pair(key("Pull A → B","ab"){rack.pull(false)},key("Pull B → A","ba"){rack.pull(true)})
+        if(rig.rolling&&rack.mark("C")!=null){
+            body.put(key("A → B → C","recordABC100"){rack.sequence(3)})
+            if(rack.mark("D")!=null)body.put(key("A → B → C → D","recordABCD100"){rack.sequence(4)})
+        }
     }
     private fun scopes(){
         scope=Scope942(this).also{it.kind=kind;it.gain=gain;it.skin=skin;it.angle985=angle985;it.data=feed;body.put(it,-1,if(multi)186 else 125,0f,3)}
@@ -850,10 +856,11 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun sampleFrame(){
-        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||(rig.rolling&&!recordScopes985)||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
+        val followLive=follow100&&tracker100.at!=null&&!tracker100.lost&&!power971.slow&&heat==0
+        if(!finder.isShown||!hasWindowFocus()||rig.suspended||rig.mode?.hdr!=false||(rig.rolling&&!recordScopes985&&!followLive)||finder.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         val guard=canGuard992()&&!guarding992&&SystemClock.elapsedRealtime()-lastGuard992>3500L
-        if(!guard&&!rig.rolling&&mode985==0&&depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify)return
-        if(full||tab in 5..6&&lab==null&&heat>0)return
+        if(!guard&&!rig.rolling&&mode985==0&&depth32.radius==0&&tab!=2&&tab !in 4..6&&!falseColour&&peak==0&&zebra==0&&!magnify&&!inspect100&&!followLive)return
+        if(full&&!followLive||tab in 5..6&&lab==null&&heat>0)return
         val bitmap=runCatching{finder.bitmap}.getOrNull()?:return
         try{
             val rect=contentRect()
@@ -864,6 +871,25 @@ class Cinema94:ComponentActivity(){
             val src=Rect(rect.left.toInt(),rect.top.toInt(),rect.right.toInt(),rect.bottom.toInt())
             Canvas(small).drawBitmap(bitmap,src,Rect(0,0,w,h),Paint(Paint.FILTER_BITMAP_FLAG))
             val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h);small.recycle()
+            if(followLive&&rig.rack.request==null){
+                val p=tracker100.step(IntArray(pixels.size){Detail100.gray(pixels[it])},w,h)
+                if(p!=null){
+                    spotX=p.x;spotY=p.y
+                    rig.optics.trackAt(finder,rect.left+p.x*rect.width(),rect.top+p.y*rect.height())
+                }else if(tracker100.lost){
+                    rig.autoFocus();note("Track lost · tap the subject again")
+                }
+                overlay.invalidate()
+                if(rig.rolling&&!recordScopes985)return
+            }
+            if(inspect100&&!rig.rolling){
+                val side=min(96,min(src.width(),src.height()))
+                val px=(src.left+spotX*src.width()-side/2).toInt().coerceIn(src.left,src.right-side)
+                val py=(src.top+spotY*src.height()-side/2).toInt().coerceIn(src.top,src.bottom-side)
+                val region=IntArray(side*side)
+                bitmap.getPixels(region,0,side,px,py,side,side)
+                diagnosis100.read(region,side)
+            }
             if(tab==4&&!rig.rolling){
                 val crop=crop995(bitmap)
                 try{sharp995=measure995(crop)}finally{crop.recycle()}
@@ -898,12 +924,12 @@ class Cinema94:ComponentActivity(){
             }
             val pinned=reference985?.takeIf{it.w==w&&it.h==h}
             assist=if(mode985>0)monitor.analysis985(mode985,limit985,pinned?.pixels)
-                else monitor.mask(peak,zebra,ceiling,falseColour,palette985)
+                else monitor.mask(peak,zebra,ceiling,falseColour,palette985,peak100)
             lab?.setImageBitmap(post.image())
             if(!rig.rolling&&magnify){
-                val size=min(src.width(),src.height())/3
-                val x=(src.left+spotX*(src.width()-size)).toInt()
-                val y=(src.top+spotY*(src.height()-size)).toInt()
+                val size=max(1,(min(src.width(),src.height())*.42f/loupe100).roundToInt())
+                val x=(src.left+spotX*src.width()-size/2).toInt().coerceIn(src.left,src.right-size)
+                val y=(src.top+spotY*src.height()-size/2).toInt().coerceIn(src.top,src.bottom-size)
                 zoomPatch=Bitmap.createBitmap(bitmap,x,y,size,size)
             }
             overlay.invalidate()
@@ -939,7 +965,12 @@ class Cinema94:ComponentActivity(){
                 assist?.let{c.drawBitmap(it,null,RectF(0f,0f,w,h),null)}
                 if(!rig.rolling&&magnify)zoomPatch?.let{
                     val edge=min(w,h)*.42f
-                    c.drawBitmap(it,null,RectF(w-edge,0f,w,edge),null)
+                    val left=(w*insetX100-edge/2).coerceIn(0f,w-edge)
+                    val top=(h*insetY100-edge/2).coerceIn(0f,h-edge)
+                    val local=RectF(left,top,left+edge,top+edge)
+                    c.drawBitmap(it,null,local,null)
+                    pen.color=mint;c.drawRect(local,pen)
+                    inset100.set(local);inset100.offset(box.left,box.top)
                 }
             }
             if(rig.guideRatio>0){
@@ -959,7 +990,30 @@ class Cinema94:ComponentActivity(){
                     c.drawLine(i*w/3,0f,i*w/3,h,pen);c.drawLine(0f,i*h/3,w,i*h/3,pen)
                 }
             }
-            pen.color=gold
+            val o=rig.optics
+            pen.color=when{
+                follow100&&tracker100.lost||o.af.contains("unconfirmed")->coral
+                o.af.contains("focused")||o.af.contains("locked")->mint
+                o.af=="Focusing"->gold
+                else->ink
+            }
+            if(inspect100||follow100||tab==4||o.tapping){
+                c.drawCircle(x,y,r+unit(5),pen)
+                val text=when{
+                    follow100&&tracker100.lost->"Lost · tap again"
+                    follow100&&tracker100.at==null->"Tap a target"
+                    follow100->if(power971.slow||heat>0)"Tracking paused" else "Tracking · "+o.af
+                    inspect100&&!rig.rolling->diagnosis100.text
+                    else->o.af
+                }
+                val caption=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=unit(12).toFloat();color=ink;textAlign=Paint.Align.CENTER}
+                while(caption.measureText(text)>w*.92f&&caption.textSize>unit(9))caption.textSize-=1f
+                val span=min(w/2,caption.measureText(text)/2+unit(8))
+                val cy=(y+r+unit(30)).coerceIn(min(h/2,unit(20).toFloat()),max(h/2,h-unit(9)))
+                val cx=x.coerceIn(span,max(span,w-span))
+                c.drawRoundRect(cx-span,cy-unit(16),cx+span,cy+unit(6),12f,12f,Paint().apply{color=0xd0091119.toInt()})
+                c.drawText(text,cx,cy,caption)
+            }
             for(i in listOf(-1,1))for(j in listOf(-1,1)){
                 c.drawLine(x+i*r,y+j*r,x+i*r*.42f,y+j*r,pen);c.drawLine(x+i*r,y+j*r,x+i*r,y+j*r*.42f,pen)
             }
@@ -973,7 +1027,7 @@ class Cinema94:ComponentActivity(){
             c.restore()
         }
         private fun touchFocus993(e:MotionEvent){
-            if(!isAttachedToWindow||rig.suspended||cover993!=null)return
+            if(!isAttachedToWindow||rig.suspended||cover993!=null||jpeg100!=null)return
             val r=picture()
             if(!r.contains(e.x,e.y))return
             performClick()
@@ -981,15 +1035,18 @@ class Cinema94:ComponentActivity(){
                 val xy=IntArray(2);p.getLocationOnScreen(xy)
                 e.rawY>xy[1]-unit(40)&&e.rawX>xy[0]-unit(25)&&e.rawX<xy[0]+p.width+unit(25)
             }==true){compact99=true;show99()}
-            if(tab==2||!modern99||enabled993(0)){
+            if(tab==2||!modern99||enabled993(0)||follow100){
                 spotX=(e.x-r.left)/r.width();spotY=(e.y-r.top)/r.height()
                 if(tab!=2){
                     val raw=contentRect()
-                    rig.tapFocus(raw.left+spotX*raw.width(),raw.top+spotY*raw.height())
+                    diagnosis100=Detail100.Check()
+                    if(follow100){
+                        rig.autoFocus();tracker100.reset(Detail100.Point(spotX,spotY));lastSample=0
+                    }else rig.tapFocus(raw.left+spotX*raw.width(),raw.top+spotY*raw.height())
                 }
                 invalidate()
             }
-            if(modern99&&tab!=2&&enabled993(1))evSlider993(e.rawX,e.rawY)
+            if(modern99&&tab!=2&&!follow100&&enabled993(1))evSlider993(e.rawX,e.rawY)
         }
         private var multi993=false
         private var originZoom993=1f
@@ -1033,8 +1090,20 @@ class Cinema94:ComponentActivity(){
                 return true
             }
         })
+        private var drag100=false
         override fun onTouchEvent(e:MotionEvent):Boolean{
             if(rig.suspended)return false
+            if(e.actionMasked==MotionEvent.ACTION_DOWN)drag100=magnify&&!rig.rolling&&!clean99&&inset100.contains(e.x,e.y)
+            if(drag100){
+                if(e.actionMasked==MotionEvent.ACTION_MOVE){
+                    val frame=picture()
+                    insetX100=((e.x-frame.left)/frame.width()).coerceIn(0f,1f)
+                    insetY100=((e.y-frame.top)/frame.height()).coerceIn(0f,1f)
+                    invalidate()
+                }
+                if(e.actionMasked==MotionEvent.ACTION_UP||e.actionMasked==MotionEvent.ACTION_CANCEL)drag100=false
+                return true
+            }
             if(e.actionMasked==MotionEvent.ACTION_DOWN){
                 originZoom993=rig.zoom99().third;originEv993=rig.ev993()?.exposureCompensationIndex?:0;multi993=false
                 taps993.setIsLongpressEnabled(modern99&&enabled993(6))
@@ -1079,9 +1148,13 @@ class Cinema94:ComponentActivity(){
     override fun onConfigurationChanged(newConfig:Configuration){
         super.onConfigurationChanged(newConfig)
         panel972?.close(false)
+        tracker100.reset();diagnosis100=Detail100.Check();zoomPatch=null
+        if(follow100){rig.optics.target=null;rig.optics.face=null;rig.apply(true)}
         if(!rig.rolling)layout() else {bindAgain=true;rig.pcm33?.session?.event("Layout changed · orientation "+newConfig.orientation)}
     }
     override fun onResume(){super.onResume()
+        if(restoreStill100){restoreStill100=false;wake()}
+        launch100=intent.getBooleanExtra("sensor100",false)
         window.addOnFrameMetricsAvailableListener(metrics971,main)
         display971(true)
         lastUse=SystemClock.elapsedRealtime();main.post(tick)
@@ -1091,6 +1164,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     override fun onPause(){
+        jpeg100?.cancel()
         clear993();sweep993?.cancel()
         if(!rig.rolling)cancelSweep9711() else{
             queue9711=emptyList()
@@ -1568,7 +1642,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   99.4.2",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   100.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -2162,7 +2236,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   99.4.2     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   100.1     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -2448,7 +2522,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   99.4.2","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   100.1","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2524,9 +2598,116 @@ class Cinema94:ComponentActivity(){
         choose(if(edge)"Hardware edge enhancement" else "Hardware noise reduction",
             choices.map{names[it+1]+if((current?:-1)==it)"  ✓" else ""}){i->o.tune(edge,choices[i].takeIf{it>=0})}
     }
+    private var jpeg100:Sensor100?=null
+    private var loupe100=2
+    private var insetX100=.76f
+    private var insetY100=.25f
+    private val inset100=RectF()
+    private var peak100=.37f
+    private var inspect100=false
+    private var follow100=false
+    private val tracker100=Detail100.Tracker()
+    private var diagnosis100=Detail100.Check()
+    private var lens100=""
+    private var launch100=false
+    private fun picture100(){
+        if(rig.rolling||rig.suspended)return note("Use a live preview before recording")
+        val m=rig.mode?:return note("Wait for the camera")
+        val o=rig.optics
+        val size=Sensor100.largest(a,m.lens)
+        val profiles=listOf("Camera / custom","Texture","Portrait","Night")
+        val rate=if(rig.rate==0)"Auto bitrate" else "${rig.rate} Mb/s"
+        panel966("Detail studio",m.label+"    /    "+m.name+"    /    "+m.codec+"    /    "+rate){d->
+            fun leave(fn:()->Unit){d.dismiss();fn()}
+            fun edit(fn:()->Unit)=leave{fn();picture100()}
+            box966("01    /    LENS PROCESSING",profiles[o.profile]+"   ·   ISO "+rig.live.iso+"\n"+o.observed)
+            duo966(key("Texture","texture100",o.profile==1){edit{o.chooseProfile(1)}},
+                key("Portrait","portrait100",o.profile==2){edit{o.chooseProfile(2)}})
+            duo966(key("Night","night100",o.profile==3){edit{o.chooseProfile(3)}},
+                key("Camera / custom","reset100",o.profile==0){edit{o.chooseProfile(0)}})
+            put(info("Texture keeps fine edges. Portrait avoids extra sharpening. Night favours noise control. Only available sensor controls are requested."))
+            box966("02    /    FOCUS ASSIST",o.af+"   ·   "+when{
+                o.eyeFound->"Eye region"
+                o.tracking->"Face priority"
+                !o.regions->"AF regions unavailable"
+                else->"Tap a subject in the preview"
+            })
+            duo966(key(if(inspect100)"Checks on" else "Check softness","check100",inspect100){
+                if(!inspect100&&m.hdr)return@key note("Choose SDR for preview analysis")
+                leave{inspect100=!inspect100;diagnosis100=Detail100.Check();this@Cinema94.overlay.invalidate()}
+            },key(if(follow100)"Stop tracking" else "Track object","track100",follow100){
+                if(!follow100&&(!o.regions||m.hdr))note("Object tracking needs SDR and continuous AF regions")
+                else leave{
+                    follow100=!follow100;o.tracking=false;o.eye=0;tracker100.reset();rig.autoFocus()
+                    if(follow100)note("Tap a textured object. Tap again if the track is lost.")
+                }
+            })
+            duo966(key("Face / eye","eye100",o.tracking){
+                val names=mutableListOf("Continuous AF")
+                if(o.faces)names.add("Face")
+                if(o.fullFaces)names.addAll(listOf("Subject’s left eye","Subject’s right eye"))
+                leave{choose(if(o.fullFaces)"Prefer eye · face fallback" else "No eye coordinates on this lens",names){n->
+                    follow100=false;tracker100.reset();o.tracking=n>0;o.eye=max(0,n-1);rig.autoFocus()
+                }}
+            },key(if(magnify)"Loupe  ${loupe100}×" else "Magnifier","loupe100",magnify){
+                if(!magnify&&m.hdr)return@key note("Choose SDR for magnification")
+                leave{choose("SDR preview · drag window to move",listOf("Off","2×","5×","10×")){n->
+                    magnify=n>0;loupe100=listOf(2,2,5,10)[n];zoomPatch=null;inset100.setEmpty();refresh()
+                }}
+            })
+            duo966(key("Peak colour","peak100",peak!=0){
+                leave{choose("Focus peaking",listOf("Off","Mint","Gold","Red","White","Violet")){n->
+                    peak=listOf(0,mint,gold,coral,Color.WHITE,0xffb28aff.toInt())[n];assist=null;refresh()
+                }}
+            },key("Peak threshold","threshold100"){
+                leave{choose("Edge threshold · lower shows more",listOf("Fine · 18%","Standard · 37%","Strong · 58%")){n->
+                    peak100=listOf(.18f,.37f,.58f)[n];if(peak==0)peak=mint;refresh()
+                }}
+            })
+            put(key("Program focus path","path100"){leave{path100()}},m=3)
+            box966("03    /    MAXIMUM JPEG",if(size==null)"No JPEG size reported" else
+                Sensor100.label(size)+"\n"+if(size.maxMode)"Maximum pixel mode" else "Largest reported regular JPEG")
+            if(size!=null&&Build.VERSION.SDK_INT>=29)put(key("Capture full JPEG","jpeg100"){
+                leave{confirm("Save to Gallery?",Sensor100.label(size)+"\nThe group camera reopens for a single clean JPEG in DCIM/DU Camera. Framing and focus can change. Hold the phone still. No film effects or zoom.","Take photo"){
+                    if(rig.ready&&rig.mode==m&&jpeg100==null){
+                        val wait=AlertDialog.Builder(a).setMessage("Capturing full JPEG…").setCancelable(false).show()
+                        park("Full JPEG")
+                        jpeg100=Sensor100(a,m.lens,size){result->
+                            jpeg100=null
+                            if(!isDestroyed&&!isFinishing){
+                                wait.dismiss()
+                                if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){wake();message("Full JPEG",result)}
+                                else restoreStill100=true
+                            }
+                        }.also{it.start()}
+                    }else note("Wait for a ready camera")
+                }}
+            },m=3)
+            box966("04    /    RECORDING",rig.monitorText()+"   ·   preview\nUse Takes to verify encoded size, rate and frame timing.")
+            duo966(key("Bitrate","rate100"){leave{bitrate()}},key("4K / 8K map","map100"){leave{lenses971()}})
+        }
+    }
+    private var restoreStill100=false
+    private fun path100(){
+        panel966("Focus path","Save the current distance at each mark. Set distances in Focus."){d->
+            if(rack.closest<=0){put(info("This lens does not report a manual focus range."));return@panel966}
+            fun save(mark:String)=key(mark+"   ·   "+rack.label(rack.mark(mark)),"mark100.$mark"){
+                d.dismiss();rack.remember(mark);path100()
+            }
+            duo966(save("A"),save("B"));duo966(save("C"),save("D"))
+            duo966(key("${rack.time} s total","duration100"){
+                d.dismiss();val times=listOf(1,2,3,4,6,8,12,20)
+                choose("Total pull duration",times.map{"$it seconds"}){rack.time=times[it];path100()}
+            },key(if(rack.smooth)"Ease each leg" else "Linear","ease100"){d.dismiss();rack.smooth=!rack.smooth;path100()})
+            for(n in 2..4)put(key(('A'..'D').take(n).joinToString("    →    "),"run100.$n"){
+                d.dismiss();rack.sequence(n)
+            },m=3)
+        }
+    }
     private fun detail995(){
         val o=rig.optics
         panel966("Picture detail","Preview and capture are separate"){d->
+            put(key("Detail studio    /    Lens, focus & JPEG","detail100"){d.dismiss();picture100()},m=3)
             box966("LIVE PREVIEW",rig.monitorText()+"\nRequested "+rig.previewWidth+" px wide · "+power971.names[power971.profile]+
                 "\nRecording selection · "+(rig.mode?.key?:"Waiting for lens"))
             duo966(key("Preview size","size995"){d.dismiss();preview995()},key("Fit full frame","fit995"){
@@ -2538,7 +2719,7 @@ class Cinema94:ComponentActivity(){
                 d.dismiss();o.hold=!o.hold;rig.autoFocus();refresh()
             },key("Return to AF","auto995"){d.dismiss();rig.autoFocus();refresh()})
             if(o.faces)put(key("Follow face · "+if(o.tracking)"On" else "Off","face995",o.tracking){
-                d.dismiss();o.tracking=!o.tracking;rig.autoFocus();refresh()
+                d.dismiss();follow100=false;tracker100.reset();o.eye=0;o.tracking=!o.tracking;rig.autoFocus();refresh()
             },m=3)
             box966("CAMERA PROCESSING",o.observed+"\nUse Fast noise reduction for low light. Excessive processing can soften texture. These controls can affect saved video.")
             if(o.edges.any{it in 0..2})put(key("Sharpening","sharp995"){d.dismiss();tune995(true)},m=3)
@@ -2605,7 +2786,9 @@ class Cinema94:ComponentActivity(){
                         Engine971.matches(j.optInt("requestedWidth971"),j.optInt("requestedHeight971"),w,h)->"Matches requested size"
                         else->"Check size against the recording format"
                     }
-                    "File   $w × $h · $check\nPreview at start   "+j.optString("previewActual995","Unknown")+
+                    val fps=j.optDouble("fileFps").takeIf{it.isFinite()&&it>0}?.let{CineMath94.text(it,2)+" fps"}?:"fps unavailable"
+                    val mbps=j.optDouble("fileMbps").takeIf{it.isFinite()&&it>0}?.let{CineMath94.text(it,1)+" Mb/s"}?:"bitrate unavailable"
+                    "File   $w × $h · $check\n$fps   /   $mbps\nPreview at start   "+j.optString("previewActual995","Unknown")+
                         "\n"+j.optString("detail995","")+"   "+j.optString("af995","")+
                         "\n\nCentre edge contrast · "+scores.joinToString(" / ").ifEmpty{"No frames decoded"}+
                         "\nSamples near the start, middle and end. A low value may mean a plain surface or blur. Compare the same scene. Noise can raise the reading."
@@ -2684,8 +2867,10 @@ class Cinema94:ComponentActivity(){
         val m=rig.mode?:return
         val size=androidx.camera.video.QualitySelector.getResolution(m.info,m.quality)?:return note("Resolution unavailable")
         val limits=VideoEngine.ceiling(size,rig.fps.takeIf{it>0}?:30,m.mime,m.hdr)
-        val values=listOf(0)+listOf(15,30,60,100,150).filter{limits?.contains(it*1000000)==true}
-        choose("Encoder requests",values.map{if(it==0)"Automatic" else "$it Mb/s  ·  "+CineMath94.text(it*.45)+" GB per hour"}){
+        fun suggested(action:Boolean)=limits?.let{Detail100.rate(m.short,rig.fps.takeIf{it>0}?:30,m.codec=="HEVC",action,it.lower,it.upper)}
+        val fine=suggested(false);val sport=suggested(true)
+        val values=(listOfNotNull(0,fine,sport)+listOf(15,30,60,100,150,200,250,320).filter{limits?.contains(it*1000000)==true}).distinct()
+        choose("Encoder requests",values.map{if(it==0)"Automatic" else (when(it){fine->"Detail  ·  ";sport->"Action  ·  ";else->""})+"$it Mb/s  ·  "+CineMath94.text(it*.45)+" GB per hour"}){
             rig.rate=values[it];rig.bind()
         }
     }
@@ -3072,12 +3257,21 @@ class Cinema94:ComponentActivity(){
             if(!rig.rolling && !hasWindowFocus()){
                 main.postDelayed(this,800);return
             }
-            val live985=rig.rolling&&recordScopes985&&!power971.slow&&heat==0&&panel972==null
-            if((!rig.rolling||live985)&&!rig.suspended&&!Session20.paused(a) && now-lastSample>=max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
+            if(launch100&&rig.ready){launch100=false;intent.removeExtra("sensor100");picture100()}
+            if(lens100!=rig.mode?.key.orEmpty()){
+                lens100=rig.mode?.key.orEmpty()
+                tracker100.reset();diagnosis100=Detail100.Check();follow100=false;zoomPatch=null
+            }
+            val following=follow100&&tracker100.at!=null&&!tracker100.lost&&!power971.slow&&heat==0
+            if(!following&&follow100&&rig.optics.target!=null){
+                rig.optics.target=null;rig.optics.face=null;tracker100.reset();rig.apply(true)
+            }
+            val live985=rig.rolling&&(recordScopes985||following)&&!power971.slow&&heat==0&&panel972==null
+            if((!rig.rolling||live985)&&!rig.suspended&&!Session20.paused(a) && now-lastSample>=if(following)280L else max(power971.interval,if(heat>0)2500L else if(rig.previewWidth==640||tab in 5..6)1400L else 700L)){
                 lastSample=now
                 if(!rig.suspended)runCatching{sampleFrame()}
             }
-            indicators();main.postDelayed(this,if(rig.suspended)1500 else if(power971.slow)1000 else 500)}}
+            indicators();main.postDelayed(this,if(rig.suspended)1500 else if(power971.slow)1000 else if(following)310 else 500)}}
     }
     private fun library(){
         val takes=CineMedia94.takes(a)

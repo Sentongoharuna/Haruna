@@ -76,12 +76,26 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             val format=r.mode?.key
             ui{checkNotNull(window.findViewWithTag<View>("cine94.detail995")).performClick()}
             shot("Detail995")
-            ui{
-                val sheet=checkNotNull(a.sheet966)
-                check(sheet.isShowing)
-                sheet.dismiss()
-                check(format==r.mode?.key)
+            fun sheet100(key:String)=ui{
+                val dialog=checkNotNull(a.sheet966)
+                check(dialog.isShowing)
+                check(checkNotNull(dialog.window?.decorView?.findViewWithTag<View>("cine94.$key")){key}.performClick())
             }
+            sheet100("detail100")
+            shot("Studio100")
+            sheet100("path100")
+            shot("Path100")
+            sheet100("close966")
+            ui{check(format==r.mode?.key)}
+            press993("cine94.detail995")
+            sheet100("detail100")
+            sheet100("check100")
+            Thread.sleep(1500)
+            shot("Check100")
+            press993("cine94.detail995")
+            sheet100("detail100")
+            sheet100("check100")
+            ui{check(format==r.mode?.key)}
             tab("Focus")
             shot("Focus995")
             tab("Camera")
