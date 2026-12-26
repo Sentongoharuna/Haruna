@@ -54,6 +54,8 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             tab("Exposure");shot("Exposure99")
             tab("island99");tab("island99");tab("Grade");shot("Grade99")
             ui{check(a.window.decorView.findViewWithTag<View>("cine94.record").isShown)}
+            tab("glass16")
+            ui{val editor=checkNotNull(LensGlass16.editor?.window?.decorView); editor.findViewWithTag<View>("lens16.done").performClick()}
             return
         }
         fun sheetShot(name:String){

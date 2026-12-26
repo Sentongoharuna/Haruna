@@ -995,6 +995,7 @@ class Cinema94:ComponentActivity(){
     private var cleanKey99:TextView?=null
     private var foldKey99:TextView?=null
     private var other99:View?=null
+    private var glassKey99:View?=null
     private var recording99=false
     private var handed99=false
     private var modern99=true
@@ -1004,7 +1005,7 @@ class Cinema94:ComponentActivity(){
         if(!modern99)return
         side.visibility=if(clean99||compact99)View.GONE else View.VISIBLE
         fly.visibility=View.GONE
-        listOf(controls,format,readout,foldKey99,other99).forEach{
+        listOf(controls,format,readout,foldKey99,other99,glassKey99).forEach{
             it?.visibility=if(clean99)View.GONE else View.VISIBLE
         }
         cleanKey99?.text=if(clean99)"Show" else "Clean"
@@ -1161,12 +1162,15 @@ class Cinema94:ComponentActivity(){
             }
         }
         island.addView(island99);island.addOnLayoutChangeListener{_,l,_,r,_,pl,_,pr,_->if(r-l!=pr-pl)size99()}
-        top.put(key("•••","glass16"){quick99()},48,46)
+        top.put(key("•••","quick99"){quick99()},48,46)
         val layer=FrameLayout(a)
         val hud=row()
         (format.parent as? ViewGroup)?.removeView(format)
         format.maxWidth=unit(234);hud.put(format,0,40,1f)
         hud.put(key("Adjust","adjust99"){fine99()},70,42,0f,2)
+        hud.put(key("Glass","glass16"){
+            if(!rig.rolling)LensGlass16.show(a){restyle20()} else note("Finish the take first")
+        }.also{glassKey99=it},62,42,0f,2)
         hud.put(key("Clean","expand"){clean99=!clean99;show99()}.also{cleanKey99=it},66,42)
         layer.addView(hud,FrameLayout.LayoutParams(-1,unit(46),Gravity.TOP))
         val stack=row(true);panel99=stack
