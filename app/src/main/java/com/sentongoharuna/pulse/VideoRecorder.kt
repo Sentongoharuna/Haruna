@@ -120,7 +120,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     fun configure(b:Recorder.Builder){
         observe33(b)
         val reserve44=Studio41.on(app,page,78)
-        route=VideoEngine.configure(app,b,plan,format)
+        route=VideoEngine.configure(app,b,plan,format,checkNotNull(pcm33).receipt.flow::input)
         if(reserve44)b.setRequiredFreeStorageBytes(384_000_000L)
     }
     fun bound(cam:Camera?,size:android.util.Size?) {

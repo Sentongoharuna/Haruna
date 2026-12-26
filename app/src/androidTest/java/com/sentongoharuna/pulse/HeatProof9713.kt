@@ -40,6 +40,14 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         try{File(app.filesDir,"$name-94.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}}
         finally{bmp.recycle()}
     }
+    val syncLog=File(app.filesDir,"sync36.txt")
+    syncLog.writeText("")
+    fun audit(name:String,uri:android.net.Uri,flow:String){
+        val s=TakeCheck28.inspect(app,uri)
+        val line="$name · ${s.count} video samples · ${s.span/1000} ms\n"+Review32.syncCheck(s)+"\n"+flow+"\n"
+        syncLog.appendText(line)
+        android.util.Log.i("Sync36",line)
+    }
     try{
         waitFor(45,"severe launch"){rig.ready&&control("record").isEnabled}
         tap("Film")
@@ -51,6 +59,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         tap("resume")
         waitFor(45,"manual resume"){rig.ready&&control("record").isEnabled}
         shot("HotReady")
+        ui{rig.audio=true}
         tap("record")
         waitFor(10,"prompt"){a.recordPrompt?.isShowing==true}
         ui{checkNotNull(a.recordPrompt).getButton(AlertDialog.BUTTON_POSITIVE).performClick()}
@@ -64,6 +73,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         val file=checkNotNull(rig.lastFile)
         waitFor(40,"file inspection"){CineMedia94.data(file).optString("state")=="inspected"}
         val j=CineMedia94.data(file)
+        audit("Cinematic",android.net.Uri.fromFile(file),j.optString("flow35"))
         check(j.getInt("heatAtStart")==3&&j.getInt("heatAtEnd")==3)
         check(j.getInt("finalizeError")==0&&j.getDouble("durationSec")>15&&j.getInt("timestamps")>1)
         check(j.optString("stopReason").isBlank())
@@ -147,12 +157,18 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         action("tab5");action("take0");shot("Review32")
         check(Review32.report(app,uri).contains("frames"))
         val flow35=entry.optString("flow35")
+        audit("Main",uri,flow35)
         check(flow35.contains("Video   ")&&flow35.contains("Audio   ")){flow35}
         Thread.sleep(1850);shot("Flow35")
         val written34=entry.optInt("written34")
         val saved34=TakeCheck28.inspect(app,uri).count
         check(written34>0&&written34==saved34){"Main video wrote $written34 and saved $saved34"}
-        action("sync");Thread.sleep(3200)
+        action("sync")
+        waitFor(30,"saved sync offsets"){
+            main.window.decorView.isAttachedToWindow &&
+                FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<TextView>("flow35_file")
+                    ?.text?.contains("Longest audio interval")==true
+        }
         ui{FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("flow35_file")?.let{
             it.requestRectangleOnScreen(android.graphics.Rect(0,0,it.width,it.height),true)
         }}

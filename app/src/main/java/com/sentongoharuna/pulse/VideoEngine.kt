@@ -87,13 +87,13 @@ internal object VideoEngine {
         }
     }
     fun canHdr(l:LensReport?)=Build.VERSION.SDK_INT>=33 && l?.tenBitCandidate(DynamicRangeProfiles.HLG10)==true
-    fun configure(app:Context,b:Recorder.Builder,plan:MoviePlan,format:MasterFormat?):DuMicInput.Route? {
+    fun configure(app:Context,b:Recorder.Builder,plan:MoviePlan,format:MasterFormat?,timing:DuMicInput.Timing):DuMicInput.Route? {
         if(!plan.on)return null
         format?.let {b.setVideoMimeType(it.mime)}
         if(MediaFormat.MIMETYPE_AUDIO_AAC in Recorder.getSupportedAudioMimeTypes())b.setAudioMimeType(MediaFormat.MIMETYPE_AUDIO_AAC)
         b.setTargetAudioEncodingBitRate(MoviePlan.aac[plan.audio].toInt()*1000)
         b.setRequiredFreeStorageBytes(Engine971.guard(format?.bitrate?.toLong()?:0L))
-        return DuMicInput.attach(b,app,plan.input)
+        return DuMicInput.attach(b,app,plan.input,timing)
     }
     internal fun ceiling(size:Size,hz:Int,mime:String,hdr:Boolean):android.util.Range<Int>?{
         for(info in encoders){

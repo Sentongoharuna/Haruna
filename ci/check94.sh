@@ -51,7 +51,8 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "$(adb get-serialno)" == emulator-* ]];th
   adb shell am force-stop "$app"
   function finish_heat_check() {
     adb shell cmd thermalservice reset
-    adb logcat -d -s Cinema94 AndroidRuntime CameraX | tail -50
+    adb logcat -d -s Cinema94 AndroidRuntime CameraX Sync36 | tail -90
+    adb exec-out run-as "$app" cat files/sync36.txt >proof94/sync36.txt
   }
   trap finish_heat_check EXIT
   adb shell cmd thermalservice override-status 3
@@ -79,4 +80,8 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "$(adb get-serialno)" == emulator-* ]];th
     test -s "proof94/$name.png"
   done
   adb exec-out run-as "$app" cat files/heat-proof.json >proof94/heat-proof.json
+  adb exec-out run-as "$app" cat files/sync36.txt |tee proof94/sync36.txt
+  test "$(grep -Fc 'Longest audio interval' proof94/sync36.txt)" = 2
+  test "$(grep -Fc 'Mic   ' proof94/sync36.txt)" = 2
+  ! grep -E 'Audio ends early|Check audio continuity' proof94/sync36.txt || exit 1
 fi

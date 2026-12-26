@@ -28,9 +28,23 @@ internal class Flow35 {
     }
     private var video=Track()
     private var audio=Track()
+    private var rate=0
+    private var frames=0L
+    private var resets=0
+    private var gapNs=0L
+    private var nextNs=0L
+    @Synchronized fun input(hz:Int,size:Int,firstNs:Long,jumps:Int){
+        if(!active)return
+        if(frames>0)gapNs=maxOf(gapNs,firstNs-nextNs)
+        nextNs=firstNs+size*1_000_000_000L/hz
+        rate=hz
+        frames+=size
+        resets=jumps
+    }
     private var active=false
     @Synchronized fun begin(){
         video=Track();audio=Track();active=true
+        rate=0;frames=0;resets=0;gapNs=0;nextNs=0
     }
     @Synchronized fun encoded(isVideo:Boolean,ptsUs:Long){
         if(active)(if(isVideo)video else audio).add(ptsUs)
@@ -48,6 +62,7 @@ internal class Flow35 {
                 if(video.delivered>0&&audio.delivered>0)
                     append("\nEncoder audio minus video   ${(audio.first-video.first)/1000} ms start   ·   ${(audio.last-video.last)/1000} ms end")
             }
+            if(frames>0)append("\nMic   $rate Hz   ·   $frames frames   ·   $resets clock resets   ·   longest gap ${gapNs/1000000} ms")
             append("\nStart trimming and limits may omit samples. Check saved track timing separately.")
         }
     }

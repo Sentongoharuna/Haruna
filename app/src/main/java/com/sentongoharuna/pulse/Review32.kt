@@ -46,6 +46,20 @@ internal object Review32 {
         return "Audio minus video   ·   Start ${start/1000} ms   ·   End ${tail/1000} ms\n"+
             (if(max(abs(start),abs(tail))>100000)"Review sync near both ends." else "Track timestamps within 100 ms.")+" Listen to confirm lip sync."
     }
+    fun syncCheck(s:TakeCheck28.Summary):String{
+        val start=s.audioStart ?: return "No audio timestamps"
+        val end=s.audioEnd ?: return "No audio timestamps"
+        if(s.span<=0 || s.count<2 || end<=start)return "Insufficient track samples"
+        val tail=end-s.span
+        val reason=when{
+            tail < -100000L -> "Audio ends early"
+            abs(start)>100000L -> "Check the start"
+            s.audioGap>150000L -> "Check audio continuity"
+            tail>100000L -> "Check the last frame"
+            else -> "Track timing within 100 ms"
+        }
+        return "$reason\nStart  ${start/1000} ms    ·    End  ${tail/1000} ms\nLongest audio interval  ${s.audioGap/1000} ms"
+    }
     fun report(c:Context,u:Uri,written:Int=0):String{
         val s=TakeCheck28.inspect(c,u)
         val declared=ClarityExport.info(c,u)
@@ -55,7 +69,7 @@ internal object Review32 {
             s.audioEnd==null&&declared.audio->"No readable audio timestamps"
             else->"Readable video track and consistent duration"
         }
-        return integrity+"\n"+Receipt34.compare(written,s.count)+"\n"+s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLongest audio interval   "+(if(s.audioEnd==null)"—" else "${s.audioGap/1000} ms")+"\nLong intervals may include variable frame rate."
+        return syncCheck(s)+"\n"+integrity+"\n"+Receipt34.compare(written,s.count)+"\n"+s.display()+"\nOffsets compare first and last sample timestamps. Listen to confirm lip sync."
     }
     fun reference(c:Context,u:Uri):android.graphics.Bitmap?{
         val r=MediaMetadataRetriever()

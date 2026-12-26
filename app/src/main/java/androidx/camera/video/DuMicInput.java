@@ -20,15 +20,18 @@ import java.util.concurrent.Executor;
 @SuppressLint({"RestrictedApi", "MissingPermission"})
 public final class DuMicInput {
     private DuMicInput() {}
+    public interface Timing {
+        void read(int rate,int frames,long firstNs,int jumps);
+    }
     public static final class Route {
         public volatile String label = "System input";
     }
-    public static Route attach(Recorder.Builder recorder, Context context, int id) {
+    public static Route attach(Recorder.Builder recorder, Context context, int id, Timing observer) {
         Route route = new Route();
         if (id < 0) return route;
         Context app=context.getApplicationContext();
         route.label="Input pending";
-        recorder.setAudioStreamFactory((settings,unused) -> new Source(app, settings, id, route));
+        recorder.setAudioStreamFactory((settings,unused) -> new TimedStream36(new Source(app, settings, id, route), settings, observer));
         return route;
     }
 
@@ -36,7 +39,7 @@ public final class DuMicInput {
         private final AudioRecord input;
         private final int rate, bytesPerFrame, wanted;
         private final Route route;
-        private long startNs, frames;
+        private long frames;
         private boolean released;
         private AudioStreamCallback callback;
         private Executor executor;
@@ -67,7 +70,6 @@ public final class DuMicInput {
             if (input.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING) return;
             input.startRecording();
             frames=0;
-            startNs=System.nanoTime();
             AudioStreamCallback cb=callback;
             if(cb!=null && executor!=null)executor.execute(()->cb.onSilenceStateChanged(false));
         }
@@ -86,7 +88,8 @@ public final class DuMicInput {
                     if(cfg!=null) executor.execute(()->cb.onSilenceStateChanged(cfg.isClientSilenced()));
                 }
             }
-            long stamp=startNs+frames*1000000000L/rate;
+            // The clock receives the start of the actual read, even after a buffer overrun.
+            long stamp=System.nanoTime()-(size/bytesPerFrame)*1000000000L/rate;
             frames+=size/bytesPerFrame;
             return PacketInfo.of(size,stamp);
         }

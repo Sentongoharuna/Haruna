@@ -2,14 +2,25 @@
 package androidx.camera.video
 
 import androidx.camera.video.internal.encoder.*
-import java.util.concurrent.Executor
+import java.util.concurrent.*
+import androidx.camera.video.internal.audio.AudioStreamImpl
 
 /** Pinned to CameraX 1.7. Package access is needed for the factory hooks.
- * Keep the stock encoder, executors, buffer lifetime and timestamp handling. */
+ * Keep the stock codecs and their buffer ownership. */
 internal object DuEncoderProbe35 {
-    fun install(builder:Recorder.Builder,observe:(Boolean,Long)->Unit){
+    // CameraX serialises each codec internally. Keep video work and slow
+    // file IO off the mic codec queue, including the final drain at Stop.
+    private val sound=ThreadPoolExecutor(1,1,12L,TimeUnit.SECONDS,LinkedBlockingQueue(),
+        ThreadFactory { task -> Thread({
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
+            task.run()
+        },"DU sound encoder") }).apply{allowCoreThreadTimeOut(true)}
+    fun install(builder:Recorder.Builder,observe:(Boolean,Long)->Unit,timing:DuMicInput.Timing){
+        builder.setAudioStreamFactory { settings,context ->
+            TimedStream36(AudioStreamImpl(settings,context),settings,timing)
+        }
         fun factory(video:Boolean)=EncoderFactory{executor,config,retries->
-            val original=Recorder.DEFAULT_ENCODER_FACTORY.createEncoder(executor,config,retries)
+            val original=Recorder.DEFAULT_ENCODER_FACTORY.createEncoder(if(video)executor else sound,config,retries)
             object:Encoder by original{
                 override fun start()=original.start()
                 override fun stop()=original.stop()

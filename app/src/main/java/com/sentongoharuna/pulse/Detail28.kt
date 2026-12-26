@@ -55,7 +55,7 @@ data class Detail28(
 internal object TakeCheck28 {
     private val io=Executors.newSingleThreadExecutor()
     data class Summary(val count:Int,val span:Long,val longest:Long,val audioEnd:Long?,val hdr:Boolean,val gaps:Int,val audioStart:Long?=null,val audioGap:Long=0L) {
-        val early get()=audioEnd!=null && span-audioEnd>350000L
+        val early get()=audioEnd!=null && span-audioEnd>100000L
         val alert get()=when {
             early -> "Audio ends early. Check the take."
             gaps>0 -> "Long frame intervals. Review motion."
@@ -67,6 +67,8 @@ internal object TakeCheck28 {
             val sound=when{
                 audioEnd==null -> "No audio track"
                 early -> "Audio ends "+secs(span-audioEnd)+" early"
+                audioEnd-span>100000L -> "Audio extends "+secs(audioEnd-span)+" past the final frame"
+                audioGap>150000L -> "Check the audio gap of "+secs(audioGap)
                 else -> "Audio reaches the end"
             }
             return (if(hdr)"HDR" else "SDR")+"    ·    $count frames    ·    $fps\nLongest interval    "+(longest/1000)+" ms    ·    $gaps long\n"+sound

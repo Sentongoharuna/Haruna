@@ -76,7 +76,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     }
     companion object {
         fun attach(b:Recorder.Builder)=Meter33().also{
-            androidx.camera.video.DuEncoderProbe35.install(b,it.receipt.flow::encoded)
+            androidx.camera.video.DuEncoderProbe35.install(b,it.receipt.flow::encoded,it.receipt.flow::input)
             b.setAudioProcessors(listOf(it)).setMuxerFactory(it.receipt)}
         fun write(t:JSONObject?,line:String,failures:Int,lost:Int){
             t?.put("pcm33",line)?.put("issues33","Camera failures  $failures   ·   Lost buffers  $lost")
