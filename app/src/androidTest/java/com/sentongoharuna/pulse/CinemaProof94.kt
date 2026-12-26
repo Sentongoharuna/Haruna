@@ -15,6 +15,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         t.runOnMainSync{try{fn()}catch(x:Throwable){fault=x}}
         fault?.let{throw it}
     }
+    fieldProof35(t,app)
     val a=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
     val r=a.rig
     fun waitFor(seconds:Int,name:String,fn:()->Boolean){
@@ -240,10 +241,10 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
                 b.recycle()
                 hi-lo
             }finally{decoded.release()}
-            val proof34=listOf("masterTransform","depthSamples34","depthFrames34","written34","timestamps")
+            val proof34=listOf("flow35","depthCheck35","masterTransform","depthSamples34","depthFrames34","written34","timestamps")
                 .joinToString("  "){it+"="+dj34.opt(it)}+"  green range="+range
             File(app.filesDir,"depth34.txt").writeText(proof34)
-            check(range>70&&dj34.optInt("depthSamples34")>0&&dj34.optInt("written34")>0&&
+            check(dj34.optString("flow35").contains("Video   ")&&range>70&&dj34.optInt("depthSamples34")>0&&dj34.optInt("written34")>0&&
                 dj34.optInt("written34")==dj34.optInt("timestamps")){proof34}
             ui{r.setDepth34(0)}
             waitFor(40,"depth off"){r.ready&&r.recordDepth34==0}

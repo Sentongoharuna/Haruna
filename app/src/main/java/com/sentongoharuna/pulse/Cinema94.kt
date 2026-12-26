@@ -2275,8 +2275,9 @@ class Cinema94:ComponentActivity(){
                 "\n"+j.optString("fileDetail",j.optString("measured","Waiting for inspection")),
             "SENSOR    "+(if(j.has("sensorFps"))CineMath94.text(j.getDouble("sensorFps"),3)+" fps" else "—")+"\n"+j.optString("sensorDetail","Fixed-rate callbacks unavailable"),
             j.optString("sync965","Check File report"),
+            j.optString("flow35"),
             Receipt34.compare(j.optInt("written34"),j.optInt("timestamps",-1)),
-            (if(j.has("depthSamples34"))"Depth · "+j.optInt("depthSamples34")+" samples, "+j.optInt("depthFrames34")+" blurred frames\n" else "")+
+            (if(j.has("depthSamples34"))"Depth · "+j.optInt("depthSamples34")+" samples, "+j.optInt("depthFrames34")+" blurred frames\n"+j.optString("depthCheck35")+"\n" else "")+
             j.optString("pcm33").let{if(it.isEmpty())"" else it+"\n"}+"Heat   "+temp("heatAtStart")+" → "+temp("heatAtEnd")+"   ·   peak "+temp("heatPeak")+
                 "\nBattery   "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%",
             "P99 is the spacing error below which 99% of frame intervals fall. Missing frames are estimates. Inspect motion and sound before delivery."

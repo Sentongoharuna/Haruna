@@ -307,6 +307,9 @@ internal class FieldDesk9732(private val dock:IconDock973){
         if(feed.recording){
             key(row(),"Mark this moment","mark"){toast(feed.mark()?.let{"Marked "+FieldMath9732.clock(it)}?:"Mark unavailable")}
         }else{
+            key(row(),"Check input   ·   route, timing and 1 kHz","input35"){
+                guard{(a as? androidx.activity.ComponentActivity)?.let{InputProbe35.choose(it)}}
+            }
             key(row(),"Stereo mic test   ·   8 s","stereo"){guard{(a as? androidx.activity.ComponentActivity)?.let{Stereo32.open(it)}}}
             key(row(),"Measure round trip   ·   3 audible chirps","chirp33"){
                 guard{

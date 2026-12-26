@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
  * without retaining payloads or changing their position or presentation time. */
 @Suppress("RestrictedApi")
 internal class Receipt34: MuxerFactory {
+    val flow=Flow35()
     @Volatile var count=0;private set
     override fun create(outputFormat:Int):Muxer {
         count=0
@@ -18,16 +19,19 @@ internal class Receipt34: MuxerFactory {
         }
         return object:Muxer by sink{
             private var video=-1
+            private var audio=-1
             override fun addTrack(format:MediaFormat):Int{
                 val index=sink.addTrack(format)
                 if(format.getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true)video=index
+                if(format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true)audio=index
                 return index
             }
             override fun writeSampleData(trackIndex:Int,byteBuffer:ByteBuffer,bufferInfo:MediaCodec.BufferInfo){
-                val picture=trackIndex==video && bufferInfo.size>0 &&
+                val sample=bufferInfo.size>0 &&
                     (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0
                 sink.writeSampleData(trackIndex,byteBuffer,bufferInfo)
-                if(picture)count++
+                if(sample && trackIndex==video){count++;flow.write(true)}
+                if(sample && trackIndex==audio)flow.write(false)
             }
         }
     }

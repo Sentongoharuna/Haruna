@@ -34,6 +34,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     }
     @Synchronized fun begin(){
         peaks=Plateau34()
+        receipt.flow.begin()
         total=0;limits=0;first=-1;different=false;peak.fill(0)
         left=-100;right=-100;at=0;last=0;stereo=false;active=true
     }
@@ -74,7 +75,9 @@ internal class Meter33 : PassthroughAudioProcessor() {
             (if(first>=0)"   ·   First at $first ms. Check for audible clipping." else "")+"\n"+peaks.summary(rate)
     }
     companion object {
-        fun attach(b:Recorder.Builder)=Meter33().also{b.setAudioProcessors(listOf(it)).setMuxerFactory(it.receipt)}
+        fun attach(b:Recorder.Builder)=Meter33().also{
+            androidx.camera.video.DuEncoderProbe35.install(b,it.receipt.flow::encoded)
+            b.setAudioProcessors(listOf(it)).setMuxerFactory(it.receipt)}
         fun write(t:JSONObject?,line:String,failures:Int,lost:Int){
             t?.put("pcm33",line)?.put("issues33","Camera failures  $failures   ·   Lost buffers  $lost")
         }

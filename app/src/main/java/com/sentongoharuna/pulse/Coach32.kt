@@ -41,17 +41,23 @@ internal object Coach32 {
         val memory=Prompt34()
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
         var task:Job?=null
-        val additional=TextView(a).apply{setTextColor(0xff9ce9df.toInt());textSize=15f;setPadding(8,8,8,12);visibility=View.GONE}
+        var generated=0
+        val test=Button(a).apply{
+            text="Test local answers   ·   4 questions";isAllCaps=false;visibility=View.GONE
+            tag="coach35_test"
+        }
+        val additional=TextView(a).apply{tag="coach35_result";setTextColor(0xff9ce9df.toInt());textSize=15f;setPadding(8,8,8,12);visibility=View.GONE}
         val ai=CheckBox(a).apply{
             text="On-device AI for this session";setTextColor(Color.WHITE);tag="production34_ai"
             setOnCheckedChangeListener{_,on->
-                task?.cancel();memory.clear()
+                task?.cancel();memory.clear();generated=0
+                test.visibility=if(on)View.VISIBLE else View.GONE
                 additional.visibility=if(on)View.VISIBLE else View.GONE
                 additional.text="Uses your next questions, recent replies and technical readings locally. No files or notes are shared. Requires an installed model."
             }
         }
         d.setOnDismissListener{scope.cancel();memory.clear()}
-        listOf(q,go,ai,additional,context,answer,point).forEach{box.addView(it,-1,-2)}
+        listOf(q,go,ai,additional,test,context,answer,point).forEach{box.addView(it,-1,-2)}
         val history=prefs.getBoolean("remember32",true)
         fun reply(input:String){
             val text=input.lowercase()
@@ -116,7 +122,7 @@ internal object Coach32 {
             answer.text=dialogue.compose(input,inferred,extra,rig?.live?.fps?.toInt()?:0)
             task?.cancel()
             if(dialogue.reset){
-                memory.clear();additional.visibility=View.GONE
+                memory.clear();generated=0;additional.visibility=View.GONE
             }else if(ai.isChecked&&input.isNotBlank()){
                 additional.visibility=View.VISIBLE
                 additional.text="Checking on-device support…"
@@ -127,14 +133,17 @@ internal object Coach32 {
                         rig?.live?.fps?.toInt()?:0,dialogue.fps,store?.list("shots")?.size?:0,
                         last?.optLong("duration")?:0,last?.optInt("samples")?:0,last?.optInt("peak")?:0,last?.optInt("written34")?:0)
                     task=scope.launch{
+                        val started=android.os.SystemClock.elapsedRealtime()
                         val result=try{Nano953.ask(prompt)}
                             catch(e:TimeoutCancellationException){"On-device response timed out. Try a shorter question."}
                             catch(e:CancellationException){throw e}
                             catch(_:Exception){"Local model unavailable. Use the offline guide."}
                             catch(_:LinkageError){"This device does not support local generation."}
                         if(isActive&&d.isShowing&&ai.isChecked){
-                            additional.text=result
-                            if(result.startsWith("On-device suggestion"))memory.add(input,result)
+                            if(result.startsWith("On-device suggestion")){
+                                generated++;memory.add(input,result)
+                                additional.text="Local reply $generated   ·   ${android.os.SystemClock.elapsedRealtime()-started} ms\n"+result
+                            }else additional.text=result
                         }
                     }
                 }
@@ -145,6 +154,40 @@ internal object Coach32 {
             point.visibility=if(v?.isShown==true)View.VISIBLE else View.GONE
             point.text=if(tag=="cam62_Q")"Show quick controls" else "Show "+tag.substringAfterLast('.').substringAfterLast('_')
             point.setOnClickListener{d.dismiss();if(v?.isShown==true)Walk95.point(a,v)}
+        }
+        test.setOnClickListener{
+            task?.cancel()
+            additional.visibility=View.VISIBLE
+            task=scope.launch{
+                val trial=Prompt34()
+                val log=StringBuilder()
+                val cases=listOf(
+                    "We are filming at 25 fps and 180 degrees. What shutter speed in 1/N seconds?" to "1/50",
+                    "Keep that angle. What if the rate doubles?" to "1/100",
+                    "Now use 90 degrees at 50 fps. What shutter speed?" to "1/200",
+                    "Keep 90 degrees but return to the original 25 fps. What shutter speed?" to "1/100")
+                for((i,pair) in cases.withIndex()){
+                    if(!d.isShowing||!isActive||!ai.isChecked)return@launch
+                    if(android.os.Build.VERSION.SDK_INT<31||!Conversation953.allowed(a)){
+                        log.append("Model paused or unsupported. Offline guidance stays available.");break
+                    }
+                    val (question,expected)=pair
+                    additional.text=log.toString()+"Checking local answer ${i+1} of 4…"
+                    val started=android.os.SystemClock.elapsedRealtime()
+                    val result=try{
+                        Nano953.ask(trial.build(question,"Practice",null,0,0,0,0,0,0,0,0))
+                    }catch(e:TimeoutCancellationException){"Local test timed out."}
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){"Local generation unavailable."}
+                    catch(_:LinkageError){"Local model unsupported."}
+                    if(!result.startsWith("On-device suggestion")){log.append(result);break}
+                    trial.add(question,result)
+                    log.appendLine("${i+1}. $question")
+                    log.appendLine("Reference $expected s   ·   ${android.os.SystemClock.elapsedRealtime()-started} ms")
+                    log.appendLine(result).appendLine()
+                }
+                if(isActive&&d.isShowing&&ai.isChecked)additional.text=log.toString()
+            }
         }
         go.setOnClickListener{reply(q.text.toString().take(500));q.setText("");q.hint="Ask a follow-up, e.g. what about sound?"}
         box.addView(CheckBox(a).apply{

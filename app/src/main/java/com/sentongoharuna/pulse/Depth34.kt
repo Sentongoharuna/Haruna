@@ -54,10 +54,22 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
     @Volatile private var unavailable=false
     @Volatile var samples=0;private set
     @Volatile var applied=0;private set
+    private class Stats{
+        @Volatile var frames=0
+        @Volatile var ready=0
+        @Volatile var slow=0
+        @Volatile var worst=0L
+    }
+    @Volatile private var stats=Stats()
+    fun summary():String{
+        val s=stats
+        return "Depth input frames   ${s.frames}   ·   masks ready ${s.ready}\nMasks at least 500 ms   ${s.slow}   ·   longest analysis ${s.worst} ms"+
+            if(unavailable)"\nDetector unavailable · sharp fallback" else ""
+    }
     @Volatile private var session=0L
     var enabled:Boolean
         get()=session!=0L
-        set(on){session=if(on)SystemClock.elapsedRealtimeNanos() else 0L}
+        set(on){if(on)stats=Stats();session=if(on)SystemClock.elapsedRealtimeNanos() else 0L}
     private var loaded=0L
     private var next=0L
     private var freshUntil=0L
@@ -89,6 +101,8 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
         glUniform2f(amount,0f,0f)
         val take=session
         if(take==0L||closed||unavailable)return
+        val stats35=stats
+        stats35.frames++
         if(loaded!=take){
             loaded=take
             freshUntil=0L
@@ -143,7 +157,11 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                     }else null
                     if(!closed && session==take){
                         samples++
-                        pending.set(Matte(result,inverse,now,take))
+                        val wait=SystemClock.elapsedRealtime()-now
+                        stats35.worst=max(stats35.worst,wait)
+                        if(wait>=500L)stats35.slow++
+                        if(result!=null && wait<500L)stats35.ready++
+                        pending.getAndSet(Matte(result,inverse,now,take))?.pixels?.recycle()
                     }else result?.recycle()
                 }catch(_:Exception){unavailable=true}
                 finally{image.recycle();busy=false}

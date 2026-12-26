@@ -55,7 +55,7 @@ internal object Review32 {
             s.audioEnd==null&&declared.audio->"No readable audio timestamps"
             else->"Readable video track and consistent duration"
         }
-        return integrity+"\n"+Receipt34.compare(written,s.count)+"\n"+s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLong intervals may include variable frame rate."
+        return integrity+"\n"+Receipt34.compare(written,s.count)+"\n"+s.display()+"\n"+sync(s.audioStart,s.audioEnd,s.span)+"\nLongest audio interval   "+(if(s.audioEnd==null)"—" else "${s.audioGap/1000} ms")+"\nLong intervals may include variable frame rate."
     }
     fun reference(c:Context,u:Uri):android.graphics.Bitmap?{
         val r=MediaMetadataRetriever()

@@ -146,6 +146,9 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         desk()
         action("tab5");action("take0");shot("Review32")
         check(Review32.report(app,uri).contains("frames"))
+        val flow35=entry.optString("flow35")
+        check(flow35.contains("Video   ")&&flow35.contains("Audio   ")){flow35}
+        shot("Flow35")
         val written34=entry.optInt("written34")
         val saved34=TakeCheck28.inspect(app,uri).count
         check(written34>0&&written34==saved34){"Main video wrote $written34 and saved $saved34"}
@@ -215,6 +218,11 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
             check(box.isChecked)
         }
         shot("Coach34")
+        ui{check(panel32("crew32_go")!!.findViewWithTag<View>("coach35_test").performClick())}
+        waitFor(100,"Local generation result or explicit fallback"){
+            panel32("crew32_go")!!.findViewWithTag<TextView>("coach35_result").text.toString().let{it.isNotBlank()&&!it.contains("Checking local answer")&&!it.startsWith("Uses your next")}
+        }
+        shot("Coach35")
         ui{check(panel32("crew32_go")!!.findViewById<View>(android.R.id.button2).performClick())}
         waitFor(15,"Camera after production assistant"){main.hasWindowFocus()&&streaming()}
         ui{
@@ -226,7 +234,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(field.read("dock")==0)
         action("tab1");action("resetFrame");action("done")
         check(!field.on("frame.on"))
-        File(app.filesDir,"desk32.txt").writeText("Main video wrote $written34 and saved $saved34 · Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
+        File(app.filesDir,"desk32.txt").writeText("$flow35\nMain video wrote $written34 and saved $saved34 · Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
     }finally{ui{main.finish()}}
 }

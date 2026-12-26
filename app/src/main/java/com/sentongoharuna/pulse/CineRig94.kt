@@ -527,6 +527,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 if(e is VideoRecordEvent.Finalize){
                     if(depth34!=null){
                         depth34.enabled=false
+                        j.put("depthCheck35",depth34.summary())
                         j.put("depthSamples34",depth34.samples-sampled34).put("depthFrames34",depth34.applied-blurred34)
                     }
                     secondary?.endPair(ctx){ok->main.execute{if(!a.isDestroyed)alert(if(ok)"Graded companion saved" else "Graded companion unavailable. Check the clean take.")}}
@@ -549,6 +550,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     j.put("gaps",gaps).put("finalizeError",if(limit)0 else e.error).put("state",if(e.hasError()&&!limit)"interrupted" else "saved")
                     val summary33=observed33?.end().orEmpty()
                     Meter33.write(slate32,summary33,failures9712,buffers9712)
+                    val flow35=observed33?.receipt?.flow?.finish().orEmpty()
+                    j.put("flow35",flow35);slate32?.put("flow35",flow35)
                     val count34=observed33?.receipt?.count?:0
                     slate32?.put("written34",count34)
                     j.put("pcm33",summary33).put("written34",count34)
