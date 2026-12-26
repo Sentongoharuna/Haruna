@@ -583,13 +583,22 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
                 val legacy=Recipe943.read("""[{"name":"Old","enabled":true,"params":{"Exposure":25},"keys":[]},{"name":"Finish","enabled":true,"params":{"Grain":5},"keys":[]}]""")
                 check(legacy.layers.first()["Exposure"]==25&&legacy.finish["Original grain"]==1)
                 check(Recipe943.read(grade.recipe.encode()).layers.first()==layer)
+                val graph=Recipe943()
+                val node=graph.layers.first()
+                val alpha=ByteArray(Mask984.PIXELS)
+                Mask984.stamp(alpha,94,100,12,true)
+                Mask984.attach(node,alpha,37,39)
+                node.pin(0,37,39);node.pin(1000,48,65)
+                graph.layers.add(node.outside971().apply{this["Parallel"]=1;this["Blend984"]=4})
+                check(Recipe943.read(graph.encode()).layers==graph.layers)
+                report.put("maskTemplateRoundTrip",true)
                 report.put("legacyRecipe",true).put("maskVertices",layer["vertices"])
                 grade.recipe.finish.apply{this["Noise"]=12;this["Halo"]=12;this["Bloom"]=10;this["Sharp"]=15;this["Grain"]=4;this["Grain size"]=2}
                 grade.preview()
             }
             waitFor(40,"graded preview"){grade.after!==before}
             check(!grade.after!!.sameAs(before))
-            for(n in listOf("Wheels","Curves","Windows","Layers","Match","Finish"))page(n)
+            for(n in listOf("Wheels","Curves","Windows","Layers","Nodes","Match","Finish"))page(n)
             var copy:File?=null
             ui{grade.renderCopy{copy=it}}
             waitFor(175,"graded export"){!grade.exporting}

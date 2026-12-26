@@ -5,7 +5,7 @@ import kotlin.math.*
 
 internal data class Mark943(val time:Int,val x:Int,val y:Int)
 internal data class Layer943(var label:String="Balance",var on:Boolean=true,
-    val p:MutableMap<String,Int> = linkedMapOf(), val path:MutableList<Mark943> = mutableListOf()){
+    val p:MutableMap<String,Int> = linkedMapOf(), val path:MutableList<Mark943> = mutableListOf(),var stencil:String?=null){
     operator fun get(k:String)=p[k]?:when(k){
         "Mix","End","Hue width","Softness","Range"->100
         "X","Y","Pivot","Sat centre","Knot","Luma"->50
@@ -29,9 +29,9 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
     operator fun set(k:String,v:Int){p[k]=v}
     /** Copy the window only. A second exposure must not inherit the first grade. */
     fun outside971():Layer943{
-        require(get("Shape") in 1..4)
-        val other=Layer943("Outside",path=path.toMutableList())
-        for(k in listOf("X","Y","Width","Height","Shape","Feather","vertices"))other[k]=get(k)
+        require(get("Shape") in 1..5)
+        val other=Layer943("Outside",path=path.toMutableList(),stencil=stencil)
+        for(k in listOf("X","Y","Width","Height","Shape","Feather","vertices","Origin X","Origin Y"))other[k]=get(k)
         for(i in 0 until get("vertices")){
             other["vx$i"]=get("vx$i");other["vy$i"]=get("vy$i")
         }
@@ -42,7 +42,7 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
     fun cloneLayer()=copy(p=p.toMutableMap(),path=path.toMutableList())
     fun pin(t:Int,x:Int,y:Int){
         path.removeAll{it.time==t}
-        if(path.size<12)path.add(Mark943(t,x,y))
+        if(path.size<Mask984.LIMIT)path.add(Mark943(t,x,y))
         path.sortBy{it.time}
     }
     fun point(t:Int):Pair<Int,Int>{
@@ -65,6 +65,12 @@ internal data class Layer943(var label:String="Balance",var on:Boolean=true,
         if(get("Shape")==0)return amount
         val x="((X+0.5)/W-(${axis(true)}))"
         val y="((Y+0.5)/H-(${axis(false)}))"
+        if(get("Shape")==5){
+            val u="X+W*("+get("Origin X")*.01+"-("+axis(true)+"))"
+            val v="Y+H*("+get("Origin Y")*.01+"-("+axis(false)+"))"
+            val sample="(st(2,$u);st(3,$v);if(between(ld(2),0,W-1)*between(ld(3),0,H-1),lum(ld(2),ld(3))/65535,0))"
+            return "$amount*"+if(get("Invert")==0)sample else "(1-$sample)"
+        }
         if(get("Shape")==4){
             val inside=Refine943.inside(this,x,y)
             return "$amount*"+if(get("Invert")==0)inside else "(1-$inside)"
@@ -111,6 +117,8 @@ internal object Paint943 {
     }
     class Table(l:Layer943,private val matte:Boolean=false){
         private val lab=Print962.create(l)
+        private val isolate984=l["Skin key"]!=0
+        private val hue984=l["Skin target"];private val width984=l["Skin width"]
         private val creative=Tone972.from(l).takeIf{it.isNotEmpty()}?.let{Tone972.Engine(it)}
         private val gain=DoubleArray(3){(l.p["gain$it"]?:1000)*.001}
         private val shape=Array(8){Refine943.Curve(l,it)}
@@ -144,8 +152,9 @@ internal object Paint943 {
             val light=(maxOf(r,g,b)+minOf(r,g,b))*.5
             val gate=if(ceiling<=0)1.0 else ((y-ceiling+.12)/.24).coerceIn(0.0,1.0)
             val q=soft(h,hWidth)*soft(abs(lum-light),range)*soft(abs(saturation-s),sw)
-            if(matte){v.fill(gate*if(selected||protect>0)q else 1.0);return}
-            val weight=gate*(if(selected)q else 1.0)*(1-protect*q)
+            val weight=gate*(if(selected)q else 1.0)*(1-protect*q)*
+                (if(isolate984)Mask984.skin(v,hue984,width984) else 1.0)
+            if(matte){v.fill(weight);return}
             val a=soft(h,band)*min(1.0,s*8)
             val lr=Prism942.linear(r);val lg=Prism942.linear(g);val lb=Prism942.linear(b)
             for(i in 0..2){

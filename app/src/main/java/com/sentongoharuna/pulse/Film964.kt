@@ -64,7 +64,7 @@ internal object Film964 {
     }
     fun creative(file:File,recipe:Recipe943,size:Int){
         val layers=recipe.layers.filter{it.on}
-        require(layers.none{it["Shape"]!=0||it["Animate"]!=0||it.p.keys.any{k->k.startsWith("mix.")}}){"Bypass local masks and animated layers before exporting a colour LUT."}
+        require(layers.none{Nodes984.advanced(it)||it["Shape"]!=0||it["Animate"]!=0||it.p.keys.any{k->k.startsWith("mix.")}}){"Bypass local masks, animation, effects and branch mixers before exporting a single colour LUT."}
         val tables=layers.map{Paint943.Table(it) to (it["Mix"]*.01)}
         val f=recipe.finish
         Paint943.write(file,size){v->

@@ -25,7 +25,7 @@ internal class Recipe943(
         for(l in layers+finish){
             val path=JSONArray()
             for(m in l.path)path.put(JSONArray(listOf(m.time,m.x,m.y)))
-            list.put(JSONObject().put("rev",15).put("name",l.label).put("enabled",l.on).put("params",JSONObject(l.p)).put("keys",path))
+            list.put(JSONObject().put("mask984",l.stencil.takeIf{l["Shape"]==5}).put("rev",15).put("name",l.label).put("enabled",l.on).put("params",JSONObject(l.p)).put("keys",path))
         }
         return list.toString()
     }
@@ -49,6 +49,8 @@ internal class Recipe943(
                     if(l["Sharp"]>0)l["Guard"]=0
                     if(l["Grain"]>0){l["Grain tone"]=0;l["Original grain"]=1}
                 }
+                require(l["Shape"] in 0..5 && l["Blend984"] in Nodes984.blends.indices && l["Effect984"] in Nodes984.effects.indices)
+                if(l["Shape"]==5)l.stencil=a.getString("mask984").also{Mask984.decode(it)}
                 val marks=a.getJSONArray("keys")
                 for(j in 0 until marks.length()){
                     val m=marks.getJSONArray(j)
@@ -135,7 +137,9 @@ internal object Render943 {
             else g.append("atadenoise=s=5:a=s:0a=$a:1a=$a:2a=$a:0b=$sum:1b=$sum:2b=$sum")
             if(guard>0)g.append("[cleanN];[cleanN][rawN]limitdiff=threshold=${.004+a*(1.2-guard*.01)}:elasticity=2")
         }
-        for((i,l) in recipe.layers.withIndex()){
+        if(matte>=0 || recipe.layers.any{Nodes984.advanced(it)}){
+            Nodes984.append(g,dir,recipe.layers,sec,still,matte,::cube)
+        }else for((i,l) in recipe.layers.withIndex()){
             if(!l.on&&matte!=i)continue
             val lut=cube("l$i",Paint943.Table(l,i==matte)::map)
             val alpha=l.expression(sec,still)
@@ -242,7 +246,9 @@ internal object Render943 {
             val threads=if(r.eco965)"1" else "2"
             val cmd=mutableListOf("-y","-v","error","-nostdin","-filter_complex_threads",threads,"-threads",threads)
             if(still!=null)cmd+=listOf("-ss",(sec*still/1000).coerceAtMost((sec-.12).coerceAtLeast(0.0)).toString())
-            cmd+=listOf("-i",FFmpegKitConfig.getSafParameterForRead(c,u),"-filter_complex",graph,"-map","[graded]","-threads",threads)
+            cmd+=listOf("-i",FFmpegKitConfig.getSafParameterForRead(c,u))
+            cmd+=Nodes984.inputs(dir)
+            cmd+=listOf("-filter_complex",graph,"-map","[graded]","-threads",threads)
             if(still==null&&r.review.length>0)cmd+=listOf("-ss",r.review.start.toString(),"-t",r.review.length.toString())
             if(still!=null)cmd+=listOf("-frames:v","1","-c:v","png")
             else if(delivery!=Delivery.Share){

@@ -106,7 +106,7 @@ class Studio943:Activity(){
     private val dim=0xffafc3d6.toInt()
     private val ink=0xffeef6ff.toInt()
     private val base=0xff080f17.toInt()
-    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report","Field")
+    private val sections=listOf("Balance","Wheels","Curves","Colour","Windows","Layers","Match","Finish","Input","Film","Skin","Drive","Tone","Split","Lights","Halation","Texture","Lens","Output","Trio","Stocks","Versions","Chemistry","Scopes","Motion","Delivery","Report","Field","Nodes")
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
     private fun row(vertical:Boolean=false)=LinearLayout(this).apply{orientation=if(vertical)1 else 0}
     private fun LinearLayout.add(v:View,w:Int=-1,h:Int=-2,weight:Float=0f,gap:Int=0){
@@ -224,7 +224,7 @@ class Studio943:Activity(){
         }
         val head=row()
         head.add(pill("‹ Back"){finish()},74,46,0f,2)
-        head.add(txt("DU   /   97.2    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
+        head.add(txt("DU   /   98.2.3    FILM",amber,14).apply{gravity=Gravity.CENTER;setTypeface(null,1)},0,-1,1f)
         head.add(pill("Export",true){exportDialog()},86,46,0f,2)
         root.add(head,-1,54)
         val stage=row(!wide)
@@ -312,7 +312,8 @@ class Studio943:Activity(){
                         if(i==0)trace.moveTo(a,b) else trace.lineTo(a,b)
                     }
                     trace.close();c.drawPath(trace,pen)
-                }else c.drawLine(rect.left,cy,rect.right,cy,pen)
+                }else if(l["Shape"]==5)c.drawCircle(cx,cy,dp(6).toFloat(),pen)
+                else c.drawLine(rect.left,cy,rect.right,cy,pen)
             }
         }
         override fun onTouchEvent(e:MotionEvent):Boolean{
@@ -344,7 +345,7 @@ class Studio943:Activity(){
                     spot964="709    "+frame964(a,"709").spot(x,y)+"\nFilm   "+frame964(b,"Film").spot(x,y)
                     note(spot964);refresh()
                 }else if(tab==4){
-                    if(l.path.size>=12&&l.path.none{it.time==pos})return true.also{note("Clear the track or edit an existing mark")}
+                    if(l.path.size>=Mask984.LIMIT&&l.path.none{it.time==pos})return true.also{note("Clear the track or edit an existing mark")}
                     l["X"]=(x*100).roundToInt();l["Y"]=(y*100).roundToInt()
                     if(l.path.isNotEmpty())l.pin(pos,l["X"],l["Y"])
                     update()
@@ -545,7 +546,7 @@ class Studio943:Activity(){
                 else pick("Choose a face by centre",faces.mapIndexed{i,p->"Face ${i+1}   ·   ${p[0]}% across, ${p[1]}% down"}){i->
                     val v=faces[i]
                     for((index,k) in listOf("X","Y","Width","Height").withIndex())l[k]=v[index].coerceIn(1,100)
-                    l.path.clear();l["Shape"]=1;l["Feather"]=55;l["Exposure"]=35;l["Highlights only"]=0
+                    l.path.clear();l["Invert"]=0;l["Shape"]=1;l["Feather"]=55;l["Exposure"]=35;l["Highlights only"]=0
                     update()
                 }
             }
@@ -1188,6 +1189,7 @@ class Studio943:Activity(){
                 pick(Film961.collections[family],(first..first+2).map{Prism942.names[it]}){setStock(first+it)}
             }
         },pill("No stock"){setStock(0)})
+        buttons(pill("Nodes",true){open964(28)},pill("Masks"){open964(4)})
         buttons(pill("Colour lab"){openLab(labPage)},pill("Print tone"){openLab(2)},pill("Print lab"){openLab(3)})
         buttons(pill("Film FX"){tab=15;scroll.scrollTo(0,0);refresh()},pill("Compare 3"){triptych()},pill("Delivery"){tab=18;scroll.scrollTo(0,0);refresh()})
         buttons(pill("Stocks"){open964(20)},pill("Versions"){open964(21)},pill("Chemistry"){open964(22)})
@@ -1252,6 +1254,7 @@ class Studio943:Activity(){
                     drawing=false;outline.clear();compare=0;matte=false
                     recipe.layers.add(next);layer=recipe.layers.lastIndex;update()
                 }
+                masks984()
                 body.add(txt("DU masks   /   New layer",amber))
                 buttons(pill("Outside"){
                     if(l["Shape"]==0)note("Outline a subject or choose a window first.")
@@ -1263,9 +1266,9 @@ class Studio943:Activity(){
                 })})
                 body.add(txt("Outside copies and inverts the current window and its motion. Each layer can be adjusted separately.",dim,12))
                 val shapes=listOf("Global","Ellipse","Rectangle","Gradient","Freehand")
-                buttons(pill(shapes[l["Shape"]]+"  ▾"){pick("Window",shapes){
+                buttons(pill((shapes.getOrNull(l["Shape"])?:"Painted")+"  ▾"){pick("Window",shapes){
                     drawing=it==4;outline.clear();compare=0
-                    if(!drawing)l["Shape"]=it
+                    if(!drawing){l["Shape"]=it;l.stencil=null}
                     refresh();if(!drawing)update()
                 }},toggle("Invert"))
                 buttons(pill("Face light"){l["Highlights only"]=0;l["Shape"]=1;l["Exposure"]=35;l["Feather"]=55;l["Width"]=17;l["Height"]=25;update()},
@@ -1273,14 +1276,12 @@ class Studio943:Activity(){
                 buttons(pill(if(drawing)"Cancel draw" else "Draw outline",drawing){drawing=!drawing;outline.clear();compare=0;refresh()},
                     pill("Find faces"){drawing=false;detectFaces()})
                 body.add(txt(if(drawing)"Trace the subject on the picture. Lifting your finger closes the outline and replaces this mask and path." else "Tap to position. Sky and Window favour bright pixels. Set Highlights only to 0 for all tones.",dim,12))
-                buttons(pill("Pin"){val pt=l.point(pos);l.pin(pos,pt.first,pt.second);update()},pill("Track"){track()},pill("Clear path"){l.path.clear();update()})
                 for(m in l.path)buttons(pill("${m.time/10.0}%    ·    ${m.x}, ${m.y}"){pos=m.time;seek.progress=pos;preview();refresh()},pill("Remove"){l.path.remove(m);update()})
-                if(l["Shape"]!=4)for(k in listOf("Width","Height"))slider(k,1..100)
-                slider("Feather",1..100)
+                if(l["Shape"] in 1..3)for(k in listOf("Width","Height"))slider(k,1..100)
                 slider("Highlights only",0..95)
-                slider("Exposure",-300..300,label="EV × 100")
             }
             5->{
+                buttons(pill("Open node editor",true){open964(28)})
                 buttons(pill("Add layer"){if(recipe.layers.size>=6)note("Six layers per clip")else{recipe.layers.add(Layer943("Layer ${recipe.layers.size+1}"));layer=recipe.layers.lastIndex;update()}},
                     pill("Rename"){name("Layer name"){l.label=it;update()}},pill("Delete"){if(recipe.layers.size>1){recipe.layers.removeAt(layer);layer=0;update()}})
                 recipe.layers.forEachIndexed{i,a->
@@ -1352,6 +1353,7 @@ class Studio943:Activity(){
             24->motion964()
             25->delivery964()
             26->receipt964()
+            28->nodes984()
             27->bench965()
             8->{
                 body.add(txt(intent.getStringExtra("profile").orEmpty()+"   /   $declaration",amber))
@@ -1496,6 +1498,196 @@ class Studio943:Activity(){
             }.setNegativeButton("Cancel",null).show()
     }
 
+    private fun source984():Bitmap?{
+        if(!inputReady||clipFrame!=pos||ungraded==null){note("Confirm Input and wait for this frame");return null}
+        if(Film961.aspects[recipe.finish["Frame961"]]>0){
+            note("Select full source framing under Film before positioning a mask. Reapply the crop after grading.")
+            return null
+        }
+        return ungraded
+    }
+    private fun inspect984(){
+        drawing=false;outline.clear();compare=0;matte=true
+        update()
+    }
+    private fun find984(background:Boolean=false,objects:Boolean=false){
+        val frame=source984()?:return
+        val target=l;val token=++ticket
+        status.text=if(objects)"Finding objects…" else "Selecting people…"
+        worker.execute{
+            val result=runCatching{
+                if(objects)Detect984.objects(frame).mapIndexed{i,box->
+                    val mask=Detect984.objectMask(frame,box)
+                    val label="Object ${i+1}  ·  ${box.centerX()*100/frame.width}% across  ·  "+if(mask==null)"Box" else "Colour region"
+                    label to {
+                        val x=box.centerX()*100/frame.width;val y=box.centerY()*100/frame.height
+                        if(mask==null){
+                            target.path.clear();target.stencil=null;target["Shape"]=2;target["X"]=x;target["Y"]=y
+                            target["Width"]=max(1,box.width()*50/frame.width);target["Height"]=max(1,box.height()*50/frame.height)
+                            target["Invert"]=0;target["Feather"]=20
+                        }else Mask984.attach(target,mask,x,y)
+                    }
+                }else{
+                    val map=Vision32.mask(frame)?:error("Person model unavailable. Try a manual window.")
+                    val data=Mask984.people(map,frame.width,frame.height)
+                    val (x,y)=Mask984.centre(data)
+                    listOf("People" to {
+                        Mask984.attach(target,data,x,y)
+                        if(background)target["Invert"]=1
+                    })
+                }
+            }
+            runOnUiThread{
+                if(closed||isDestroyed||token!=ticket||target!==l)return@runOnUiThread
+                summary()
+                result.onSuccess{options->
+                    fun use(i:Int){
+                        if(target!==l||token!=ticket||exporting)return
+                        options[i].second();target["Highlights only"]=0;target["Skin key"]=0
+                        inspect984()
+                    }
+                    if(options.isEmpty())note("No object proposal. Try a different frame or outline.")
+                    else if(objects)pick("Object regions",options.map{it.first},::use)
+                    else use(0)
+                }.onFailure{note(if(objects)"Object detector unavailable. Use an outline." else it.message?:"No person mask")}
+            }
+        }
+    }
+    private fun masks984(){
+        body.add(txt("Select on ${l.label}",teal,15))
+        buttons(pill("People"){find984()},pill("Background"){find984(true)},pill("Objects"){find984(objects=true)})
+        buttons(pill("Face"){if(source984()!=null)detectFaces()},pill(if(l["Skin key"]!=0)"Clear skin" else "Skin",l["Skin key"]!=0){
+            l["Skin key"]=1-l["Skin key"];inspect984()
+        },pill("Sky grade"){
+            l["Shape"]=3;l["Invert"]=0;l["Y"]=57;l["Height"]=42;l["Feather"]=45
+            l["Highlights only"]=32;l["Skin key"]=0;l["Exposure"]=-30;l.path.clear()
+            inspect984()
+        })
+        buttons(pill("Refine brush"){
+            val image=source984()?:return@pill
+            drawing=false
+            Brush984(this,image,l,pos){inspect984()}.open()
+        },pill(if(matte)"Show grade" else "Show mask",matte){compare=0;matte=!matte;update()},pill("Nodes"){open964(28)})
+        body.add(txt("Selections replace this node’s window. Teal in the brush shows window coverage. White in the mask includes colour keys and opacity. Show grade to check the result.",dim,12))
+        if(l["Skin key"]!=0){
+            slider("Skin target",0..359,label="Skin hue");slider("Skin width",1..90,label="Skin tolerance")
+        }
+        if(l["Shape"]==5)body.add(txt("Painted mask · tap the picture to move its centre. Use Pin and Track for motion.",amber,12))
+        buttons(pill("− Step"){step984(-1)},pill("Pin centre"){
+            if(l.path.size>=Mask984.LIMIT&&l.path.none{it.time==pos})return@pill note("Remove one mark first")
+            val xy=l.point(pos);l.pin(pos,xy.first,xy.second);update()
+        },pill("+ Step"){step984(1)})
+        buttons(pill("Track from here"){track()},pill("Clear path"){l.path.clear();update()})
+        slider("Feather",1..100)
+        slider("Exposure",-300..300,label="EV × 100")
+        slider("Warmth");slider("Contrast",-95..100);slider("Chroma",label="Saturation")
+        body.add(txt("Step follows nominal frame rate within the 1,000-position timeline. Tap the image to correct a pinned centre. For sky, position the gradient and adjust Highlights only.",dim,12))
+    }
+    private fun step984(direction:Int){
+        val j=report?:return
+        val rate=j.cadence.fps.takeIf{it.isFinite()&&it>0}?:j.trackFps.coerceAtLeast(1).toDouble()
+        val step=(1000.0/max(1.0,rate*j.duration)).roundToInt().coerceAtLeast(1)
+        pos=(pos+direction*step).coerceIn(0,1000);seek.progress=pos;preview();refresh()
+    }
+    private fun template984(){
+        val keys=prefs.all.keys.filter{it.startsWith("node984.")}.sorted()
+        if(keys.isEmpty())return note("Save your first node template here")
+        pick("Local node templates",keys.map{it.removePrefix("node984.")}){i->
+            val key=keys[i]
+            pick("Template",listOf("Load local graph","Delete template")){item->
+                if(item==1)ask("Delete template?","Current grades stay in place."){prefs.edit().remove(key).apply()}
+                else ask("Replace local nodes?","Loads the saved grade, masks, paths and finish. Current input conversion stays attached to this source. Review positions on the new clip."){
+                    val next=runCatching{Recipe943.read(prefs.getString(key,null)!!)}.getOrNull()?:return@ask note("Template unreadable")
+                    recipe=next;layer=0;matte=false;compare=0;clipFrame=-1;update()
+                }
+            }
+        }
+    }
+    private fun nodes984(){
+        body.add(txt("DU    /    NODE STUDIO",amber,15))
+        body.add(txt("Tap a node to edit. Stacked branches share one input and average their enabled results.",dim,12))
+        val graph=Graph984(this,recipe.layers,layer,declaration){i->
+            if(!exporting)when(i){
+                -1->open964(8)
+                -2->open964(7)
+                else->{layer=i;refresh()}
+            }
+        }
+        body.add(HorizontalScrollView(this).apply{
+            addView(graph);post{scrollTo(max(0,graph.offset()-width/2+dp(77)),0)}
+        })
+        fun addNode(label:String,parallel:Boolean=false,fx:Int=0){
+            if(recipe.layers.size>=6)return note("Six nodes per local graph. Remove a node first.")
+            val next=Layer943(label)
+            next["Parallel"]=if(parallel)1 else 0;next["Effect984"]=fx;next["Intensity984"]=38
+            if(fx==5)next["Mix"]=70
+            val group=Nodes984.groups(recipe.layers).first{layer in it}
+            layer=group.last()+1;recipe.layers.add(layer,next);update()
+        }
+        buttons(pill("+ Serial"){addNode("Grade ${recipe.layers.size+1}")},pill("+ Parallel"){addNode("Branch",true)},
+            pill("+ Effect"){pick("Independent effect",Nodes984.effects.drop(1)){addNode(Nodes984.effects[it+1],false,it+1)}})
+        buttons(pill("Input"){open964(8)},pill("+ Reference"){matchReference982()},pill("Finish"){open964(7)})
+        val kind=l["Effect984"]
+        body.add(txt("${layer+1}    /    ${l.label}    ·    "+Nodes984.effects[kind],teal,15))
+        buttons(pill(if(l.on)"Bypass" else "Enable",!l.on){l.on=!l.on;compare=0;update()},
+            pill("Compare node"){compare984()},pill("Rename"){name("Node name"){l.label=it;update()}})
+        buttons(pill(if(layer>0&&l["Parallel"]==1)"Parallel" else "Serial",layer>0&&l["Parallel"]==1){
+            if(layer==0)note("First node starts the graph")else{l["Parallel"]=1-l["Parallel"];update()}
+        },pill(Nodes984.blends[l["Blend984"]]+"  ▾"){pick("Blend with this node’s input",Nodes984.blends){l["Blend984"]=it;update()}})
+        slider("Mix",0..100,label="Opacity %")
+        if(kind==5){
+            body.add(txt("Restore skin from the converted source. Place this node after creative grades.",dim,12))
+            slider("Skin target",0..359,label="Skin hue");slider("Skin width",1..90,label="Tolerance")
+        }else{
+            if(kind!=0)slider("Intensity984",0..100,label=Nodes984.effects[kind])
+            if(l["t972.m98.version"]==1){
+                bar("Match strength",0..100,l["t972.m98.strength"],75){l["t972.m98.strength"]=it;update()}
+                bar("Skin guard",0..100,l["t972.m98.skin"],70){l["t972.m98.skin"]=it;update()}
+            }
+            buttons(pill("Balance"){open964(0)},pill("Wheels"){toneEditor(1)},pill("Selective"){toneEditor(3)})
+        }
+        buttons(pill("Masks"){open964(4)},pill("Layer order"){open964(5)},pill("Remove"){
+            if(recipe.layers.size<=1)note("Keep at least one grade node")else ask("Remove this node?",l.label){
+                recipe.layers.removeAt(layer);layer=layer.coerceAtMost(recipe.layers.lastIndex);recipe.layers.first()["Parallel"]=0;update()
+            }
+        })
+        buttons(pill("Save template"){name("Template name"){label->
+            val k="node984."+label
+            fun store(){prefs.edit().putString(k,recipe.encode()).apply();note("Template saved on device")}
+            if(prefs.contains(k))ask("Replace template?",label){store()}else store()
+        }},pill("Load template"){template984()})
+        body.add(txt("Templates store local nodes and finishing controls. Clip input, external technical LUTs and linked scene grades stay separate.",dim,12))
+    }
+    private fun compare984(){
+        if(!inputReady||ungraded==null||clipFrame!=pos||matte)return note("Wait for a developed frame first")
+        val r=effective()
+        val chosen=layer
+        val id=++ticket
+        val time=pos;val sec=report?.duration?:return
+        val file=transform;val useHlg=hlg;val matrix=matrix();val range=declaredRange;val big=large
+        status.text="Comparing ${l.label}…"
+        worker.execute{
+            val f=File(cacheDir,"node984-${System.nanoTime()}.png")
+            val result=runCatching{
+                fun draw(on:Boolean):Bitmap{
+                    r.layers[chosen].on=on
+                    Render943.render(this,src,f,r,sec,time,file,useHlg,-1,big,matrix,range){id!=ticket||closed}
+                    return checkNotNull(BitmapFactory.decodeFile(f.path))
+                }
+                draw(false) to draw(true)
+            }
+            f.delete()
+            runOnUiThread{
+                if(id!=ticket||closed||isDestroyed)return@runOnUiThread
+                summary()
+                val pair=result.getOrNull()?:return@runOnUiThread note("Comparison unavailable")
+                val images=row()
+                for(b in listOf(pair.first,pair.second))images.add(ImageView(this).apply{setImageBitmap(b);scaleType=ImageView.ScaleType.FIT_CENTER},0,260,1f,2)
+                AlertDialog.Builder(this).setTitle("Bypassed    /    Enabled").setView(images).setPositiveButton("Close",null).show()
+            }
+        }
+    }
+
     private fun track(){
         val sec=report?.duration?:return
         if(pos>=980||l["Shape"]==0)return note("Choose a mask and move earlier in the clip")
@@ -1522,13 +1714,13 @@ class Studio943:Activity(){
                     }
                     var prev=frame(start)
                     var xx=x*128/100;var yy=y*96/100
-                    for(i in 1..10){
+                    val samples=minOf(32,990-start,maxOf(2,ceil(sec*(990-start)*.008).toInt()))
+                    for(i in 1..samples){
                         check(ticket==token&&!closed&&!Render943.hot(this))
-                        val at=start+(990-start)*i/10
+                        val at=start+(990-start)*i/samples
                         val next=frame(at)
-                        val pt=Paint943.follow(prev,next,128,96,xx,yy)
-                        val back=pt?.let{Paint943.follow(next,prev,128,96,it.first,it.second)}
-                        if(pt==null||back==null||abs(back.first-xx)>1||abs(back.second-yy)>1){lostAt=at;break}
+                        val pt=Mask984.follow(prev,next,128,96,xx,yy)
+                        if(pt==null){lostAt=at;break}
                         xx=pt.first;yy=pt.second;prev=next;marks+=Mark943(at,xx*100/128,yy*100/96)
                     }
                 }finally{mm.release()}
@@ -1542,12 +1734,12 @@ class Studio943:Activity(){
                 }
                 else {
                     val prior=current.path.filter{it.time<start}
-                    val keep=marks.take((12-prior.size).coerceAtLeast(0))
+                    val keep=marks.take((Mask984.LIMIT-prior.size).coerceAtLeast(0))
                     if(keep.size<2){summary();note("Remove earlier pins to allow tracking");return@runOnUiThread}
                     val msg=if(lostAt>=0)"Low confidence at ${lostAt/10.0}%. Tap the subject there and track again." else "Last mark at ${keep.last().time/10.0}%. Review each mark."
                     ask("${keep.size} positions","Keep earlier pins and replace this path from ${start/10.0}%? $msg"){
                         current.path.clear();current.path.addAll(prior+keep)
-                        if(lostAt>=0&&current.path.size<12){pos=lostAt;seek.progress=pos}
+                        if(lostAt>=0&&current.path.size<Mask984.LIMIT){pos=lostAt;seek.progress=pos}
                         update()
                     }
                 }
@@ -1678,6 +1870,7 @@ class Studio943:Activity(){
                     if(Tone972.from(item).keys.any{it.startsWith(Colour983.prefix)})appendLine("    Primary and selective colour")
                     val active=item.p.filter{(k,v)->!k.startsWith(Tone972.prefix)&&v!=Layer943()[k]}.keys
                     if(active.isNotEmpty())appendLine("    "+active.joinToString())
+                    if(Nodes984.advanced(item))appendLine("    "+(if(item["Parallel"]==1)"Parallel" else "Serial")+" · "+Nodes984.blends[item["Blend984"]]+" · "+Nodes984.effects[item["Effect984"]])
                     if(profile==null&&Tone972.from(item).isNotEmpty())appendLine("    DU Tone curves")
                 }
             }
