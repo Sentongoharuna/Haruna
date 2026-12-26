@@ -18,12 +18,29 @@ import kotlin.math.*
 internal class Subject34 {
     private var previous=-1L
     private var lastAt=-1L
-    fun accept(values:FloatArray,take:Long,now:Long):Boolean{
-        val enough=plausible(values)
-        val stable=enough && previous==take && now-lastAt in 1L..650L
-        previous=if(enough)take else -1L
-        lastAt=now
-        return stable
+    private var core=ByteArray(0)
+    private var streak=0
+    fun accept(values:FloatArray,take:Long,now:Long,age:Long=0):Boolean{
+        // Only fresh, spatially consistent measurements can establish a track.
+        // One-off false positives must never arm the next take.
+        if(age !in 0L..349L || !plausible(values)){
+            previous=-1L;streak=0
+            return false
+        }
+        if(core.size!=values.size){core=ByteArray(values.size);streak=0}
+        var overlap=0
+        var union=0
+        for(i in values.indices){
+            val was=core[i].toInt()!=0
+            val present=values[i]>=.80f
+            if(was||present)union++
+            if(was&&present)overlap++
+            core[i]=if(present)1 else 0
+        }
+        val same=previous==take && now-lastAt in 1L..400L && overlap*2>=union
+        streak=if(same)min(3,streak+1) else 1
+        previous=take;lastAt=now
+        return streak>=3
     }
     companion object {
         fun plausible(values:FloatArray):Boolean{
@@ -63,7 +80,7 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
     @Volatile private var stats=Stats()
     fun summary():String{
         val s=stats
-        return "Depth input frames   ${s.frames}   ·   masks ready ${s.ready}\nMasks at least 500 ms   ${s.slow}   ·   longest analysis ${s.worst} ms"+
+        return "Depth input frames   ${s.frames}   ·   masks ready ${s.ready}\nAnalyses at least 350 ms   ${s.slow}   ·   longest analysis ${s.worst} ms"+
             if(unavailable)"\nDetector unavailable · sharp fallback" else ""
     }
     @Volatile private var session=0L
@@ -119,7 +136,7 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                     glBindTexture(GL_TEXTURE_2D,texture)
                     android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0)
                     glUniformMatrix4fv(transform,1,false,m.inverse,0)
-                    freshUntil=m.time+500
+                    freshUntil=m.time+350
                 }finally{glActiveTexture(GL_TEXTURE0);b.recycle()}
             }
         }
@@ -148,7 +165,7 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                     require(mask.width==w&&mask.height==h)
                     val values=FloatArray(w*h)
                     mask.buffer.apply{rewind()}.asFloatBuffer().get(values)
-                    val result=if(subject.accept(values,take,now)){
+                    val result=if(subject.accept(values,take,now,SystemClock.elapsedRealtime()-now)){
                         val p=IntArray(w*h)
                         image.getPixels(p,0,w,0,0,w,h)
                         Portrait33.refine(values,p,w)
@@ -159,8 +176,8 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                         samples++
                         val wait=SystemClock.elapsedRealtime()-now
                         stats35.worst=max(stats35.worst,wait)
-                        if(wait>=500L)stats35.slow++
-                        if(result!=null && wait<500L)stats35.ready++
+                        if(wait>=350L)stats35.slow++
+                        if(result!=null && wait<350L)stats35.ready++
                         pending.getAndSet(Matte(result,inverse,now,take))?.pixels?.recycle()
                     }else result?.recycle()
                 }catch(_:Exception){unavailable=true}

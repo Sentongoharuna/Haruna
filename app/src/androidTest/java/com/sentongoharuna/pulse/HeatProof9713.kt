@@ -148,11 +148,11 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(Review32.report(app,uri).contains("frames"))
         val flow35=entry.optString("flow35")
         check(flow35.contains("Video   ")&&flow35.contains("Audio   ")){flow35}
-        shot("Flow35")
+        Thread.sleep(1850);shot("Flow35")
         val written34=entry.optInt("written34")
         val saved34=TakeCheck28.inspect(app,uri).count
         check(written34>0&&written34==saved34){"Main video wrote $written34 and saved $saved34"}
-        action("sync");Thread.sleep(1800)
+        action("sync");Thread.sleep(3200)
         ui{FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("flow35_file")?.let{
             it.requestRectangleOnScreen(android.graphics.Rect(0,0,it.width,it.height),true)
         }}

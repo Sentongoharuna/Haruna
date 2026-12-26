@@ -55,4 +55,16 @@ class Verification35Test{
         ask("start over")
         assertEquals(0,session.fps)
     }
+    @Test fun staleAndDisjointMasksNeverBuildATrack(){
+        val a=FloatArray(4096){if(it in 200..900).94f else .02f}
+        val b=FloatArray(4096){if(it in 1200..1800).94f else .02f}
+        val gate=Subject34()
+        repeat(10){assertFalse(gate.accept(if(it%2==0)a else b,1,150L*it))}
+        assertFalse(gate.accept(b,1,1500,100))
+        assertFalse(gate.accept(b,1,1650,350))
+        assertFalse(gate.accept(b,1,2050,100))
+        assertFalse(gate.accept(b,1,2200,100))
+        assertTrue(gate.accept(b,1,2350,100))
+        assertFalse(gate.accept(b,1,2850,100))
+    }
 }

@@ -244,7 +244,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
             val proof34=listOf("flow35","depthCheck35","masterTransform","depthSamples34","depthFrames34","written34","timestamps")
                 .joinToString("  "){it+"="+dj34.opt(it)}+"  green range="+range
             File(app.filesDir,"depth34.txt").writeText(proof34)
-            check(dj34.optString("flow35").contains("Video   ")&&range>70&&dj34.optInt("depthSamples34")>0&&dj34.optInt("written34")>0&&
+            check(dj34.optInt("depthFrames34",-1)==0&&dj34.optString("flow35").contains("Video   ")&&range>70&&dj34.optInt("depthSamples34")>0&&dj34.optInt("written34")>0&&
                 dj34.optInt("written34")==dj34.optInt("timestamps")){proof34}
             ui{r.setDepth34(0)}
             waitFor(40,"depth off"){r.ready&&r.recordDepth34==0}

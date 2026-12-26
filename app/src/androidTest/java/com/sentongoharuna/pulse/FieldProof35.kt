@@ -59,7 +59,7 @@ internal fun fieldProof35(t:Instrumentation,app:Context){
             val line="$kind · $accepted/$n accepted · subject ${(100*fg/n).roundToInt()}% · background ${(100*bg/n).roundToInt()}%"
             report.appendText(line+"\n")
             android.util.Log.i("Cinema94",line)
-            if(kind!="crossing")check(accepted>0&&fg>bg){line}
+            check(accepted>=n/2&&fg>bg){line}
         }finally{model.close();media.release();f.delete()}
     }
     scene("participant-check",50000L,"hair",6)
