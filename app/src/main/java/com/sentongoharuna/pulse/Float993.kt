@@ -52,7 +52,7 @@ internal class Float993(val area:FrameLayout,val id:String,val caption:String,
     fun key(row:LinearLayout,s:String,on:Boolean=false,run:()->Unit):TextView{
         val v=TextView(context).apply{
             text=s;setTextColor(if(on)Color.BLACK else Color.WHITE);textSize=12f
-            gravity=Gravity.CENTER;tag="float993.$id.$s";isFocusable=true
+            gravity=Gravity.CENTER;tag="float993."+this@Float993.id+"."+s;isFocusable=true
             setOnClickListener{run()};maxLines=2
             background=GradientDrawable().apply{cornerRadius=dp(20).toFloat();setColor(if(on)teal else 0x80203344.toInt())}
         }

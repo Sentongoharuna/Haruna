@@ -29,6 +29,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
         error("Timed out: $name  issue=${r.issue}  processor=${r.printFailure} modes=${r.modes.size}  current=${r.mode?.key}   ISO=${r.live.iso} ready=${r.ready}")
     }
     fun shot(name:String){
+        Log.i("Cinema94","Capture $name")
         Thread.sleep(850)
         // TextureView does not draw its camera surface into a software Canvas.
         val b=checkNotNull(t.uiAutomation.takeScreenshot())
@@ -79,7 +80,8 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             tab("Camera");shot("Restored992")
             tab("rings993");shot("Rings993")
             ui{check(a.window.decorView.findViewWithTag<View>("float993.rings.×").performClick())}
-            tab("Film");shot("Stocks993");tab("rail993");shot("LUTs993")
+            tab("Film");Thread.sleep(3250);shot("Stocks993")
+            tab("rail993");Thread.sleep(3250);shot("LUTs993")
             val source=File(CineMedia94.dir(app),"bars993.mp4")
             File(app.filesDir,"bars993.mp4").copyTo(source,true)
             val grade=t.startActivitySync(Intent(app,Studio943::class.java).setData(CineMedia94.uri(app,source))

@@ -401,17 +401,19 @@ class Cinema94:ComponentActivity(){
         body.put(row().apply{put(change,80,88);put(rail,0,90,1f)})
     }
     private fun thumbnails(pixels:IntArray,w:Int,h:Int){
-        if(heat>0||power971.slow||tab !in 5..6||full)return
+        if(heat>0||power971.risk||power971.profile==2||tab !in 5..6||full)return
+        val cols=if(power971.slow)16 else 32
+        val rows=cols*3/4
         for((id,v) in thumbs.asSequence()+carousel993.asSequence()){
             if(!v.getLocalVisibleRect(Rect()))continue
-            val image=Bitmap.createBitmap(32,24,Bitmap.Config.ARGB_8888)
+            val image=Bitmap.createBitmap(cols,rows,Bitmap.Config.ARGB_8888)
             val height=minOf(h,w*3/4)
             val width=height*4/3
-            val data=IntArray(32*24){i->
-                val c=pixels[((h-height)/2+i/32*height/24)*w+(w-width)/2+(i%32)*width/32]
+            val data=IntArray(cols*rows){i->
+                val c=pixels[((h-height)/2+i/cols*height/rows)*w+(w-width)/2+(i%cols)*width/cols]
                 Prism942.rgb(Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0,id,100,0)
             }
-            image.setPixels(data,0,32,0,0,32,24)
+            image.setPixels(data,0,cols,0,0,cols,rows)
             if(tab==6){
                 val thumb=android.graphics.drawable.BitmapDrawable(resources,image).apply{
                     setBounds(0,0,unit(54),unit(40))
@@ -1278,7 +1280,14 @@ class Cinema94:ComponentActivity(){
         }
         if(!rig.rolling)refresh()
     }
-    private fun rings993(i:Int=5){
+    private fun rings993(i:Int=when{
+        rig.zoom99().let{it.second>it.first}->5
+        rig.settings?.iso!=null->0
+        rig.ev993()!=null->3
+        rack.closest>0f->2
+        rig.wbControl->4
+        else->5
+    }){
         val area=area993?:return
         val z=rig.zoom99()
         val sensor=rig.settings?.iso
@@ -1314,7 +1323,7 @@ class Cinema94:ComponentActivity(){
             i==3->"EV requires unlocked auto exposure"
             else->"$name unavailable on this lens"
         },14,ink,true).apply{gravity=Gravity.CENTER})
-        if(i==5){
+        if(i==5&&z.second>z.first){
             val r=f.row()
             for(id in listOf("A","B"))f.key(r,"Set $id"){
                 val v=(rig.zoom99().third*100).roundToInt();set99("z993$id",v);f.title(id+"   "+label(v))

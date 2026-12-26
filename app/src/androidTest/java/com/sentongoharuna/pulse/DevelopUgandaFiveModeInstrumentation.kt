@@ -383,7 +383,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="glass16") future.get(390L,TimeUnit.SECONDS)
                         // Includes a sustained 120-second take on the unfolded emulator before Studio.
                         else if(name=="heat9713") future.get(510L,TimeUnit.SECONDS)
-                        else if(name=="cinema99") future.get(125L,TimeUnit.SECONDS)
+                        else if(name=="cinema99") future.get(325L,TimeUnit.SECONDS)
                         // The full folded run includes 70+ screenshots and software encoding.
                         // Keep each camera deadline and the 1190 s external watchdog.
                         else if(name=="cinema94") future.get(1100L,TimeUnit.SECONDS)

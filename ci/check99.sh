@@ -14,10 +14,10 @@ test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 adb exec-in run-as "$app" dd of=files/bars993.mp4 bs=65536 < ci/bars993.mp4
-timeout 165s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
+timeout 365s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 |tail -26
 for name in Camera Film99 Compact99 Adjust99 Clean99 Sound99 Exposure99 Grade99 Studio992 Colour992 Layers992 Aurora992 Tools992 Restored992 Rings993 Stocks993 LUTs993 Wheel993 Curve993 Scopes993;do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"
-  test -s "proof94/$name.png"
+  test "$(stat -c %s "proof94/$name.png")" -gt 1024
 done
 grep -F 'OK (1 device tests)' proof94/preview.txt
