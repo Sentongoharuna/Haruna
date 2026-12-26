@@ -13,7 +13,7 @@ import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicInteger
 
 internal data class Packet98(val track:Int,val time:Long,val flags:Int,val bytes:ByteArray,val key:Boolean){
-    fun meta(base:Long)=MediaCodec.BufferInfo().apply{set(0,bytes.size,time-base,flags)}
+    fun meta(base:Long)=MediaCodec.BufferInfo().also{it.set(0,bytes.size,time-base,flags)}
     companion object{
         fun copy(track:Int,b:ByteBuffer,info:MediaCodec.BufferInfo,video:Boolean):Packet98{
             val data=ByteArray(info.size)
@@ -70,8 +70,13 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
     @Volatile private var failure:Exception?=null
     override fun setOrientationDegrees(degrees:Int){rotate=degrees;sink.setOrientationDegrees(degrees)}
     override fun addTrack(format:MediaFormat):Int{
+        // A muxer may advance the codec configuration buffers on addTrack.
+        val companion=if((session.protect>0 || session.directory!=null) && Build.VERSION.SDK_INT>=29)
+            MediaFormat(format).also{copy->
+                for(i in 0..3)format.getByteBuffer("csd-$i")?.let{copy.setByteBuffer("csd-$i",it.duplicate())}
+            } else format
         val idx=sink.addTrack(format)
-        tracks[idx]=format
+        tracks[idx]=companion
         if(format.getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true)video=idx
         return idx
     }
@@ -111,7 +116,7 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
                 scratch.clear();scratch.put(p.bytes);scratch.flip()
                 write(p.track,scratch,p.meta(base))
             }
-            catch(e:Exception){failure=e}
+            catch(e:Exception){failure=e;android.util.Log.e("DU98","MP4 write failed",e)}
         })
     }
     override fun writeSampleData(trackIndex:Int,byteBuffer:ByteBuffer,bufferInfo:MediaCodec.BufferInfo){
@@ -194,7 +199,10 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
         }
         val writer=checkNotNull(mux)
         writer.setOrientationHint(degrees)
-        formats.forEach{(id,f)->tracks[id]=writer.addTrack(f)}
+        formats.forEach{(id,f)->
+            for(j in 0..3)f.getByteBuffer("csd-$j")?.rewind()
+            tracks[id]=writer.addTrack(f)
+        }
         writer.start()
         session.mirror=(if(external!=null)"Selected folder" else "Internal")+"  ·  Part $i"
     }

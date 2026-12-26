@@ -13,6 +13,9 @@ import java.io.File
 
 /** Run only on the disposable Android 15 CI emulator under simulated severe pressure. */
 internal fun heatProof9713(t:Instrumentation,app:Context){
+    val packet=Packet98(0,1200L,android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME,ByteArray(12),true)
+    val meta=packet.meta(80L)
+    check(meta.flags==packet.flags && meta.size==12 && meta.presentationTimeUs==1120L)
     val power=app.getSystemService(PowerManager::class.java)
     check(power.currentThermalStatus==PowerManager.THERMAL_STATUS_SEVERE)
     val a=t.startActivitySync(Intent(app,Cinema94::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Cinema94
@@ -88,6 +91,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         tap("record")
         waitFor(45,"manual stop"){!rig.rolling&&rig.lastFile!=null}
         val file=checkNotNull(rig.lastFile)
+        android.util.Log.i("Sync36","Master ${file.length()} bytes · ${prefs98.getString("parts98",null)}")
         waitFor(40,"file inspection"){CineMedia94.data(file).optString("state")=="inspected"}
         val j=CineMedia94.data(file)
         audit("Cinematic",android.net.Uri.fromFile(file),j.optString("flow35"))

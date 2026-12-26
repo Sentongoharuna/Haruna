@@ -619,7 +619,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                                 if(!a.isDestroyed){Progress953.complete(a,take953);Progress953.record("record")}
                             }
                             report.optString("result")
-                        }.getOrDefault("Incomplete take · inspect in Takes")
+                        }.onFailure{android.util.Log.e("DU98","Take inspection failed",it)}.getOrDefault("Incomplete take · inspect in Takes")
                         main.execute{if(!a.isFinishing&&!a.isDestroyed){finished?.invoke(inspected);if(!rolling){alert(if(e.hasError()&&!limit)"Interrupted · $state" else state);update()}}}
                     }
                     if(again&&ready)record(true)
