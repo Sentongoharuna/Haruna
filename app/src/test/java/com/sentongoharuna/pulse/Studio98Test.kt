@@ -6,6 +6,22 @@ import java.nio.*
 import kotlin.math.*
 
 class Studio98Test{
+    @Test fun pressureRelaxesAfterRecovery(){
+        val flow=Flow35()
+        flow.begin()
+        flow.encoded(false,0L)
+        for(i in 0..5)flow.encoded(true,33000L*i)
+        assertTrue(flow.lagging())
+        for(i in 6..80){
+            flow.encoded(false,33000L*i)
+            flow.encoded(true,33000L*i)
+        }
+        assertFalse(flow.lagging())
+        flow.encoded(true,3000000L)
+        assertTrue(flow.lagging())
+        flow.begin()
+        assertFalse(flow.lagging())
+    }
     @Test fun jitterWithoutDeviceClock(){
         val clock=androidx.camera.video.CaptureClock36(48000)
         var last=0L

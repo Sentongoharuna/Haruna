@@ -1703,7 +1703,13 @@ class Cinema94:ComponentActivity(){
                 body.put(key("Keep pre-roll and record","keep98",true){recordButton98()})
                 body.put(key("Discard buffer","discard98"){rig.stop()})
             }
-            if(rig.pcm33?.session?.health==true)health98=info("Measuring delivery…").also{body.put(it)}
+            if(rig.pcm33?.session?.health==true)health98=info("Measuring delivery…").apply{
+                setTextColor(android.graphics.Color.WHITE)
+                background=android.graphics.drawable.GradientDrawable().apply{
+                    cornerRadius=unit(14).toFloat()
+                    setColor(0x99071019.toInt())
+                }
+            }.also{body.put(it)}
             if(rig.pcm33?.session?.armed!=true)body.put(info(if(rig.recordDepth34>0)"Recording depth · stale masks bypassed" else if(rig.pair972)"Clean + graded AVC · tap stop to finish" else if(rig.printFilm)"Printing "+(toneLabel()?:Prism942.names[rig.lookId])+"  ·  Tap stop to finish" else if(rig.segments)"Part ${rig.part} · tap the red square to finish" else "Clean master   /   Tap the red square to finish."))
             if(!rig.printFilm)body.put(toneButton(),m=3)
             if(tab==4||rack.mark("A")!=null)pulls()

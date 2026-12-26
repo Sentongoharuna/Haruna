@@ -15,7 +15,15 @@ internal object DuEncoderProbe35 {
             runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
             task.run()
         },"DU sound encoder") }).apply{allowCoreThreadTimeOut(true)}
+    // Do not share CameraX's application-wide IO pool with file inspection,
+    // rendering or camera startup. Recorder still serialises callbacks in order.
+    private val capture=ThreadPoolExecutor(3,3,12L,TimeUnit.SECONDS,LinkedBlockingQueue(),
+        ThreadFactory { task -> Thread({
+            runCatching{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE)}
+            task.run()
+        },"DU capture") }).apply{allowCoreThreadTimeOut(true)}
     fun install(builder:Recorder.Builder,observe:(Boolean,Long)->Unit,timing:DuMicInput.Timing){
+        builder.setExecutor(capture)
         builder.setAudioStreamFactory { settings,context ->
             TimedStream36(AudioStreamImpl(settings,context),settings,timing)
         }

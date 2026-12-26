@@ -4943,6 +4943,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         if (
             recording != null
         ) {
+            masterVideo.stopCopies98()
             IslandFeed.forHost(this).saving()
             recording?.stop()
             return

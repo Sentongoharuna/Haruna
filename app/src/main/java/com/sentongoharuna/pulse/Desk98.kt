@@ -89,8 +89,8 @@ internal class Desk98(private val a:Activity){
         root.background=panel(0xf109101c.toInt(),0xff45576a.toInt())
         root.setPadding(dp(11),dp(12),dp(11),dp(10))
         val h=row(root)
-        h.addView(TextView(a).apply{text="DU   /   98.1\nRecording & sound";textSize=18f;setTextColor(white)
-            setPadding(dp(8),0,0,0)},LinearLayout.LayoutParams(0,-2,2.35f))
+        h.addView(TextView(a).apply{text="DU   /   98.1\nRecording & sound";textSize=16f;setTextColor(white)
+            setPadding(dp(49),0,0,0)},LinearLayout.LayoutParams(0,-2,2.55f))
         key(h,"Done","done"){dialog.dismiss()}
         root.addView(LinearLayout(a))
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))

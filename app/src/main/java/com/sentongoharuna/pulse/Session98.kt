@@ -166,9 +166,10 @@ internal class Session98(val app:Context,val name:String,val flow:Flow35,preSeco
     @Volatile var mirror=""
     @Volatile var sound=""
     @Volatile var queued=0
-    val congested get()=queue.get()>12||queued>4_000_000
+    val congested get()=queue.get()>12||queued>4_000_000||flow.lagging()
+    @Volatile var cutSound=false
     @Synchronized fun offer(buffer:ByteBuffer,rate:Int,n:Int){
-        if(!live||!useAudio||armed||broken||rate<=0||n !in 1..2||buffer.remaining()%(2*n)!=0)return
+        if(!live||cutSound||!useAudio||armed||broken||rate<=0||n !in 1..2||buffer.remaining()%(2*n)!=0)return
         if(queue.get()>=48){
             broken=true;alert="Sound copies stopped · busy"
             return

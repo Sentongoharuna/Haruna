@@ -17010,6 +17010,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             statusView.text = "SAVING…"
             recordButton.text = "SAVING…"
             recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = false
+            masterVideo.stopCopies98()
             IslandFeed.forHost(this).saving()
             runCatching { recording?.stop() }
             return

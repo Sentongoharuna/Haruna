@@ -50,9 +50,18 @@ internal object Files98 {
         val mux=MediaMuxer(work.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var next=0L
         val track=mutableMapOf<String,Int>()
+        val previous=mutableMapOf<String,Long>()
+        // Adjacent parts can have different track end times. Preserve each
+        // opening keyframe's position rather than accumulating audio overhang.
+        val ordered=parts.sortedBy{it.name}
+        val offsets=ordered.map{it.nameWithoutExtension.substringAfterLast("_t","").toLongOrNull()}
+        val contiguous=ordered.map{it.name.substringAfterLast("_part").substringBefore("_t").toIntOrNull()}
+            .zipWithNext().all{(a,b)->a!=null && b==a+1}
+        val clock=contiguous && offsets.all{it!=null} && offsets.filterNotNull().zipWithNext().all{(a,b)->b>a}
         val buffer=ByteBuffer.allocateDirect(8*1024*1024)
         try{
-            for((index,f) in parts.sortedBy{it.name}.withIndex()){
+            for((index,f) in ordered.withIndex()){
+                if(clock)next=checkNotNull(offsets[index])-checkNotNull(offsets[0])
                 val ex=MediaExtractor()
                 try{
                     ex.setDataSource(f.path)
@@ -76,7 +85,10 @@ internal object Files98 {
                         check(size in 1..buffer.capacity())
                         val pts=ex.sampleTime-origin
                         val flags=ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC
-                        mux.writeSampleData(track.getValue(keys[ex.sampleTrackIndex]),buffer,MediaCodec.BufferInfo().apply{set(0,size,next+pts,flags)})
+                        val key=keys[ex.sampleTrackIndex]
+                        val timestamp=maxOf(next+pts,(previous[key]?:-1L)+1L)
+                        mux.writeSampleData(track.getValue(key),buffer,MediaCodec.BufferInfo().apply{set(0,size,timestamp,flags)})
+                        previous[key]=timestamp
                         last=maxOf(last,pts)
                         if(!ex.advance())break
                     }

@@ -120,9 +120,13 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         val rebuilt=Files98.join(app,parts)
         val result=TakeCheck28.inspect(app,android.net.Uri.fromFile(rebuilt))
         check(result.count>0 && result.span>15_000_000)
+        val original98=TakeCheck28.inspect(app,android.net.Uri.fromFile(file))
+        check(original98.count==result.count && kotlin.math.abs(original98.span-result.span)<100000L){
+            "Rebuilt ${result.count}/${original98.count} frames. Span delta ${result.span-original98.span} µs"
+        }
         val speed=Files98.test(app,null)
         Vault98.note(app,"speed98",speed)
-        File(app.filesDir,"studio98.txt").writeText(message+"Rejoined ${parts.size} parts · ${result.count} frames · ${result.span/1000} ms\n"+speed)
+        File(app.filesDir,"studio98.txt").writeText(message+"Rejoined ${parts.size} parts · ${result.count} frames · ${result.span/1000} ms\n"+Review32.syncCheck(result)+"\n"+speed)
         ui{Desk98(a).show(3)}
         shot("Files98");deck("done")
     }finally{prefs98.edit().clear().apply();ui{a.finish()}}

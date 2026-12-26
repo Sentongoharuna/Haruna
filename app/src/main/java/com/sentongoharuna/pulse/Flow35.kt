@@ -41,18 +41,30 @@ internal class Flow35 {
         frames+=size
         resets=jumps
     }
+    private var cached=""
+    private var at=0L
     @Synchronized fun stats():String{
+        val now=System.nanoTime()
+        if(active && cached.isNotEmpty() && now-at in 0..240_000_000L)return cached
+        at=now
         fun fps(n:Long)=if(video.delivered<2||video.last<=video.first||n<2)"—"
             else java.lang.String.format(java.util.Locale.US,"%.1f",(n-1)*1e6/(video.last-video.first))
-        return "Encoder  ${fps(video.delivered)}    Writer  ${fps(video.written)} fps"
+        cached="Encoder  ${fps(video.delivered)}    Writer  ${fps(video.written)} fps"
+        return cached
     }
     private var active=false
+    private var pressureUntil=0L
+    @Synchronized fun lagging()=active && video.last<pressureUntil && pressureUntil!=0L
     @Synchronized fun begin(){
-        video=Track();audio=Track();active=true
+        video=Track();audio=Track();active=true;pressureUntil=0L;cached=""
         rate=0;frames=0;resets=0;gapNs=0;nextNs=0
     }
     @Synchronized fun encoded(isVideo:Boolean,ptsUs:Long){
-        if(active)(if(isVideo)video else audio).add(ptsUs)
+        if(!active)return
+        if(isVideo && video.delivered>0 &&
+            (ptsUs-video.last>125000L || (audio.delivered>0 && ptsUs-audio.last>140000L)))
+            pressureUntil=ptsUs+2_000_000L
+        (if(isVideo)video else audio).add(ptsUs)
     }
     @Synchronized fun write(isVideo:Boolean){
         if(active)(if(isVideo)video else audio).written++

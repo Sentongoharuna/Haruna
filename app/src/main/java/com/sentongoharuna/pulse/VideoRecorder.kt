@@ -178,6 +178,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     }
     private var overlay32:FieldOverlay9732?=null
     val priority98 get()=pcm33?.session?.let{it.priority&&it.congested}==true
+    fun stopCopies98(){pcm33?.session?.cutSound=true}
     fun prepare98(){pcm33?.prepare98(app,page.name)}
     @Synchronized fun begin(root:FrameLayout) {
         overlay32=root.findViewWithTag("field9732_overlay")

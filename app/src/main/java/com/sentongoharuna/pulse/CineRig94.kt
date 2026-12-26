@@ -418,7 +418,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         },main)
     }
     private var requestIndex=0
-    fun stop(){if(rolling&&!stopping){stopping=true;active?.stop();update()}}
+    fun stop(){if(rolling&&!stopping){stopping=true;pcm33?.session?.cutSound=true;active?.stop();update()}}
     @Suppress("MissingPermission")
     private fun temp()=if(Build.VERSION.SDK_INT>=29)a.getSystemService(PowerManager::class.java).currentThermalStatus else -1
     private fun battery()=a.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)

@@ -150,6 +150,7 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
     private var file:File?=null
     private var fd:ParcelFileDescriptor?=null
     private var first=0L
+    private var origin:Long?=null
     private var part=0
     private var external=session.directory
     private var ended=false
@@ -164,8 +165,9 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
             try{
                 if(p.key && (mux==null||p.time-first>=duration)){
                     finish()
-                    open(++part)
                     first=p.time
+                    if(origin==null)origin=first
+                    open(++part)
                 }
                 if(p.time>=first)mux?.writeSampleData(tracks.getValue(p.track),ByteBuffer.wrap(p.bytes),p.meta(first))
             }catch(e:Exception){
@@ -180,7 +182,7 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
         }
     }
     private fun open(i:Int){
-        val filename="${session.id}_part${i.toString().padStart(5,'0')}.mp4"
+        val filename="${session.id}_part${i.toString().padStart(5,'0')}_t${first-checkNotNull(origin)}.mp4"
         val tree=external
         if(tree!=null && Build.VERSION.SDK_INT>=26){
             try{
