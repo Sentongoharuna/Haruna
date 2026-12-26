@@ -30,7 +30,7 @@ internal class ToolFace60(private val host:View):Drawable(){
         val gap=if(b.height()>44*d)3*d else d
         area.set(b.left+d,b.top+gap,b.right-d,b.bottom-gap)
         val t=Glass992.active(host.context)
-        if(t!=null && host.tag!="is17_pill" && LensGlass16.activeOwner992(host.context)){
+        if(t!=null && host.tag!="is17_pill" && (theme992===t&&Session20.current==null||LensGlass16.activeOwner992(host.context))){
             if(theme992!==t){theme992=t;face992=Glass992.control(host,t,"buttons")}
             face992?.let{it.state=host.drawableState;it.bounds=b;it.alpha=alpha60;it.draw(c)}
         }else render(c,area,CameraPreviewStyle.accent(host.context))

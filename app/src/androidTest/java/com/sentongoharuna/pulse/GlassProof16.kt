@@ -67,6 +67,26 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             }
             val delay=SystemClock.elapsedRealtime()-start
             File(app.filesDir,"launch20.txt").appendText("launcher to streaming $delay ms\n")
+            // Prove the undimmed new-install state before exercising the preserved Original profile.
+            if(Glass992.current(camera)["preset"]==0){
+                repeat(5){
+                    Thread.sleep(260)
+                    ui{
+                        val finder=camera.studioPreview()
+                        check((finder.foreground as? android.graphics.drawable.ColorDrawable)?.alpha==0)
+                        check(LensGlass16.mix(camera).let{it.clear==85&&it.shade==10&&it.blur==8})
+                    }
+                }
+                shot("CrystalMain")
+                ui{
+                    ThemeStudio992(camera).show()
+                    val w=checkNotNull(ThemeStudio992.open.get()?.window).decorView
+                    w.click("crystal.look9")
+                    w.click("crystal.apply")
+                }
+                waitFor("Original appearance"){Glass992.active(camera)==null&&LensGlass16.mix(camera)==GlassMix16()}
+                check(Glass992.prefs(app).edit().commit())
+            }
             shot("Main")
             repeat(18){
                 Thread.sleep(350)
@@ -232,7 +252,8 @@ internal fun proveGlass16(t:Instrumentation,app:Context,launchOnly:Boolean=false
             waitFor("no permission"){LensGlass16.pane(a)?.status?.startsWith("Allow Camera")==true}
             ui{
                 check(LensGlass16.pane(a)?.streaming==false)
-                check(LensGlass16.mix(a).steady)
+                check(Glass992.current(a)["preset"]==0)
+                check(LensGlass16.mix(a).let{it.shade==10&&it.blur==8&&it.clear==85})
             }
             return
         }

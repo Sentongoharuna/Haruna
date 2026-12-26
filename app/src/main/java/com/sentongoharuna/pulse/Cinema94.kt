@@ -111,7 +111,7 @@ class Cinema94:ComponentActivity(){
             isSelected=selected
             background=Glass992.outlined(this,Glass992.control(this,t,"buttons",selected),t)
             Glass992.type(this,t)
-            if(t.on("labels"))minimumHeight=unit(55)
+            if(t.on("labels")){minimumHeight=unit(56);textSize=16f}
         }
         setOnClickListener{Session951.action(a,id);lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);fn()}
     }
@@ -2103,7 +2103,7 @@ class Cinema94:ComponentActivity(){
             setPadding(0,0,0,0)
             if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
             maxLines=1
-        },0,if(Session20.size(a)==2)58 else 48,if(i==1)1.26f else 1f,1)}
+        },0,if(Session20.size(a)==2||Glass992.current(a).on("labels"))58 else 48,if(i==1)1.26f else 1f,1)}
         body.removeAllViews()
         if(restoreRate9711!=null){
             controls.removeAllViews()
@@ -2621,10 +2621,11 @@ class Cinema94:ComponentActivity(){
                 4->budget.ifBlank{if(rig.issue.isNotBlank())rig.issue else "Tap for Live Coach"}
                 else->listOfNotNull(m?.name,m?.profile,hz,stock).joinToString("  ·  ")
             }
+            val theme992=Glass992.current(a)
             val task992=if(!rolling&&channel99==0)Task992.line(a)else null
             val caption=when{
                 rig.stopping->"Saving take…"
-                !rolling&&copying99!=null->copying99.orEmpty()
+                !rolling&&copying99!=null&&theme992.on("progress")->copying99.orEmpty()
                 pending961->"Developing look…"
                 rig.suspended->"Tap to resume"
                 rolling->"$mic    $remain"
@@ -2644,7 +2645,7 @@ class Cinema94:ComponentActivity(){
                 recording99=rolling
                 if(IconDock973.allowed())dot.animate().scaleX(if(rolling).6f else 1f).scaleY(if(rolling).6f else 1f).setDuration(210).start()
             }
-            val ring=if(rolling)Color.argb((168+76*sin(t/220.0)).toInt(),255,99,82) else if(rig.ready)accent99 else edge
+            val ring=if(rolling)Color.argb(if(theme992.on("still"))230 else (168+76*sin(t/220.0)).toInt(),255,99,82) else if(rig.ready)accent99 else edge
             rec.background=plate(0x99071218.toInt(),50,ring).apply{setStroke(unit(3),ring)}
             footer.text=if(rolling)status.text else "$remain  ·  "+CineMath94.text(available/1e9)+" GB"
         }

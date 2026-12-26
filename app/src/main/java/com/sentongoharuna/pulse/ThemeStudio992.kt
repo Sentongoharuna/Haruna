@@ -302,6 +302,29 @@ internal class ThemeStudio992(private val a:Activity){
         runCatching{a.fragmentManager.beginTransaction().add(f,"photo992").commitNow();f.choose()}.onFailure{a.notice20("Photo picker unavailable")}
     }
     private fun live(){
+        // The Studio sits above the camera. Let the operator aim with the page out of the way.
+        val overlay=FrameLayout(a)
+        val parent=a.findViewById<FrameLayout>(android.R.id.content)
+        fun finish(){
+            parent.removeView(overlay)
+            if(!a.isFinishing&&!a.isDestroyed)dialog.show()
+        }
+        val cross=text("＋",32f).apply{gravity=Gravity.CENTER;setBackgroundColor(0x68071018)}
+        val actions=line()
+        actions.key("exitSample","Cancel"){finish()}
+        actions.key("captureSample","Sample centre",true){finish();sampleLive()}
+        overlay.isClickable=true
+        overlay.addView(cross,FrameLayout.LayoutParams(dp(48),dp(48),Gravity.CENTER))
+        overlay.addView(actions,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{bottomMargin=dp(60)})
+        overlay.isFocusableInTouchMode=true
+        overlay.setOnKeyListener{_,key,event->
+            if(key!=KeyEvent.KEYCODE_BACK)false else{if(event.action==KeyEvent.ACTION_UP)finish();true}
+        }
+        parent.addView(overlay,-1,-1)
+        dialog.hide()
+        overlay.requestFocus()
+    }
+    private fun sampleLive(){
         fun find(v:View):PreviewView?{
             if(v is PreviewView&&v.isShown&&v.previewStreamState.value==PreviewView.StreamState.STREAMING)return v
             if(v is ViewGroup)for(i in 0 until v.childCount)find(v.getChildAt(i))?.let{return it}
@@ -309,6 +332,6 @@ internal class ThemeStudio992(private val a:Activity){
         }
         val frame=runCatching{find(a.window.decorView)?.bitmap}.getOrNull()?:return a.notice20("Open a live camera first")
         val c=try{sample20(frame,frame.width/2,frame.height/2,2)}finally{frame.recycle()}
-        if(c!=null)pick(c)else a.notice20("Aim at the centre and try again")
+        if(c!=null){pick(c);a.notice20("Sampled "+Rgb18.hex(c))}else a.notice20("Aim at the centre and try again")
     }
 }

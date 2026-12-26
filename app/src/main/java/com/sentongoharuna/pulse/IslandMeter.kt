@@ -166,7 +166,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         canvas.save()
         canvas.clipRect(left-2*d,edge,w-23*d,height-edge)
         canvas.translate(0f,8*d*(1f-morph))
-        label.color=letters
+        label.color=previous992?.col("ink")?:letters
         label.alpha=(255*morph).toInt()
         if(marquee && space>1 && label.measureText(line)>space){
             canvas.clipRect(left,0f,left+space,height.toFloat())

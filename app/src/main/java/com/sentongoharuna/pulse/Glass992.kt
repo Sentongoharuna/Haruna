@@ -45,8 +45,8 @@ internal object Glass992 {
         val border=if(pressed)Color.WHITE else if(selected)accent?:t.col("track") else t.col("edge")
         val strength=when{pressed||selected||t.on("bold")->255;key=="panels"->0;else->80+175*t["light"]/100}
         val shape=GradientDrawable().apply{
-            cornerRadius=dp*when(t["shape"]){0->18;1->12;2->80;3->2;else->t["radius"]}
-            if(t["shape"]==0&&key=="buttons")cornerRadius=80*dp
+            cornerRadius=dp*when(t["shape"]){0->if(key=="buttons")80 else 18;1->12;2->80;3->0;else->t["radius"]}
+            // Round controls follow the available height without stretching their text.
             if(t["blend"]>0&&key in listOf("buttons","cards")){
                 orientation=GradientDrawable.Orientation.values()[t["angle"]]
                 colors=t.stops().mapIndexed{i,k->ColorUtils.setAlphaComponent(if(i==0)color else
@@ -79,9 +79,9 @@ internal object Glass992 {
         val old=types.getOrPut(v){Type(v)}
         if(old.theme===t)return
         old.theme=t
-        val color=t.col("ink")
+        val color=if(t.on("sun")){if(ColorUtils.calculateLuminance(t.col("surface"))>.45)Color.BLACK else Color.WHITE}else t.col("ink")
         if(!v.isSelected)v.setTextColor(color)
-        if(v.maxLines!=1||t["size"]<105)v.setTextSize(0,old.px*t["size"]/100f)
+        v.setTextSize(0,old.px*(if(v.maxLines==1)minOf(110,t["size"]) else t["size"])/100f)
         v.letterSpacing=if(t["spacing"]==0)old.spacing else t["spacing"]*.0014f
         v.typeface=when(t["weight"]){1->Typeface.create("sans-serif-medium",0);2->Typeface.create(old.weight,Typeface.BOLD);else->old.weight}
         v.fontFeatureSettings=if(t.on("digits"))"tnum" else old.figures

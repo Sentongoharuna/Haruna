@@ -24,7 +24,7 @@ for attempt in 1 2;do
 done
 test "$(grep -Fc 'OK (1 device tests)' proof94/launch.txt)" = 2
 adb exec-out run-as "$app" cat files/launch20.txt |tee proof94/launch20.txt
-for name in Main MainLater Icons973 Recovery973 Spectrum973 Presets973 Golden973 Coach Readings DarkPanel AfterPanel Independent Dialogue Logo; do
+for name in CrystalMain Main MainLater Icons973 Recovery973 Spectrum973 Presets973 Golden973 Coach Readings DarkPanel AfterPanel Independent Dialogue Logo; do
   adb exec-out run-as "$app" cat "files/$name-16.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

@@ -222,7 +222,7 @@ internal object LensGlass16 {
         val refreshers=mutableListOf<()->Unit>()
         val status=label("",13f)
         val choices=mutableListOf<Pair<TextView,()->Boolean>>()
-        val session=Session20.open(a,readCustom(a),m.steady,prefs(a).getString("savedLook","").orEmpty())
+        val session=Session20.open(a,if(Glass992.active(a)==null)readCustom(a)else m,m.steady,prefs(a).getString("savedLook","").orEmpty())
         val baseline=session.look
         if(resume!=null){session.resume(resume);m=session.look.active}
         scroll.setOnScrollChangeListener{_,_,y,_,_->session.position=y}
@@ -521,7 +521,7 @@ internal object LensGlass16 {
             observer.close()
             bounds.removeOnLayoutChangeListener(resizeListener)
             Session20.close(a,session,accepted)
-            if(accepted && session.look.raw!=baseline.raw && Glass992.active(a)!=null){
+            if(accepted && (session.look.raw!=baseline.raw||session.look.steady!=baseline.steady) && Glass992.active(a)!=null){
                 val v=session.look.active
                 Glass992.save(a,Glass992.current(a).edit("buttons",v.clear).edit("shade",v.shade)
                     .edit("blur",v.blur).edit("light",v.edge).edit("edge",v.highlight() and 0xffffff))
