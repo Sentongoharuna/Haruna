@@ -14,12 +14,16 @@ import kotlin.math.*
 internal object Signal942 {
     private fun input(c:Context,u:Uri)=if(u.scheme=="content")FFmpegKitConfig.getSafParameterForRead(c,u) else requireNotNull(u.path)
     fun tags(c:Context,u:Uri):JSONObject{
-        val v=FFprobeKit.getMediaInformation(input(c,u)).mediaInformation?.streams?.firstOrNull{
+        val info=FFprobeKit.getMediaInformation(input(c,u)).mediaInformation
+        val v=info?.streams?.firstOrNull{
             it.type=="video"&&it.allProperties.optJSONObject("disposition")?.optInt("attached_pic")!=1
         }?.allProperties?:return JSONObject()
         val out=JSONObject()
         for(k in listOf("color_space","color_primaries","color_transfer","color_range","chroma_location","pix_fmt"))
             out.put(k,v.optString(k,"unknown"))
+        val hint=Profile982.hint(v?.optJSONObject("tags").toString()+" "+info?.allProperties?.optJSONObject("format")?.optJSONObject("tags").toString())
+        out.put("profileHint",hint)
+        out.put("identified",Profile982.identify(out.optString("color_transfer"),out.optString("color_space"),out.optString("color_primaries"),out.optString("pix_fmt"),hint))
         return out
     }
     fun text(t:JSONObject):String{

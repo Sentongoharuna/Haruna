@@ -40,7 +40,7 @@ timeout 1190s adb shell am instrument -w -e duCheck cinema94 "$runner" | tee pro
 grep -F 'OK (1 device tests)' proof94/result.txt
 adb exec-out run-as "$app" cat files/check35.txt | tee proof94/check35.txt
 adb exec-out run-as "$app" cat files/depth34.txt | tee proof94/depth34.txt
-for name in Autumn972 Applied972 RGB972 Luma972 Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Depth34 DepthRecording34 Film Developed Skin Drive Tone Split Lights Input Checks Compare Diagnostics Engine Lenses Thermal Lab LogSetup Rates History Field Economy Timing Loop Reference Stocks Suggest Chemistry Scopes Versions Motion Delivery Report Halation Texture Lens Output Trio TrioFull Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish; do
+for name in Reference982 MatchLive982 Autumn972 Applied972 RGB972 Luma972 Film0 Film1 Film2 Film3 Film4 Film5 Film6 Film7 Film8 Film9 Print Depth34 DepthRecording34 Film Developed Skin Drive Tone Split Lights Input Checks Compare Diagnostics Engine Lenses Thermal Lab LogSetup Rates History Field Economy Timing Loop Reference Stocks Suggest Chemistry Scopes Versions Motion Delivery Report Halation Texture Lens Output Trio TrioFull Camera Exposure Focus Meter Parade Vector Grade Bypass Confirm Recording Takes Source Cooling Studio Wheels Curves Windows Layers Match Finish; do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"
   test -s "proof94/$name.png"
 done

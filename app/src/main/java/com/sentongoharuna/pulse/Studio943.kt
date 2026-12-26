@@ -83,6 +83,7 @@ class Studio943:Activity(){
     private var ungraded:Bitmap?=null
     internal var after:Bitmap?=null
     private var ref:Bitmap?=null
+    private var match982:Panel982?=null
     private var output:File?=null
     private var screen=false
     private var scopes=0
@@ -188,7 +189,11 @@ class Studio943:Activity(){
                     if(incoming>0)inputReady=true
                     else if(sig.optString("color_primaries")=="smpte432")inputReady=false
                 }
-                declaration=if(hlg)"HLG → 709" else if(incoming>0)Optics963.targets[incoming].name+" → 709" else if(inputReady)"SDR" else "Choose input"
+                if(sig.optString("profileHint").isNotBlank()&&!hlg){inputReady=false;incoming=0}
+                if(declared=="DU Log 1"&&!hlg&&sig.optString("color_transfer")!="smpte2084"){
+                    incoming=Profile982.DU;inputReady=true
+                }
+                declaration=if(hlg)"HLG → 709" else if(incoming>0)Profile982.name(incoming)+" → 709" else if(inputReady)"SDR" else "Choose input"
                 applyStock963()
                 if(!inputReady)tab=8
                 else if(intent.getBooleanExtra("film961",false))tab=9
@@ -207,7 +212,7 @@ class Studio943:Activity(){
         panel972?.dispose();share972?.cancel()
         closed=true;ticket++
         worker.execute{transform?.delete()}
-        clear965();retry965?.delete();worker.shutdown();output?.delete();super.onDestroy()
+        match982?.dispose();clear965();retry965?.delete();worker.shutdown();output?.delete();super.onDestroy()
     }
     private fun layout(){
         val wide=resources.configuration.run{screenWidthDp>=620||screenWidthDp>screenHeightDp}
@@ -428,11 +433,13 @@ class Studio943:Activity(){
     private val outline=mutableListOf<Pair<Int,Int>>()
     private var panel972:TonePanel972?=null
     private fun toneEditor(){
+        if(Tone972.from(l)["m98.log"]==1)return note("Decode DU Log under Input first")
         if(!inputReady||matte||exporting)return note("Confirm input and close the matte or render first")
         if(panel972!=null)return
         val target=l
         val saved=Tone972.from(target)
         val take=intent.getStringExtra("tone972").orEmpty()
+        if(take.isNotEmpty()&&runCatching{Tone972.decode(take)["m98.log"]==1}.getOrDefault(false))return note("Use DU Log only when printing a take. This original is clean.")
         val start=saved.ifEmpty{runCatching{Tone972.decode(take)}.getOrDefault(Tone972.base())}
         panel972=TonePanel972(this,start,null,{ungraded},null){p,_->
             panel972=null
@@ -1097,7 +1104,7 @@ class Studio943:Activity(){
     private fun originalName()=when{
         hlg->"HLG source"
         transform!=null->if(declaration.startsWith("Samsung"))"Samsung Log" else "Log source"
-        incoming!=0->Optics963.targets[incoming].name
+        incoming!=0->Profile982.name(incoming)
         else->"SDR source"
     }
     private fun triptych(){
@@ -1283,6 +1290,15 @@ class Studio943:Activity(){
                 animatePanel()
             }
             6->{
+                buttons(pill("Reference match",true){matchReference982()},pill("Pipeline"){pipeline982()})
+                recipe.layers.firstOrNull{it["t972.m98.version"]==1&&it["t972.m98.log"]==0}?.let{matched->
+                    bar("Matched layer strength",0..100,matched["t972.m98.strength"],75){
+                        matched["t972.m98.strength"]=it;update()
+                    }
+                    bar("Skin guard",0..100,matched["t972.m98.skin"],70){
+                        matched["t972.m98.skin"]=it;update()
+                    }
+                }
                 buttons(pill("Save still"){saveStill()},pill("Gallery"){references()},pill("Clear"){ref=null;compare=0;display.invalidate()})
                 buttons(pill("Suggest match"){matching()},pill("Chart"){chartMatch()},pill("Wipe"){compare=2;display.invalidate()})
                 buttons(pill("Link scene"){linkScene()},pill(if(scene==null)"No link" else "Unlink",scene!=null){
@@ -1337,6 +1353,8 @@ class Studio943:Activity(){
                 body.add(txt(intent.getStringExtra("profile").orEmpty()+"   /   $declaration",amber))
                 body.add(txt(report?.summary?:"Reading metadata",dim,12))
                 buttons(pill("Input profile"){inputMenu()},pill("Range · $declaredRange"){pick("Source video range",listOf("Limited","Full")){clipFrame=-1;declaredRange=if(it==0)"tv" else "pc";update()}})
+                body.add(txt(report?.signal?.optString("identified").orEmpty(),teal,13))
+                buttons(pill("DU Log / LogC3 / PQ"){conversions982()},pill("Pipeline"){pipeline982()})
                 inputTools962()
                 body.add(txt("Use a matching Log to Rec.709 cube once. Confirm curve, gamut and range with the camera operator. An SDR copy already converted by Gallery needs no input LUT.",dim,12))
             }
@@ -1597,6 +1615,68 @@ class Studio943:Activity(){
         body.add(txt("Use Samsung Log to Rec709 3DLUT v1.0. A remembered LUT applies only after you identify a matching 10-bit Samsung Log original with BT.2020 tags. DU checks for file changes, not authorship.",dim,12))
     }
 
+    private fun matchReference982(){
+        val b=ungraded
+        if(!inputReady||b==null||clipFrame!=pos||matte||exporting)return note("Confirm input and wait for a normalised frame")
+        if(recipe.layers.size>=6)return note("Free one of the six layers first")
+        match982=Panel982(this,b,false){m,_->
+            val target=Layer943("DU Match")
+            Tone972.put(target,m)
+            recipe.layers.add(0,target);layer=0;compare=0;update()
+        }.also{it.show()}
+    }
+    private fun conversions982(){
+        val sig=report?.signal?:return
+        val tr=sig.optString("color_transfer")
+        val declared=intent.getStringExtra("profile").orEmpty()
+        val modes=when{
+            hlg||tr=="arib-std-b67"->return note("Use verified HLG under Input profile")
+            tr=="smpte2084"->if(sig.optString("color_primaries")=="bt2020"&&sig.optString("color_space")=="bt2020nc")listOf(Profile982.PQ) else return note("PQ requires BT.2020 non-constant matrix and primaries")
+            declared=="DU Log 1"->listOf(Profile982.DU)
+            declared.contains("PRINT")||declared.contains("Samsung Log")->return note("Check the original. Use the matching input profile.")
+            else->listOf(Profile982.DU,Profile982.ARRI)
+        }
+        pick("Technical input → Rec.709",modes.map(Profile982::name)){i->
+            val mode=modes[i]
+            val text=when(mode){
+                Profile982.DU->"Use only on a take printed with the software DU Log 1 curve."
+                Profile982.ARRI->"Confirm camera-original LogC3 EI 800 in ARRI Wide Gamut 3. This uses the published inverse curve, gamut matrix and DU highlight roll-off. Other EI values and LogC4 require a separate LUT."
+                else->"PQ decoded using ST 2084 and BT.2020. DU maps 203 nit diffuse white through a soft shoulder to SDR."
+            }
+            ask("Replace input conversion?",text+" Check the source range. Never apply to a converted SDR copy."){
+                transform?.delete();transform=null;hlg=false;incoming=mode;inputReady=true;clipFrame=-1
+                declaration=Profile982.name(mode)+" → 709";update()
+            }
+        }
+    }
+    private fun pipelineText982(r:Recipe943):String{
+        val f=r.finish
+        val message=buildString{
+            appendLine(report?.signal?.optString("identified").orEmpty())
+            appendLine("01    Decode   ·   "+matrix()+"   /   "+declaredRange)
+            appendLine("02    "+if(inputReady)declaration else "Confirm input")
+            transform?.let{appendLine("Technical LUT   ·   "+it.name)}
+            appendLine("03    16-bit RGB planes   ·   "+(if(large)"65³" else "33³")+" float-computed tables")
+            if(f.on&&f["Noise"]>0)appendLine("Temporal noise reduction on export")
+            r.layers.forEachIndexed{i,item->
+                val profile=Match982.label(Tone972.from(item))
+                appendLine("L${i+1}    "+item.label+(if(!item.on)"   ·   bypass" else "")+(profile?.let{"   /   $it"}?:""))
+                if(item.on){
+                    if(item["Look"]!=0)appendLine("    Stock   ·   "+Prism942.names[item["Look"]])
+                    val active=item.p.filter{(k,v)->!k.startsWith(Tone972.prefix)&&v!=Layer943()[k]}.keys
+                    if(active.isNotEmpty())appendLine("    "+active.joinToString())
+                    if(profile==null&&Tone972.from(item).isNotEmpty())appendLine("    DU Tone curves")
+                }
+            }
+            if(f.on)appendLine("Finish   ·   "+f.p.filter{(k,v)->v!=Layer943()[k]}.keys.joinToString().ifBlank{"neutral"})
+            appendLine("Output target   ·   "+Optics963.targets[f["Colour target"]].name)
+            append("Check Delivery for codec, range and target restrictions. Reference statistics measure the match stage before downstream effects.")
+        }
+        return message
+    }
+    private fun pipeline982(){
+        AlertDialog.Builder(this).setTitle("Colour pipeline").setMessage(pipelineText982(effective())).setPositiveButton("Close",null).show()
+    }
     private fun inputMenu(){
         Session951.action(this,"input")
         val r=report?:return
@@ -1627,6 +1707,7 @@ class Studio943:Activity(){
     @Deprecated("Document result")
     override fun onActivityResult(req:Int,result:Int,data:Intent?){
         super.onActivityResult(req,result,data)
+        if(match982?.receive(req,result,data)==true)return
         if(panel972?.receive(req,result,data)==true)return
         val u=data?.data
         if(result!=RESULT_OK||u?.scheme!="content"){
@@ -1784,6 +1865,7 @@ class Studio943:Activity(){
         r.eco965=eco
         r.review=review
         if(review.kind!=0){r.finish["Colour target"]=0;r.finish["Delivery fps"]=0}
+        val pipeline=pipelineText982(r)
         val seconds=review.length.takeIf{it>0}?:j.duration
         val sound=j.audio&&!review.mute
         exporting=true;status.text="Rendering · tap here to stop"
@@ -1817,6 +1899,7 @@ class Studio943:Activity(){
                         "\nRendered and checked in "+CineMath94.text(spent)+" s   ·   "+CineMath94.text(seconds/spent.coerceAtLeast(.001),2)+"×"+
                         "\nHeat "+Bench965.thermal(heatStart)+" → "+Bench965.thermal(heat965())+
                         (if(powerStart in 0..100)"   ·   Battery $powerStart → ${battery965()}%" else "")
+                    proof964+="\n\n"+pipeline
                     prefs.edit().putString("proof964.$id",proof964).apply()
                     done(f)
                 }.onFailure{f.delete();note("Could not open the output picker")}

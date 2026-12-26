@@ -66,6 +66,7 @@ internal object Tone972 {
         for(k in raw.keys()){
             val v=raw.getInt(k)
             require(when{
+                k.startsWith(Match982.prefix)->Match982.valid(k,v)
                 k in initial->v in limits(k)
                 pattern.matches(k)->k.substringAfter('.').toInt() in 0..255&&v in 0..255
                 lut.matches(k)->k.substringAfter('.').toInt() in 0..4912&&v in 0..0xffffff
@@ -150,7 +151,9 @@ internal object Tone972 {
     }
     class Engine(p:Map<String,Int>){
         private val values=base().apply{putAll(p)}
-        private val unchanged=values==initial || values["Amount"]==0
+        private val match=if(p["m98.version"]==1)Match982.Engine(p) else null
+        private val unchanged=values.filterKeys{!it.startsWith(Match982.prefix)}==initial
+
         private fun n(k:String)=values.getValue(k)
         private val curves=Array(10){table(p,it)}
         private val cubes="AB".map{slot->if(n("Cube $slot")==0)null else FloatArray(4913*3){i->
@@ -170,8 +173,11 @@ internal object Tone972 {
             cubes[1]?.let{sample(it,17,v,n("Cube B")*.01)}
         }
         fun map(v:DoubleArray){
-            if(unchanged)return
+            if(n("Amount")==0)return
+            if(match?.log==true){match.map(v);return}
+            if(unchanged){match?.map(v);return}
             val r=v[0];val g=v[1];val b=v[2]
+            match?.map(v)
             if(n("Before")==0)stock(v)
             val y=luma(v)
             val hue=Paint943.hue(v[0],v[1],v[2])

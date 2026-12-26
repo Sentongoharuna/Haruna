@@ -485,6 +485,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         if(fractional)j.put("fractionalFps",Film961.rate(fps,true)).put("framePeriodNs",Film961.period(fps,true))
         if(printFilm&&secondary==null)j.put("masterTransform","DU Film 1.0").put("grade",if(tone972!=null)"DU Tone · baked SDR" else Prism942.names[lookId]+" · "+mix+"% baked SDR")
         if(Film961.valid(lookId))j.put("filmStockId",lookId).put("filmVersion",1)
+        if(printFilm && secondary==null && tone972?.get("m98.log")==1)
+            j.put("duLog982",true).put("grade","DU Log 1 · software SDR")
         val dimensions=runCatching{QualitySelector.getResolution(m.info,m.quality)}.getOrNull()
         j.put("requestedWidth971",dimensions?.width).put("requestedHeight971",dimensions?.height)
             .put("mode9711",m.key).put("build971",Build.FINGERPRINT).put("power971",power971.names[power971.profile])

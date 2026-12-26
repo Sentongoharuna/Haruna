@@ -109,6 +109,22 @@ internal fun proveCinema94(t:Instrumentation,app:Context){
         tab("filmBypass");check(!a.shaderActive);tab("filmBypass");check(a.shaderActive)
         tab("restore961");check(!a.shaderActive&&r.lookId==0)
         tab("Grade")
+        tab("match982")
+        waitFor(12,"Match panel"){a.matchPanel982?.showing==true}
+        val panel=checkNotNull(a.matchPanel982)
+        val sample=Bitmap.createBitmap(160,96,Bitmap.Config.ARGB_8888)
+        val paint=Paint().apply{shader=LinearGradient(0f,0f,160f,90f,intArrayOf(
+            0xff0b1928.toInt(),0xff18555c.toInt(),0xffc48b5f.toInt(),0xfff8dfa6.toInt()),null,Shader.TileMode.CLAMP)}
+        Canvas(sample).drawPaint(paint)
+        ui{panel.attach(sample);sample.recycle()}
+        fun matchApply()=checkNotNull(panel.dialog.window).decorView.findViewWithTag<View>("match982.apply")
+        waitFor(18,"Reference analysis"){matchApply().isEnabled}
+        shot("Reference982")
+        ui{check(matchApply().performClick())}
+        waitFor(20,"Applied match"){r.tone972?.get("m98.version")==1&&a.shaderActive}
+        shot("MatchLive982")
+        ui{check(Tone972.decode(Tone972.encode(checkNotNull(r.tone972)))==r.tone972)}
+        tab("resetLook")
         tab("Lut3")
         waitFor(10,"DU look"){r.lookId==3}
         Log.i("Cinema94","Live shader="+a.shaderActive)

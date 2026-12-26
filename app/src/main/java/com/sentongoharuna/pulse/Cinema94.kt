@@ -160,6 +160,7 @@ class Cinema94:ComponentActivity(){
         }
     }
     private fun toneEditor(){
+        if(rig.tone972?.get("m98.log")==1)return note("Reset DU Log in Grade before editing curves")
         if(rig.mode?.hdr!=false)return note("Open recorded HLG under Takes → Film Studio → Input first.")
         if(rig.printFilm)return note("Select Clean master before changing a printed look.")
         if(!rig.ready&&!rig.rolling)return note("Wait for the lens")
@@ -198,7 +199,7 @@ class Cinema94:ComponentActivity(){
     }
     private fun PreviewView.isAvailable972()=isShown&&previewStreamState.value==PreviewView.StreamState.STREAMING
     private fun toneButton(id:String="tone972")=key("Tone curves",id,rig.tone972!=null){toneEditor()}
-    private fun toneLabel()=rig.tone972?.let{"DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
+    private fun toneLabel()=rig.tone972?.let{Match982.label(it)?:"DU "+Tone972.names[it["Preset"]?:0]+"  ·  "+it["Amount"]+"%"}
     private var mixTicket=0
     private var cube:MonitorCube942?=null
     private var bypass=false
@@ -512,12 +513,44 @@ class Cinema94:ComponentActivity(){
     }
 
 
+    internal var matchPanel982:Panel982?=null
+    private fun use982(p:Map<String,Int>,table:MonitorCube942?){
+        if(rig.printFilm||rig.rolling||rig.mode?.hdr!=false||table==null)return note("Return to an idle SDR camera")
+        if(look)setLook(false)
+        mixTicket++;pending961=false
+        rig.tone972=p;rig.toneTable972=table;rig.lookId=0;rig.shoulder=0;rig.mix=100
+        cube=table;bypass=false;applyLook();refresh()
+        note(if(shaderActive)"Monitor on · Film → Print to video to bake" else "Sample preview only · master stays clean")
+    }
+    private fun match982(){
+        if(rig.rolling||rig.printFilm||rig.mode?.hdr!=false||!finder.isAvailable972())return note("Open an idle SDR preview")
+        val b=runCatching{finder.bitmap}.getOrNull()?:return note("Wait for a camera frame")
+        try{
+            val bounds=contentRect()
+            val source=Bitmap.createBitmap(b,bounds.left.toInt(),bounds.top.toInt(),bounds.width().toInt(),bounds.height().toInt())
+            try{matchPanel982=Panel982(this,source,true,::use982).also{it.show()}}
+            finally{if(source!==b)source.recycle()}
+        }catch(e:Exception){note("Wait for a visible camera frame")}finally{b.recycle()}
+    }
+    private fun software982(){
+        if(rig.rolling||rig.printFilm||rig.mode?.hdr!=false)return note("Choose a clean SDR camera")
+        confirm("DU Log 1 · software","Encodes processed SDR with a logarithmic curve. Sensor range stays unchanged. Replaces your monitor look. In Film choose Print to video to record this curve. Keep the clean master if possible.","Preview"){
+            val p=Match982.log()
+            val id=++mixTicket
+            CineMedia94.worker.execute{
+                val table=MonitorCube942(0,100,0,Tone972.Engine(p))
+                main.post{if(id==mixTicket&&!isDestroyed&&!isFinishing)use982(p,table)}
+            }
+        }
+    }
     private fun gradePanel(){
         if(!rig.printFilm)body.put(toneButton(),m=3)
         if(rig.printFilm){
             body.put(key("Clean master to unlock grading","unprint"){rig.setPrintFilm(false)})
             return
         }
+        pair(key("Reference match","match982",rig.tone972?.get("m98.version")==1){match982()},
+            key("DU Log · software","log982",rig.tone972?.get("m98.log")==1){software982()})
         val selected=toneLabel()?:Prism942.names[rig.lookId]
         val state=when{
             rig.mode?.hdr==true->"HDR capture · use the saved HLG viewer"
@@ -530,7 +563,7 @@ class Cinema94:ComponentActivity(){
         pair(key(if(bypass)"Show look" else "Bypass","bypass",bypass){bypass=!bypass;applyLook();refresh()},
             key("Reset grade","resetLook"){if(look)setLook(false);clearGrade();refresh()})
         body.put(info("$state   /   $selected"))
-        pair(option("Mix","${rig.mix}%","mix"){
+        if(rig.tone972?.get("m98.version")!=1)pair(option("Mix","${rig.mix}%","mix"){
             choose("Creative intensity",(0..100 step 10).map{"$it%"}){rig.mix=it*10;grade(rig.lookId)}
         },option("Highlights","${rig.shoulder}%","shoulder"){
             choose("Soft shoulder",listOf("Off","25%","50%","75%","100%")){rig.shoulder=it*25;grade(rig.lookId)}
@@ -861,7 +894,7 @@ class Cinema94:ComponentActivity(){
         direct971?.finish("App interrupted")
         super.onPause()
     }
-    override fun onDestroy(){depth32.shutdown();panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
+    override fun onDestroy(){matchPanel982?.dispose();depth32.shutdown();panel972?.dispose();main.removeCallbacksAndMessages(null);rig.detach();super.onDestroy()}
     @Deprecated("Activity compatibility")
     override fun onBackPressed(){if(panel972!=null)panel972?.close(false) else if(full)immersive(false) else if(rig.rolling)rig.stop() else finish()}
     internal fun restyle20(){
@@ -883,7 +916,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   98.1.1",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   98.2.1",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -1732,7 +1765,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   98.1.1","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   98.2.1","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -2149,7 +2182,7 @@ class Cinema94:ComponentActivity(){
                 liveAngle.padStart(4)+" "+(if(r.fps>0)CineMath94.text(r.fps) else "—").padStart(5)+" fps  WB "+rig.wbName
         }
         if(shaderActive&&rig.tone972!=null&&!rolling&&!rig.suspended&&!rig.stopping&&rig.ready){
-            status.text="● "+Tone972.names[rig.tone972?.get("Preset")?:0]+" "+rig.tone972?.get("Amount")+"%"+clip972
+            status.text="● "+toneLabel()+clip972
             status.setTextColor(if(clip972.isBlank())mint else gold)
         }
         if(full&&power>=2&&!rig.suspended)format.append(if(power>=4)"  ·  CRITICAL HEAT" else "  ·  HOT")
@@ -2206,7 +2239,7 @@ class Cinema94:ComponentActivity(){
                 else->j.optString("result")
             }
             val name=f.nameWithoutExtension.removePrefix("DU_").replace('_',' ').take(15)
-            body.put(option(name+"    "+j.optString("profile")+(if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),mark+"  ·  "+CineMath94.text(f.length()/1e6)+" MB","take"){take(f)},m=3)
+            body.put(option(name+"    "+j.optString("profile")+(if(j.optBoolean("duLog982"))" · DU Log 1" else if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),mark+"  ·  "+CineMath94.text(f.length()/1e6)+" MB","take"){take(f)},m=3)
         }
         val imports=rig.prefs.getStringSet("uris",emptySet()).orEmpty().toList()
         for(u in imports)body.put(option("Linked original",rig.prefs.getString("name.$u",null)?:"Imported video","link"){
@@ -2318,6 +2351,7 @@ class Cinema94:ComponentActivity(){
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
         actions.add(0,"Film Studio 97.2")
         if(j.has("tone972"))actions.add(0,"Develop with saved curves")
+        if(j.optBoolean("duLog982"))actions.add(0,"Decode DU Log 1")
         if(j.optString("masterTransform")!="DU Film 1.0")actions.add(1,"Make cinematic")
         if(j.optString("masterTransform")=="DU Film 1.0")actions.remove("Apply monitor grade")
         if(j.optBoolean("verifiedHlg")){
@@ -2330,10 +2364,11 @@ class Cinema94:ComponentActivity(){
         actions.add("Delete private take")
         choose(f.name,actions){i->
             when(actions[i]){
+                "Decode DU Log 1"->Studio943.open(a,CineMedia94.uri(a,f),"DU Log 1",true)
                 "Develop with saved curves"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,false,j.optString("tone972"))
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
-                "Colour Studio 94.3","Film Studio 97.2"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile")+
-                    (if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.2")
+                "Colour Studio 94.3","Film Studio 97.2"->Studio943.open(a,CineMedia94.uri(a,f),if(j.optBoolean("duLog982"))"DU Log 1" else j.optString("profile")+
+                    (if(j.optBoolean("duLog982"))" · DU Log 1" else if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.2")
                 "Timing check"->timing965(j)
                 "File report"->message(f.name,Film964.capture(j.optString("cadenceStatus"),j.optString("sensorTiming"),
                     j.optDouble("durationSec",0.0),j.optInt("gaps")+j.optInt("fileGaps")+j.optInt("repeatedTimestamps"),j.optBoolean("stalled"))+"\n"+j.optString("grade")+"\nHeat start / end   "+j.optString("heatAtStart","—")+" / "+j.optString("heatAtEnd","—")+"  ·  battery "+j.optString("batteryStart","—")+" → "+j.optString("batteryEnd","—")+"%\n"+j.optString("measured","Pending. Choose Recheck or recover.")+
@@ -2477,6 +2512,7 @@ class Cinema94:ComponentActivity(){
     override fun onActivityResult(req:Int,result:Int,data:Intent?){
         super.onActivityResult(req,result,data)
         if(req==Desk98.REQUEST){if(result==RESULT_OK)Desk98.folder(this,data);return}
+        if(matchPanel982?.receive(req,result,data)==true)return
         if(panel972?.receive(req,result,data)==true)return
         val u=data?.data
         if(req==967){

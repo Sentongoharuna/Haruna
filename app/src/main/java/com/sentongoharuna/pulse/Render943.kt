@@ -112,7 +112,7 @@ internal object Render943 {
         require(!hlg||input==null)
         if(recipe.incoming!=0){
             require(!hlg&&input==null)
-            g.append(",").append(cube("normalize"){Optics963.normalize(it,recipe.incoming)})
+            g.append(",").append(cube("normalize"){Profile982.normalize(it,recipe.incoming)})
         }
         if(hlg)g.append(",").append(cube("hlg"){Prism942.map(it,0,inputHlg=true)})
         if(input!=null)g.append(",lut3d=file=${input.path}:interp=tetrahedral")
