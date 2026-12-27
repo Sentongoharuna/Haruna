@@ -1,5 +1,5 @@
-1ca5bc052e22eedf918aeae6a5ae8fd3ab31d3ec
-BUILD SUCCESSFUL in 3m 56s
+f77c30f23547276371cddea8978822352642ebb5
+BUILD SUCCESSFUL in 4m 2s
 app 431 passed
 callserver 45 passed
 PASS: committed-source contracts verified
@@ -12,6 +12,6 @@ Window dimming 16
 Brightness overrides 6
 Custom touch handlers 47
 Blocking sleep candidates 7
-3f9962fa4034c0945aa7cf0e06c0d0ac7f254b01b40b5432baf51e47edce1e00  /dev/shm/du1015/release/DU-Camera-101.5-V299.68.apk
+cfc23463f1514fcc12c15d7e624067b9f1659289d8e63bc7375a7b3e81824314  /dev/shm/du1015/release/DU-Camera-101.5-V299.68.apk
 No errors detected in compressed data of /dev/shm/du1015/release/DU-Camera-101.5-V299.68.apk.
 Permissions unchanged from 101.4
