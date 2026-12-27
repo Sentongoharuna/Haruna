@@ -1,13 +1,13 @@
 {
   "summary": {
-    "activities": 78,
-    "kotlinFiles": 654,
-    "xmlLayouts": 51,
+    "activities": 79,
+    "kotlinFiles": 658,
+    "xmlLayouts": 53,
     "smallXmlDimensions": 0,
     "reviewSites": {
       "window brightness": 6,
-      "custom pointer handler": 62,
-      "delayed UI work": 341,
+      "custom pointer handler": 61,
+      "delayed UI work": 342,
       "manual hit rectangle": 11,
       "window dim": 8
     }
@@ -90,7 +90,8 @@
     "ProductionRunSheetActivity": "ProductionRunSheet.kt",
     "Studio943": "Check generated or inherited activity",
     "StudioPairActivity": "StudioPairActivity.kt",
-    "StudioRecordActivity": "StudioRecordActivity.kt"
+    "StudioRecordActivity": "StudioRecordActivity.kt",
+    "WorldMonitor103Activity": "WorldMonitor103Activity.kt"
   },
   "reviewSites": [
     [
@@ -1259,6 +1260,11 @@
       "delayed UI work"
     ],
     [
+      "DialWidget103.kt",
+      38,
+      "delayed UI work"
+    ],
+    [
       "DuLiveText.kt",
       179,
       "delayed UI work"
@@ -1965,22 +1971,17 @@
     ],
     [
       "Quick14.kt",
-      226,
+      289,
       "custom pointer handler"
     ],
     [
       "Quick14.kt",
-      308,
+      701,
       "custom pointer handler"
     ],
     [
       "Quick14.kt",
-      720,
-      "custom pointer handler"
-    ],
-    [
-      "Quick14.kt",
-      216,
+      206,
       "delayed UI work"
     ],
     [
