@@ -33,19 +33,28 @@ internal object Still14 {
         val gain=((mean(a)+1)/(mean(b)+1)).coerceIn(.25f,4f)
         var dx=0;var dy=0;var best=Float.POSITIVE_INFINITY
         var step=Integer.highestOneBit(border/2)
+        // Reuse one stratified sample for every candidate. Fixed strides alias tiled patterns.
+        val stride=if(min(w,h)<=256)1 else min(w,h)/44
+        val rng=kotlin.random.Random(14)
+        val samples=IntArray((1+w/stride)*(1+h/stride))
+        var count=0
+        for(j in border until h-border step stride)for(k in border until w-border step stride){
+            val sy=j+rng.nextInt(min(stride,h-border-j))
+            val sx=k+rng.nextInt(min(stride,w-border-k))
+            samples[count++]=sy*w+sx
+        }
         while(step>0){
             val cx=dx;val cy=dy
-            val stride=max(2,min(w,h)/44)
             val limit=if(step==Integer.highestOneBit(border/2))3 else 2
             for(y in -limit..limit)for(x in -limit..limit){
                 val u=cx+x*step;val v=cy+y*step
                 if(max(abs(u),abs(v))>=border)continue
-                var sum=0f;var n=0
-                for(j in border until h-border step stride)for(k in border until w-border step stride){
-                    val index=j*w+k
-                    sum+=min(42f,abs(l(a[index])-l(b[index+v*w+u])*gain));n++
+                var sum=0f
+                for(i in 0 until count){
+                    val index=samples[i]
+                    sum+=min(42f,abs(l(a[index])-l(b[index+v*w+u])*gain))
                 }
-                val cost=sum/n.coerceAtLeast(1)+.015f*(abs(u)+abs(v))
+                val cost=sum/count.coerceAtLeast(1)+.015f*(abs(u)+abs(v))
                 if(cost<best){best=cost;dx=u;dy=v}
             }
             step/=2
