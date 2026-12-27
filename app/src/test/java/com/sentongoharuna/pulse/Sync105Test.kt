@@ -39,12 +39,12 @@ class Sync105Test {
         val f=Sync105.Edit().filter(c)
         assertTrue(f.contains("adelay=15600S:all=1"))
         assertTrue(f.endsWith("apad=whole_len=120000,atrim=end_sample=120000"))
-        assertFalse("atempo" in f)
+        assertFalse("asetrate" in f)
     }
     @Test fun advanceAndDriftAndKeepTail(){
         val f=Sync105.Edit(-425,1000,false,true).filter(c)
         assertTrue("atrim=start_sample=4800" in f)
-        assertTrue("atempo=1.001000" in f)
+        assertTrue("asetrate=100100" in f)
         assertTrue("loudnorm" in f)
         assertFalse("end_sample" in f)
         assertFalse("adelay" in Sync105.Edit(-325).filter(c))

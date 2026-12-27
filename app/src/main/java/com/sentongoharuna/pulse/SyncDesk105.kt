@@ -169,7 +169,7 @@ internal class SyncDesk105(private val a:Activity,private val uri:Uri,private va
                     edit=edit.copy(shift=(edit.shift+n).coerceIn(-2000,2000));draw()
                 }
                 tune("Speed correction",10000,10,edit.ppm,"ppm"){edit=edit.copy(ppm=it)}
-                text("+1000 ppm speeds up sound by about 1 ms per second. Use only for verified drift.",13)
+                text("+1000 ppm speeds up sound by about 1 ms per second. This also changes pitch slightly. Use only for verified drift.",13)
                 val r=row()
                 key(r,"match","Align starts"){edit=edit.copy(shift=(-c.start/1000).coerceIn(-2000,2000).toInt());draw()}
                 key(r,"reset","Reset"){edit=Sync105.Edit();draw()}

@@ -5,7 +5,6 @@ import android.media.*
 import android.net.Uri
 import com.arthenica.ffmpegkit.*
 import java.io.File
-import java.util.Locale
 import kotlin.math.*
 
 /** All times are presentation times, in microseconds. Keep no decoded samples. */
@@ -74,14 +73,16 @@ internal object Sync105 {
     // Never infer a speech offset from the difference in queue arrival times.
     // Default repair fills missing boundaries with silence and keeps content timing.
     data class Edit(val shift:Int=0,val ppm:Int=0,val fit:Boolean=true,val normalize:Boolean=false){
-        init{require(shift in -2000..2000 && ppm in -10000..10000)}
+        init{require(shift in -2000..2000 && ppm in -10000..10000 && ppm%10==0)}
         fun filter(c:Clock):String{
             require(c.hasSound&&c.channels in 1..2&&c.length>0)
             val head=c.start+shift*1000L
             require(abs(head)<c.length&&abs(head)<15_000_000){"Check the offset and clip length."}
             val count=(c.length*48+500)/1000
             val steps=mutableListOf("asetpts=PTS-STARTPTS","aresample=48000:async=1:min_hard_comp=0.08:first_pts=0")
-            if(ppm!=0)steps+="atempo="+String.format(Locale.US,"%.6f",1.0+ppm/1e6)
+            // Clock resampling avoids the variable leading silence removed by
+            // overlap-based tempo filters. 100 kHz gives exact 10 ppm steps.
+            if(ppm!=0)steps+=listOf("aresample=100000","asetrate="+(100000+ppm/10),"aresample=48000")
             if(head<0)steps+=listOf("atrim=start_sample="+(-head*48/1000),"asetpts=PTS-STARTPTS")
             if(head>0)steps+="adelay="+(head*48/1000)+"S:all=1"
             if(normalize)steps+="loudnorm=I=-16:TP=-1.5:LRA=11"
@@ -95,7 +96,7 @@ internal object Sync105 {
         require(before.codec in setOf("video/avc","video/hevc")){"Select AVC or HEVC material."}
         val input=if(uri.scheme=="content") FFmpegKitConfig.getSafParameterForRead(c,uri) else requireNotNull(uri.path)
         val args=arrayOf("-nostdin","-v","error","-y","-i",input,"-map","0:v:0","-map","0:a:0",
-            "-c:v","copy","-af",e.filter(before),"-c:a","aac","-ar","48000","-b:a","192k",
+            "-c:v","copy","-bsf:v","setts=pts=PTS-STARTPTS:dts=DTS-STARTPTS","-af",e.filter(before),"-c:a","aac","-ar","48000","-b:a","192k",
             "-movflags","+faststart","-threads","2",out.path)
         val task=FFmpegSession.create(args)
         job(task.sessionId)
