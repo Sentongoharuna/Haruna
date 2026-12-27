@@ -92,7 +92,7 @@ internal object WorldFeeds103 {
     fun acquire(c:Context,source:String){
         val p=prefs(c)
         val base=storyBase(p.getString("stories","").orEmpty())
-        val url=urls[source]?:if(source==WITNESS && base.isNotEmpty())"$base/v1/reports?limit=40&filter=all" else return
+        val url=urls[source]?:if(source==WITNESS && base.isNotEmpty())"$base/v1/reports?limit=40&filter=FOR_YOU&region=" else return
         val now=System.currentTimeMillis()
         if(now-p.getLong("tried.$source",0) in 0L..59999L)return
         p.edit().putLong("tried.$source",now).apply()

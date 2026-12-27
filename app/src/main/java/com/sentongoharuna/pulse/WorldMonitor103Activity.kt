@@ -38,7 +38,7 @@ class WorldMonitor103Activity:Activity(){
             values.forEachIndexed{j,value->
                 val button=RadioButton(this).apply{
                     text=value;setTextColor(ink);minHeight=(48*dp).toInt()
-                    id=android.view.View.generateViewId()
+                    this.id=android.view.View.generateViewId()
                 }
                 group.addView(button)
                 if(j==initial)group.check(button.id)
