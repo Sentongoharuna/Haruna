@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: df0431d9f310038266d15e34d9f720b050071456
+          ref: 4842a1e296acbbcad3268e63504dd15ecc167583
 
       - name: Identify unified instrument source
         shell: bash
@@ -54,7 +54,7 @@ jobs:
       - name: Verify source and compile independent ARM64 test package
         run: |
           set -eo pipefail
-          test "$(git rev-parse HEAD)" = "df0431d9f310038266d15e34d9f720b050071456"
+          test "$(git rev-parse HEAD)" = "4842a1e296acbbcad3268e63504dd15ecc167583"
           python3 ci/verify_source_contracts.py
           mkdir results
           python3 ci/ui103.py results/Interface-review.json
