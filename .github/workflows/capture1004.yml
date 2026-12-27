@@ -1,0 +1,25 @@
+name: Attach DU Camera 100.4 recording evidence
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['capture1004/SHA256SUMS.txt']
+permissions:
+  contents: write
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: capture1004
+      - name: Verify and attach the Android recording results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd capture1004
+          sha256sum -c SHA256SUMS.txt
+          gh api repos/Sentongoharuna/Haruna/releases/499370159 | jq -e '.prerelease and .tag_name=="du-100-29960" and .target_commitish=="94bf5421444a89f1e06f21d8c90f364cd8906707"'
+          gh release upload du-100-29960 DU-100.4-Recording-tests.zip --repo Sentongoharuna/Haruna
