@@ -119,17 +119,21 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             waitFor(24,"autumn 2.0"){r.toneTable972?.finish104?.scene=="Autumn Cinema"&&a.shaderActive}
             shot("Autumn104")
             ui{r.setPrintFilm(true)}
-            waitFor(36,"Engine 2.0 print ready"){r.printFilm&&r.ready}
+            waitFor(36,"Engine 2.0 print ready"){r.printFilm&&r.ready&&r.run104.seen>0}
+            // Allow external texture compilation before requesting the first take.
+            Thread.sleep(1800)
             val previous104=r.lastFile
             ui{r.record()}
             waitFor(25,"Engine 2.0 record"){r.started>0}
-            Thread.sleep(2500)
+            waitFor(30,"Engine 2.0 encoded frames"){r.encodedMs104>=2400||!r.rolling}
             ui{r.stop()}
             waitFor(35,"Engine 2.0 save"){!r.rolling&&r.lastFile!=previous104}
             val printed104=checkNotNull(r.lastFile)
             waitFor(35,"Engine 2.0 inspection"){CineMedia94.data(printed104).has("audit104")}
             val info104=CineMedia94.data(printed104)
-            check(info104.optInt("timestamps")>1&&info104.optString("masterTransform")=="DU Film 1.0")
+            check(info104.optInt("timestamps")>1&&info104.optString("masterTransform")=="DU Film 1.0"){
+                "Film inspection "+info104.optString("audit104")+" bytes="+printed104.length()
+            }
             check("Video" in info104.getString("audit104"))
             ui{r.setPrintFilm(false)}
             waitFor(30,"return to clean"){r.ready&&!r.printFilm}

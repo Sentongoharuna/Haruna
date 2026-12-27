@@ -42,6 +42,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     @Volatile var rolling=false;private set
     var stopping=false
     var started=0L
+    var encodedMs104=0L;private set
     var bps=0L
     var issue="Connecting camera"
     var project=prefs.getInt("project",25)
@@ -635,7 +636,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 firstVideoNs9712=0;buffers9712=0;failures9712=0;reducedView9712=false
             }
             checking966=if(test965)limit965 else 0
-            lastNs=0L;started=0;gaps=0;bps=0;rolling=true;stopping=false
+            lastNs=0L;started=0;gaps=0;encodedMs104=0;bps=0;rolling=true;stopping=false
             val take953=Progress953.capture(a,Progress953.Event.Take)
             var peak965=j.optInt("heatAtStart",-1)
             var next965=0L
@@ -668,6 +669,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     next965=duration+2_000_000_000L
                 }
                 val bytes=e.recordingStats.numBytesRecorded
+                if(bytes>0)encodedMs104=duration/1000000
                 if(j.optBoolean("audio")&&duration>1_000_000_000L&&e is VideoRecordEvent.Status){
                     if(e.recordingStats.audioStats.audioState!=AudioStats.AUDIO_STATE_ACTIVE){
                         if(++micBad104==3){
@@ -799,7 +801,19 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                                 if(!a.isDestroyed){Progress953.complete(a,take953);Progress953.record("record")}
                             }
                             report.optString("result")
-                        }.onFailure{android.util.Log.e("DU98","Take inspection failed",it)}.getOrDefault("Incomplete take · inspect in Takes")
+                        }.onFailure{
+                            android.util.Log.e("DU98","Take inspection failed, bytes="+f.length()+", recorder="+e.error,it)
+                            // Leave an actionable integrity result even for a failed or unfinished file.
+                            runCatching{
+                                val latest=CineMedia94.data(f)
+                                if(!latest.has("audit104")){
+                                    val partial=if(f.length()==0L)"No media bytes saved. Check encoder startup and drive space."
+                                        else Run104.scan(app,CineMedia94.uri(app,f),j)
+                                    j.put("audit104","Inspection incomplete · recorder code "+e.error+"\n"+partial)
+                                    CineMedia94.write(f,j)
+                                }
+                            }
+                        }.getOrDefault("Incomplete take · inspect in Takes")
                         main.execute{if(!a.isFinishing&&!a.isDestroyed){finished?.invoke(inspected);if(!rolling){alert(if(e.hasError()&&!limit)"Interrupted · $state" else state);update()}}}
                     }
                     if(again&&ready)record(true)
