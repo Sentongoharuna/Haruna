@@ -1129,7 +1129,9 @@ internal class LiveIsland private constructor(
         buttons["meet80"]?.let{val value=meeting80 ?: "Meetings   ·   Tasks";if(it.text!=value)it.text=value}
         val tip95=Guidance95.headline(a)
         val task992=if(!rolling&&!expanded&&channel=="status"&&warning==null&&enabled("progress"))Task992.line(a)else null
+        val main14=(a as? DevelopUgandaCameraActivity)?.mainVision101()?.quick
         val displayed=when{
+            rolling && !expanded && channel=="status" && main14?.armed==true ->"ARMED  ·  Keep or discard"
             modes57.alert!=null->modes57.alert.orEmpty()
             statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"
             !rolling && enabled("progress") && event==null && modes57.task!=null && channel=="status" && !expanded && !pick && !voice.listening->modes57.task.orEmpty()
@@ -1139,6 +1141,7 @@ internal class LiveIsland private constructor(
             pick->"Tap a detail below"
             voice.listening->"Listening…"
             flashed->flash
+            !rolling && channel=="status" && !expanded && main14?.headline!=null && warning==null && !low && !hot -> main14.headline.orEmpty()
             engineReading!=null && this@LiveIsland.engine.on(68)->engineReading
             rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"

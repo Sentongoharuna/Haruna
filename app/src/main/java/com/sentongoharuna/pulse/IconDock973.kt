@@ -81,7 +81,8 @@ internal class IconDock973(val a:Activity, val strip:FoldDock63) {
         strip.arrange99.monitor(rec)
         lastSave=save
         saved=save!=null && SystemClock.uptimeMillis()<until
-        hue=color;rolling=rec;saving=loading;progress=amount;status=segment
+        val pending14=(a as? DevelopUgandaCameraActivity)?.mainVision101()?.let{it.photos.pending||it.a.photoInProgress()}==true
+        hue=color;rolling=rec;saving=loading||(!rec&&pending14);progress=amount;status=segment
         mic=if(rec && level!=null && level.isFinite())sqrt(level.coerceIn(0.0,1.0)).toFloat() else 0f
         limited=rec || slow || a.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode==true ||
             (a as? DevelopUgandaCameraActivity)?.performance973?.busy()==true
@@ -225,6 +226,10 @@ internal class Glyph973(private val v:View,private val index:Int) {
                     if(done && !edge){ink(Color.BLACK,1.2f,alpha);c.drawLine(x+2,y+4,x+4,y+6,p);c.drawLine(x+4,y+6,x+7,y+3,p)}
                 }
             }
+        }
+        if(!active && state.saving && !state.rolling){
+            ink(state.hue,1.2f,alpha*2/3)
+            c.drawArc(1f,1f,23f,23f,-90f,360f*(state.progress?:.2f),false,p)
         }
         if(active && state.saving){
             ink(0xff55dbee.toInt(),1.65f,alpha)

@@ -3763,7 +3763,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             } else if(sensor?.mode!=null) {fixedIso=null;fixedTime=null}
             exposureControl.profile(builder,deliveredFps,captureModes[captureModeIndex]=="PHOTO",fixedIso,fixedTime,
                 sensor?.kelvin!=null || (sensor?.awb ?: finalWb)!=CaptureRequest.CONTROL_AWB_MODE_AUTO)
-            if(proPhotosPending && proSeries=="Exposure bracket") proSensor.ev?.let {
+            if(proPhotosPending && (proSeries=="Exposure bracket"||bracket14)) proSensor.ev?.let {
                 builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,it)
             }
             val applied = Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(builder.build())
@@ -16203,6 +16203,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         syncFieldFocusAssistant()
         cameraActivityResumed = true
         vision101?.engine?.resume()
+        vision101?.quick?.resume()
         performance973.cadence.clear()
         performance973.light=IconDock973.prefs(this).getBoolean("light",false)
         automaticRetries973=0
@@ -16291,6 +16292,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     override fun onPause() {
         if(vision101!=null&&masterVideo.session13?.armed==true)resolve13(false)
         vision101?.engine?.pause()
+        vision101?.quick?.pause()
         vision101?.desk?.pause()
         cancel101();vision101?.resetFrame()
         uiHandler.removeCallbacks(sensorWatch973)
@@ -17222,6 +17224,28 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(!mainControlsEnabled()||recording!=null||operatorLocked)return
         bindCamera()
     }
+    internal fun isPhoto14()=captureModes[captureModeIndex]=="PHOTO"
+    internal fun clean14(){if(mainControlsEnabled()&&!operatorLocked)viewfinderControls?.toggleClean()}
+    internal fun cleanLabel14()=when{
+        masterVideo.session13?.armed==true->"Keep"
+        recording!=null->"● Stop  "+("%02d:%02d".format(Locale.US,v255RecordedDurationNs/60000000000L,v255RecordedDurationNs/1000000000L%60))
+        isPhoto14()->"Take photo"
+        else->"Record"
+    }
+    internal fun live14():String{
+        val frame=freshIrisFrame()
+        val data=studioReadings()
+        val stop=frame?.stop?.let{"f/%.1f".format(Locale.US,it)}?:"f/—"
+        val size=if(isPhoto14())imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
+        return "ISO "+data["ISO / gain"]+"    "+data["Shutter speed"]+"    "+stop+"    WB "+data["White balance"]+
+            "\nEV "+data["Exposure compensation"]+"   "+data["Lens and focal length"]+"   "+(size?:"—")+"   "+data["Frame rate"]
+    }
+    internal fun armed14()=recording!=null&&masterVideo.session13?.armed==true
+    internal fun photoIssue14():String?=when{
+        boundPhoto.enabled||photoPlan().triple->"Set Photo Lab to single JPEG first"
+        proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG||proSeries!="Standard"||proBurst!=1||engineBurstNumber!=0->"Use Standard, one JPEG and no other burst"
+        else->null
+    }
     internal fun arm13(seconds:Int){
         if(!mainControlsEnabled()||recording!=null||!connected101()||!visible101()||
             captureModes[captureModeIndex]!="VIDEO"||intent101.active||seconds !in listOf(3,5,10,15)){
@@ -17233,6 +17257,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val s=masterVideo.session13?:return
         if(!s.armed||recording==null||s.pre.cancelled)return
         if(keep){
+            vision101?.quick?.kept(s)
             s.pre.keep()
             keep13?.invoke()
             keep13=null
@@ -17240,6 +17265,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             statusView.text="● REC • Pre-roll kept"
             vision101?.engine?.hideHud()
         }else{
+            vision101?.quick?.disarmed()
             s.pre.discard()
             keep13=null
             vision101?.engine?.hideHud()
@@ -17466,6 +17492,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            vision101?.quick?.recording(armSeconds)
                             vision101?.started()
                             performance973.rolling33=true; checkpoint33.reset()
                             if(!isDestroyed)watch9712.start()
@@ -17681,6 +17708,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255RecordedDurationNs = clock13(event.recordingStats.recordedDurationNanos)
                             v255RecordedBytes = bytes
                             val cleanUri = original27?.let { Uri.fromFile(it) } ?: event.outputResults.outputUri
+                            vision101?.quick?.finished(if(!hadError&&cleanUri!=Uri.EMPTY)cleanUri else null)
                             if(!hadError && isInterviewCamera())rememberInterview48(cleanUri)
                             if (!hadError) {
                                 ResolutionReceipt.save(this,cleanUri,resolutionRequest)
@@ -17916,6 +17944,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var bracket14=false
     private fun takePhoto() {
         if (proPhotosPending) { toast("Photo sequence in progress"); return }
         val owner = imageCapture ?: return
@@ -17980,8 +18009,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             },delay)
             return
         }
-        val standard=!main || (proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG && proSeries=="Standard" &&
-            proBurst==1 && proFlash==ImageCapture.FLASH_MODE_OFF)
+        val recipe14=vision101?.quick?.recipe()?.takeIf{main&&photoIssue14()==null}
+        val program14=recipe14?.program
+        val standard=recipe14==null&&(!main || (proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG && proSeries=="Standard" &&
+            proBurst==1 && proFlash==ImageCapture.FLASH_MODE_OFF))
         if(standard && (plan.triple || plan.waitFocus)) {
             proPhotosPending=true
             proSavedPhotos.clear()
@@ -18039,20 +18070,36 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val ev = irisEvState()
         val startEv = exposureControl.ev
         val step = ev?.exposureCompensationStep?.toFloat()?.takeIf { it > 0 } ?: 1f
-        val evSteps = if (proSeries=="Exposure bracket" && ev!=null && s.mode!="Manual" && s.aeLock!=true)
+        val hdr14=program14==2||proSeries=="Exposure bracket"
+        val stack14=program14==6||proSeries=="Focus shift"
+        val evSteps = if (hdr14 && ev!=null && s.mode!="Manual" && s.aeLock!=true)
             listOf(-1f,0f,1f).map { (startEv+(it/step).roundToInt()).coerceIn(ev.exposureCompensationRange.lower,ev.exposureCompensationRange.upper) }.distinct() else emptyList()
         val near = proCameraData()?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
-        val focusSteps = if (proSeries=="Focus shift" && near>0) listOf(v255FocusA(),(v255FocusA()+v255FocusB())/2,v255FocusB()).distinct().map { near*it/100 } else emptyList()
-        if ((proSeries=="Exposure bracket" && evSteps.size<2) || (proSeries=="Focus shift" && focusSteps.size<2)) {
+        val focusSteps = if(program14==6 && near>0)listOf(.02f,.48f,.92f).map{it*near}
+            else if (stack14 && near>0) listOf(v255FocusA(),(v255FocusA()+v255FocusB())/2,v255FocusB()).distinct().map { near*it/100 } else emptyList()
+        if ((hdr14 && evSteps.size<2) || (stack14 && focusSteps.size<2)) {
             toast("Choose different endpoints or return to Standard photos"); return
         }
         proSavedPhotos.clear(); proPhotoStatus="Starting photo sequence"
-        val count = if (evSteps.isNotEmpty()) evSteps.size else if (focusSteps.isNotEmpty()) focusSteps.size else proBurst
+        val count = if (evSteps.isNotEmpty()) evSteps.size else if (focusSteps.isNotEmpty()) focusSteps.size else when(program14){1,3,5->3;else->proBurst}
         proPhotosPending = true
         val oldFocus=s.focus
         val oldEv=s.ev
         val oldTouched=proSensorTouched
-        if (evSteps.isNotEmpty() || focusSteps.isNotEmpty()) proRestoreSeries = {
+        val live=freshIrisFrame()
+        val scene=vision101?.scene
+        val limits=proCameraData()
+        val freeze=if(program14==4&&live!=null&&scene!=null&&v244ManualSensorSupported()&&
+            s.mode in listOf(null,"Program auto")&&s.aeLock!=true&&!exposureControl.protected53)
+            Still14.freeze(live.exposure?:0L,live.iso?:0,scene.light,scene.movement,
+                limits?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)?.upper?:0)?.takeIf{
+                limits?.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.contains(it.first)==true}
+            else null
+        val oldMode=s.mode;val oldNs=s.timeNs;val oldAngle=s.angle;val oldIso=s.iso
+        bracket14=program14==2
+        if (evSteps.isNotEmpty() || focusSteps.isNotEmpty()||freeze!=null) proRestoreSeries = {
+            bracket14=false
+            if(freeze!=null){s.mode=oldMode;s.timeNs=oldNs;s.angle=oldAngle;s.iso=oldIso}
             s.focus=oldFocus; s.ev=oldEv; proSensorTouched=oldTouched
             if (camera===cam && cameraActivityResumed) {
                 v244ApplyCamera2Controls()
@@ -18064,13 +18111,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             proPhotosPending=false
             proRestoreSeries?.invoke(); proRestoreSeries=null
         }
+        val feed14=if(recipe14!=null)IslandFeed.forHost(this) else null
+        val token14=feed14?.photoStart()?:0
         fun active() = ticket==proPhotoTicket && !isFinishing && cameraActivityResumed && imageCapture===owner
         fun next(index: Int) {
             if (!active()) { proPhotoStatus="Photo session changed"; finish(); return }
             val targetEv=evSteps.getOrNull(index-1)
             val targetFocus=focusSteps.getOrNull(index-1)
             val start=SystemClock.elapsedRealtime()
-            if (targetEv!=null || targetFocus!=null) {
+            if(recipe14!=null)feed14?.photoStep(token14,Still14.looks[recipe14.style]+"  ·  $index/$count",index,count)
+            if (targetEv!=null || targetFocus!=null||freeze!=null) {
+                if(freeze!=null){s.mode="Manual";s.angle=null;s.timeNs=freeze.first;s.iso=freeze.second}
                 s.ev=targetEv ?: oldEv; s.focus=targetFocus ?: oldFocus
                 proSensorTouched=true
                 v244ApplyCamera2Controls()
@@ -18082,6 +18133,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val received=frame!=null && frame.received>start
                 val evReady=targetEv==null || (received && frame?.evIndex==targetEv && frame?.aeState!=android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_SEARCHING)
                 val focusReady=targetFocus==null || (received && focus!=null && kotlin.math.abs(focus-targetFocus)<maxOf(.03f,near*.02f))
+                val timed=freeze==null||received&&frame?.exposure?.let{it<=freeze.first*1.1}==true
+                if(!timed&&SystemClock.elapsedRealtime()-start<450){uiHandler.postDelayed({captureWhenReady()},50);return}
                 if (!evReady || !focusReady) {
                     if (SystemClock.elapsedRealtime()-start<2200) uiHandler.postDelayed({ captureWhenReady() },65)
                     else { toast("Camera did not confirm the next step. Saved photos are in Gallery."); finish() }
@@ -18102,6 +18155,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.engine?.sequenceDone(task,frames)
                             engineSequence(0)
                         }
+                    }
+                    if(saved && index==count && recipe14!=null){
+                        vision101?.photos?.process(proSavedPhotos.toList(),recipe14)
                     }
                     if (!saved || index==count) finish()
                     else uiHandler.postDelayed({ next(index+1) },proIntervalMs.toLong())

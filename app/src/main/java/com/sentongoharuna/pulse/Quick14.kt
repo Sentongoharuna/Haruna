@@ -1,0 +1,396 @@
+package com.sentongoharuna.pulse
+
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.SystemClock
+import android.view.*
+import android.widget.*
+import androidx.activity.OnBackPressedCallback
+import org.json.JSONObject
+import kotlin.math.*
+
+/** Main-only layer. The shade is owned by this view and never changes the window or the camera. */
+internal class Quick14(private val v:Vision101) {
+    private val a=v.a
+    private val prefs=a.duSharedPreferences("main.quick14",0)
+    private val root get()=a.studioRoot()
+    private val shape get()=when{
+        a.resources.configuration.smallestScreenWidthDp>=600->"fold"
+        a.resources.configuration.orientation==2->"wide"
+        else->"phone"
+    }
+    private fun load(s:String)=runCatching{JSONObject(prefs.getString(s,"{}")!!)}.getOrElse{JSONObject()}
+    private var form=shape
+    private var config=load(form)
+    private fun save(){prefs.edit().putString(form,config.toString()).apply()}
+    private fun setting(name:String,fallback:Int=0)=config.optInt(name,fallback)
+    private fun put(name:String,n:Int){config.put(name,n);save()}
+    private val amber=0xffffcb85.toInt()
+    private val ink=0xfff2f9ff.toInt()
+    private val accent get()=IconDock973.forHost(a)?.hue?.takeIf{it!=0}?:0xff8de9d9.toInt()
+    private val theme get()=Glass992.active(a)?:Crystal992()
+    private val spaces=listOf("Personal","Weddings","Interviews","Sports","Journalism","Night")
+    private fun dp(i:Int)=(i*a.resources.displayMetrics.density).roundToInt()
+    private fun column()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+    private val layer=FrameLayout(a)
+    private val tray=column()
+    private val body=column()
+    private val grid=FrameLayout(a)
+    private val scroll=ScrollView(a).apply{addView(body)}
+    private var status:TextView?=null
+    private var tab=0
+    private var motionArm=0L
+    private var marked:Long?=null
+    private var motion=false
+
+    private var dragging=false
+    private var sizeEdit=false
+    private var lastPlacement=0L
+    private val back=object:OnBackPressedCallback(false){override fun handleOnBackPressed(){close()}}
+    private val opened get()=layer.parent!=null
+    private val left get()=setting("left")==1
+    private val space get()=prefs.getInt("current.$form",0).coerceIn(spaces.indices)
+    val armed get()=a.armed14()
+    val headline get()=when{
+        !a.visible101()->null
+        opened->"DU   /   "+listOf("Looks","Capture","Quick","Layout")[tab]
+        a.isPhoto14()&&setting("use")==1->Still14.looks[setting("style")]+"  ·  "+Still14.programs[setting("program")]
+        setting("info")==1->"Main  ·  "+(if(a.isPhoto14())"Photo" else "Video")+"  ·  "+spaces[space]
+        else->null
+    }
+    private fun word(s:String,n:Int=14,color:Int=ink)=TextView(a).apply{
+        text=s;textSize=n.toFloat();gravity=Gravity.CENTER;setTextColor(color)
+        setPadding(dp(4),dp(4),dp(4),dp(4))
+    }
+    private fun pill(b:TextView,on:Boolean=false,card:Boolean=false){
+        val t=theme
+        val base=if(card)"card" else "surface"
+        val key=if(card)"cards" else "buttons"
+        b.background=GradientDrawable().apply{
+            cornerRadius=dp(23).toFloat()
+            val opacity=if(on)max(36,t.opacity(key)) else t.opacity(key)
+            setColor((opacity shl 24) or ((if(on)accent else t.col(base)) and 0xffffff))
+            setStroke(dp(1).coerceAtLeast(1),if(on)accent else ((80+175*t["light"]/100) shl 24) or (t.col("edge") and 0xffffff))
+        }
+        b.setTextColor(if(on)Color.WHITE else t.col("ink"))
+        b.isSelected=on
+    }
+    private fun key(id:String,s:String,on:Boolean=false,go:()->Unit)=word(s,13).apply{
+        tag="q14.$id";isFocusable=true;minHeight=dp(46);pill(this,on)
+        setOnClickListener{go()}
+    }
+    private val pin=key("open","DU  ✦"){if(opened)close() else open()}
+    private val info=word("",12).apply{
+        tag="q14.info";isFocusable=true;pill(this,false,true);setOnClickListener{put("info",0);visibility=View.GONE}
+    }
+    private fun note(s:String){Toast.makeText(a,s,Toast.LENGTH_SHORT).show()}
+    private fun remove(view:View){(view.parent as? ViewGroup)?.removeView(view)}
+    private fun row(host:LinearLayout=body)=LinearLayout(a).also{host.addView(it,-1,-2)}
+    private fun add(r:LinearLayout,b:TextView,weight:Float=1f){
+        r.addView(b,LinearLayout.LayoutParams(0,-2,weight).apply{setMargins(dp(2),dp(3),dp(2),dp(3))})
+    }
+    private fun line(s:String,color:Int=ink)=word(s,13,color).also{body.addView(it,-1,-2)}
+    private fun strip(b:View,x:Int,y:Int,w:Int,h:Int){
+        root.addView(b,FrameLayout.LayoutParams(w,h))
+        b.x=x.toFloat();b.y=y.toFloat();b.translationZ=a.studioPreview().z+dp(15)
+    }
+    private val tick=object:Runnable{
+        override fun run(){
+            if(!a.isFinishing&&!a.isDestroyed){
+                if(form!=shape){close();form=shape;config=load(form)}
+                val clean=root.findViewWithTag<View>("studio_clear_controls")!=null
+                val free=a.visible101()&&!clean&&root.findViewWithTag<View>("still14.review")==null
+                if(!free&&opened)close()
+                val w=root.width;val h=root.height
+                val show=free&&!opened&&!a.studioRecording()&&setting("pin",1)==1&&v.desk.panel==null
+                pin.visibility=if(show)View.VISIBLE else View.GONE
+                if(show&&w>0&&h>0){
+                    pin.x=if(left)dp(12).toFloat() else (w-dp(78)).toFloat()
+                    pin.y=if(left)h*.24f else h*.2f
+                    pin.text=if(v.photos.pending)"•••" else "DU  ✦"
+                    if(pin.isSelected!=a.isPhoto14())pill(pin,a.isPhoto14())
+                }
+                val showInfo=free&&!opened&&setting("info")==1
+                info.visibility=if(showInfo)View.VISIBLE else View.GONE
+                if(showInfo||opened){
+                    val data=a.live14()
+                    if(showInfo){
+                        val width=min(w-dp(20),dp(402))
+                        if(info.layoutParams.width!=width)info.layoutParams=FrameLayout.LayoutParams(width,-2)
+                        info.x=(w-width)*.5f;info.y=h*.57f;info.text=data
+                    }
+                    status?.text=data
+                }
+                if(opened&&!dragging&&setting("avoid",1)==1)avoid()
+                root.postDelayed(this,if(a.studioRecording())1000 else 520)
+            }
+        }
+    }
+    fun resume(){
+        root.removeCallbacks(tick)
+        if(pin.parent==null){
+            pin.visibility=View.GONE;info.visibility=View.GONE
+            strip(pin,0,0,dp(66),dp(46));strip(info,0,0,dp(330),-2)
+            var raw=0f
+            pin.setOnTouchListener{b,e->
+                when(e.actionMasked){
+                    MotionEvent.ACTION_DOWN->raw=e.rawX
+                    MotionEvent.ACTION_UP->if(abs(e.rawX-raw)>dp(35))a.clean14() else b.performClick()
+                }
+                true
+            }
+            pin.contentDescription="DU Quick Controls. Swipe horizontally for clean view."
+        }
+        root.post(tick)
+    }
+    fun pause(){
+        root.removeCallbacks(tick);close();remove(pin);remove(info);v.photos.cancel()
+        motionArm=0
+    }
+    fun recording(seconds:Int){
+        motion=seconds==3&&SystemClock.elapsedRealtime()<motionArm
+        motionArm=0
+        close();v.photos.cancel();pin.visibility=View.GONE
+    }
+    fun kept(s:Session98){if(motion)marked=s.pre.span/1000}
+    fun disarmed(){motionArm=0;motion=false;marked=null}
+    fun finished(uri:Uri?){
+        val mark=marked
+        disarmed()
+        if(mark!=null&&uri!=null&&a.visible101())v.photos.motion(uri,mark)
+    }
+    fun recipe():Still14.Recipe?=if(setting("use")==1)
+        Still14.Recipe(setting("style"),setting("program"),setting("light"),setting("power",60),setting("depth")) else null
+    private fun switchPhoto(on:Boolean){
+        val d=a.viewfinderDials(3).firstOrNull{it.name=="Capture mode"}?:return
+        val i=d.values.indexOf(if(on)"PHOTO" else "VIDEO")
+        if(i<0||d.apply==null){note("Capture mode unavailable");return}
+        close()
+        if(d.index!=i)d.apply.invoke(i)
+    }
+    private fun position(){
+        val xRoom=(root.width-tray.width).coerceAtLeast(0);val yRoom=(root.height-tray.height).coerceAtLeast(0)
+        tray.x=xRoom*setting("x",if(left)6 else 94)/1000f
+        tray.x=if(config.has("x"))tray.x else xRoom*(if(left).06f else .94f)
+        tray.y=yRoom*setting("y",if(setting("reach")==1)800 else 245)/1000f
+    }
+    private fun avoid(){
+        if(tray.width==0||root.height<=0||SystemClock.elapsedRealtime()-lastPlacement<1200)return
+        val point=v.target
+        val obstacles=mutableListOf<Rect>()
+        if(point!=null){
+            val x=(point.x*root.width).toInt();val y=(point.y*root.height).toInt()
+            obstacles+=Rect(x-dp(26),y-dp(26),x+dp(26),y+dp(26))
+        }
+        for(t in listOf("gi4_professional_record_tally",Beacon95.tag)){
+            val b=root.findViewWithTag<View>(t)?:continue
+            if(!b.isShown)continue
+            val box=Rect(0,0,b.width,b.height)
+            root.offsetDescendantRectToMyCoords(b,box);obstacles+=box
+        }
+        fun score(x:Int,y:Int):Long{
+            var sum=0L
+            for(ob in obstacles){
+                val rect=Rect(x,y,x+tray.width,y+tray.height)
+                if(rect.intersect(ob))sum+=rect.width().toLong()*rect.height()
+            }
+            return sum
+        }
+        var best=score(tray.x.toInt(),tray.y.toInt())
+        if(best==0L)return
+        for(x in listOf(dp(5),root.width-tray.width-dp(5)))for(y in listOf(dp(58),root.height-tray.height-dp(100))){
+            if(x<0||y<0||y+tray.height>root.height)continue
+            val cost=score(x,y)
+            if(cost<best){best=cost;tray.x=x.toFloat();tray.y=y.toFloat();lastPlacement=SystemClock.elapsedRealtime()}
+        }
+    }
+    private fun move(header:View){
+        var dx=0f;var dy=0f
+        header.setOnTouchListener{_,e->
+            val rx=max(1,root.width-tray.width);val ry=max(1,root.height-tray.height)
+            when(e.actionMasked){
+                MotionEvent.ACTION_DOWN->{dragging=true;dx=e.rawX-tray.x;dy=e.rawY-tray.y}
+                MotionEvent.ACTION_MOVE->{tray.x=(e.rawX-dx).coerceIn(0f,rx.toFloat());tray.y=(e.rawY-dy).coerceIn(0f,ry.toFloat())}
+                else->{dragging=false;lastPlacement=SystemClock.elapsedRealtime();put("x",(tray.x*1000/rx).roundToInt());put("y",(tray.y*1000/ry).roundToInt())}
+            };true
+        }
+    }
+    fun open(){
+        if(opened||a.studioRecording()||!a.visible101())return
+        pin.visibility=View.GONE;info.visibility=View.GONE
+        layer.removeAllViews();tray.removeAllViews()
+        val theme14=theme
+        layer.setBackgroundColor((theme14["shade"]*255/100) shl 24)
+        layer.setOnClickListener{close()}
+        tray.isClickable=true
+        tray.setPadding(dp(6),dp(6),dp(6),dp(6))
+        tray.background=GradientDrawable().apply{
+            cornerRadius=dp(22).toFloat()
+            setColor((theme14.opacity("panels") shl 24) or (theme14.col("base") and 0xffffff))
+        }
+        val head=row(tray)
+        val title=word("⠿   MAIN    /    101.4",15,ink);move(title)
+        add(head,title,2.5f);add(head,key("done","Done"){close()})
+        tray.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val w=min(root.width-dp(12),dp(if(setting("reach")==1)326 else 398))
+        val h=min(dp(468),(root.height*(if(form=="wide").75f else .60f)).toInt())
+        layer.addView(tray,FrameLayout.LayoutParams(w,h))
+        a.add101(layer,-1,-1);layer.translationZ=a.studioPreview().z+dp(45);layer.bringToFront()
+        back.isEnabled=true;a.onBackPressedDispatcher.addCallback(back)
+        tray.post{position();avoid()}
+        render(setting("tab",0))
+    }
+    fun close(){back.remove();remove(layer);status=null;dragging=false}
+    private fun render(page:Int){
+        tab=page;put("tab",page)
+        body.removeAllViews();scroll.scrollTo(0,0)
+        val tabs=row()
+        listOf("Looks","Capture","Quick","Layout").forEachIndexed{i,s->add(tabs,key("tab$i",s,i==page){render(i)})}
+        status=null
+        when(page){0->looks();1->capture();2->quick();else->layout()}
+    }
+    private fun looks(){
+        val style=setting("style")
+        val current=setting("use")==1
+        val r=row()
+        add(r,key("photo",if(a.isPhoto14())"Photo active" else "Switch to Photo",a.isPhoto14()){switchPhoto(true)})
+        add(r,key("off",if(current)"Disable look" else "Original only",!current){put("use",0);render(0)})
+        Still14.looks.indices.chunked(3).forEach{group->
+            val keys=row()
+            group.forEach{i->
+                val b=key("style$i",Still14.looks[i],current&&i==style){
+                    put("use",1);put("style",i);put("depth",if(i==1)58 else 0);put("light",if(i==1)1 else 0)
+                    put("program",when(i){3->1;4->3;5->4;else->0});render(0)
+                }
+                add(keys,b)
+            }
+        }
+        line(if(a.isPhoto14())a.photoIssue14()?:"Shoot to compare. Originals stay in Gallery." else "Choose a look, then switch to Main Photo.",amber)
+        val last=v.photos.last
+        if(last!=null)add(row(),key("again","Redevelop last photos"){close();v.photos.process(last.first,recipe()?:last.second)})
+    }
+    private fun slider(title:String,id:String,base:Int){
+        val label=line("$title   ${setting(id,base)}%")
+        body.addView(SeekBar(a).apply{
+            max=100;progress=setting(id,base);contentDescription=title;tag="q14.$id"
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onStartTrackingTouch(bar:SeekBar){}
+                override fun onProgressChanged(bar:SeekBar,n:Int,user:Boolean){if(user){label.text="$title   $n%";config.put(id,n);config.put("use",1)}}
+                override fun onStopTrackingTouch(bar:SeekBar){save()}
+            })
+        },-1,dp(38))
+    }
+    private fun capture(){
+        val selected=setting("program")
+        Still14.programs.indices.chunked(3).forEach{group->
+            val keys=row()
+            for(i in group)add(keys,key("program$i",Still14.programs[i],i==selected&&setting("use")==1){
+                put("program",i);put("use",1);render(1)
+            })
+        }
+        line(when(selected){
+            2->"HDR needs auto exposure and EV support. Hold still."
+            6->"Focus stack uses three lens distances. Brace the phone."
+            5->"DU ranks three originals locally. Check the recommended face."
+            4->"Fast shutter where motion, light and manual sensor support allow."
+            else->"Use Main Photo for stills. Keep the camera steady."
+        })
+        val r=row()
+        add(r,key("switch",if(a.isPhoto14())"Switch to Video" else "Switch to Photo"){switchPhoto(!a.isPhoto14())})
+        add(r,key("motion","Motion photo"){
+            if(a.isPhoto14()){note("Switch to Video first");return@key}
+            close();motionArm=SystemClock.elapsedRealtime()+12000
+            a.arm13(3);note("Tap Keep at the moment, then Stop to select a frame.")
+        })
+        if(v.photos.lastMotion!=null)add(row(),key("pick","Pick another frame"){close();v.photos.openMotion()})
+        line("PORTRAIT LIGHT",amber)
+        Still14.lights.indices.chunked(3).forEach{group->
+            val buttons=row()
+            for(i in group)add(buttons,key("light$i",Still14.lights[i],setting("light")==i){put("light",i);put("use",1);render(1);scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}})
+        }
+        slider("Light strength","power",60);slider("Background softness","depth",0)
+    }
+    private fun quick(){
+        status=line(a.live14()).also{pill(it,false,true);it.setOnClickListener{put("info",1);close()}}
+        val z=a.range12()
+        val native=z?.lenses?.map{it.ratio}?.filter{it in z.min..z.max}?.distinctBy{(it*10).roundToInt()}?.sorted().orEmpty()
+        if(native.isNotEmpty()){
+            val optics=row()
+            native.take(5).forEachIndexed{i,ratio->add(optics,key("lens$i","%.1f×".format(java.util.Locale.US,ratio),abs(z!!.z-ratio)<.08f){v.desk.manual();a.drive12(ratio)})}
+        }
+        val labels=listOf("Exposure","Focus","Colour","Sound","Zoom","Record","Glass","Clean","Info")
+        line(if(sizeEdit)"Tap a key to resize it. Hold and drag to swap positions." else "Hold and drag to arrange controls.",amber)
+        grid.removeAllViews()
+        body.addView(grid,-1,dp(174))
+        val ids=(0..8).map{setting("slot$it",it)}
+        fun launch(i:Int){
+            if(sizeEdit){put("size$i",(setting("size$i")+1)%3);render(2);return}
+            close()
+            when(i){
+                in 0..3->MainCameraAdjustments(a,i).show()
+                4->v.desk.open()
+                5->v.engine.open()
+                6->GlassStudio93.open(a)
+                7->a.clean14()
+                8->put("info",1-setting("info"))
+            }
+        }
+        grid.post{
+            if(tab!=2||!opened)return@post
+            grid.removeAllViews()
+            val cell=grid.width/3
+            for((slot,i) in ids.withIndex()){
+                val b=key("key$i",labels[i],i==8&&setting("info")==1){launch(i)}
+                val w=(cell*listOf(.94f,.8f,1f)[setting("size$i")]).toInt().coerceAtLeast(1)
+                val h=dp(listOf(48,44,56)[setting("size$i")])
+                val sx=slot%3*cell+(cell-w)/2;val sy=slot/3*dp(58)+(dp(58)-h)/2
+                grid.addView(b,FrameLayout.LayoutParams(w,h));b.x=sx.toFloat();b.y=sy.toFloat()
+                var moving=false;var x=0f;var y=0f
+                b.setOnLongClickListener{moving=true;b.bringToFront();grid.requestDisallowInterceptTouchEvent(true);true}
+                b.setOnTouchListener{_,e->
+                    when(e.actionMasked){
+                        MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY}
+                        MotionEvent.ACTION_MOVE->if(moving){b.x=sx+e.rawX-x;b.y=sy+e.rawY-y}
+                        MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_UP->if(moving){
+                            moving=false;b.isPressed=false
+                            val to=((b.y+h/2)/dp(58)).toInt().coerceIn(0,2)*3+((b.x+w/2)/max(1,cell)).toInt().coerceIn(0,2)
+                            if(e.actionMasked==MotionEvent.ACTION_UP){config.put("slot$slot",ids[to]);put("slot$to",i)}
+                            render(2);return@setOnTouchListener true
+                        }
+                    }
+                    moving
+                }
+            }
+        }
+        add(row(),key("resize",if(sizeEdit)"Finish resizing" else "Resize controls",sizeEdit){sizeEdit=!sizeEdit;render(2)})
+    }
+    private fun layout(){
+        line("${form.uppercase()}   /   ${spaces[space]}",amber)
+        val hands=row()
+        add(hands,key("left","Left hand",left){put("left",1);put("x",50);position();render(3)})
+        add(hands,key("right","Right hand",!left){put("left",0);put("x",950);position();render(3)})
+        val r=row()
+        add(r,key("reach","Thumb reach",setting("reach")==1){
+            put("reach",1-setting("reach"));config.remove("x");config.remove("y");save();close();open()
+        })
+        add(r,key("avoid","Avoid subject",setting("avoid",1)==1){put("avoid",1-setting("avoid",1));render(3)})
+        line("Save the current arrangement or load a workspace.")
+        spaces.indices.chunked(3).forEach{group->
+            val buttons=row()
+            for(i in group)add(buttons,key("space$i",spaces[i],i==space){
+                val name="space.$form.$i"
+                android.app.AlertDialog.Builder(a).setTitle(spaces[i]+"  /  "+form)
+                    .setItems(arrayOf("Save current layout","Load layout")){_,j->
+                        if(j==0)prefs.edit().putString(name,config.toString()).apply()
+                        else if(prefs.contains(name))config=load(name)
+                        else{note("Save this workspace first");return@setItems}
+                        prefs.edit().putInt("current.$form",i).apply();save();close();open()
+                    }.show()
+            })
+        }
+        val bottom=row()
+        add(bottom,key("pin","DU shortcut",setting("pin",1)==1){put("pin",1-setting("pin",1));render(3)})
+        add(bottom,key("reset","Restore layout"){config=JSONObject();save();close();open()})
+    }
+}

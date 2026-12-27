@@ -85,6 +85,33 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         wait(25,"Main take inspected"){Main13.prefs(a).getString("check","").orEmpty().contains("video samples")}
         ui{v.engine.open()}
         engine("tab3");shot("Report13");engine("done")
+        fun press14(tag:String)=ui{
+            val item=checkNotNull(a.window.decorView.findViewWithTag<View>(tag)){tag}
+            check(item.performClick()){tag}
+        }
+        fun q(id:String)=press14("q14.$id")
+        fun review14()=a.window.decorView.findViewWithTag<View>("still14.review")?.isShown==true
+        wait(15,"Photo shortcut"){a.visible101()&&a.window.decorView.findViewWithTag<View>("q14.open")?.isShown==true}
+        q("open");q("tab0");q("style3")
+        check(v.quick.recipe()?.program==1)
+        shot("Looks14")
+        q("tab1");shot("Capture14")
+        q("tab2");wait(8,"Quick keys"){a.window.decorView.findViewWithTag<View>("q14.key0")!=null}
+        shot("Quick14");q("tab3");q("left");shot("Layout14");q("right");q("done")
+        ui{v.photos.motion(clip,measured.duration/2)}
+        wait(25,"Motion frame picker"){review14()}
+        shot("Moment14");press14("still14.close")
+        ui{v.quick.open()};q("tab0");q("photo")
+        wait(35,"Main photo mode"){a.mainPhotoReady()}
+        ui{check(a.photoIssue14()==null){a.mainPhotoStatus()};a.pressStudioRecord()}
+        wait(50,"Three-shot merge"){review14()&&a.lastMainPhotos().size==3}
+        val originals=a.lastMainPhotos()
+        shot("Compare14");press14("still14.compare");press14("still14.compare")
+        press14("still14.save")
+        wait(30,"Separate JPEG"){!v.photos.pending&&PhotoLab.info(app,Cam19.MAIN)?.contains("enhanced copy")==true}
+        check(originals.all{app.contentResolver.openInputStream(it)?.use{f->f.read()==255}==true})
+        ui{v.quick.open()};q("off");q("done")
+        check(v.quick.recipe()==null)
         val image=Bitmap.createBitmap(256,160,Bitmap.Config.ARGB_8888)
         image.eraseColor(0xff886644.toInt())
         DetailCopy101.apply(image,55,40){true}

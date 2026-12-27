@@ -144,7 +144,7 @@ internal class ViewfinderControls(
                 b.text=caption; b.contentDescription=listOfNotNull(key.name,value).joinToString(", ")
             }
         }
-        val recordLabel=if(camera.studioRecording()) "Stop recording" else "Record"
+        val recordLabel=camera.cleanLabel14()
         cleanRecord?.let { if(it.text!=recordLabel) it.text=recordLabel }
         cleanExposure?.let { row ->
             val readout = camera.cameraExposureStatus()
@@ -195,6 +195,7 @@ internal class ViewfinderControls(
         column.addView(value)
         camera.mainVision101()?.let{v->
             column.addView(button("Optical zoom & light"){zoomDialog?.dismiss();v.desk.open()}.apply{tag="zoom12_open"})
+            column.addView(button("Photo & Quick Controls"){zoomDialog?.dismiss();v.quick.open()}.apply{tag="quick14_open"})
             column.addView(button("Record & motion"){zoomDialog?.dismiss();v.engine.open()}.apply{tag="record13_open"})
         }
         val dial = camera.viewfinderDials(1).firstOrNull { it.name=="Zoom" }
@@ -666,7 +667,7 @@ internal class ViewfinderControls(
             val actions = LinearLayout(camera)
             addView(actions)
             actions.addView(button("Show controls") { leaveClean() }.apply { tag="studio_show_controls" })
-            cleanRecord=button(if(camera.studioRecording()) "Stop recording" else "Record") { camera.pressStudioRecord(); refreshReadouts() }
+            cleanRecord=button(camera.cleanLabel14()) { camera.pressStudioRecord(); refreshReadouts() }
             actions.addView(cleanRecord, LayoutParams(-2,-2).apply { marginStart=theme.spacingUnitPx/2 })
             translationZ=preview.z+dp(8)
         }

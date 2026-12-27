@@ -16,6 +16,8 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
     val prefs=a.duSharedPreferences("main.vision101",0)
     val desk=Optical12(this)
     val engine=Main13(this)
+    val photos=Photo14(this)
+    val quick=Quick14(this)
     private var width12:Float?=null
     val modes=listOf("Automatic","Face priority","Near eye","Object","Group","Sports","Product","Manual","Cinema","Locked")
     val speeds=listOf("Locked","Slow","Natural","Fast","Sports")
@@ -58,7 +60,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         trackingReset();inspect=Inspection101();scene=null;crop=null;avg=0L;samples=0
         badge?.visibility=View.GONE;glass?.visibility=View.GONE
     }
-    fun close(){engine.pause();resetFrame();worker.execute{faces?.close();eyes?.close()};worker.shutdown()}
+    fun close(){quick.pause();photos.destroy();engine.pause();resetFrame();worker.execute{faces?.close();eyes?.close()};worker.shutdown()}
     fun select(x:Float,y:Float){
         trackingReset()
         desk.retarget()
