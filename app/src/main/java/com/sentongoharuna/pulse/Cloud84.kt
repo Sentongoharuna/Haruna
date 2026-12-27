@@ -85,6 +85,7 @@ internal object Cloud84 {
         return String(cipher.doFinal(raw,12,raw.size-12),Charsets.UTF_8)
     }
     // Android KeyStore returns a DER signature. Web Crypto transports fixed-width r and s.
+    internal fun vaultProof103(text:String):String{require(JSONObject(text).getString("action")=="vault103");return signature(text)}
     private fun signature(text:String):String{
         val der=Device75.bytes(Device75.sign("DU84\n"+text))
         check(der.size in 8..72&&der[0].toInt()==48)

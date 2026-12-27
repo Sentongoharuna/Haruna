@@ -48,13 +48,14 @@ class CloudReceiver84:Service(){
             }
             if(!m.areNotificationsEnabled()){if(e.optString("kind")=="offer")Pulse87.event(c,"Call notifications blocked");return}
             channels(c)
-            val name=Cloud84.label(h)
+            val discreet=Safe103.confidential
+            val name=if(discreet)"DU call" else Cloud84.label(h)
             if(e.optString("kind")=="offer"){
                 val left=e.optLong("until")-System.currentTimeMillis()
                 if(left<=0L)return
                 if(Build.VERSION.SDK_INT>=26 && m.getNotificationChannel(calls)?.importance==NotificationManager.IMPORTANCE_NONE){Pulse87.event(c,"Incoming DU calls channel blocked");return}
-                val alias=Cloud84.saved().optString(h)
-                val icon=runCatching{
+                val alias=if(discreet)"" else Cloud84.saved().optString(h)
+                val icon=if(discreet)null else runCatching{
                     val bytes=android.util.Base64.decode(e.optString("photo").take(8000),android.util.Base64.DEFAULT)
                     val dims=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
                     android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,dims)

@@ -15,7 +15,7 @@ class Incoming91 : Activity() {
             val key=e.getString("id")
             val i=Intent(c,Incoming91::class.java).putExtra("key",key)
                 .putExtra("device92",e.optString("device92")).putExtra("peer",e.optString("from")).putExtra("until",e.optLong("until"))
-                .putExtra("video",e.optBoolean("video78")).putExtra("picture",e.optString("photo").take(8000))
+                .putExtra("confidential103",Safe103.confidential).putExtra("video",e.optBoolean("video78")).putExtra("picture",e.optString("photo").take(8000))
             return PendingIntent.getActivity(c,key.hashCode(),i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
     }
@@ -26,7 +26,7 @@ class Incoming91 : Activity() {
     private var quiet=false
     private var visibleReported=false
     private var redacted=false
-    private fun hideIdentity()=CallPolicy91.hide(locked(),Pulse87.prefs(this).getBoolean(Cloud84.me+".showCaller91",false))
+    private fun hideIdentity()=intent.getBooleanExtra("confidential103",false)||Safe103.confidential||CallPolicy91.hide(locked(),Pulse87.prefs(this).getBoolean(Cloud84.me+".showCaller91",false))
     private fun locked()=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
     private fun current():Boolean = !closing && CallPolicy91.current(
         key,Pulse87.prefs(this).getString("ring",""),peer,

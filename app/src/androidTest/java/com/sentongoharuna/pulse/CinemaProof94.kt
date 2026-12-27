@@ -161,6 +161,56 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
                 click("studio.DU Colour Studio")
                 ui{check(grade.window.decorView.findViewWithTag<View>("float993.scope")!=null)}
             }finally{ui{grade.finish()}}
+            val privacy=t.startActivitySync(Intent(app,Private103Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Private103Activity
+            try{
+                fun push(id:String)=ui{check(privacy.window.decorView.findViewWithTag<View>("private103."+id).performClick())}
+                shot("Privacy103")
+                push("settings");push("left");push("tone");push("tone")
+                shot("Options103")
+                push("reset");push("done")
+                push("demo")
+                waitFor(18,"presentation"){privacy.window.decorView.findViewWithTag<TextView>("private103.island")?.text?.startsWith("DEMO")==true}
+                shot("Demo103")
+                ui{
+                    check(privacy.window.decorView.findViewWithTag<View>("private103.browse")==null)
+                    check(privacy.window.decorView.findViewWithTag<TextView>("private103.capture").text=="Exit demo")
+                }
+                push("capture")
+                ui{check(!Safe103.confidential)}
+                val jpg=File(app.cacheDir,"test103.jpg")
+                val bitmap=Bitmap.createBitmap(320,240,Bitmap.Config.ARGB_8888)
+                jpg.outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))}
+                bitmap.recycle()
+                androidx.exifinterface.media.ExifInterface(jpg).apply{setLatLong(0.31,32.58);setAttribute("Model","DU test");saveAttributes()}
+                // Synthetic fixture only. Never create, unlock or replace the user's vault key.
+                val testAlias="DU.fixture."+Safe103.id()
+                val fixture=File(app.cacheDir,"fixture.du")
+                val decoded=File(app.cacheDir,"fixture-restored.jpg")
+                try{
+                    val generator=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore")
+                    val spec=android.security.keystore.KeyGenParameterSpec.Builder(testAlias,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                        .setKeySize(256).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build()
+                    generator.init(spec)
+                    val key=generator.generateKey()
+                    val fid=Safe103.id()
+                    Safe103.seal(jpg,fixture,Safe103.prepare(key,fid),1)
+                    check(Safe103.open(fixture,fid,key,decoded)==1)
+                    check(jpg.readBytes().contentEquals(decoded.readBytes()))
+                }finally{
+                    java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(testAlias)}
+                    fixture.delete();decoded.delete()
+                }
+                val cleaned=File(Safe103.dir(app,"out"),Safe103.id()+".jpg")
+                Clean103.make(jpg,cleaned,true)
+                val ex=androidx.exifinterface.media.ExifInterface(cleaned)
+                check(ex.latLong==null&&ex.getAttribute("Model")==null)
+                val uri=PrivateShare103.send(app,cleaned,1).clipData!!.getItemAt(0).uri
+                check(app.contentResolver.openInputStream(uri)!!.use{it.read()}==255)
+                Thread.sleep(1200)
+                check(runCatching{app.contentResolver.openInputStream(uri)?.close()}.isFailure)
+                check(!cleaned.exists())
+                jpg.delete()
+            }finally{ui{privacy.finish()}}
             return
         }
         fun sheetShot(name:String){

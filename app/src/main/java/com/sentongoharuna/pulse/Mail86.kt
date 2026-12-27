@@ -169,7 +169,7 @@ internal object Mail86 {
     }
     private fun notify(user:String,row:JSONObject){
         if(user!=owner||roomOpen==row.str("room"))return
-        val hidden=Private93.hidden(app,user,row.str("room"))
+        val hidden=Safe103.confidential||Private93.hidden(app,user,row.str("room"))
         val show=prefs.getBoolean("show",false) && !hidden
         preview=if(show)Cloud84.label(row.str("from"))+"  ·  "+row.str("text").take(34) else "DU   •   New message"
         until=android.os.SystemClock.elapsedRealtime()+16000

@@ -24,7 +24,7 @@ internal object Guidance95 {
     )
     fun prefs(c:Context)=c.applicationContext.duSharedPreferences("du.live95",0)
     fun level(c:Context,key:String)=prefs(c).run{getInt("level/$key",getInt("level",2)).coerceIn(0,4)}
-    fun privatePage(a:Activity)=a is Chat86Activity || a is DuPhone76 || a is DuRing76 || a is Incoming91 ||
+    fun privatePage(a:Activity)=a is Private103Activity || a is Chat86Activity || a is DuPhone76 || a is DuRing76 || a is Incoming91 ||
         a is IslandLanCallActivity || a is IslandInboxActivity || a is IslandCentreActivity ||
         Regex("Phone|Dial|Message|Contact|Meeting|Inbox|Chat|Call|Account|Login|People|Mail|Transfer").containsMatchIn(a.javaClass.simpleName)
     fun key(a:Activity,root:View):String{

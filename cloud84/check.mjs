@@ -41,9 +41,43 @@ async function client(){
  const poll=async()=>{const r=await go("poll",{ack,clear:true});ack=r.ack;return r.events}
  const plan=(op,p={},s)=>send({type:'plan80',op,...p},s)
  const group=(op,id,p={},s)=>send({type:'group79',op,id,...p},s)
- return {pub,code,recovery,go,enrol,send,poll,plan,group}
+ async function vault(account,op,params,data,status){
+  const body=JSON.stringify({account,action:"vault103",op,...params,nonce:crypto.randomUUID(),time:Date.now()})
+  const sig=hex(await cv.sign({name:"ECDSA",hash:"SHA-256"},key.privateKey,Buffer.from("DU84\n"+body)))
+  const result=await sender(new Request(host+"/vault103",{method:"POST",headers:{"X-DU-Proof":JSON.stringify({body,pub,sig}),"Content-Length":String(data?.byteLength||0)},body:data}))
+  assert.equal(result.status,status)
+  return result
+ }
+ return {pub,code,recovery,go,enrol,send,poll,plan,group,vault}
 }
 const a=await client(),b=await client(),c=await client(),x=await a.enrol(),y=await b.enrol(),z=await c.enrol()
+if(!process.env.DU_SERVER){
+ const storage=new Map()
+ env90.BUCKET={
+  async put(k,body){storage.set(k,body)},
+  async get(k){return storage.has(k)?{body:storage.get(k)}:null},
+  async delete(keys){keys.forEach(k=>storage.delete(k))},
+  async list({prefix}){return {objects:[...storage].filter(([key])=>key.startsWith(prefix)).map(([key,v])=>({key,size:v.byteLength}))}}
+ }
+ const label=crypto.randomUUID()
+ const item={key:label,slot:0,size:120}
+ const raw=crypto.getRandomValues(new Uint8Array(120))
+ const hash=hex(await cv.digest('SHA-256',raw))
+ const store=(op,args={},data=null,status=200)=>a.vault(x.h,op,{...item,...args},data,status)
+ await store('start')
+ await store('finish',{},null,409)
+ await store('write',{hash:"0".repeat(64),part:0},raw,400)
+ await store('write',{hash,part:0},raw)
+ await store('finish')
+ await b.vault(y.h,'read',{...item,part:0},null,404)
+ await b.vault(x.h,'read',{...item,part:0},null,403)
+ assert.equal((await (await store("list")).json()).items[0].done,true)
+ assert.equal(hex(await (await store('read',{part:0})).arrayBuffer()),hex(raw))
+ await store('delete')
+ assert.equal(storage.size,0)
+ assert.equal((await (await store("list")).json()).items.length,0)
+ console.log("Vault transfer, completion, integrity, account isolation and delete passed")
+}
 assert(x.number.match(/^DU-\d{9}$/));assert.equal(x.h,(await a.enrol()).h);assert.notEqual(x.number,y.number)
 if(!process.env.DU_SERVER){
  assert.equal((await a.go('poll',{checkSocket92:true})).account85,x.h)

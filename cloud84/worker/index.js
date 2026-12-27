@@ -19,8 +19,8 @@ async function limit(d,key,max,ms=60000){
  need(row,"Too many attempts. Please wait.",429)
 }
 const queue=(d,h,event,ms=90000)=>d.q("INSERT INTO inbox(recipient,body,expiry) VALUES(?,?,?)",h,JSON.stringify(event),now()+ms)
-async function signed(d,r){
- need(+(r.headers.get('content-length')||0)<390000,"Request too large",413)
+async function signed(d,r,vault=false){
+ need(vault||+(r.headers.get('content-length')||0)<390000,"Request too large",413)
  const raw=await r.text();need(raw.length<390000)
  let a,b;try{a=JSON.parse(raw);b=JSON.parse(a.body)}catch{throw new Refused("Check request")}
  need(typeof a.pub==="string"&&/^[a-f0-9]{182}$/.test(a.pub)&&/^[a-f0-9]{128}$/.test(a.sig)&&b&&typeof b==="object")
@@ -508,8 +508,9 @@ hLjhnN7Tk97sZNjVZeNBm+rSpP+5wMm1XyqVKJOgOXYdxBy/jr76MOZlqdNKKc84
     }})
   }
   const d=store(env.DB)
+  if(path==='/vault103')return await vault103(d,request,env)
   if(path==='/signal92')return socket92(d,request)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.3,release:'6.3.2',signal92:true,chat86:true,ready:true,voiceRoom93:true,maxVoice93:12,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.3,release:'6.3.2',vault103:!!env.BUCKET,signal92:true,chat86:true,ready:true,voiceRoom93:true,maxVoice93:12,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
   if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 92"},404)
   const [h,b]=await signed(d,request);delete b.socket93
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
@@ -1158,4 +1159,60 @@ async function coturn86(env){
   const credential=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(username)))))
   return {username,credential,urls:['turn:'+host+':3478?transport=udp','turn:'+host+':3478?transport=tcp','turns:'+host+':5349?transport=tcp']}
  }))
+}
+
+// Device-encrypted vault. No public object URLs. Only the signed primary device may transfer data.
+async function vault103(d,r,env){
+ need(r.method==="POST"&&env.BUCKET,"Private storage unavailable",503)
+ const proof=r.headers.get("X-DU-Proof")||""
+ need(proof.length>0&&proof.length<4096,"Sign in to DU",401)
+ const wrapper=JSON.parse(proof)
+ need(JSON.parse(wrapper.body).action==="vault103")
+ const [h,b]=await signed(d,{headers:r.headers,text:async()=>proof},true)
+ need(!b.linked85&&b.account===h,"Use the primary DU account",403)
+ await limit(d,"vault103/"+h,180)
+ const bucket=env.BUCKET,block=4*1024*1024
+ const root="vault103/"+h+"/"
+ if(b.op==="list"){
+  const rows=await d.rows("SELECT value FROM docs WHERE owner=? AND id LIKE ? AND expiry>? LIMIT 24",h,root+'%',now())
+  return json({items:rows.map(x=>JSON.parse(x.value)).map(({slot,key,size,done})=>({slot,key,size,done}))})
+ }
+ need(Number.isInteger(b.slot)&&b.slot>=0&&b.slot<24&&uuid(b.key))
+ const doc=root+b.slot,base=doc+"/"+b.key+"/"
+ const old=await get(d,doc)
+ if(b.op==="start"){
+  need(Number.isSafeInteger(b.size)&&b.size>48&&b.size<=128*block)
+  if(!old)await put(d,doc,{owner:h,slot:b.slot,key:b.key,size:b.size,done:false})
+  else need(old.key===b.key&&old.size===b.size,"Refresh your storage list",409)
+  return json({ok:true})
+ }
+ need(old&&old.key===b.key&&old.owner===h,"Copy unavailable",404)
+ const count=Math.ceil(old.size/block)
+ if(b.op==="delete"){
+  await bucket.delete(Array.from({length:count},(_,i)=>base+i))
+  await d.run("DELETE FROM docs WHERE id=? AND owner=? AND version=?",doc,h,old._rev)
+  return json({ok:true})
+ }
+ if(b.op==="finish"){
+  const objects=await bucket.list({prefix:base,limit:129})
+  const sizes=new Map(objects.objects.map(x=>[x.key,x.size]))
+  for(let i=0;i<count;i++)need(sizes.get(base+i)===Math.min(block,old.size-i*block),"Incomplete copy",409)
+  if(!old.done)await put(d,doc,{...old,done:true})
+  return json({ok:true})
+ }
+ need(Number.isSafeInteger(b.part)&&b.part>=0&&b.part<count)
+ const path=base+b.part
+ if(b.op==="read"){
+  need(old.done,"Incomplete copy",409)
+  const object=await bucket.get(path)
+  need(object,"Part unavailable",404)
+  return new Response(object.body,{headers:{"Content-Type":"application/octet-stream","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}})
+ }
+ need(b.op==="write"&&!old.done)
+ const length=Math.min(block,old.size-b.part*block)
+ need(Number(r.headers.get('content-length'))===length,"Incorrect part size",413)
+ const raw=await r.arrayBuffer()
+ need(raw.byteLength===length&&hex(await crypto.subtle.digest("SHA-256",raw))===b.hash,"Check upload",400)
+ await bucket.put(path,raw,{sha256:b.hash})
+ return json({ok:true})
 }

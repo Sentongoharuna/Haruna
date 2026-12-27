@@ -186,6 +186,7 @@ class DevelopUgandaFivemods8Application : Application() {
             }
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
+                if(activity is Private103Activity)return // Own offline hints. Never send vault labels to general coaching.
                 LensGlass16.resume(activity,true)
                 LensGlass16.restored(activity)
                 runOptionalStartupStep("Camera button rings"){

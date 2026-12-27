@@ -10,6 +10,7 @@ internal data class Lesson994(val purpose:String,val steps:String,val result:Str
                 code==word||if(word.length<=3)name.split(' ','·','/','\n').contains(word)else word in name
             }
             return when {
+                code=="privacy103"->Lesson994("Keep new captures out of Gallery.","Unlock with a strong biometric or your screen lock. Choose Photo or Video. Open Private gallery to review a sealed file.","Server copies require your original installation key. Keep an independent copy before reinstalling.")
                 code=="lens102"->Lesson994("Plan the view before recording.","Open Optical stops for estimated base views. Set a zoom, add a point, then repeat up to four times. Choose Timing and rehearse.","Active ID comes from the device. A zoom ratio alone cannot confirm an optical change.")
                 code in setOf("coach102","light102","subject102")->Lesson994("Meter a subject without changing its skin colour.","Enable Light coach in SDR. Tap the subject and allow the camera to settle. Check Subject EV or add a reflector.","Bright channels take priority over shadow lift. Compare the result with Zero EV.")
                 code in setOf("match102","save102")->Lesson994("Match two lenses under constant lighting.","Save a neutral card on the first lens. Switch lenses and centre the same card before matching.","This estimates gains and exposure. Check with a colour chart and use Auto WB and Zero EV to clear.")

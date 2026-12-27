@@ -119,6 +119,7 @@ internal object GlassIsland93 {
             "Appearance" to {GlassStudio93.open(a)},
             "Call check" to {Check88.open(a)},
             "Cinematic" to {Cinema94.open(a)},
+            "Private camera" to {Private103Activity.open(a)},
             "Film" to {Cinema94.open(a,true)},
             "Messages" to {jump("home")},"DU calls" to {jump("calls")},
             "Contacts" to {jump("contacts")},"Dialler" to {jump("keypad")},
@@ -147,7 +148,7 @@ internal object GlassIsland93 {
         )
         val stages=listOf(
             "Plan the shoot" to listOf("Saved workflows","Record budget"),
-            "Prepare the camera" to listOf("Camera settings","Focus assistant"),
+            "Prepare the camera" to listOf("Private camera","Camera settings","Focus assistant"),
             "Set the frame" to listOf("Framing guides","Frame check"),
             "Monitor a take" to listOf("Monitor","Picture clarity"),
             "Compare shots" to listOf("Shot match","Spot colour"),

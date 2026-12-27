@@ -252,6 +252,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         key(actions,"monitor","Monitor"){Field58.show(a,cam)}
         if(cam==Cam19.MAIN){
             key(actions,"cinema94","Cinematic",2){Cinema94.open(a)}
+            key(actions,"privacy103","Private camera",2){Private103Activity.open(a)}
             key(row(8),"film961","FILM    /    30 cinematic stocks",2){Cinema94.open(a,true)}
         }
         if(spec.jumps && !minimal){
