@@ -1656,7 +1656,7 @@ object DevelopUgandaV242QualityMatchPro {
                 v253ExpandableRow(
                     "Thermal Strategy",
                     { activity.v260ThermalStrategy() },
-                    "Changes when preflight warns about phone heat. CRITICAL thermal state always blocks recording."
+                    "Changes when preflight warns about phone heat. DU reduces optional work. Android may limit capture."
                 ) { box, refresh ->
                     v253ChoiceGrid(box,
                         listOf("QUALITY FIRST" to "QUALITY FIRST", "BALANCED" to "BALANCED", "ENDURANCE" to "ENDURANCE"),

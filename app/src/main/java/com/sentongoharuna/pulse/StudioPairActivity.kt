@@ -83,18 +83,13 @@ class StudioPairActivity:AppCompatActivity(){
         },main)
     }
     private var finishing=0
-    private val recovery9721 by lazy {
-        RecordRecovery9721(android.os.Handler(android.os.Looper.getMainLooper()),
-            {RecordPressure9721.read(this)},
-            {!isFinishing&&!isDestroyed&&hasWindowFocus()&&live.isEmpty()&&finishing==0 && Safety9712.guard(this,filesDir.usableSpace,50_000_000L)==null}
-        ){label.text=it}
-    }
+
     private val watches=List(2){Guard9712(this,{filesDir.usableSpace}){reason->
         label.append("\n$reason · closing both cameras");stopPair()
     }}
     private fun record(){
         if(finishing>0||live.isNotEmpty())return
-        if(!recovery9721.mayStart{Safety9712.guard(this,filesDir.usableSpace,50_000_000L)})return
+        Safety9712.guard(this,filesDir.usableSpace,50_000_000L)?.let{label.text=it;return}
         runCatching{
             for((i,cam) in captures.withIndex()){
                 val file=File.createTempFile("DU_pair_",".mp4",CineMedia94.dir(this))
@@ -125,7 +120,6 @@ class StudioPairActivity:AppCompatActivity(){
     }
     private fun stopPair(){watches.forEach{it.cancel()};val pair=live.toList();live.clear();pair.forEach{runCatching{it.stop()}};button.isEnabled=finishing==0&&captures.size==2;button.text="Record both"}
     override fun onPause(){
-        recovery9721.cancel()
         stopPair();super.onPause()
     }
     override fun onDestroy(){provider?.unbindAll();super.onDestroy()}

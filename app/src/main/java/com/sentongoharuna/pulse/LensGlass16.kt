@@ -795,7 +795,7 @@ internal class LensPane16(private val a:Activity,private val page:View):FrameLay
         if(Build.VERSION.SDK_INT>=29){
             val level=RecordPressure9721.read(a)
             val paused=status=="Preview paused · high device temperature"
-            if(RecordPressure9721.blocked(level)||(paused&&level<0)){
+            if(RecordPressure9721.reduceExtras(level)||(paused&&level<0)){
                 if(direction!=null||!paused)stop("Preview paused · high device temperature")
                 return
             }

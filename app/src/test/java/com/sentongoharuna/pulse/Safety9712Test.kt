@@ -6,13 +6,12 @@ import org.junit.Test
 
 class Safety9712Test{
     @Test fun safetyReserves(){
-        assertNull(Safety9712.reason(false,2,400000000L))
-        assertEquals("Storage reserve", Safety9712.reason(false,2,400000000L,220000000))
-        assertEquals("Storage reserve", Safety9712.reason(false,0,0))
-        assertNull(Safety9712.reason(false,-1,null))
-        assertNull(Safety9712.reason(false,-1,-1))
-        assertEquals("Thermal protection",Safety9712.reason(false,3,null))
-        assertEquals("Call interruption",Safety9712.reason(true,3,null))
+        assertNull(Safety9712.reason(false,400000000L))
+        assertEquals("Storage reserve", Safety9712.reason(false,400000000L,220000000))
+        assertEquals("Storage reserve", Safety9712.reason(false,0))
+        assertNull(Safety9712.reason(false,null))
+        assertNull(Safety9712.reason(false,-1))
+        assertEquals("Call interruption",Safety9712.reason(true,null))
     }
     @Test fun startupAndMidTakeFreeze(){
         assertFalse(Safety9712.progressExpired(13000,3000,0))

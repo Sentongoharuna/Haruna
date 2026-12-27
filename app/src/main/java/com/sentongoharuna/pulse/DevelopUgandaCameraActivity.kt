@@ -789,7 +789,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         recording==null && !proPhotosPending && !statusSegmentRestartPending && !crashSafeRestartPending &&
         !exposureControl.betweenSegments && !exposureControl.filming && !operatorLocked &&
         !cameraBindInProgress && !cameraProviderRequestInFlight && !zoomBurstCapturing && !releaseAfterRecordingFinalizes &&
-        ModeFaces.session()==null && !recovery9721.waiting && !RecordPressure9721.blocked(RecordPressure9721.read(this))
+        ModeFaces.session()==null
     private val sensorWatch973=object:Runnable{
         override fun run(){
             if(!cameraActivityResumed || isFinishing || isDestroyed)return
@@ -1436,12 +1436,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var imageCapture: ImageCapture? = null
     private var recording: Recording? = null
     private fun space9712()=android.os.Environment.getExternalStorageDirectory().usableSpace
-    private val recovery9721 by lazy {
-        RecordRecovery9721(android.os.Handler(android.os.Looper.getMainLooper()),
-            {RecordPressure9721.read(this)},
-            {!isFinishing&&!isDestroyed&&hasWindowFocus()&&recording==null && Safety9712.guard(this,space9712())==null}
-        ){android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show()}
-    }
+
     private val checkpoint33=Checkpoint33()
     private val watch9712 by lazy { Guard9712(this,::space9712){reason->
         if(recording!=null){
@@ -2627,7 +2622,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     internal fun applyDetail28(){ if(recording==null && !proPhotosPending)bindCamera() }
     internal fun studioRecording() = recording != null
-    internal fun pendingHeatCheck9721() = recovery9721.waiting
     internal fun studioRefreshable() = cameraActivityResumed && !isFinishing && !isDestroyed
     internal fun openStudioAudio() { viewfinderControls?.openAudio() }
     internal fun pressStudioRecord() { if (recordButton.isEnabled) recordButton.performClick() }
@@ -9213,8 +9207,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             thermalStatus >=
                 PowerManager.THERMAL_STATUS_CRITICAL
         ) {
-            critical.add(
-                "THERMAL ${thermalStateLabel()}"
+            warnings.add(
+                "THERMAL ${thermalStateLabel()} • ANDROID MAY LIMIT CAPTURE"
             )
         } else if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -9347,13 +9341,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         if (
             result.critical.isEmpty() &&
-            result.warnings.isEmpty()
+            !RecordPressure9721.needsPrompt(result.warnings)
         ) {
             if (
                 ::shotQualityGuardView.isInitialized
             ) {
                 shotQualityGuardView.text =
-                    "PREFLIGHT GOOD • $readyText"
+                    if(result.warnings.isEmpty())"PREFLIGHT GOOD • $readyText" else result.warnings.joinToString(" • ")
                 shotQualityGuardView.setTextColor(
                     DevelopUgandaFivemods8Theme.contentDim
                 )
@@ -16056,7 +16050,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onPause() {
         uiHandler.removeCallbacks(sensorWatch973)
-        recovery9721.cancel()
         LensGlass16.remember(this,useFront)
         cameraKeyDown.clear()
         closeCameraTools()
@@ -17021,7 +17014,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val oneMin=(coreDeliveredBitrateBps.coerceAtLeast(8000000).toLong()+32000000L)*60/8
             if(free in 1 until oneMin)android.widget.Toast.makeText(this,"Low storage · allow about "+(oneMin/1048576L)+" MB per minute for all copies and processing",android.widget.Toast.LENGTH_LONG).show()
         }
-        if(!recovery9721.mayStart{Safety9712.guard(this,space9712())})return
+        Safety9712.guard(this,space9712())?.let{android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show();return}
         if(!crashSafeSegmentContinuation && !statusSegmentRestartPending){
             val issue=when{
                 !Performance973.granted(this,Manifest.permission.CAMERA)->"Allow camera access in Android settings"

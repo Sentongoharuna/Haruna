@@ -92,12 +92,7 @@ internal class MotionCapture(
     private var lastNs=0L
     private var frameCount=0L
     private val current get()=options.getOrNull(choice)
-    private val recovery9721 by lazy {
-        RecordRecovery9721(worker,
-            {RecordPressure9721.read(app)},
-            {ready&&!closed&&!recording && Safety9712.guard(app,space())==null}
-        ){announce(it)}
-    }
+
     private fun announce(text:String){if(!closed)update(text,current,ready)}
     private fun fail(message:String){
         if(closed)return
@@ -258,7 +253,7 @@ internal class MotionCapture(
     }
     fun start(){
         if(!ready || closed || recording)return
-        if(!recovery9721.mayStart{Safety9712.guard(app,space())})return
+        Safety9712.guard(app,space())?.let{announce(it);return}
         try{
             repeatRequest(true)
             requireNotNull(recorder).start()
@@ -284,7 +279,6 @@ internal class MotionCapture(
         if(!closed){choice--;next()}
     }
     fun close(){
-        recovery9721.cancel()
         if(closed)return
         closed=true
         worker.removeCallbacks(monitor)

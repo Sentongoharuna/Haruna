@@ -6,13 +6,14 @@ import org.json.JSONObject
 import kotlin.math.*
 
 internal object Safety9712 {
-    fun reason(call:Boolean,thermal:Int,free:Long?,bps:Long=0):String?=when{
+    fun reason(call:Boolean,free:Long?,bps:Long=0):String?=when{
         call -> "Call interruption"
-        thermal>=3 -> "Thermal protection"
         free!=null && free>=0 && free<=Engine971.guard(bps) -> "Storage reserve"
         else -> null
     }
-    fun guard(ctx:Context,free:Long?,bps:Long=0)=Stability9711.blocked(ctx)?:reason(false,0,free,bps)
+    // Recording takes priority. No power or temperature input on start or periodic checks.
+    fun guard(@Suppress("UNUSED_PARAMETER") ctx:Context,free:Long?,bps:Long=0)=
+        Stability9711.callConflict()?:reason(false,free,bps)
     fun progressExpired(now:Long,started:Long,last:Long)=now-max(started,last)>10000
     // Resize only the composited SDR view. The CameraX stream and encoder stay attached.
     fun monitor(w:Int,h:Int,reduce:Boolean):Pair<Int,Int>{

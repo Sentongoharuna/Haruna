@@ -4,17 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecordRecovery9721Test {
-    @Test fun noStaleBlockAfterRecovery() {
-        for(level in listOf(3,4,5,6)){
-            assertTrue(RecordPressure9721.blocked(level))
-            assertNotNull(RecordPressure9721.reason(level))
-            for(safe in 0..2){
-                assertFalse(RecordPressure9721.blocked(safe))
-                assertNull(RecordPressure9721.reason(safe))
-            }
+    @Test fun everyPressureLevelAllowsCaptureAndShedsOptionalWork(){
+        for(level in -2..6){
+            assertEquals(level>=3,RecordPressure9721.reduceExtras(level))
+            assertNotEquals(Heat942.Action.PAUSE,Heat942.action(level,true,true,true))
+            assertNotEquals(Heat942.Action.PAUSE,Heat942.action(level,false,false,false))
         }
-        assertNotNull(RecordPressure9721.reason(-2))
-        assertNull(RecordPressure9721.reason(-1))
+    }
+    @Test fun thermalWarningsDoNotDemandAnotherPress(){
+        assertFalse(RecordPressure9721.needsPrompt(emptyList()))
+        assertFalse(RecordPressure9721.needsPrompt(listOf("THERMAL MEASURED SEVERE","THERMAL CRITICAL")))
+        assertTrue(RecordPressure9721.needsPrompt(listOf("THERMAL SEVERE","LOW STORAGE")))
     }
     @Test fun monitoringBudgetRestoresWithoutChangingCameraRate() {
         assertEquals(340L,RecordPressure9721.delay(0,340))

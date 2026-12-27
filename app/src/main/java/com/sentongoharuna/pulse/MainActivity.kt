@@ -68,12 +68,7 @@ class MainActivity : AppCompatActivity() {
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private fun space9712()=android.os.Environment.getExternalStorageDirectory().usableSpace
-    private val recovery9721 by lazy {
-        RecordRecovery9721(android.os.Handler(android.os.Looper.getMainLooper()),
-            {RecordPressure9721.read(this)},
-            {!isFinishing&&!isDestroyed&&hasWindowFocus()&&recording==null && Safety9712.guard(this,space9712())==null}
-        ){android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show()}
-    }
+
     private val watch9712 by lazy { Guard9712(this,::space9712){reason->
         if(recording!=null){
 
@@ -426,7 +421,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if(!recovery9721.mayStart{Safety9712.guard(this,space9712())})return
+        Safety9712.guard(this,space9712())?.let{android.widget.Toast.makeText(this,it,android.widget.Toast.LENGTH_SHORT).show();return}
         baseName = "PULSE_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}"
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, baseName)
@@ -614,7 +609,6 @@ class MainActivity : AppCompatActivity() {
     private fun dp(v:Int)=Math.round(v*resources.displayMetrics.density)
 
     override fun onDestroy() {
-        recovery9721.cancel()
         watch9712.cancel()
         uiHandler.removeCallbacksAndMessages(null)
         try { fused.removeLocationUpdates(locationCallback) } catch (_: Exception) {}

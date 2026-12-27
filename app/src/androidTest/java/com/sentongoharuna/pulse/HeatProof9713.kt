@@ -207,19 +207,18 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         action("tab3");action("meter");action("done")
         waitFor(20,"main after setup"){main.hasWindowFocus()&&streaming()}
         ui{main.pressStudioRecord()}
-        waitFor(5,"blocked main take"){main.pendingHeatCheck9721()&&!main.studioRecording()}
-        shot("MainHeat")
-        check(field.read("index")==0 && field.list("takes").isEmpty())
-        // check94 releases its emulator-only test condition on receipt of this marker.
-        File(app.filesDir,"waiting9721.txt").writeText("ready")
-        waitFor(25,"automatic thermal recovery"){power.currentThermalStatus in 0..2&&!main.pendingHeatCheck9721()&&streaming()}
-        ui{check(!main.studioRecording());main.pressStudioRecord()}
-        waitFor(25,"main recording after recovery"){
+        waitFor(25,"main recording under severe pressure"){
             if(!main.studioRecording())android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
                 .mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}
                 .firstOrNull{it.text.toString().equals("Use for this take",true)}?.performClick()
             main.studioRecording()
         }
+        Thread.sleep(4200)
+        shot("MainHeat")
+        ui{check(main.studioRecording()&&power.currentThermalStatus==PowerManager.THERMAL_STATUS_SEVERE)}
+        // Clear the emulator simulation during the same take, without another Record tap.
+        File(app.filesDir,"waiting9721.txt").writeText("ready")
+        waitFor(25,"continuity across thermal change"){power.currentThermalStatus in 0..2&&main.studioRecording()}
         Thread.sleep(3200)
         shot("MainRecovered")
         ui{check(main.studioRecording());main.pressStudioRecord()}
@@ -228,7 +227,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         }
         val uri=android.net.Uri.parse(settings.getString("original",null)!!)
         val info=ClarityExport.info(app,uri)
-        check(info.duration>0&&info.w>0&&info.h>0)
+        check(info.duration>4000&&info.w>0&&info.h>0)
         val entry=field.list("takes").single()
         check(entry.optLong("duration")>0 && entry.optLong("bytes")>0)
         check(entry.optString("title")=="Wide establishing shot" && field.read("index")==1)
