@@ -172,6 +172,9 @@ fun ViewPropertyAnimator.useDevelopUgandaMotion(context: Context): ViewPropertyA
 class DevelopUgandaFivemods8Application : Application() {
     override fun onCreate() {
         super.onCreate()
+        // A launcher widget can be the first entry point, before any camera or DU call.
+        // Make account-scoped coach logs safe to read. init only holds the app context.
+        Cloud84.init(this)
         DevelopUgandaFivemods8Theme.install(this)
         // Runs before any Activity reads LIVE/safety settings. The migration
         // is idempotent and repairs legacy String ON/OFF values in place.

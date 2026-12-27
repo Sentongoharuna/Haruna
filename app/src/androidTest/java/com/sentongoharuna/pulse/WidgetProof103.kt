@@ -8,6 +8,7 @@ import android.widget.*
 internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
     val parsed=WorldFeeds103.parse(WorldFeeds103.BBC,"""<rss><channel><item><title>Storm warning</title><link>https://example.org/</link></item></channel></rss>""")
     check(parsed.single().level==1)
+    check(Session951.delivery(a).isNotEmpty())
     val phone=DeskWidget86.launch(a,"phone")
     check(phone.component?.className==DuPhone76::class.java.name && phone.getIntExtra("tab",-1)==2)
     val pm=a.packageManager
