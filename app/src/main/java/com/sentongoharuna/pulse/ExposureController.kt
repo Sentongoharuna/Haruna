@@ -671,7 +671,7 @@ internal class ExposureController(
         setProgram?.invoke(setting)
         submit()
     }
-    fun previewIso(value:Int) { if(!filming && !held) explicit=explicit?.copy(iso=value) }
+    fun previewIso(value:Int,continuous:Boolean=false) { if(continuous || !filming && !held) explicit=explicit?.copy(iso=value) }
     fun setEv(index:Int):Boolean {
         val range=limits?.ev ?: return false
         if(!canSetEv || !range.contains(index) || cam==null) return false

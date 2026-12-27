@@ -383,7 +383,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="glass16") future.get(390L,TimeUnit.SECONDS)
                         // Includes a sustained 120-second take on the unfolded emulator before Studio.
                         else if(name=="heat9713") future.get(510L,TimeUnit.SECONDS)
-                        // 48 captures on the unfolded software GPU, including four Main 101 screens.
+                        // 51 captures on the unfolded software GPU, including seven Main 101 screens.
                         // Keep the per-control deadlines and 600 s shell watchdog.
                         else if(name=="cinema99") future.get(520L,TimeUnit.SECONDS)
                         // The full folded run includes 70+ screenshots and software encoding.

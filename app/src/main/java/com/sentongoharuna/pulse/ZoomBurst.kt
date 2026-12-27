@@ -88,15 +88,36 @@ internal object ZoomBurst {
             val sx = w.toDouble()/base.grid.w; val sy = h.toDouble()/base.grid.h
             val fine = refine(ref,p,w,h,(shift.x*sx).roundToInt(),(shift.y*sy).roundToInt(),ceil(max(sx,sy)).toInt())
             if (fine.error > 18) continue
+            // Parabolic subpixel residuals. Use the same support for all five costs.
+            val pad=max(abs(fine.x),abs(fine.y))+2
+            fun cost(dx:Int,dy:Int):Double{
+                var sum=0L;var n=0
+                val step=max(2,min(w,h)/120)
+                for(y in pad until h-pad step step)for(x in pad until w-pad step step){
+                    val i=y*w+x
+                    sum+=min(48,abs(luma(ref[i])-luma(p[i+dx+dy*w])));n++
+                }
+                return sum.toDouble()/max(1,n)
+            }
+            val cx=fine.x;val cy=fine.y;val mid=cost(cx,cy)
+            val dx=Lens102.phase(cost(cx-1,cy),mid,cost(cx+1,cy))
+            val dy=Lens102.phase(cost(cx,cy-1),mid,cost(cx,cy+1))
+            var accepted=0
             for (y in max(0,-fine.y) until min(h,h-fine.y)) for (x in max(0,-fine.x) until min(w,w-fine.x)) {
-                val i = y*w+x; val q = p[(y+fine.y)*w+x+fine.x]; val original = ref[i]
+                val i=y*w+x;val original=ref[i]
+                val u=x+cx;val v=y+cy
+                if(u !in 1 until w-1 || v !in 1 until h-1)continue
+                val j=v*w+u;val ix=if(dx<0)-1 else 1;val iy=if(dy<0)-w else w
+                val q=Range12.mix(p[j],p[j+ix],p[j+iy],p[j+ix+iy],abs(dx),abs(dy))
+                if(abs(luma(q)-luma(original))>16)continue
+                accepted++
                 if (maxOf(abs(Color.red(original)-Color.red(q)),abs(Color.green(original)-Color.green(q)),abs(Color.blue(original)-Color.blue(q)))>30) continue
                 val c = out[i]; val n = counts[i].toInt()
                 fun avg(a:Int,b:Int) = (a*n+b+(n+1)/2)/(n+1)
                 out[i] = Color.rgb(avg(Color.red(c),Color.red(q)),avg(Color.green(c),Color.green(q)),avg(Color.blue(c),Color.blue(q)))
                 counts[i] = (n+1).toByte()
             }
-            used++
+            if(accepted>0)used++
         }
         if (used > 1) {
             val bitmap = Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888)

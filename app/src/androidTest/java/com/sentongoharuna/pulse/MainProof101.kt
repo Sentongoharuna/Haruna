@@ -35,6 +35,23 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         ui{v.glass!!.performClick();v.show()}
         key("tab2");key("reset");key("close")
         check(v.mode==0&&v.speed==2&&v.active&&!v.on("hud",false))
+        wait(16,"Main returned"){a.hasWindowFocus()&&a.visible101()}
+        fun zoomKey(id:String)=ui{check(a.window.decorView.findViewWithTag<View>("range12.$id").performClick()){id}}
+        ui{check(a.window.decorView.findViewWithTag<View>("camera_open_workflow").performLongClick())}
+        wait(10,"Studio again"){IconStudio973.open.get()?.window?.decorView?.findViewWithTag<View>("dock973_field")!=null}
+        ui{IconStudio973.open.get()!!.window!!.decorView.findViewWithTag<View>("dock973_field").performClick()}
+        wait(10,"Zoom & light entry"){FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_range12")!=null}
+        ui{FieldDesk9732.open.get()!!.window!!.decorView.findViewWithTag<View>("fd32_range12").performClick()}
+        wait(32,"Meter reading"){v.desk.fresh()!=null&&a.window.decorView.findViewWithTag<View>("range12.scale")?.isShown==true}
+        zoomKey("speed")
+        check(v.desk.prefs.getInt("pace",1)==2)
+        shot("Zoom12")
+        zoomKey("page1");shot("Light12")
+        zoomKey("page2");zoomKey("iso");zoomKey("shadows")
+        check(v.desk.on("iso")&&v.desk.on("shadows"))
+        shot("Assist12")
+        zoomKey("reset");zoomKey("done")
+        check(!v.desk.on("iso")&&!v.desk.on("shadows")&&v.desk.panel==null)
         val image=Bitmap.createBitmap(256,160,Bitmap.Config.ARGB_8888)
         image.eraseColor(0xff886644.toInt())
         DetailCopy101.apply(image,55,40){true}

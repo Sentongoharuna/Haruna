@@ -855,6 +855,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     val zoom = result.get(android.hardware.camera2.CaptureResult.CONTROL_ZOOM_RATIO)
                     val focal = result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH)
                     val lens = if (physical != null && focal != null && focal > 0) MainZoomReading.Lens(session.device.id,physical,focal) else null
+                    flicker12=when(result[android.hardware.camera2.CaptureResult.STATISTICS_SCENE_FLICKER]){
+                        android.hardware.camera2.CaptureResult.STATISTICS_SCENE_FLICKER_50HZ->50
+                        android.hardware.camera2.CaptureResult.STATISTICS_SCENE_FLICKER_60HZ->60
+                        else->0
+                    }
+                    val width12=result[android.hardware.camera2.CaptureResult.SCALER_CROP_REGION]?.width()
+                    crop12=if(width12!=null&&width12>0)proCharacteristics?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.width()?.toFloat()?.div(width12) else null
                     zoomObservation = zoom?.let { it to lens }
                     if (lens != null && zoom != null && zoom in .995f..1.005f) zoomBase = lens
                 }
@@ -1659,7 +1666,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val lock = when {
             frame == null -> "AE —"
             proSensor.metersIso && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF ->
-                if ((proSensor.aeLock == true || exposureControl.held) && frame.iso == proSensor.iso) "ISO HELD" else "AUTO ISO"
+                if ((proSensor.aeLock == true || exposureControl.held && vision101?.desk?.on("iso")!=true) && frame.iso == proSensor.iso) "ISO HELD" else "AUTO ISO"
             frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF -> "MANUAL"
             frame.aeLock == true || frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "AE LOCKED"
             exposureControl.held && frame.requestedAeLock==true -> "HOLD SENT"
@@ -2604,6 +2611,96 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proZebra = 93
     private var proExtraScope = "Off"
 
+    private var catalog12:Pair<String,List<Lens102.Lens>>?=null
+    @Volatile private var flicker12=0
+    @Volatile private var crop12:Float?=null
+    internal fun allowMeter12()=!exposureControl.protected53&&proSensor.aeLock!=true&&!operatorLocked&&!focusLockActive
+    internal fun range12():Zoom12?{
+        val c=camera?:return null
+        val state=c.cameraInfo.zoomState.value?:return null
+        val id=Camera2CameraInfo.from(c.cameraInfo).cameraId
+        val base=zoomBase?.takeIf{it.logical==id}
+        val key=id+"/"+base?.physical
+        if(catalog12?.first!=key){
+            val lenses=runCatching{
+                val manager=getSystemService(android.hardware.camera2.CameraManager::class.java)
+                val logical=manager.getCameraCharacteristics(id)
+                val ids=if(Build.VERSION.SDK_INT>=28)logical.physicalCameraIds else emptySet()
+                fun width(c:CameraCharacteristics)=c[CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE]?.width?.takeIf{it>0}
+                val ref=if(base!=null)manager.getCameraCharacteristics(base.physical) else logical
+                val focal=base?.focal?:ref[CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.firstOrNull()?:return@runCatching emptyList()
+                val unit=focal/(width(ref)?:return@runCatching emptyList())
+                ids.ifEmpty{setOf(id)}.mapNotNull{lens->
+                    val data=runCatching{manager.getCameraCharacteristics(lens)}.getOrNull()?:return@mapNotNull null
+                    val size=width(data)?:return@mapNotNull null
+                    val mm=data[CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.singleOrNull()?:return@mapNotNull null
+                    val ratio=mm/size/unit
+                    if(ratio !in state.minZoomRatio*.96f..state.maxZoomRatio*1.04f)return@mapNotNull null
+                    Lens102.Lens(lens,ratio,data[CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE]?:0f,
+                        data[CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES]?.minOrNull()?:0f,size)
+                }.sortedBy{it.ratio}
+            }.getOrDefault(emptyList())
+            catalog12=key to lenses
+        }
+        val seen=zoomObservation
+        val active=seen?.second?.takeIf{lens->lens.logical==id&&freshIrisFrame()?.physicalId==lens.physical&&
+            kotlin.math.abs(seen.first-state.zoomRatio)<.035f*state.zoomRatio}
+        return Zoom12(state.minZoomRatio,state.maxZoomRatio,state.zoomRatio,catalog12!!.second,active?.physical,crop12,flicker12,id)
+    }
+    internal fun drive12(value:Float):Boolean{
+        if(!visible101()||studioZoomRunning||cameraBindInProgress||proPhotosPending)return false
+        val c=camera?:return false
+        val z=c.cameraInfo.zoomState.value?:return false
+        return runCatching{c.cameraControl.setZoomRatio(value.coerceIn(z.minZoomRatio,z.maxZoomRatio));true}.getOrDefault(false)
+    }
+    private var teleOwner12:MainSensorControls?=null
+    private var previousOptical12:Int?=null
+    internal fun steady12(enabled:Boolean):String {
+        if(recording!=null||operatorLocked||proPhotosPending)return "Choose stabilisation before a take."
+        val c=proCameraData()?:return "Camera connecting"
+        if(v254StabilizationPolicy()!="OFF"&&captureModes[captureModeIndex]!="PHOTO")return "Use Video stabilisation in Controls. Optical assist needs video stabilisation off."
+        if(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE !in c.availableCaptureRequestKeys.orEmpty() ||
+            c[CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION]?.contains(1)!=true)return "Optical stabilisation unavailable. Use the framing guides."
+        val owned=teleOwner12===proSensor
+        if(owned&&proSensor.optical!=1)teleOwner12=null
+        val z=v273ZoomRatio()
+        if(enabled&&z>=2f&&!owned){
+            if(proSensor.optical!=null)return "Optical override in Controls has priority"
+            previousOptical12=proSensor.optical
+            teleOwner12=proSensor
+            commitMainSensor{proSensor.optical=1}
+            return "Optical stabilisation requested"
+        }
+        if(teleOwner12===proSensor&&(!enabled||z<1.8f)){
+            teleOwner12=null
+            commitMainSensor{proSensor.optical=previousOptical12}
+        }
+        return if(enabled)"Optical assist at 2× before recording" else "Tele assist off"
+    }
+    internal fun balance12(enable:Boolean):String {
+        if(operatorLocked||recording!=null||exposureControl.filming||proPhotosPending)return "Change white balance before filming."
+        if(exposureControl.fixedWhite||proSensor.kelvin!=null||proSensor.awb?.let{it!=CaptureRequest.CONTROL_AWB_MODE_AUTO}==true||
+            exposureControl.limits?.wb!=true)return "Automatic white balance lock unavailable."
+        exposureControl.whiteBalance(enable)
+        return if(enable)"White balance hold requested" else "Auto white balance requested"
+    }
+    internal fun light12(action:String,p:Point101?):String {
+        if(operatorLocked||recording!=null||exposureControl.filming||proPhotosPending)return "Change metering before filming."
+        val c=proCameraData()?:return "Waiting for sensor"
+        if(action=="face"){
+            if(p==null)return "Select Face priority and tap a face in the preview."
+            return if(exposureControl.meterAt40(p.x*previewView.width,p.y*previewView.height,previewView,false))
+                "Face meter requested" else "Regional metering unavailable. Use the suggested EV."
+        }
+        if(action=="free"){if(exposureControl.manual)return "Select Program auto first."
+            exposureControl.choose(false,false);return "Auto metering requested"}
+        val freq=action.toIntOrNull()?:return "Choose frequency"
+        val option=when(freq){50->1;60->2;else->3}
+        if(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE !in c.availableCaptureRequestKeys.orEmpty()||
+            c[CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES]?.contains(option)!=true)return "Frequency unavailable"
+        commitMainSensor{proSensor.flicker=option}
+        return "Anti-banding requested for auto exposure"
+    }
     private var vision101:Vision101?=null
     internal fun mainVision101()=vision101
     internal fun add101(v:View,w:Int,h:Int){root.addView(v,FrameLayout.LayoutParams(w,h))}
@@ -3076,7 +3173,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val cam=camera ?: return
         val c=proCameraData() ?: return
         val state=proSensor
-        if (!state.metersIso || state.aeLock==true || recording!=null || exposureControl.filming || exposureControl.held) return
+        val running=recording!=null||exposureControl.filming
+        val live=vision101?.desk?.on("iso")==true
+        if (!state.metersIso || state.aeLock==true || operatorLocked || !live&&(running||exposureControl.held)) return
+        if(running && (recording==null||exposureControl.betweenSegments))return
         val f=freshIrisFrame() ?: return
         val measured=f.iso ?: return
         if (f.received<=state.lastMeterMs || f.aeMode!=CaptureRequest.CONTROL_AE_MODE_OFF) return
@@ -3085,11 +3185,18 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val step=cam.cameraInfo.exposureState.exposureCompensationStep.toFloat()
         val target=((if (state.pattern=="Highlights") 220.0 else 112.0)*Math.pow(2.0,(state.ev ?: 0)*step/2.2)).roundToInt().coerceIn(12,245)
         val luma=MainExposureMeter.luminance(bitmap,state.pattern,proMeterX,proMeterY)
-        val next=MainExposureMeter.nextIso(measured,luma,target,range.lower,maximum)
+        val sample=vision101?.desk?.fresh()
+        val face=sample?.takeIf{it.face&&vision101?.desk?.on("face")==true}
+        val level=if(face!=null && state.pattern=="Camera") (2*face.subject+luma)/3 else luma
+        val preserve=face!=null && face.subject in 50..112 && state.pattern=="Camera"
+        val protect=sample!=null&&sample.bright>=3&&vision101?.desk?.on("protect")==true
+        val raw=MainExposureMeter.nextIso(measured,level,if(preserve)minOf(target,maxOf(level,74)) else target,range.lower,maximum)
+        val bounded=if(protect)minOf(raw,if(sample!!.subject>80)(measured*.95f).roundToInt() else measured) else raw
+        val next=if(live)Range12.iso(measured,bounded,range.lower,maximum) else raw
         if (next==measured || next==state.iso && state.lastMeterMs>0) return
         state.lastMeterMs=f.received
         state.iso=next
-        exposureControl.previewIso(next)
+        exposureControl.previewIso(next,live)
         val update=CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY,next).build()
         val future=Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(update)
         future.addListener({
@@ -16165,6 +16272,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        vision101?.desk?.pause()
         cancel101();vision101?.resetFrame()
         uiHandler.removeCallbacks(sensorWatch973)
         LensGlass16.remember(this,useFront)
@@ -20348,7 +20456,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun updateSubjectZoom(x: Float?, y: Float?, area: Float?) {
-        if (studioZoomRunning) return
+        if (studioZoomRunning || vision101?.desk?.holding==true) return
         val mode = subjectZoomMode()
         if (mode == "OFF" || !cameraPreviewStreaming || cleanModeEnabled || operatorLocked ||
             focusLockActive || v255SubjectTracking == "OFF"

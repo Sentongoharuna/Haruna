@@ -14,6 +14,8 @@ import kotlin.math.*
 
 internal class Vision101(val a:DevelopUgandaCameraActivity){
     val prefs=a.duSharedPreferences("main.vision101",0)
+    val desk=Optical12(this)
+    private var width12:Float?=null
     val modes=listOf("Automatic","Face priority","Near eye","Object","Group","Sports","Product","Manual","Cinema","Locked")
     val speeds=listOf("Locked","Slow","Natural","Fast","Sports")
     fun on(k:String,default:Boolean=true)=prefs.getBoolean(k,default)
@@ -58,6 +60,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
     fun close(){resetFrame();worker.execute{faces?.close();eyes?.close()};worker.shutdown()}
     fun select(x:Float,y:Float){
         trackingReset()
+        desk.retarget()
         anchor=Point101(x,y).valid()
         follow.select(anchor)
     }
@@ -95,6 +98,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
             p!=null->all.minBy{center(it).distance(p)}
             else->ordered.last()
         }
+        width12=face.boundingBox.width().toFloat()/b.width
         val c=center(face)
         if(m==4){
             val spread=ordered.last().boundingBox.width()>ordered.first().boundingBox.width()*1.45f
@@ -129,11 +133,16 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
             .let{if(it===src||it.config==Bitmap.Config.HARDWARE)it.copy(Bitmap.Config.ARGB_8888,false) else it}
         val baseline=if(on("learn"))rate(lens) else 60
         if(dialog!=null||glass?.isShown==true)updateCrop(src,target?:point)
+        val need=desk.enabled
+        val faceAssist=desk.needsFace
+        val z=if(need)a.v273ZoomRatio() else 1f
         busy=true
         worker.execute{
             val result=runCatching{
                 val w=bmp.width;val h=bmp.height
                 val pixels=IntArray(w*h);bmp.getPixels(pixels,0,w,0,0,w,h)
+                width12=null
+                val rgb=if(need)pixels.copyOf() else null
                 for(i in pixels.indices)pixels[i]=Optics101.luma(pixels[i])
                 val (xy,label)=when{
                     m==1||m==2||m==4->if(pressure)null to "Face analysis resting" else people(bmp,m,point)
@@ -145,14 +154,24 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
                     else->point to if(m==7)"Manual · inspect detail" else "Camera autofocus"
                 }
                 val r=calc.read(pixels,w,h,xy?:point?:Point101(.5f,.5f),lens,baseline)
-                Triple(r,xy,label)
+                val face=when{
+                    width12!=null->xy
+                    faceAssist&&!pressure&&m !in listOf(1,2,4)->runCatching{people(bmp,1,point).first}.getOrNull()
+                    else->null
+                }
+                val reading=rgb?.let{Range12.measure(it,w,h,face?:xy?:point?:Point101(.5f,.5f),width12)}
+                val wide=if(need&&desk.wantsWide&&z<=1.05f&&!record&&!pressure)
+                    Bitmap.createScaledBitmap(bmp,120,max(1,h*120/w),true).let{if(it===bmp)bmp.copy(Bitmap.Config.ARGB_8888,false) else it} else null
+                Triple(Triple(r,xy,label),Reading12(reading,face,width12,z,now,wide),lens.id)
             }
             if(!bmp.isRecycled)bmp.recycle()
             a.runOnUiThread{
                 busy=false
                 if(generation!=epoch||a.isFinishing||a.isDestroyed)return@runOnUiThread
-                val (r,p,label)=result.getOrNull()?:run{detail="Analysis unavailable";return@runOnUiThread}
+                val (base12,reading,_)=result.getOrNull()?:run{detail="Analysis unavailable";return@runOnUiThread}
+                val (r,p,label)=base12
                 scene=r;target=p;detail=label
+                if(need&&active)runCatching{desk.sample(reading)}
                 if(record){avg+=r.sharp;samples++}
                 if(watching&&p!=null&&SystemClock.elapsedRealtime()-now<1150){
                     val next=aim.next(p,now,if(m==9)0 else speed)

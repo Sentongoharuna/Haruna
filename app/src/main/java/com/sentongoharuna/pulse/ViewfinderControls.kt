@@ -193,6 +193,9 @@ internal class ViewfinderControls(
         val column = LinearLayout(camera).apply { orientation = VERTICAL; setPadding(dp(16),dp(8),dp(16),dp(8)) }
         val value = label(camera.zoomDetail(),16f).apply { tag = "zoom_lens_reading" }
         column.addView(value)
+        camera.mainVision101()?.let{v->
+            column.addView(button("Optical zoom & light"){zoomDialog?.dismiss();v.desk.open()}.apply{tag="zoom12_open"})
+        }
         val dial = camera.viewfinderDials(1).firstOrNull { it.name=="Zoom" }
         if (dial?.apply != null) {
             val row=LinearLayout(camera)
