@@ -115,7 +115,7 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
         sink.writeSampleData(index,b,info)
         if(real){
             if(index==video)receipt.count++
-            receipt.flow.write(index==video)
+            receipt.flow.write(index==video,info.presentationTimeUs)
         }
     }
     private fun reap(all:Boolean){

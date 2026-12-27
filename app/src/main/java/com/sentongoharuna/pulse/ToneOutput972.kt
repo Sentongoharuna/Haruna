@@ -13,11 +13,16 @@ import java.io.File
 /** Runs exclusively on the FilmRecorder961 EGL thread. Texture zero belongs to CameraX. */
 internal class ToneOutput972(val table:MonitorCube942,val pair:Boolean){
     private var strength=-1
+    private var pixel=-1
+    fun pixels(size:android.util.Size){
+        if(pixel>=0)glUniform2f(pixel,1f/size.width,1f/size.height)
+    }
     fun attach(){
         val program=IntArray(1)
         glGetIntegerv(GL_CURRENT_PROGRAM,program,0)
         check(program[0]!=0)
         val slot=glGetUniformLocation(program[0],"duTable")
+        pixel=glGetUniformLocation(program[0],"duPixel104")
         strength=glGetUniformLocation(program[0],"duAmount")
         check(slot>=0&&strength>=0)
         val names=IntArray(1)
@@ -41,6 +46,7 @@ internal class ToneOutput972(val table:MonitorCube942,val pair:Boolean){
         uniform samplerExternalOES $tex;
         uniform sampler2D duTable;
         uniform float duAmount;
+        uniform vec2 duPixel104;
         uniform float uAlphaScale;
         varying vec2 $uv;
         vec3 cell(vec3 p,float z){
@@ -52,6 +58,7 @@ internal class ToneOutput972(val table:MonitorCube942,val pair:Boolean){
             float z=floor(p.b);
             vec3 look=mix(cell(p,z),cell(p,min(32.0,z+1.0)),fract(p.b));
             ${table.signature?.glShader(tex,uv).orEmpty()}
+            ${table.finish104?.shader(false,tex,uv).orEmpty()}
             gl_FragColor=vec4(mix(raw,look,duAmount),uAlphaScale);
         }
     """.trimIndent()

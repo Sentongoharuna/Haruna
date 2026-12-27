@@ -40,6 +40,7 @@ internal class Recipe943(
                 val params=a.getJSONObject("params")
                 for(k in params.keys()){
                     val v=params.getInt(k)
+                    if(k.startsWith(Tone972.prefix+Film104.prefix))require(Film104.valid(k.removePrefix(Tone972.prefix),v))
                     if(k.startsWith(Tone972.prefix+Signature985.prefix))require(Signature985.valid(k.removePrefix(Tone972.prefix),v))
                     if(k.startsWith(Tone972.prefix+Colour983.prefix))require(Colour983.valid(k.removePrefix(Tone972.prefix),v))
                     l[k]=v
@@ -127,7 +128,10 @@ internal object Render943 {
         if(hlg)g.append(",").append(cube("hlg"){Prism942.map(it,0,inputHlg=true,kneePercent=recipe.knee983(true))})
         if(input!=null)g.append(",lut3d=file=${input.path}:interp=tetrahedral")
         if(proof.comparison)g.append(",split[base964][grade964];[grade964]null")
-        val end=recipe.finish
+        val finish104=recipe.layers.asReversed().firstNotNullOfOrNull{
+            if(it.on&&it["Mix"]>0)Film104.engine(Tone972.from(it)) else null
+        }
+        val end=finish104?.delivery(recipe.finish,master)?:recipe.finish
         // Preserve precision across both the preview and delivery graphs.
         val plane="gbrp16le"
         g.append(",format=$plane")
@@ -163,6 +167,7 @@ internal object Render943 {
             }
         }
         if(end.on&&matte<0){
+            finish104?.optics(g)
             for(k in listOf("Bloom","Halo")){
                 val v=end[k]
                 if(v==0)continue

@@ -27,6 +27,7 @@ internal class Flow35 {
         }
     }
     private var video=Track()
+    private var timeline104=Sync104()
     private var audio=Track()
     private var rate=0
     private var frames=0L
@@ -57,7 +58,7 @@ internal class Flow35 {
     private var pressureUntil=0L
     @Synchronized fun lagging()=active && video.last<pressureUntil && pressureUntil!=0L
     @Synchronized fun begin(){
-        video=Track();audio=Track();active=true;pressureUntil=0L;cached="";drain98=""
+        video=Track();audio=Track();timeline104=Sync104();active=true;pressureUntil=0L;cached="";drain98=""
         rate=0;frames=0;resets=0;gapNs=0;nextNs=0
     }
     @Synchronized fun encoded(isVideo:Boolean,ptsUs:Long){
@@ -67,12 +68,14 @@ internal class Flow35 {
             pressureUntil=ptsUs+2_000_000L
         (if(isVideo)video else audio).add(ptsUs)
     }
-    @Synchronized fun write(isVideo:Boolean){
+    @Synchronized fun write(isVideo:Boolean,time:Long?=null){
+        if(active&&time!=null)timeline104.sample(isVideo,time)
         if(active)(if(isVideo)video else audio).written++
     }
     @Synchronized fun finish():String{
         active=false
         return buildString{
+            if(video.written>0)appendLine(timeline104.report(audio.delivered>0))
             appendLine("Encoder → writer   ·   samples")
             append(video.line("Video"))
             if(audio.delivered>0||audio.written>0){

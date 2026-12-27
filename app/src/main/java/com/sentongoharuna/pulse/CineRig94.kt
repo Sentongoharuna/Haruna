@@ -30,6 +30,7 @@ import kotlin.math.*
 @OptIn(ExperimentalCamera2Interop::class,ExperimentalMimeTypeApi::class)
 internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update:()->Unit,val alert:(String)->Unit){
     val ctx=a.applicationContext
+    val run104=Run104(ctx)
     val prefs=ctx.duSharedPreferences("du.cinema94",0)
     private val main=ContextCompat.getMainExecutor(a)
     private var owner:ProcessCameraProvider?=null
@@ -327,6 +328,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
         pending953=check953
         val ticket=generation
         issue="Opening "+m.name
+        run104.bound()
         val info=Camera2CameraInfo.from(m.info)
         runCatching{
             rack.configure(info)
@@ -364,6 +366,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                 override fun onCaptureCompleted(session:CameraCaptureSession,request:android.hardware.camera2.CaptureRequest,result:TotalCaptureResult){
                     if(ticket!=generation)return
                     val t=result[F.SENSOR_TIMESTAMP]?:return
+                    val stamp104=SystemClock.elapsedRealtime()
+                    run104.seen=stamp104
+                    run104.budget.sample(t,fps,stamp104)
                     val period=result[F.SENSOR_FRAME_DURATION]?:0L
                     appliedPeriod966=period
                     if(stamp==0L)stamp=t else count++
@@ -651,6 +656,9 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             j.put("session98",observed33?.session?.id).put("preRoll98",pre98)
             val sound951=Levels951()
             levels951=sound951
+            var micBad104=0
+            var lastCheckpoint104=0L
+            val firstSpikes=run104.budget.spikes
             active=pending.start(main){e->
                 if(j.optBoolean("audio"))sound951.feed(e.recordingStats.audioStats.audioAmplitude)
                 val duration=e.recordingStats.recordedDurationNanos
@@ -660,6 +668,22 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     next965=duration+2_000_000_000L
                 }
                 val bytes=e.recordingStats.numBytesRecorded
+                if(j.optBoolean("audio")&&duration>1_000_000_000L&&e is VideoRecordEvent.Status){
+                    if(e.recordingStats.audioStats.audioState!=AudioStats.AUDIO_STATE_ACTIVE){
+                        if(++micBad104==3){
+                            j.put("audioIssue104",true)
+                            alert("Audio interrupted · keeping the video. Check your microphone.")
+                        }
+                    }else micBad104=0
+                }
+                if(drive==null&&pre98==0&&duration-lastCheckpoint104>=5_000_000_000L&&e is VideoRecordEvent.Status){
+                    lastCheckpoint104=duration
+                    j.put("checkpointMs104",duration/1000000).put("checkpointBytes104",bytes)
+                    val snapshot=JSONObject(j.toString())
+                    CineMedia94.worker.execute{runCatching{
+                        if(CineMedia94.data(f).optString("state")=="pending")CineMedia94.write(f,snapshot)
+                    }}
+                }
                 load9711.observe(duration/1000000,bytes,temp(),power971.batteryC,battery())
                 power971.cpu=load9711.cpu
                 if(SystemClock.elapsedRealtime()-lastProgress>3500&&started>0)slow=true
@@ -689,7 +713,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                     j.put("gpuMs9711",power971.gpuMs)
                     j.put("draws971",power971.draws).put("slowDraws971",power971.slowDraws)
                         .put("maxDrawMs971",power971.worstDraw/1000000.0).put("end971",power971.summary())
-                    j.put("stalled",slow).put("cameraFinalizeCode",e.error)
+                    j.put("stalled",slow) .put("sensorSpikes104",maxOf(0,run104.budget.spikes-firstSpikes)).put("cameraFinalizeCode",e.error)
                     rolling=false;active=null;stopping=false;started=0;checking966=0
                     j.put("lensChanged",lensChanged).put("stopReason",stopReason)
                         .put("captureInterrupted9712",stopReason.isNotBlank()&&stopReason!="Duration limit")
@@ -761,7 +785,7 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
                                 val report=CineMedia94.inspect(app,drive.uri,bytes)
                                 check(report.duration>0)
                                 Vault98.note(app,"driveUri",drive.uri.toString())
-                                report.summary
+                                report.summary+"\n"+Run104.scan(app,drive.uri,j)
                             }.getOrNull()
                             val status=if(info==null || (e.hasError()&&!limit))"Drive interrupted · check file on drive" else "Saved to removable drive"
                             Vault98.note(app,"driveReport",status+"\n"+info.orEmpty())

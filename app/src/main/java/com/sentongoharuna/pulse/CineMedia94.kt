@@ -147,6 +147,10 @@ internal object CineMedia94 {
             if(j.optBoolean("test965")&&(!match||j.has("lensLock")&&j.optString("lensLock")!=j.optString("physical")))
                 j.put("verdict966","Check recorded dimensions or physical lens")
         }
+        val audit=Run104.scan(c,uri(c,f),j)
+        j.put("audit104",audit)
+        if((audit.contains("Check ")||audit.contains("unreadable"))&&j.optString("result")=="File inspected")
+            j.put("result","Review integrity report")
         write(f,j)
         Engine971.register(c,j)
         Stability9711.record(c,j)

@@ -108,6 +108,44 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             sheet100("light102")
             sheet100("coach102")
             ui{check(format==r.mode?.key&&!r.rolling)}
+            press993("cine94.run104")
+            shot("Checks104")
+            sheet100("adaptive104")
+            ui{check(!r.prefs.getBoolean("adaptive104",true))}
+            sheet100("adaptive104");sheet100("close966")
+            press993("cine94.film104")
+            shot("Engine104")
+            sheet100("scene104.6")
+            waitFor(24,"autumn 2.0"){r.toneTable972?.finish104?.scene=="Autumn Cinema"&&a.shaderActive}
+            shot("Autumn104")
+            ui{r.setPrintFilm(true)}
+            waitFor(36,"Engine 2.0 print ready"){r.printFilm&&r.ready}
+            val previous104=r.lastFile
+            ui{r.record()}
+            waitFor(25,"Engine 2.0 record"){r.started>0}
+            Thread.sleep(2500)
+            ui{r.stop()}
+            waitFor(35,"Engine 2.0 save"){!r.rolling&&r.lastFile!=previous104}
+            val printed104=checkNotNull(r.lastFile)
+            waitFor(35,"Engine 2.0 inspection"){CineMedia94.data(printed104).has("audit104")}
+            val info104=CineMedia94.data(printed104)
+            check(info104.optInt("timestamps")>1&&info104.optString("masterTransform")=="DU Film 1.0")
+            check("Video" in info104.getString("audit104"))
+            ui{r.setPrintFilm(false)}
+            waitFor(30,"return to clean"){r.ready&&!r.printFilm}
+
+            ui{check(Tone972.decode(Tone972.encode(checkNotNull(r.tone972)))==r.tone972)}
+            press993("cine94.film104");sheet100("tune104")
+            shot("Tone104")
+            sheet100("tab104.1")
+            shot("Grain104")
+            sheet100("tab104.2")
+            shot("Lens104")
+            ui{a.sheet966!!.window!!.decorView.findViewWithTag<android.widget.SeekBar>("cine94.f104.11").progress=25}
+            sheet100("apply104")
+            waitFor(24,"lens update"){r.tone972?.get("du104.Scatter")==25&&a.shaderActive}
+            press993("cine94.film104");sheet100("remove104")
+            waitFor(24,"clear film 2.0"){r.toneTable972?.finish104==null&&r.mode?.key==format&&r.ready}
             tab("Focus")
             shot("Focus995")
             tab("Camera")
@@ -161,6 +199,32 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
                 click("studio.DU Colour Studio")
                 ui{check(grade.window.decorView.findViewWithTag<View>("float993.scope")!=null)}
             }finally{ui{grade.finish()}}
+            val raw104=File(app.cacheDir,"hlg104.yuv")
+            val movie104=File(app.cacheDir,"hlg104.mkv")
+            val output104=File(app.cacheDir,"grade104.mov")
+            try{
+                val gradient=java.nio.ByteBuffer.allocate(128*96*3).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                repeat(128*96){gradient.putShort((64+876*(it%128)/127).toShort())}
+                repeat(128*48){gradient.putShort(512)}
+                raw104.outputStream().use{out->repeat(10){out.write(gradient.array())}}
+                val task=com.arthenica.ffmpegkit.FFmpegKit.executeWithArguments(arrayOf("-v","error","-y","-f","rawvideo","-s","128x96","-pix_fmt","yuv420p10le","-i",raw104.path,
+                    "-vf","setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc:range=tv",
+                    "-color_trc","arib-std-b67","-color_primaries","bt2020","-colorspace","bt2020nc","-color_range","tv","-c:v","ffv1","-level","3","-threads","2",movie104.path))
+                check(com.arthenica.ffmpegkit.ReturnCode.isSuccess(task.returnCode))
+                Log104.encode(movie104,output104,1)
+                val graphDir=File(app.cacheDir,"recipe104").apply{mkdirs()}
+                try{
+                    val grade104=Recipe943()
+                    Tone972.put(grade104.layers.first(),Tone972.base()+Film104.preset(6))
+                    val graph=Render943.graph(graphDir,Recipe943.read(grade104.encode()),.4,null,null,true,-1,false,
+                        "bt2020nc","tv",Render943.Delivery.Print){false}
+                    val done=com.arthenica.ffmpegkit.FFmpegKit.executeWithArguments(arrayOf("-hide_banner","-v","error","-filter_complex_threads","1","-i",movie104.path,
+                        "-filter_complex",graph,"-map","[graded]","-frames:v","2","-f","null","-"))
+                    check(com.arthenica.ffmpegkit.ReturnCode.isSuccess(done.returnCode)){done.allLogsAsString.takeLast(800)}
+                }finally{graphDir.deleteRecursively()}
+
+                Log.i("Cinema94","HLG10 ramp through 16-bit DU Log and +0.5 EV into 10-bit ProRes HQ verified")
+            }finally{raw104.delete();movie104.delete();output104.delete()}
             val privacy=t.startActivitySync(Intent(app,Private103Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Private103Activity
             try{
                 fun push(id:String)=ui{check(privacy.window.decorView.findViewWithTag<View>("private103."+id).performClick())}

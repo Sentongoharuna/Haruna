@@ -9,6 +9,7 @@ import kotlin.math.*
 /** A red-fastest 33³ cube. Same nodes as the editor and the downloadable .cube files. */
 internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private val tone:Tone972.Engine?=null){
     val signature=tone?.signature
+    val finish104=tone?.finish104
     val cells=IntArray(33*33*33){i->
         if(tone!=null){
             val v=doubleArrayOf(i%33/32.0,i/1089/32.0,i/33%33/32.0)
@@ -79,6 +80,7 @@ internal class MonitorCube942(val id:Int,val intensity:Int,val roll:Int,private 
                 float b=floor(p.b);
                 half3 look=mix(atSlice(p,b),atSlice(p,min(b+1.0,32.0)),half(p.b-b));
                 ${signature?.let{it.agShader()}.orEmpty()}
+                ${finish104?.shader(true).orEmpty()}
                 return half4(look,source.a);
             }
         """)

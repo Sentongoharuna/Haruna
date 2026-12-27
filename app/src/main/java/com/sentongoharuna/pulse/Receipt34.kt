@@ -32,8 +32,8 @@ internal class Receipt34: MuxerFactory {
                 val sample=bufferInfo.size>0 &&
                     (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0
                 sink.writeSampleData(trackIndex,byteBuffer,bufferInfo)
-                if(sample && trackIndex==video){count++;flow.write(true)}
-                if(sample && trackIndex==audio)flow.write(false)
+                if(sample && trackIndex==video){count++;flow.write(true,bufferInfo.presentationTimeUs)}
+                if(sample && trackIndex==audio)flow.write(false,bufferInfo.presentationTimeUs)
             }
         }
     }

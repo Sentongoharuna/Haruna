@@ -218,11 +218,16 @@ internal class Depth34(private val strength:Int, private val rotation:Int) {
                     for(int i=1;i<=12;i++){
                         float a=2.39996*float(i);
                         vec2 p=$uv+duStep*vec2(cos(a),sin(a))*sqrt(float(i)/12.);
-                        float w=1.-person(p);
-                        sum+=texture2D($tex,p).rgb*w;
+                        vec3 sample104=texture2D($tex,p).rgb;
+                        float neighbor104=person(p);
+                        // Avoid pulling a bright background across uncertain strands or eyeglass edges.
+                        float boundary104=smoothstep(.025,.31,k);
+                        float cross104=smoothstep(.05,.29,length(src.rgb-sample104));
+                        float w=(1.-neighbor104)*(1.-.94*boundary104*cross104);
+                        sum+=sample104*w;
                         n+=w;
                     }
-                    src.rgb=mix(sum/n,src.rgb,k);
+                    src.rgb=mix(sum/n,src.rgb,k+.63*k*(1.-k));
                 }
             }
             gl_FragColor=vec4(src.rgb,src.a*uAlphaScale);

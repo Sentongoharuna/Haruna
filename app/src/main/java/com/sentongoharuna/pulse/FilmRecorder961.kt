@@ -67,6 +67,7 @@ internal class FilmRecorder961(val stock:Int,val strength:Int,private val tone:T
         if(retiring||broken){request.willNotProvideSurface();return}
         try{
             val r=init()
+            tone?.pixels(request.resolution)
             val texture=SurfaceTexture(r.textureName)
             texture.setDefaultBufferSize(request.resolution.width,request.resolution.height)
             val input=Surface(texture)
