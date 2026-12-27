@@ -280,6 +280,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
                 check(!cleaned.exists())
                 jpg.delete()
             }finally{ui{privacy.finish()}}
+            mainProof101(t,app,::ui,::waitFor,::shot)
             return
         }
         fun sheetShot(name:String){

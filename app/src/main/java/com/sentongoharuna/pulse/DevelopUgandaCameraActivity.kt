@@ -1234,7 +1234,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val stripExposure = mainControlsEnabled() &&
                     (v261HighlightShadowAssistOn || stripHighlightWarnings() || viewfinderControls?.showingNight == true)
                 if (
-                    (lightScopeActive || stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (vision101?.active==true || lightScopeActive || stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     (!cleanModeEnabled || proSensor.metersIso || viewfinderControls?.measuringHighlights == true) &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -1266,6 +1266,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255MonitorView.submitFrame(bitmap, if (stripExposure) exposureLensKey() else null)
                         }
 
+                        vision101?.takeIf{it.active}?.let { vision ->
+                            runCatching{vision.offer(bitmap,frame101(),pressure101(),recording!=null)}
+                        }
                         // V277: reuse the already-acquired PreviewView bitmap for a
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
@@ -1292,6 +1295,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 uiHandler.postDelayed(
                     this,
                     RecordPressure9721.delay(thermalStatus, when {
+                        vision101?.watching==true && recording==null && !pressure101()->if(vision101?.speed==4)200L else 330L
                         proSensor.metersIso || objectTrackingActive() || viewfinderControls?.measuringHighlights == true -> 340L
                         lightScopeActive || stripExposure || headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
@@ -1826,7 +1830,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     (studioFocusAssist || shotAssistModeIndex !=
                         DevelopUgandaShotAssistView.MODE_OFF) &&
                     ::previewView.isInitialized &&
-                    ::shotAssistView.isInitialized && performance973.sample(1)
+                    ::shotAssistView.isInitialized &&
+                    !(vision101?.on("adaptive")==true && recording!=null && pressure101() && !studioFocusAssist) &&
+                    performance973.sample(1)
                 ) {
                     val bitmap =
                         try {
@@ -2171,18 +2177,24 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ?.takeIf { it.isNotBlank() }
                 ?: cameraExperienceDisplayName()
 
+        if(mainControlsEnabled()){
+            vision101=Vision101(this)
+            // Warm the same singleton while the initial controls are inflated.
+            if(Performance973.granted(this, Manifest.permission.CAMERA))runCatching{ProcessCameraProvider.getInstance(this)}
+        }
         buildUi()
         cameraUiReady = true
         if (isInterviewCamera()) {
             InterviewQueue49.restore(this)
             showInterviewConsentIfNeeded()
         }
+        if(mainControlsEnabled())requestPermissionsAndStart()
         v262EnsureRemoteServerState()
         v257UpdateHomeMotionLoop()
         showRecordingRecoveryNoticeIfNeeded()
         startAutoViewDescription()
         startShotAssistLoop()
-        requestPermissionsAndStart()
+        if(!mainControlsEnabled())requestPermissionsAndStart()
         v267ConsumePendingQuickPreset()
         uiHandler.post(tick)
         if (cameraActivityResumed) {
@@ -2592,6 +2604,67 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proZebra = 93
     private var proExtraScope = "Off"
 
+    private var vision101:Vision101?=null
+    internal fun mainVision101()=vision101
+    internal fun add101(v:View,w:Int,h:Int){root.addView(v,FrameLayout.LayoutParams(w,h))}
+    internal fun visible101()=cameraActivityResumed && cameraPreviewStreaming && !cleanModeEnabled && !operatorLocked
+    internal fun request101(p:Point101):String{
+        if(!visible101()||cameraBindInProgress||focusLockActive||exposureControl.pinned||proSensor.focus!=null||
+            exposureControl.tools?.manualFocus==true||detailOverrides()?.focus!=null||v255FocusPullOn||
+            v255SubjectTracking!="OFF"||headFocusActive())return "AF held"
+        val c=camera?:return "Waiting"
+        return runCatching{
+            val xy=previewView.meteringPointFactory.createPoint(p.x*previewView.width,p.y*previewView.height,.13f)
+            val b=FocusMeteringAction.Builder(xy,FocusMeteringAction.FLAG_AF)
+            if(vision101?.speed==0||vision101?.mode==9)b.disableAutoCancel()
+            else b.setAutoCancelDuration(2500,java.util.concurrent.TimeUnit.MILLISECONDS)
+            val request=b.build()
+            if(!c.cameraInfo.isFocusMeteringSupported(request))"Fixed or unsupported"
+            else {c.cameraControl.startFocusAndMetering(request);auto101=true;"AF requested"}
+        }.getOrDefault("AF unavailable")
+    }
+    private var auto101=false
+    internal fun clear101(){
+        if(auto101&&!focusLockActive&&!exposureControl.pinned)camera?.cameraControl?.cancelFocusAndMetering()
+        auto101=false
+    }
+    internal fun frame101():Lens101{
+        val f=freshIrisFrame()
+        val zoom=zoomDetail()
+        val role=when{useFront->"Front";"telephoto" in zoom->"Tele";"Ultra wide" in zoom->"Wide";else->"Main"}
+        val size=if(captureModes[captureModeIndex]=="PHOTO")imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
+        return Lens101(irisLensKey()?:role,role,f?.iso?:0,f?.distance,f?.af,"digital crop" in zoom,recordingFormat(),size?.toString()?:"Pending")
+    }
+    private fun pressure101()=thermalStatus>=2||performance973.busy()
+    private val intent101=RecordIntent101()
+    private var queued101:TextView?=null
+    private fun cancel101(){
+        intent101.cancel();uiHandler.removeCallbacks(check101)
+        queued101?.let{root.removeView(it)};queued101=null
+    }
+    private fun connected101()=cameraPreviewStreaming&&!cameraBindInProgress&&!cameraBindRequested&&camera!=null&&videoCapture?.resolutionInfo!=null
+    private val check101:Runnable=object:Runnable{
+        override fun run(){
+            if(!intent101.active)return
+            val foreground=cameraActivityResumed&&!isFinishing&&!isDestroyed&&hasWindowFocus()&&
+                mainControlsEnabled()&&captureModes[captureModeIndex]=="VIDEO"&&recording==null&&recordButton.isEnabled
+            val launch=intent101.consume(SystemClock.elapsedRealtime(),foreground,connected101())
+            if(intent101.active){uiHandler.postDelayed(this,100);return}
+            cancel101()
+            if(launch)toggleRecording() else if(foreground)toast("Camera still connecting · press Record to retry")
+        }
+    }
+    private fun await101(){
+        intent101.press(SystemClock.elapsedRealtime())
+        queued101=TextView(this).apply{
+            tag="main101.cancel";text="●   Record when ready     ×   Cancel";textSize=15f
+            setTextColor(0xffffcf96.toInt());setBackgroundColor(0xed101c29.toInt())
+            setPadding(dp(18),dp(15),dp(18),dp(15))
+            setOnClickListener{cancel101()}
+            root.addView(this,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
+        }
+        uiHandler.post(check101)
+    }
     private fun mainControlsEnabled() = cameraExperienceId == "V210_ALL_PRO"
 
     private fun viewfinderControlsEnabled() = mainControlsEnabled() || isTikTokCam()
@@ -3027,6 +3100,38 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         },ContextCompat.getMainExecutor(this))
     }
 
+    internal fun tune101(restore:Boolean):String{
+        if(recording!=null||proPhotosPending||operatorLocked)return "Finish capture before changing sensor processing."
+        val lens=proCameraData()?:return "Waiting for camera"
+        val v=vision101?:return "Open Main"
+        val scene=v.scene?:return "Wait for a fresh preview"
+        val photo=captureModes[captureModeIndex]=="PHOTO"
+        val writable=lens.availableCaptureRequestKeys.orEmpty()
+        val edges=lens.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)?:intArrayOf()
+        val denoise=lens.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)?:intArrayOf()
+        val sharp=Optics101.strength(scene,v.amount(scene.lens))
+        val high=photo&&!pressure101()
+        val edge=when{
+            restore->null
+            sharp<18->CaptureRequest.EDGE_MODE_OFF
+            high&&sharp>=65->CaptureRequest.EDGE_MODE_HIGH_QUALITY
+            else->CaptureRequest.EDGE_MODE_FAST
+        }?.takeIf{it in edges&&CaptureRequest.EDGE_MODE in writable}
+        val noise=when{
+            restore->null
+            v.noise(scene.lens)==0->CaptureRequest.NOISE_REDUCTION_MODE_OFF
+            v.noise(scene.lens)<35&&scene.lens.iso<500->CaptureRequest.NOISE_REDUCTION_MODE_MINIMAL
+            high&&v.noise(scene.lens)>=65&&scene.lens.iso>=500->CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY
+            else->CaptureRequest.NOISE_REDUCTION_MODE_FAST
+        }?.takeIf{it in denoise&&CaptureRequest.NOISE_REDUCTION_MODE in writable}
+        if(!restore&&edge==null&&noise==null)return "Sensor settings unavailable. Use a copy instead."
+        commitMainSensor{
+            if(restore||edge!=null)proSensor.edge=edge
+            if(restore||noise!=null)proSensor.noise=noise
+        }
+        fun name(n:Int?)=when(n){0->"Off";1->"Fast";2->"High quality";3->"Minimal";else->"unchanged"}
+        return if(restore)"Camera defaults requested" else "Requested edge ${name(edge)} · noise ${name(noise)}. Driver support varies."
+    }
     private fun appendMainRequest(builder: CaptureRequestOptions.Builder) {
         if (!viewfinderControlsEnabled() || !proSensorTouched) return
         val c = proCameraData() ?: return
@@ -6582,7 +6687,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             340L &&
                             !operatorLocked
                         ) {
-                            if (gesture != "Lens / punch-in") {
+                            if(gesture=="Focus magnifier"&&mainControlsEnabled()){
+                                vision101?.magnify(event.x/previewView.width.coerceAtLeast(1),event.y/previewView.height.coerceAtLeast(1))
+                            } else if (gesture != "Lens / punch-in") {
                                 runAssignedControl(gesture)
                             } else if (recording == null) {
                                 selectedCameraDeviceId =
@@ -6624,6 +6731,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 )
                             }
 
+                            if(!operatorLocked)vision101?.select(event.x/previewView.width.coerceAtLeast(1),event.y/previewView.height.coerceAtLeast(1))
+                            auto101=false
                             v255ArmTapTracking(event.x, event.y)
                             val view54=root.findViewWithTag<Finder54>("finder54")?.takeIf{it.active}
                             if(view54!=null)view54.focused(event.x/previewView.width.coerceAtLeast(1),event.y/previewView.height.coerceAtLeast(1))
@@ -12677,7 +12786,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             takeId = takeId,
             mode = currentCameraPage().name,
             detail28 = Detail28.regular(this,currentCameraPage())?.takeIf{it.active && it.auto && mixedSdr()}
-                ?.finish29(Colour29.read(this,currentCameraPage()),!exposureControl.fixedWhite && !exposureControl.manual),
+                ?.finish29(Colour29.read(this,currentCameraPage()),!exposureControl.fixedWhite && !exposureControl.manual)
+                ?.let{vision101?.videoRecipe(it)?:it},
             capturedAtMs = System.currentTimeMillis(),
             operator = reporterName,
             locationName = placeName.takeIf { it.isNotBlank() && it != "Locating…" },
@@ -13471,6 +13581,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun bindCameraSession() {
+        auto101=false;vision101?.resetFrame()
         val p = provider ?: return
 
         // Never tear down an active CameraX recording because a UI preference,
@@ -13546,7 +13657,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             statusView.text="Checking camera and encoder"
             return
         }
-        val preferredQualities = resolution.order(buildQualityOrder())
+        val preferredQualities = resolution.order(buildQualityOrder()).let { order ->
+            if(vision101?.on("maximum")==true && resolution.wanted=="Auto" && order.firstOrNull()!=Quality.HD)
+                (listOf(Quality.UHD,Quality.QHD,Quality.FHD,Quality.HD)+order).distinct() else order
+        }
         var selectedQuality = Quality.HIGHEST
         var sdrProfiles: List<Quality> = emptyList()
         var selectedDynamicRange = DynamicRange.SDR
@@ -13633,7 +13747,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val surfaceGeneration = ++hdrSurfaceGeneration
         previewRange = null
-        val finder=FinderPlan.read(this,currentCameraPage())
+        val finder=FinderPlan.read(this,currentCameraPage()).let{
+            it.copy(full=it.full||vision101?.on("fit",false)==true,lines=if(vision101?.on("adaptive")==true&&pressure101())720 else it.lines)
+        }
         val fourThree=captureModes[captureModeIndex]=="PHOTO" || (mainControlsEnabled() && proAspect==AspectRatio.RATIO_4_3)
         previewView.scaleType=finder.scale(tabletop?.active==true)
         val previewBuilder = finder.configure(Preview.Builder(),fourThree)
@@ -13681,7 +13797,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     mainControlsEnabled() -> proPhotoFormat
                     else -> ImageCapture.OUTPUT_FORMAT_JPEG
                 })
-                .setResolutionSelector(jpegSelector(boundPhoto.enabled || (photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG))))
+                .setResolutionSelector(jpegSelector(boundPhoto.enabled || (vision101?.on("maximum")==true && proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG && proBurst==1 && proSeries=="Standard") || (photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG))))
                 .setCaptureMode(
                     if(EngineIndex.on(this,ModeManager.identity(this,currentCameraPage()),56) &&
                         !boundPhoto.enabled && proFlash==ImageCapture.FLASH_MODE_OFF && proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG &&
@@ -16049,6 +16165,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        cancel101();vision101?.resetFrame()
         uiHandler.removeCallbacks(sensorWatch973)
         LensGlass16.remember(this,useFront)
         cameraKeyDown.clear()
@@ -16969,6 +17086,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun toggleRecording() {
+        if(intent101.active){cancel101();if(recording==null)return}
+        if(vision101?.on("instant")==true&&recording==null&&captureModes[captureModeIndex]=="VIDEO"&&
+            cameraActivityResumed&&hasWindowFocus()&&recordButton.isEnabled&&!connected101()&&
+            Performance973.granted(this,Manifest.permission.CAMERA)&&!crashSafeSegmentContinuation&&!statusSegmentRestartPending){
+            await101();return
+        }
         if (mainControlsEnabled() && captureModes[captureModeIndex]=="PHOTO") {
             if (mainPhotoReady() || (cameraActivityResumed && cameraPreviewStreaming && imageCapture!=null)) takePhoto()
             else { proPhotoStatus="Waiting for still capture"; toast(proPhotoStatus) }
@@ -17160,6 +17283,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            vision101?.started()
                             performance973.rolling33=true; checkpoint33.reset()
                             if(!isDestroyed)watch9712.start()
                             masterVideo.begin(root)
@@ -17371,6 +17495,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             if(!hadError && isInterviewCamera())rememberInterview48(cleanUri)
                             if (!hadError) {
                                 ResolutionReceipt.save(this,cleanUri,resolutionRequest)
+                                vision101?.saved(cleanUri,true)
                                 rememberOriginal(cleanUri,true)
                                 TakeCheck28.saved(this,currentCameraPage(),cleanUri)
                             }
@@ -17914,6 +18039,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
                         proSavedPhotos.add(uri)
+                        if(format==ImageCapture.OUTPUT_FORMAT_JPEG)vision101?.saved(uri,false)
                         proPhotoStatus="Saved ${proSavedPhotos.size} photo files"
                     }
                     if (failed || --outstanding>0) return
@@ -22559,6 +22685,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         x: Float,
         y: Float
     ) {
+        if (vision101?.mode==7 && vision101?.active==true)return
         coreRequestFocus(x, y, false)
     }
 
@@ -24482,6 +24609,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onDestroy() {
+        vision101?.close();vision101=null
         watch9712.cancel()
         readings27?.release()
         exposureControl.end();exposureControl.detach()

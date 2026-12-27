@@ -146,6 +146,8 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
             }
         if(page=="Controls" && a is DevelopUgandaCameraActivity && Detail28.supports(p))
             key(row(),"Vivid Detail","detail28"){close();DetailDesk28(a).show()}
+        if(page=="Controls" && a is DevelopUgandaCameraActivity)
+            a.mainVision101()?.let{v->key(row(),"Main   /   Detail & focus","vision101"){close();v.show()}}
         if(page=="Controls" && p==DevelopUgandaCameraPage.INTERVIEW)
             key(row(),"Interview Intelligence","interview27"){close();(a as? DevelopUgandaCameraActivity)?.readings27?.show()}
         when(page){

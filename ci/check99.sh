@@ -13,9 +13,9 @@ adb install -g runner/test.apk
 test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-timeout 480s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
+timeout 600s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 DU98 Film961 Recorder |tail -80
-for name in Camera Film99 Compact99 Adjust99 Clean99 Sound99 Exposure99 Grade99 Studio992 Colour992 Layers992 Aurora992 Tools992 Restored992 Rings993 Stocks993 LUTs993 Wheel993 Curve993 Scopes993 Touch994 Follow994 Detail995 Focus995 Studio100 Path100 Check100 Clear100 Lens102 Light102 Guide102 Privacy103 Options103 Demo103 Checks104 Engine104 Autumn104 Tone104 Grain104 Lens104 Sync105 Adjust105 Copy105 Sound105;do
+for name in Camera Film99 Compact99 Adjust99 Clean99 Sound99 Exposure99 Grade99 Studio992 Colour992 Layers992 Aurora992 Tools992 Restored992 Rings993 Stocks993 LUTs993 Wheel993 Curve993 Scopes993 Touch994 Follow994 Detail995 Focus995 Studio100 Path100 Check100 Clear100 Lens102 Light102 Guide102 Privacy103 Options103 Demo103 Checks104 Engine104 Autumn104 Tone104 Grain104 Lens104 Sync105 Adjust105 Copy105 Sound105 Detail101 Focus101 Capture101 Glass101;do
   adb exec-out run-as "$app" cat "files/$name-94.png" >"proof94/$name.png"
   test "$(stat -c %s "proof94/$name.png")" -gt 1024
 done

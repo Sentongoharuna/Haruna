@@ -189,6 +189,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
     private var dataHint=""
     private fun capture(){
         val b=card("01    Camera picture")
+        a.mainVision101()?.let{v->key(row(b),"vision101","Main   /   Detail & focus   ›"){dialog.dismiss();v.show()}}
         key(row(b),"colour29","True Colour   ›",colour.enabled && plan.enabled){page=3;draw()}
         if(Picture31.read(a,p).on)line(b,"Picture ${Studio41.stage} is active. Changing a Vivid Detail setting restores this recipe.")
         toggle(b,"master","Vivid Detail",plan.enabled){plan.copy(enabled=it)}

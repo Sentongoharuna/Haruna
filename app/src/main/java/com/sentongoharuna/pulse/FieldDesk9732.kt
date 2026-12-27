@@ -125,6 +125,9 @@ internal class FieldDesk9732(private val dock:IconDock973){
         when(tab){0->access();1->frame();2->exposure();3->sound();4->plan();5->takes()}
     }
     private fun access(){
+        (a as? DevelopUgandaCameraActivity)?.mainVision101()?.let{v->
+            key(row(),"Main Camera   /   Detail & focus","main101",true){dialog.dismiss();v.show()}
+        }
         title("${store.page.name}    /    Dock access")
         note("Each camera remembers its own options. Changes take effect immediately.")
         for(i in 0..8 step 2){

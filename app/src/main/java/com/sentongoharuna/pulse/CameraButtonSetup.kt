@@ -11,7 +11,7 @@ internal object CameraButtonSetup {
     enum class Option(val title: String, val choices: List<String>, val defaultValue: String = choices.first()) {
         UP("Volume up", listOf("System volume", "Shutter", "Tools 1–12", "Clear view", "Exposure lock")),
         DOWN("Volume down", UP.choices),
-        DOUBLE("Double-tap preview", listOf("Lens / punch-in", "Focus only", "Tools 1–12", "Clear view", "Exposure lock")),
+        DOUBLE("Double-tap preview", listOf("Lens / punch-in", "Focus magnifier", "Focus only", "Tools 1–12", "Clear view", "Exposure lock")),
         EDGE("Tool menu side", listOf("Left", "Right")),
         LOOK("Button contrast", listOf("Workflow", "Outdoor")),
         OUTLINE("Outline strength", OutlineStrength.entries.map { it.label }, OutlineStrength.STANDARD.label),

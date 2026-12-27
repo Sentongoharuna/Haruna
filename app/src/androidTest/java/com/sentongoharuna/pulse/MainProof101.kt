@@ -1,0 +1,43 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.*
+import android.view.View
+import android.graphics.Bitmap
+import androidx.camera.view.PreviewView
+
+internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait:(Int,String,()->Boolean)->Unit,shot:(String)->Unit){
+    val a=t.startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaAllProCameraActivity
+    try{
+        wait(45,"Main streaming"){
+            a.mainVision101()!=null && a.studioPreview().previewStreamState.value==PreviewView.StreamState.STREAMING
+        }
+        val v=checkNotNull(a.mainVision101())
+        wait(32,"Main detail measurement"){v.scene!=null}
+        ui{check(a.window.decorView.findViewWithTag<View>("camera_open_workflow").performLongClick())}
+        wait(10,"Main studio"){IconStudio973.open.get()?.window?.decorView?.findViewWithTag<View>("dock973_field")!=null}
+        ui{check(IconStudio973.open.get()!!.window!!.decorView.findViewWithTag<View>("dock973_field").performClick())}
+        wait(10,"Field controls"){FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_main101")!=null}
+        ui{check(FieldDesk9732.open.get()!!.window!!.decorView.findViewWithTag<View>("fd32_main101").performClick())}
+        fun key(k:String)=ui{check(v.dialog!!.dialog.window!!.decorView.findViewWithTag<View>("main101.$k").performClick()){k}}
+        wait(16,"Detail crop"){v.crop!=null}
+        key("resetLens");shot("Detail101")
+        key("tab1");key("mode2");shot("Focus101")
+        key("mode3");key("speed4");key("glass")
+        check(v.mode==3&&v.speed==4)
+        key("tab2");key("hud");shot("Capture101")
+        key("close")
+        wait(12,"Return from settings"){a.hasWindowFocus()}
+        ui{v.magnify(.52f,.46f)}
+        wait(12,"Live magnifier"){v.glass?.isShown==true&&v.scene!=null}
+        shot("Glass101")
+        ui{v.glass!!.performClick();v.show()}
+        key("tab2");key("reset");key("close")
+        check(v.mode==0&&v.speed==2&&v.active&&!v.on("hud",false))
+        val image=Bitmap.createBitmap(256,160,Bitmap.Config.ARGB_8888)
+        image.eraseColor(0xff886644.toInt())
+        DetailCopy101.apply(image,55,40){true}
+        check(image.getPixel(13,60)==0xff886644.toInt());image.recycle()
+    }finally{ui{a.finish()}}
+}
