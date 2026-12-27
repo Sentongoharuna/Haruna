@@ -16202,8 +16202,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         super.onResume()
         syncFieldFocusAssistant()
         cameraActivityResumed = true
-        vision101?.engine?.resume()
-        vision101?.quick?.resume()
         performance973.cadence.clear()
         performance973.light=IconDock973.prefs(this).getBoolean("light",false)
         automaticRetries973=0
@@ -16223,6 +16221,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun resumeCameraRuntime() {
+        // Launch can finish after onResume. Attach Main controls only once the final root exists.
+        vision101?.engine?.resume()
+        vision101?.quick?.resume()
         applyFinderShade19()
         startDirectorLoop()
         DevelopUgandaV272FieldSoundContinuity.setActiveProject(
