@@ -136,10 +136,20 @@ jobs:
           check_phone d103log
           check_phone d103tools
           check_phone d103pin
+          host_widget CommandCentre103
+          sleep 24
           host_widget LocalNews103
           sleep 16
           dump_ui
           adb exec-out screencap -p > shots/LocalNewsHost.png
+          if grep -Eq 'No data|No matching|Waiting for' ui.xml;then
+           sleep 50
+           python3 tap.py wm103refresh
+           sleep 30
+           dump_ui
+           adb exec-out screencap -p > shots/LocalRetryHost.png
+          fi
+          grep -o 'text="[^"]*"' ui.xml | head -24
           python3 tap.py wm103next
           sleep 2
           dump_ui
@@ -154,6 +164,11 @@ jobs:
           python3 tap.py wm103next
           sleep 3
           adb exec-out screencap -p > shots/CommandHost.png
+          host_widget LocalNews103
+          sleep 28
+          dump_ui
+          grep -o 'text="[^"]*"' ui.xml | head -24
+          adb exec-out screencap -p > shots/UgandaHost.png
           echo 'DU Widget host smoke test OK'
           SH
       - name: Download exact instrumented device build
