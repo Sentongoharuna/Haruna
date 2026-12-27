@@ -1,0 +1,17 @@
+a5583f2ecc75dbc4db1d379fefa7f35a5fc6c262
+BUILD SUCCESSFUL in 3m 32s
+app 417 passed
+callserver 45 passed
+PASS: committed-source contracts verified
+28 ARM64 libraries verified
+Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+package: name='com.sentongoharuna.pulse.camera90' versionCode='29963' versionName='299.63-main101.2' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+78 activities mapped, 633 Kotlin files scanned
+Availability assignments 189
+Window dimming 15
+Brightness overrides 6
+Custom touch handlers 47
+Blocking sleep candidates 7
+4f5e0e8b4182c2cb6c8dc8b7018ff5e24ed39f34c051f189ec48dc784c7b129a  /dev/shm/du1012/release/DU-Camera-101.2-V299.63.apk
+No errors detected in compressed data of /dev/shm/du1012/release/DU-Camera-101.2-V299.63.apk.
+Permissions unchanged from 101.1
