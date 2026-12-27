@@ -156,12 +156,12 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in {1..50}; do
-            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52170255387/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="ffe45e8def7612c6e6ed99d9fbf93adb7ddc4798")|.conclusion')
+            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52171648739/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="2bdc72114981204d6237afd20e00a1b0bc35cf4b")|.conclusion')
             if [ "$status" = success ]; then break;fi
             if [ "$status" = failure ]; then exit 1;fi
             sleep 18
           done
-          gh run download 52170255387 -R Sentongoharuna/Haruna -n DU91-test-runner-52170255387 -D runner
+          gh run download 52171648739 -R Sentongoharuna/Haruna -n DU91-test-runner-52171648739 -D runner
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -179,6 +179,7 @@ jobs:
       - name: Inspect the emulator results
         if: always()
         run: |
+          python3 -m pip install --quiet pillow
           for f in shots/*.png;do
             if test -f "$f";then
               convert "$f" -resize 320x -quality 76 /tmp/host.jpg || python3 -c 'import sys;from PIL import Image; im=Image.open(sys.argv[1]).convert("RGB");im.thumbnail((320,620));im.save("/tmp/host.jpg")' "$f" || continue
