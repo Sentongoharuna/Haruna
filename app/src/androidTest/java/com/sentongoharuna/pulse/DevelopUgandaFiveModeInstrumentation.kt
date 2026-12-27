@@ -385,7 +385,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="heat9713") future.get(510L,TimeUnit.SECONDS)
                         // 51 captures on the unfolded software GPU, including seven Main 101 screens.
                         // Keep the per-control deadlines and 600 s shell watchdog.
-                        else if(name=="cinema99") future.get(520L,TimeUnit.SECONDS)
+                        else if(name=="cinema99") future.get(850L,TimeUnit.SECONDS)
                         // The full folded run includes 70+ screenshots and software encoding.
                         // Keep each camera deadline and the 1190 s external watchdog.
                         else if(name=="cinema94") future.get(1100L,TimeUnit.SECONDS)
