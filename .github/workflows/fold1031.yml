@@ -1,0 +1,41 @@
+name: Document DU Camera 103.1 unfolded recording retest
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/fold1031.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  record:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - name: Confirm the exact release, run, recording and recovery results
+        run: |
+          set -euo pipefail
+          run=52172799348
+          sha=194192cbc73f4c226670a5aad2ded89149a0d61f
+          gh api repos/$GH_REPO/actions/runs/$run |jq -e --arg sha "$sha" '.head_sha==$sha and .conclusion=="success" and .run_attempt>=2'
+          gh api repos/$GH_REPO/releases/500020023 >data.json
+          jq -e --arg sha "$sha" '.prerelease and (.draft|not) and .tag_name=="du-103-29971" and .target_commitish==$sha and any(.assets[];.digest=="sha256:ce4e7bd97ee37805432537bc91a1810f01e954582a5f3c3d9d77fa720ec0b274")' data.json
+          id=$(gh api repos/$GH_REPO/actions/runs/$run/artifacts --jq '[.artifacts[]|select(.name|startswith("DU-Camera-1031-fold-"))]|max_by(.id)|.id')
+          gh api repos/$GH_REPO/actions/artifacts/$id/zip > evidence.zip
+          unzip -q evidence.zip heat.txt main-recovery.txt MainHeat.png MainRecovered.png result.txt
+          grep -F 'OK (1 device tests)' heat.txt
+          grep -F 'OK (1 device tests)' result.txt
+          grep -F 'durationMs=' main-recovery.txt
+          mv MainHeat.png Fold-MainHeat.png
+          mv MainRecovered.png Fold-MainRecovered.png
+          gh release upload du-103-29971 Fold-MainHeat.png Fold-MainRecovered.png
+          for f in Fold-*.png;do
+            curl -fsSL --retry 4 --retry-all-errors "https://github.com/Sentongoharuna/Haruna/releases/download/du-103-29971/$f" |cmp - "$f"
+          done
+          jq -r '.body' data.json > description.md
+          echo >>description.md
+          echo 'Update · The [same build passed on retry](https://github.com/Sentongoharuna/Haruna/actions/runs/52172799348), including unfolded Cinematic recording, simulated thermal pressure and recovery. The two extra Fold-Main screenshots are separate from the original screenshot archive. Physical device validation is still needed.' >>description.md
+          gh release edit du-103-29971 --notes-file description.md
