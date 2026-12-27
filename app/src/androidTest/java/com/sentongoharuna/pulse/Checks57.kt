@@ -41,13 +41,6 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
             val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
                 putExtra(ModeManager.PAGE,key);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
             }
-            fun openQuick103(){
-                click("cam62_Q")
-                if((cam as? DevelopUgandaCameraActivity)?.mainVision101()?.quick?.covers103==true){
-                    click("q14.tab2")
-                    click("q14.allNow")
-                }
-            }
             val trigger=if(page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
             try{
                 waitFor("Opening $key"){
@@ -225,7 +218,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     prefs.edit().putInt("edge62.$page.AF.time",6).commit()
                     ui{(find("is17_layer") as LiveIsland).reveal62()}
                     waitFor("Recall control"){shown("cam62_AF")}
-                    openQuick103()
+                    click("cam62_Q")
                     waitFor("QMAIN routes"){shown("q62_Settings") && shown("q62_Coach") && shown("q62_Widget")}
                     shot("Quick")
                     click("q62_Edge")
@@ -247,14 +240,14 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     if(ui{shown("main_aperture_done")})click("main_aperture_done") else ui{(find("is17_layer") as LiveIsland).desk.close()}
                     Log.i("DU_DESIGN","63 lens editors opened "+suffix)
                     // Verify both ways into the live mixer with the old chip hidden.
-                    if(wide)click("cam62_LUT") else {openQuick103();click("q62_LUT")}
+                    if(wide)click("cam62_LUT") else {click("cam62_Q");click("q62_LUT")}
                     waitFor("LUT mixer from top row"){shown("camera_open_lut_editor")}
                     ui{
                         val previous=requireNotNull(find("develop_uganda_v235_live_grade_panel"))
                         previous.visibility=View.VISIBLE
                         check(!previous.isShown){"A legacy refresh restored the old LUT control"}
                     }
-                    if(wide)click("cam62_LUT") else {openQuick103();click("q62_LUT")}
+                    if(wide)click("cam62_LUT") else {click("cam62_Q");click("q62_LUT")}
                     waitFor("LUT mixer dismissed"){!shown("camera_open_lut_editor") && cam.hasWindowFocus()}
                     Log.i("DU_DESIGN","62 LUT routing and legacy suppression verified "+suffix)
                 }

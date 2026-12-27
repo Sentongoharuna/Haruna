@@ -164,6 +164,15 @@ internal class CameraToolsMenu(
                 isHorizontalScrollBarEnabled = false
                 addView(categories)
             }
+            if(camera.mainVision101()!=null){
+                items.addView(button("Main Controls","tools_main103"){
+                    close()
+                    camera.mainVision101()?.quick?.open()
+                }.apply{
+                    contentDescription="Main Controls. Looks, Capture, Quick, Quality, Layout, Live Coach and Health. Hold for clean view."
+                    setOnLongClickListener{close();camera.clean14();true}
+                }, LinearLayout.LayoutParams(-1,-2))
+            }
             items.addView(rail)
             items.addView(button("Camera profiles and take checks","profiles53") {timer?.stop();Capture53.show(camera,camera.part10CameraPage())})
             items.addView(button("Customize tool menu","numbered_tools_customize") {

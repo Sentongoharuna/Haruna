@@ -743,14 +743,6 @@ internal class LiveIsland private constructor(
             channel=if(id=="Monitor")"battery" else "status";fold(true);return
         }
         if(expanded)fold(false)
-        if(id=="Q"&&page==Cam19.MAIN){
-            val camera=a as? DevelopUgandaCameraActivity
-            val panel=camera?.mainVision101()?.quick
-            if(panel!=null&&panel.unified103&&camera.visible101()&&!camera.studioRecording()){
-                panel.toggle103()
-                return
-            }
-        }
         when(id){
             "Zoom","Light"->desk.show(id)
             "Iris"->if((a as? DevelopUgandaCameraActivity)?.openIris63()!=true)desk.show("Optics")

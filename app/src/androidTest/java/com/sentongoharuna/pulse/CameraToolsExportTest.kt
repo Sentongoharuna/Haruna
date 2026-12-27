@@ -64,15 +64,8 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
         }
         waitFor("numbered_tools_panel", false)
         ui { (find("viewfinder_controls") as ViewfinderControls).onFocusTap(120f) }
-        if(a.mainVision101()?.quick?.unified103==true){
-            ui{a.mainVision101()!!.quick.open()}
-            waitFor("q14.tab2")
-            ui{find("q14.tab2")!!.performClick();find("q14.toolsNow")!!.performClick()}
-        }else{
-            waitFor("numbered_tools_touch")
-            ui { find("numbered_tools_touch")!!.performClick() }
-        }
-        waitFor("numbered_tool_6")
+        waitFor("numbered_tools_touch")
+        ui { find("numbered_tools_touch")!!.performClick() }; waitFor("numbered_tool_6")
         val editorMonitor = test.addMonitor(DevelopUgandaColorStudioActivity::class.java.name, null, false)
         try {
             ui {

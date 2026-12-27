@@ -41,7 +41,7 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         key("tab2");key("reset");key("close")
         check(v.mode==0&&v.speed==2&&v.active&&!v.on("hud",false))
         wait(16,"Main returned"){a.hasWindowFocus()&&a.visible101()}
-        wait(12,"Photo shortcut on first visit"){a.window.decorView.findViewWithTag<View>("q14.open")?.isShown==true}
+        ui{check(a.window.decorView.findViewWithTag<View>("q14.open")==null)}
         fun zoomKey(id:String)=ui{check(a.window.decorView.findViewWithTag<View>("range12.$id").performClick()){id}}
         ui{check(a.window.decorView.findViewWithTag<View>("camera_open_workflow").performLongClick())}
         wait(10,"Studio again"){IconStudio973.open.get()?.window?.decorView?.findViewWithTag<View>("dock973_field")!=null}
@@ -97,9 +97,19 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         }
         fun q(id:String)=press14("q14.$id")
         fun review14()=a.window.decorView.findViewWithTag<View>("still14.review")?.isShown==true
-        wait(15,"Photo shortcut after recording"){a.visible101()&&a.window.decorView.findViewWithTag<View>("q14.open")?.isShown==true}
+        wait(15,"Preview after recording"){a.visible101()}
+        ui{
+            check(a.window.decorView.findViewWithTag<View>("q14.open")==null)
+            val finder=checkNotNull(a.window.decorView.findViewWithTag<ViewfinderControls>("viewfinder_controls"))
+            finder.onFocusTap(a.studioRoot().height*.5f)
+        }
+        wait(12,"Tools dropdown"){a.window.decorView.findViewWithTag<View>("numbered_tools_touch")?.isShown==true}
+        press14("numbered_tools_touch")
+        wait(12,"Main Controls in Tools"){a.window.decorView.findViewWithTag<View>("tools_main103")?.isShown==true}
         shot("Ready103")
-        q("open");q("tab0");q("style3")
+        press14("tools_main103")
+        wait(8,"Main panel"){v.quick.covers103}
+        q("tab0");q("style3")
         check(v.quick.recipe()?.program==1)
         shot("Looks14")
         ui{

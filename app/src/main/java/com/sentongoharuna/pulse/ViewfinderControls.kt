@@ -265,7 +265,7 @@ internal class ViewfinderControls(
         if (showingLightScope || exposureDeck?.tag == "tool04_history_viewport") return
         revealSettings()
         if (numberedTools?.expanded == true) return
-        if(camera.mainVision101()?.quick?.unified103!=true)numberedTools?.reveal()
+        numberedTools?.reveal()
         if (showingNight || reopenNightOnTap)openNightVideo()
         else if(camera.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.isShown!=true)showExposure(false,y)
     }

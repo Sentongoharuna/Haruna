@@ -39,12 +39,15 @@ for path in layouts:
 art = base/'java/com/sentongoharuna/pulse'
 for name, markers in {
     'Quick14':['a.closeCameraTools()', 'layer.setBackgroundColor', 'remove(layer)', 'a.pressStudioRecord()', 'a.tools103()', 'all103()', 'v.quality.stop()', 'density103_'],
-    'LiveIsland':['panel.toggle103()', 'fullMenu103()'],
+    'LiveIsland':['fullMenu103()'],
     'DevelopUgandaCameraActivity':['recordButton.flash103()', 'intent101.cancel()', 'recordButton.queue103(true)'],
-    'ViewfinderControls':['quick?.unified103'],
+    'CameraToolsMenu':['tools_main103','quick?.open()', 'quick?.covers103'],
+    'ViewfinderControls':['numberedTools?.reveal()'],
     'Surface1031':['ShutterHead.State.STOP', 'ShutterHead.State.SAVING', '"KEEP"'],
 }.items():
     source=(art/(name+'.kt')).read_text()
+    if name=='Quick14' and ('DU  ✦' in source or 'private val pin=key' in source):
+        sys.exit('Floating shortcut returned')
     for marker in markers:
         if marker not in source: sys.exit('Missing integration in '+name+' / '+marker)
     if name in ('Quick14','Surface1031') and any(x in source for x in ('.screenBrightness=', '.setDimAmount(', 'FLAG_DIM_BEHIND')):

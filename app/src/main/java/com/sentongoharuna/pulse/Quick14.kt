@@ -77,7 +77,6 @@ internal class Quick14(private val v:Vision101) {
     }
     val unified103 get()=prefs.getBoolean("unified103",true)
     val covers103 get()=opened
-    fun toggle103(){if(opened)close() else open()}
     private val density103 get()=setting("density103",1).coerceIn(0,3)
     private val edge103 get()=prefs.getInt("edge103",1).coerceIn(0,2)
     private val frost103 get()=if(unified103)prefs.getInt("frost103",theme["blur"]).coerceIn(0,100) else 0
@@ -163,7 +162,6 @@ internal class Quick14(private val v:Vision101) {
         pill(this,on)
         setOnClickListener{go()}
     }
-    private val pin=key("open","DU  ✦"){if(opened)close() else open()}
     private val info=word("",12).apply{
         tag="q14.info";isFocusable=true;pill(this,false,true);setOnClickListener{put("info",0);visibility=View.GONE}
     }
@@ -192,14 +190,6 @@ internal class Quick14(private val v:Vision101) {
                 val free=a.visible101()&&!clean&&root.findViewWithTag<View>("still14.review")==null
                 if(!free&&opened)close()
                 val w=root.width;val h=root.height
-                val show=free&&!opened&&!a.studioRecording()&&setting("pin",1)==1&&v.desk.panel==null
-                pin.visibility=if(show)View.VISIBLE else View.GONE
-                if(show&&w>0&&h>0){
-                    pin.x=if(left)dp(12).toFloat() else (w-dp(78)).toFloat()
-                    pin.y=if(left)h*.24f else h*.2f
-                    pin.text=if(v.photos.pending)"•••" else "DU  ✦"
-                    if(pin.isSelected!=a.isPhoto14())pill(pin,a.isPhoto14())
-                }
                 val showInfo=free&&!opened&&setting("info")==1
                 info.visibility=if(showInfo)View.VISIBLE else View.GONE
                 if(showInfo||opened){
@@ -219,29 +209,20 @@ internal class Quick14(private val v:Vision101) {
     }
     fun resume(){
         root.removeCallbacks(tick)
-        if(pin.parent==null){
-            pin.visibility=View.GONE;info.visibility=View.GONE
-            strip(pin,0,0,dp(66),dp(46));strip(info,0,0,dp(330),-2)
-            var raw=0f
-            pin.setOnTouchListener{b,e->
-                when(e.actionMasked){
-                    MotionEvent.ACTION_DOWN->raw=e.rawX
-                    MotionEvent.ACTION_UP->if(abs(e.rawX-raw)>dp(35))a.clean14() else b.performClick()
-                }
-                true
-            }
-            pin.contentDescription="DU Quick Controls. Swipe horizontally for clean view."
+        if(info.parent==null){
+            info.visibility=View.GONE
+            strip(info,0,0,dp(330),-2)
         }
         root.post(tick)
     }
     fun pause(){
-        root.removeCallbacks(tick);close();remove(pin);remove(info);v.photos.cancel()
+        root.removeCallbacks(tick);close();remove(info);v.photos.cancel()
         motionArm=0
     }
     fun recording(seconds:Int){
         motion=seconds==3&&SystemClock.elapsedRealtime()<motionArm
         motionArm=0
-        close();v.photos.cancel();pin.visibility=View.GONE
+        close();v.photos.cancel()
     }
     fun kept(s:Session98){if(motion)marked=s.pre.span/1000}
     fun disarmed(){motionArm=0;motion=false;marked=null}
@@ -318,7 +299,7 @@ internal class Quick14(private val v:Vision101) {
     }
     fun open(){
         if(opened||a.studioRecording()||!a.visible101())return
-        pin.visibility=View.GONE;info.visibility=View.GONE
+        info.visibility=View.GONE
         a.closeCameraTools()
         currentAccent103=accent
         shade103=Glass992.active(a)?:Crystal992()
@@ -796,7 +777,6 @@ internal class Quick14(private val v:Vision101) {
             })
         }
         val bottom=row()
-        add(bottom,key("pin","DU shortcut",setting("pin",1)==1){put("pin",1-setting("pin",1));render(3)})
         add(bottom,key("reset","Restore layout"){val keep=JSONObject()
             for(k in listOf("use","style","program","light","power","depth","inherit102"))if(config.has(k))keep.put(k,config.get(k))
             config=keep
