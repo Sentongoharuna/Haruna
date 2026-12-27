@@ -131,9 +131,21 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         check(String(combined,0,1024).contains("Camera:MotionPhoto"))
         android.util.Log.i("Cinema94","Motion Photo verified "+video.size+" embedded bytes")
         ui{v.quick.open()};q("tab0");q("photo")
-        wait(35,"Main photo mode"){a.mainPhotoReady()}
-        ui{check(a.photoIssue14()==null){a.mainPhotoStatus()};a.pressStudioRecord()}
-        wait(50,"Three-shot merge"){review14()&&a.lastMainPhotos().size==3}
+        wait(35,"Main photo mode"){a.mainPhotoReady()&&a.hasWindowFocus()}
+        // Allow the new photo session to deliver more than its first frame.
+        Thread.sleep(1200)
+        wait(15,"Stable photo preview"){a.mainPhotoReady()&&a.hasWindowFocus()&&!v.photos.pending}
+        ui{
+            check(v.quick.recipe()?.program==1&&a.photoIssue14()==null){a.mainPhotoStatus()}
+            a.pressStudioRecord()
+        }
+        var previous15=""
+        wait(90,"Three-shot merge"){
+            val state=a.mainPhotoStatus()+" · originals "+a.lastMainPhotos().size+
+                " · shooting "+a.photoInProgress()+" · processing "+v.photos.pending+" · review "+review14()
+            if(state!=previous15){android.util.Log.i("Cinema94",state);previous15=state}
+            review14()&&a.lastMainPhotos().size==3
+        }
         val originals=a.lastMainPhotos()
         shot("Compare14");press14("still14.compare");press14("still14.compare")
         press14("still14.save")

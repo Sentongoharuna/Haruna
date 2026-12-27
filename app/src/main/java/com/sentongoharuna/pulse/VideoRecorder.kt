@@ -286,7 +286,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             if(label!=null)feed43.slate32?.put("settings",label)
         }
         IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {discarded||event.hasError()},file32?.takeUnless{event.hasError()})
-        overlay32?.tick();overlay32=null
+        // tick() skips rendering after the PCM session is detached. Clear
+        // the last cached recording overlay even with slate and meter off.
+        overlay32?.postInvalidateOnAnimation()
+        overlay32=null
         running=false
         live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
