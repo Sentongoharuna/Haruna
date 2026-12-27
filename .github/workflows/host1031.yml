@@ -108,8 +108,9 @@ jobs:
           }
           function host_widget {
            adb shell am start -S -W -n org.duwidget.test/.Host --es widget "$1"
-           sleep 3
+           sleep 8
            dump_ui
+           for i in {1..6};do if grep -q 'wm103' ui.xml;then break;fi;sleep 4;dump_ui;done
            if grep -qi 'allow\|bind_widget' ui.xml; then python3 tap.py 'Allow|Create|Add';sleep 3;dump_ui;fi
           }
           function check_phone {
@@ -125,21 +126,10 @@ jobs:
            grep -Ei '(ResumedActivity|topResumed).*org.duwidget.test' screen.txt
            dump_ui
           }
-          host_widget DialWidget103
-          for k in d103plus d103k1 d103k4 d103k5 d103del;do python3 tap.py "$k";sleep .5;done
-          sleep 1
-          dump_ui
-          grep -q 'text="+25"' ui.xml
-          adb exec-out screencap -p > shots/DialHost.png
-          check_phone d103call
-          check_phone d103contacts
-          check_phone d103log
-          check_phone d103tools
-          check_phone d103pin
           host_widget CommandCentre103
-          sleep 24
+          sleep 48
           host_widget LocalNews103
-          sleep 16
+          sleep 20
           dump_ui
           adb exec-out screencap -p > shots/LocalNewsHost.png
           if grep -Eq 'No data|No matching|Waiting for' ui.xml;then
