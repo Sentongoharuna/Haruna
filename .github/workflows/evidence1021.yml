@@ -1,0 +1,83 @@
+name: Verify and publish signed DU Camera 102.1 with emulator evidence
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1021.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check signed draft and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(wc -l <files/SHA256SUMS.txt)" = 4
+          grep -Fx 'f351f36853215363ba7ab85e5a24d38fd4a2f7f130ce986c6e40b518b21b045d  DU-Camera-102.1-V299.70.apk' files/SHA256SUMS.txt
+          gh api repos/Sentongoharuna/Haruna/releases/499912613 >draft.json
+          jq -e '.draft and .prerelease and .tag_name=="du-102-29970" and .target_commitish=="3e75194473e9999296ffc8db99782048049a47f1" and (.assets|length)==5' draft.json
+          id=$(jq -er '.assets[]|select(.name=="DU-Camera-102.1-V299.70.apk")|.id' draft.json)
+          gh api -H "Accept: application/octet-stream" "repos/Sentongoharuna/Haruna/releases/assets/$id" >files/DU-Camera-102.1-V299.70.apk
+          (cd files; sha256sum -c SHA256SUMS.txt)
+          for f in files/*; do
+            jq -e --arg name "${f##*/}" --arg hash "sha256:$(sha256sum "$f"|cut -d' ' -f1)" '.assets[]|select(.name==$name and .state=="uploaded" and .digest==$hash)' draft.json >/dev/null
+          done
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs files/*.apk |grep -F b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+          gh api repos/Sentongoharuna/Haruna/compare/3e75194473e9999296ffc8db99782048049a47f1...074efda47648441288cea6324a83d1d86f79a0ca | jq -e '.files|length==2 and all(.[]; (.filename|startswith("app/src/androidTest/")) or .filename=="ci/check99.sh")'
+      - name: Collect validated phone and fold evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..35}; do
+            gh api "repos/Sentongoharuna/Haruna/actions/runs/52160234759/jobs" > results.json
+            if jq -e '[.jobs[]|select((.name=="controls (viewfold)" or .name=="controls (viewphone)") and .conclusion=="success")]|length==2' results.json;then break;fi
+            sleep 24
+          done
+          mkdir shots
+          for kind in viewphone viewfold phone fold; do
+            case "$kind" in
+              viewfold|viewphone) run=52160234759; rev=074efda47648441288cea6324a83d1d86f79a0ca ;;
+              *) run=52157561261; rev=3e75194473e9999296ffc8db99782048049a47f1 ;;
+            esac
+            gh api "repos/Sentongoharuna/Haruna/actions/runs/$run/jobs" |jq -e --arg name "controls ($kind)" --arg rev "$rev" '.jobs[]|select(.name==$name and .head_sha==$rev and .conclusion=="success")' >/dev/null
+            gh run download "$run" --pattern "DU-Camera-1021-$kind-*" --dir "$kind"
+            d=$(dirname "$(find "$kind" -name '*.png' -print -quit)")
+            base=${kind#view}
+            if [[ $kind == view* ]];then
+              grep -F 'OK (1 device tests)' "$d/preview.txt"
+              list="Looks14 Quick14 Compare14 Capture14 Moment14 Layout14 Coach15 Frame15 Health15 Timing16 Sync16 Quality102 Bench102 Routes102"
+            else
+              grep -F 'OK (1 device tests)' "$d/heat.txt"
+              grep -F 'durationMs=' "$d/main-recovery.txt"
+              list="MainHeat MainRecovered"
+            fi
+            for n in $list;do cp "$d/$n.png" "shots/${base^}-$n.png";done
+          done
+          cd shots
+          test "$(ls *.png|wc -l)" = 32
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pngcheck
+          pngcheck -q *.png
+          sha256sum *.png >Screenshots-SHA256.txt
+          zip -q -0 DU-102.1-Screenshots.zip *.png Screenshots-SHA256.txt
+      - name: Attach screenshots, publish test release and compare public bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload du-102-29970 shots/*.zip shots/*-Quality102.png shots/*-Bench102.png --repo Sentongoharuna/Haruna
+          gh api --method PATCH repos/Sentongoharuna/Haruna/releases/499912613 -f tag_name=du-102-29970 -f target_commitish=3e75194473e9999296ffc8db99782048049a47f1 -F draft=false -F prerelease=true --jq .html_url
+          for f in files/* shots/*.zip shots/*-Quality102.png shots/*-Bench102.png; do
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-102-29970/${f##*/}" |cmp - "$f"
+            echo "Download verified $f"
+          done
