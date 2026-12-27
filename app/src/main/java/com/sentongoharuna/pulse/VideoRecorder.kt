@@ -179,7 +179,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     private var overlay32:FieldOverlay9732?=null
     val priority98 get()=pcm33?.session?.let{it.priority&&it.congested}==true
     fun stopCopies98(){pcm33?.session?.cutSound=true}
-    fun prepare98(){pcm33?.prepare98(app,page.name)}
+    val session13 get()=pcm33?.session
+    val written13 get()=pcm33?.receipt?.count?:0
+    fun prepare98(pre:Int=0){pcm33?.prepare98(app,page.name,pre)}
     @Synchronized fun begin(root:FrameLayout) {
         overlay32=root.findViewWithTag("field9732_overlay")
         IslandFeed.forHost(host).page=page
@@ -262,7 +264,13 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
     }
     @Synchronized fun finish(event:VideoRecordEvent.Finalize,file32:android.net.Uri?=null){
-        val ride=ride43.finish()
+        val discarded=session13?.armed==true
+        val rawRide=ride43.finish()
+        val savedUs=session13?.writtenUs13?:0L
+        val ride=if(savedUs>0&&rawRide.isNotEmpty()){
+            val offset=(rawRide.last()[0]-savedUs).coerceAtLeast(0f)
+            rawRide.filter{it[0]>=offset}.onEach{it[0]-=offset}
+        }else rawRide
         val feed43=IslandFeed.forHost(host)
         Meter33.write(feed43.slate32,pcm33?.end().orEmpty(),failures33,lost33)
         val flow35=pcm33?.receipt?.flow?.finish().orEmpty()
@@ -270,19 +278,19 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         feed43.slate32?.put("written34",pcm33?.receipt?.count?:0)
         feed43.pcm33=null
         feed43.picture31=feed43.picture31?.copy(ride43=ride)
-        if(!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)
-        if(feed43.recording && !event.hasError()){
+        if(!discarded&&!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)
+        if(!discarded && feed43.recording && !event.hasError()){
             feed43.finalStats32(event.recordingStats)
             if(target>0&&frames>1)feed43.slate32?.put("captureGaps",gaps)
             val label=runCatching{(host as? DevelopUgandaCameraActivity)?.studioReadings()?.values?.take(6)?.joinToString("   ")}.getOrNull()
             if(label!=null)feed43.slate32?.put("settings",label)
         }
-        IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {event.hasError()},file32?.takeUnless{event.hasError()})
+        IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {discarded||event.hasError()},file32?.takeUnless{event.hasError()})
         overlay32?.tick();overlay32=null
         running=false
         live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
-        if(event.hasError() || event.outputResults.outputUri==android.net.Uri.EMPTY)return
+        if(discarded || event.hasError() || event.outputResults.outputUri==android.net.Uri.EMPTY)return
         Detail28.prefs(host,page).edit().putString("last31",event.outputResults.outputUri.toString()).remove("copy31").apply()
         val details41=Detail28.prefs(host,page)
         details41.edit().remove("hdr41").apply()

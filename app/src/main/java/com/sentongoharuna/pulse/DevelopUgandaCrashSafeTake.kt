@@ -118,7 +118,7 @@ class DevelopUgandaCrashSafeTake(
                         if (playable != 1) append('s')
                         append(" / ${formatDuration(duration)}")
                         if (unfinished > 0) append(" • $unfinished unfinished segment")
-                        if (unfinished != 1) append('s')
+                        if (unfinished > 1) append('s')
                         if (rawPreserved > 0) append(" • $rawPreserved raw fragment preserved")
                         if (repairedCopies > 0) append(" • $repairedCopies playable recovery copy")
                     }

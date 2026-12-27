@@ -134,7 +134,11 @@ internal class Session98(val app:Context,val name:String,val flow:Flow35,preSeco
     private fun v(key:String,base:Int=0)=prefs.getInt(key,base)
     val id="DU_${System.currentTimeMillis()}_${android.os.SystemClock.elapsedRealtimeNanos()%10000}"
     val direct=name=="Cinematic"&&Drive9811.enabled(app)
-    val protect=if(direct)0 else v("segment")
+    val cadence=Cadence13()
+    @Volatile var writtenUs13=0L
+    @Volatile var bytes13=0L
+    val continuous13=name=="MAIN" && (Main13.profile(app)==4 || preSeconds>0)
+    val protect=if(direct)0 else if(continuous13 && v("segment")==0 && Build.VERSION.SDK_INT>=29)30 else v("segment")
     val directory=prefs.getString("tree",null).takeIf{!direct&&v("external")==1}
     val journal=protect>0 && v("journal")==1 && directory==null
     val health=v("health",1)==1

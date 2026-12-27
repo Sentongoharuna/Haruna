@@ -52,6 +52,39 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         shot("Assist12")
         zoomKey("reset");zoomKey("done")
         check(!v.desk.on("iso")&&!v.desk.on("shadows")&&v.desk.panel==null)
+        fun engine(id:String)=ui{check(a.window.decorView.findViewWithTag<View>("deck13.$id").performClick()){id}}
+        ui{v.engine.open()}
+        wait(10,"Record options"){a.window.decorView.findViewWithTag<View>("deck13.arm15")?.isShown==true}
+        shot("Record13")
+        engine("meter");check(!Main13.prefs(a).getBoolean("meter",true));engine("meter")
+        engine("tab1");engine("crop");engine("crop");shot("Steady13")
+        engine("tab2");engine("refresh");engine("tab3");engine("done")
+        lateinit var example:android.app.Dialog
+        ui{example=a.recovery13("Example take • salvaged 2 playable segments / 00:32 • 1 unfinished segment\nExample_S0003_CLEAN_SAFETY.wav.part • raw preserved • recovered copy Example_S0003_CLEAN_SAFETY.wav",true)}
+        shot("Recovery13")
+        ui{example.dismiss()}
+        wait(12,"After recovery example"){a.hasWindowFocus()&&a.visible101()}
+        ui{a.arm13(3)}
+        wait(30,"Main pre-roll armed"){
+            if(!a.studioRecording())android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+                .mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}
+                .firstOrNull{it.text.toString().equals("Use for this take",true)}?.performClick()
+            a.window.decorView.findViewWithTag<View>("deck13.keep")?.isShown==true
+        }
+        Thread.sleep(3100)
+        shot("Armed13")
+        engine("keep")
+        Thread.sleep(2350)
+        ui{check(a.studioRecording());a.pressStudioRecord()}
+        wait(40,"Main pre-roll saved"){!a.studioRecording()&&v.lastClip!=null}
+        val clip=checkNotNull(v.lastClip)
+        val measured=ClarityExport.info(app,clip)
+        val samples=TakeCheck28.inspect(app,clip).count
+        check(measured.duration>0&&samples>0)
+        android.util.Log.i("Cinema94","Pre-roll saved "+measured.duration+" ms, "+samples+" frames")
+        wait(25,"Main take inspected"){Main13.prefs(a).getString("check","").orEmpty().contains("video samples")}
+        ui{v.engine.open()}
+        engine("tab3");shot("Report13");engine("done")
         val image=Bitmap.createBitmap(256,160,Bitmap.Config.ARGB_8888)
         image.eraseColor(0xff886644.toInt())
         DetailCopy101.apply(image,55,40){true}

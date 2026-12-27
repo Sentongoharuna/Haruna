@@ -40,7 +40,7 @@ internal class Rail12(private val d:Optical12){
     }
     private var tab=0
     private val header=LinearLayout(a)
-    private val title=text("⠿   DU   /   101.2",13,gold)
+    private val title=text("⠿   DU   /   101.3",13,gold)
     private val note=text("",13,gold)
     private val headline=text("",20,mint).apply{typeface=Typeface.DEFAULT_BOLD}
     private val sub=text("",13,grey)
@@ -135,7 +135,7 @@ internal class Rail12(private val d:Optical12){
 
         val size=a.resources.displayMetrics
         val h=min(dp(480),(size.heightPixels*.57f).toInt())
-        val w=min(dp(404),size.widthPixels-dp(16))
+        val w=min(dp(404),size.widthPixels-dp(44))
         a.add101(root,w,h)
         root.post{
             val host=root.parent as? View?:return@post

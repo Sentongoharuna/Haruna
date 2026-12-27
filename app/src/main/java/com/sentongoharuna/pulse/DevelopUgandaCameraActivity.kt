@@ -3240,10 +3240,20 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return if(restore)"Camera defaults requested" else "Requested edge ${name(edge)} · noise ${name(noise)}. Driver support varies."
     }
     private fun appendMainRequest(builder: CaptureRequestOptions.Builder) {
-        if (!viewfinderControlsEnabled() || !proSensorTouched) return
+        if (!viewfinderControlsEnabled() || !proSensorTouched && (vision101==null||Main13.mode(this)==0)) return
         val c = proCameraData() ?: return
         if (proSensorTouched) {
             proSensor.apply(builder, c, requestedVideoFps().takeIf { it > 0 } ?: 30, captureModes[captureModeIndex]=="PHOTO")
+        }
+        if(vision101!=null && masterVideo.format==null && captureModes[captureModeIndex]=="VIDEO"){
+            val mode=Main13.mode(this)
+            if(mode==0)return
+            val keys=c.availableCaptureRequestKeys.orEmpty()
+            val optical=mode==2||mode==8||mode==9&&!capabilities13().second
+            if(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE in keys&&c[CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION]?.contains(1)==true)
+                builder.setCaptureRequestOption(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,if(optical)1 else 0)
+            if((optical||mode==1)&&CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE in keys)
+                builder.setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,0)
         }
     }
 
@@ -13807,7 +13817,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 enableVideoStabilization =
-                        !(viewfinderControlsEnabled() && proSensor.optical == CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON) && wantsVideoStabilization() &&
+                        !(viewfinderControlsEnabled() && (vision101==null||Main13.mode(this)==0) && proSensor.optical == CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON) && wantsVideoStabilization() &&
                         capabilities.isStabilizationSupported
             } catch (_: Exception) {
                 // Delegate to CameraX when the vendor omits profile metadata.
@@ -13824,6 +13834,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             selectedDynamicRange=f.range
             enableVideoStabilization=false
             if(proMbps==null && v257BitrateModeState!="SAFE")coreDeliveredBitrateBps=f.bitrate
+        }
+        vision101?.engine?.let { e->
+            if(masterVideo.format==null && proMbps==null && v257BitrateModeState!="SAFE" && !stillRequested){
+                coreDeliveredBitrateBps=e.rate(coreDeliveredBitrateBps,selectedDynamicRange==DynamicRange.HLG_10_BIT)
+            }
         }
         val deliveredQualityLabel = coreQualityLabel(selectedQuality)
         coreDeliveredProfileLabel = when {
@@ -14133,6 +14148,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
             if(!photoMode)masterVideo.bound(camera,deliveredSize)
             if(mainControlsEnabled() || isAdditiveCameraPage())modeConsole.ready()
+            if(!photoMode)vision101?.engine?.prepare(deliveredSize,coreDeliveredBitrateBps,proMic)
             resolution.signal(preview.resolutionInfo?.resolution,deliveredSize,coreDeliveredBitrateBps,photoMode)
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             SpotColour.openIfRequested(this, currentCameraPage(), previewView)
@@ -16186,6 +16202,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         super.onResume()
         syncFieldFocusAssistant()
         cameraActivityResumed = true
+        vision101?.engine?.resume()
         performance973.cadence.clear()
         performance973.light=IconDock973.prefs(this).getBoolean("light",false)
         automaticRetries973=0
@@ -16272,6 +16289,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        if(vision101!=null&&masterVideo.session13?.armed==true)resolve13(false)
+        vision101?.engine?.pause()
         vision101?.desk?.pause()
         cancel101();vision101?.resetFrame()
         uiHandler.removeCallbacks(sensorWatch973)
@@ -17193,7 +17212,48 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         crashSafeSegmentStopRequested = false
     }
 
-    private fun toggleRecording() {
+    private var keep13:(()->Unit)?=null
+    internal fun capabilities13():Pair<Boolean,Boolean>{
+        val ois=proCameraData()?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)?.contains(1)==true
+        val eis=runCatching{camera?.cameraInfo?.let{Recorder.getVideoCapabilities(it).isStabilizationSupported}==true}.getOrDefault(false)
+        return ois to (eis&&masterVideo.format==null)
+    }
+    internal fun configure13(){
+        if(!mainControlsEnabled()||recording!=null||operatorLocked)return
+        bindCamera()
+    }
+    internal fun arm13(seconds:Int){
+        if(!mainControlsEnabled()||recording!=null||!connected101()||!visible101()||
+            captureModes[captureModeIndex]!="VIDEO"||intent101.active||seconds !in listOf(3,5,10,15)){
+            toast("Choose Main Video and wait for a live view");return
+        }
+        recordMain13(seconds)
+    }
+    internal fun resolve13(keep:Boolean){
+        val s=masterVideo.session13?:return
+        if(!s.armed||recording==null||s.pre.cancelled)return
+        if(keep){
+            s.pre.keep()
+            keep13?.invoke()
+            keep13=null
+            recordButton.text="■ STOP"
+            statusView.text="● REC • Pre-roll kept"
+            vision101?.engine?.hideHud()
+        }else{
+            s.pre.discard()
+            keep13=null
+            vision101?.engine?.hideHud()
+            cancelCrashSafeContinuation()
+            masterVideo.stopCopies98()
+            recording?.stop()
+        }
+    }
+    private fun toggleRecording(){
+        if(vision101!=null&&recording!=null&&masterVideo.session13?.armed==true){resolve13(true);return}
+        recordMain13(0)
+    }
+    private fun recordMain13(armSeconds:Int) {
+        if(armSeconds>0&&(!visible101()||!connected101()||recording!=null||captureModes[captureModeIndex]!="VIDEO"))return
         if(intent101.active){cancel101();if(recording==null)return}
         if(vision101?.on("instant")==true&&recording==null&&captureModes[captureModeIndex]=="VIDEO"&&
             cameraActivityResumed&&hasWindowFocus()&&recordButton.isEnabled&&!connected101()&&
@@ -17259,9 +17319,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 return
             }
         }
-        if(!exposureControl.beforeRecord(::toggleRecording)) return
+        if(!exposureControl.beforeRecord({recordMain13(armSeconds)})) return
         v273ExposureRampGeneration=-1L
-        if(!resolution.mayRecord(::toggleRecording)) return
+        if(!resolution.mayRecord({recordMain13(armSeconds)})) return
         val resolutionRequest=resolution.snapshot()
         val cameraPage = currentCameraPage()
         val continuingProtectedTake = crashSafeSegmentContinuation && crashSafeTake != null
@@ -17380,7 +17440,22 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val pending = if (mainControlsEnabled() && !proMic) prepared else prepared.withAudioEnabled(viewfinderControlsEnabled() && studioMuted)
 
             var v28019LastRouteCheckMs = 0L
-            masterVideo.prepare98()
+            masterVideo.prepare98(armSeconds)
+            val session13=masterVideo.session13
+            fun clock13(rawNs:Long):Long=if(armSeconds==0||session13==null)rawNs else session13.writtenUs13*1000L
+            val requested13=vc.resolutionInfo?.resolution
+            val mic13=proMic
+            if(armSeconds>0){
+                check(session13?.armed==true)
+                keep13={
+                    runCatching{
+                        protectedTake.onSegmentStarting(diagnosticName,original27?.absolutePath)
+                        DevelopUgandaV276RecordingSafety.onRecordingStarted(this,diagnosticName,"Pre-roll • $coreDeliveredProfileLabel",
+                            v260ProjectName(),v260CameraName(),v260ActiveSceneNumber,v260ActiveTakeNumber)
+                    }
+                    Unit
+                }
+            }
             var v28019AudioRouteWarned = false
 
             if (isInterviewCamera()) DevelopUgandaV271LiveCoach.silence(this)
@@ -17414,7 +17489,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 recognitionTimeline.start(recognitionSetting())
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
                             }
-                            crashSafeTake?.onSegmentStarting(diagnosticName,original27?.absolutePath)
+                            if(armSeconds==0)crashSafeTake?.onSegmentStarting(diagnosticName,original27?.absolutePath)
                             if (isInterviewCamera()) {
                                 readings27?.start()
                                 readings27?.let{live->
@@ -17440,7 +17515,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }
                             val safetyAudioStart =
                                 runCatching {
-                                    if (mainControlsEnabled() && !proMic) return@runCatching null
+                                    if (armSeconds>0 || mainControlsEnabled() && !proMic) return@runCatching null
                                     DevelopUgandaV272FieldSoundContinuity.startSafetyTrack(
                                         this@DevelopUgandaCameraActivity,
                                         diagnosticName,
@@ -17449,6 +17524,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }.getOrNull()
                             val safetyStart =
                                 runCatching {
+                                    if(armSeconds>0)return@runCatching
                                     DevelopUgandaV276RecordingSafety.onRecordingStarted(
                                         this@DevelopUgandaCameraActivity,
                                         diagnosticName,
@@ -17469,7 +17545,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                         "● REC • $coreDeliveredProfileLabel • ${safetyAudioStart.source} • PRIMARY + -12dB"
                                 }
                             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
-                            recordButton.text = "■ STOP"
+                            recordButton.text = if(session13?.armed==true)"KEEP" else "■ STOP"
+                            vision101?.engine?.progress(session13,true)
                             DevelopUgandaCaptureFeedback.recordingStarted(recordButton)
                             recordButton.requires953("Wait until the current segment is saved before starting another take.").isEnabled = true
                             reportRecordState.setRecordingState(true)
@@ -17481,12 +17558,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         is VideoRecordEvent.Status -> {
                             watch9712.update(event.recordingStats.numBytesRecorded)
                             masterVideo.progress(event.recordingStats)
-                            performance973.pressure98=masterVideo.priority98
-                            exposureControl.progress(event.recordingStats.recordedDurationNanos)
+                            performance973.pressure98=masterVideo.priority98||session13?.cadence?.slow==true
+                            vision101?.engine?.progress(session13,false)
+                            exposureControl.progress(clock13(event.recordingStats.recordedDurationNanos))
                             v255RecordedDurationNs =
-                                event.recordingStats.recordedDurationNanos
+                                clock13(event.recordingStats.recordedDurationNanos)
                             v255RecordedBytes =
-                                event.recordingStats.numBytesRecorded
+                                (if(armSeconds>0)session13?.bytes13?:0L else event.recordingStats.numBytesRecorded)
                             if (mainControlsEnabled()) {
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
                                 recognitionTimeline.update(v255RecordedDurationNs / 1000, recognitionSetting())
@@ -17497,14 +17575,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             captureBrandTelemetry(v255RecordedDurationNs / 1_000_000L)
 
                             runCatching {
-                                if(checkpoint33.due(event.recordingStats.recordedDurationNanos))DevelopUgandaV276RecordingSafety.onRecordingStatus(
+                                if(session13?.armed!=true&&checkpoint33.due(clock13(event.recordingStats.recordedDurationNanos)))DevelopUgandaV276RecordingSafety.onRecordingStatus(
                                     this@DevelopUgandaCameraActivity,
                                     v255RecordedDurationNs,
                                     v255RecordedBytes,
                                     cameraPage,
                                 )
                             }
-                            crashSafeTake?.onSegmentProgress(v255RecordedDurationNs, v255RecordedBytes)
+                            if(session13?.armed!=true)crashSafeTake?.onSegmentProgress(v255RecordedDurationNs, v255RecordedBytes)
 
                             // The per-event stop condition is storage exhaustion. Avoid recomputing
                             // estimates, battery and thermal labels on every encoder callback.
@@ -17530,7 +17608,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                             if (
                                 !f12ProtectionStopRequested &&
-                                !crashSafeSegmentStopRequested && !masterVideo.single &&
+                                !crashSafeSegmentStopRequested && !masterVideo.single && session13?.continuous13!=true &&
                                 // All three outputs share a single clock. Splitting a take here
                                 // resets the guest baseline and queues extra masters every 15 s.
                                 !(isInterviewCamera() && readings27?.continuous50==true) &&
@@ -17582,33 +17660,37 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         is VideoRecordEvent.Finalize -> {
                             performance973.rolling33=false;performance973.pressure98=false
                             watch9712.cancel()
-                            runCatching{DevelopUgandaV276RecordingSafety.onRecordingStatus(this@DevelopUgandaCameraActivity,
-                                event.recordingStats.recordedDurationNanos,event.recordingStats.numBytesRecorded,cameraPage)}
+                            val discarded13=session13?.armed==true
+                            keep13=null
+                            vision101?.engine?.hideHud()
+                            if(!discarded13)runCatching{DevelopUgandaV276RecordingSafety.onRecordingStatus(this@DevelopUgandaCameraActivity,
+                                clock13(event.recordingStats.recordedDurationNanos),(if(armSeconds>0)session13?.bytes13?:0L else event.recordingStats.numBytesRecorded),cameraPage)}
                             masterVideo.finish(event,original27?.let { Uri.fromFile(it) })
                             Call76.finalise(this)
-                            exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),
+                            exposureControl.end(clock13(event.recordingStats.recordedDurationNanos),event.hasError(),
                                 crashSafeRestartPending && cameraActivityResumed && !releaseAfterRecordingFinalizes)
                             if (isStatusCamera()) {
                                 uiHandler.removeCallbacks(statusSegmentStopRunnable)
                             }
-                            val hadError = event.hasError()
+                            val hadError = event.hasError()||discarded13
                             val durationMs =
-                                (event.recordingStats.recordedDurationNanos / 1_000_000L)
+                                (clock13(event.recordingStats.recordedDurationNanos) / 1_000_000L)
                                     .coerceAtLeast(0L)
                             val bytes =
-                                event.recordingStats.numBytesRecorded.coerceAtLeast(0L)
-                            v255RecordedDurationNs = event.recordingStats.recordedDurationNanos
+                                (if(armSeconds>0)session13?.bytes13?:0L else event.recordingStats.numBytesRecorded).coerceAtLeast(0L)
+                            v255RecordedDurationNs = clock13(event.recordingStats.recordedDurationNanos)
                             v255RecordedBytes = bytes
                             val cleanUri = original27?.let { Uri.fromFile(it) } ?: event.outputResults.outputUri
                             if(!hadError && isInterviewCamera())rememberInterview48(cleanUri)
                             if (!hadError) {
                                 ResolutionReceipt.save(this,cleanUri,resolutionRequest)
                                 vision101?.saved(cleanUri,true)
+                                if(vision101!=null)Review13.inspect(applicationContext,cleanUri,requested13,masterVideo.written13,mic13)
                                 rememberOriginal(cleanUri,true)
                                 TakeCheck28.saved(this,currentCameraPage(),cleanUri)
                             }
                             interviewMarkerButton?.visibility = View.GONE;markRow47?.visibility=View.GONE
-                            crashSafeTake?.onSegmentFinalized(
+                            if(!discarded13)crashSafeTake?.onSegmentFinalized(
                                 cleanUri.takeIf { it != Uri.EMPTY },
                                 durationMs,
                                 bytes,
@@ -17619,7 +17701,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }.getOrNull()
 
                             val safetyResult =
-                                runCatching {
+                                if(discarded13)null else runCatching {
                                     DevelopUgandaV276RecordingSafety.onRecordingFinalized(
                                         this@DevelopUgandaCameraActivity,
                                         event.outputResults.outputUri.toString(),
@@ -17650,7 +17732,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 v272SaveReferenceFromTake(cleanUri, diagnosticName, recordStartUtc)
                             }
 
-                            if (hadError || safetyResult != null) {
+                            if (!discarded13&&(hadError || safetyResult != null)) {
                                 DevelopUgandaCaptureFeedback.recordingFinished(
                                     recordButton, !hadError && safetyResult?.ok == true,
                                 )
@@ -17676,6 +17758,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }
 
                             val refreshNightRate = nightRate.finish(!hadError && crashSafeRestartPending)
+                            if(discarded13){
+                                crashSafeTake?.finish(false)
+                                crashSafeTake=null;crashSafeTakeRoot="";f9ActiveTake=null
+                                if(cleanUri!=Uri.EMPTY && cleanUri.scheme=="content" && masterVideo.written13==0){
+                                    val app=applicationContext
+                                    Vault98.io.execute{runCatching{app.contentResolver.delete(cleanUri,null,null)}}
+                                }
+                                statusView.text=if(session13?.pre?.cancelled==true)"Pre-roll discarded" else "Pre-roll interrupted before Keep"
+                                return@recordingEvents
+                            }
                             if (refreshNightRate && !releaseCameraNow) bindCamera()
                             if (hadError) {
                                 crashSafeTake?.finish(interrupted = true)
@@ -21362,6 +21454,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun wantsVideoStabilization(): Boolean {
+        if(vision101!=null)when(Main13.mode(this)){
+            1,2,8->return false
+            in 3..7,9->return true
+        }
         // New portrait pages request the device's stabilization path when it
         // is exposed. Existing experiences keep their exact V254 policy.
         if (isAdditiveCameraPage()) {

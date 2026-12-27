@@ -18,11 +18,16 @@ internal class Ride43(private val a:Activity,private val page:Cam19):SensorEvent
     private var dir=0
     private var roll=0f
     private var pan=0f
+    private var pitch=0f
+    private var mode13=0
     private var decimate=20000L
     private var samples=ArrayList<FloatArray>()
     fun begin(){
         stop()
         enabled=Studio41.options(a,page)
+        mode13=if(page.name=="MAIN")Main13.mode(a) else 0
+        pitch=0f
+        if(mode13>0&&sensorSkew()==null)enabled=enabled-55
         samples=ArrayList();start=SystemClock.elapsedRealtimeNanos()
         gravity=0f;shiftX=0f;shiftY=0f;roll=0f;pan=0f;last=0;decimate=20000L
         if(!enabled.any{it in 50..52 || it==54 || it==55})return
@@ -32,6 +37,7 @@ internal class Ride43(private val a:Activity,private val page:Cam19):SensorEvent
         mgr.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let{mgr.registerListener(this,it,14000)}
         if(54 in enabled)mgr.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let{mgr.registerListener(this,it,50000)}
     }
+    private fun sensorSkew()=a.exposureEngine()?.skew43?.takeIf{it>0f}
     fun stop(){mgr.unregisterListener(this)}
     fun finish():List<FloatArray>{stop();return samples}
     override fun onAccuracyChanged(s:Sensor?,n:Int){}
@@ -48,12 +54,23 @@ internal class Ride43(private val a:Activity,private val page:Cam19):SensorEvent
         last=e.timestamp
         val gyro=e.sensor.type==Sensor.TYPE_GYROSCOPE
         pan+=.125f*((if(gyro)y else 0f)-pan)
-        val damp=when {51 in enabled->.65f;52 in enabled->.79f;else->.88f}
+        pitch+=.125f*((if(gyro)x else 0f)-pitch)
+        val damp=when {
+            mode13==5->.90f
+            mode13==8->.94f
+            mode13==9 && max(abs(pitch),abs(pan))<.055f->.93f
+            51 in enabled->.65f;52 in enabled->.79f;else->.88f}
         val strength=if(56 in enabled && abs(pan)>.24f).2f else 1f
         val active=enabled.any{it in 50..52}
         if(gyro && active){
             shiftX=((shiftX+y*dt*.71f*strength)*damp).coerceIn(-.022f,.022f)
-            shiftY=((shiftY+x*dt*.56f)*damp).coerceIn(-.018f,.018f)
+            val vertical=when{
+                mode13>0&&56 in enabled&&abs(pitch)>.22f->.12f
+                mode13==5->.94f
+                mode13==4||mode13==9->.77f
+                else->.56f
+            }
+            shiftY=((shiftY+x*dt*vertical)*damp).coerceIn(-.018f,.018f)
             roll=((roll+e.values[2]*dt)*damp).coerceIn(-.021f,.021f)
         }
         val us=(e.timestamp-start)/1000
@@ -63,7 +80,8 @@ internal class Ride43(private val a:Activity,private val page:Cam19):SensorEvent
             for(i in old.indices step 2)samples.add(old[i])
             decimate*=2
         }
-        val shear=if(gyro && 55 in enabled)(y*skew*.68f).coerceIn(-.018f,.018f) else 0f
+        val measured=if(mode13>0&&55 in enabled)sensorSkew()?.coerceAtMost(.04f)?:0f else skew
+        val shear=if(gyro && 55 in enabled)(y*measured*.68f).coerceIn(-.018f,.018f) else 0f
         samples.add(floatArrayOf(us.toFloat(),shiftX,shiftY,(roll+gravity).coerceIn(-.04f,.04f),shear))
     }
     private fun gyro()=mgr.getDefaultSensor(Sensor.TYPE_GYROSCOPE)!=null

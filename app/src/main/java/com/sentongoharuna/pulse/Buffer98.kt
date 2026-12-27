@@ -134,7 +134,13 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
             } else format
         val idx=sink.addTrack(format)
         tracks[idx]=companion
-        if(format.getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true)video=idx
+        if(format.getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true){
+            video=idx
+            if(session.name=="MAIN")runCatching{
+                val codec=format.getString(MediaFormat.KEY_MIME)?.substringAfter("/")?.uppercase()
+                session.cadence.format="${format.getInteger(MediaFormat.KEY_WIDTH)}×${format.getInteger(MediaFormat.KEY_HEIGHT)} $codec"
+            }
+        }
         return idx
     }
     override fun start(){
@@ -147,6 +153,10 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
         sink.writeSampleData(index,b,info)
         if(real){
             if(index==video)receipt.count++
+            if(session.pre.seconds>0){
+                session.bytes13+=info.size
+                if(index==video)session.writtenUs13=maxOf(session.writtenUs13,info.presentationTimeUs)
+            }
             receipt.flow.write(index==video,info.presentationTimeUs)
         }
     }
@@ -178,6 +188,8 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
         })
     }
     override fun writeSampleData(trackIndex:Int,byteBuffer:ByteBuffer,bufferInfo:MediaCodec.BufferInfo){
+        if(trackIndex==video && session.name=="MAIN" && bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0)
+            session.cadence.sample(bufferInfo.presentationTimeUs,bufferInfo.size)
         if(thread==null){
             shadow?.let{it.offer(Packet98.copy(trackIndex,byteBuffer,bufferInfo,trackIndex==video))}
             write(trackIndex,byteBuffer,bufferInfo)
@@ -310,7 +322,11 @@ private class Segments98(val session:Session98,val formats:Map<Int,MediaFormat>,
         try{
             try{m?.stop()}finally{runCatching{m?.release()};runCatching{fd?.close()};fd=null}
             if(m!=null&&valid){
-                if(f!=null)check(f.renameTo(File(dir,f.name.removeSuffix(".part"))))
+                if(f!=null){
+                    val part=File(dir,f.name.removeSuffix(".part"))
+                    check(f.renameTo(part))
+                    if(session.name=="MAIN")Review13.sealed(session.app,part)
+                }
                 written++;sealed=true
             }
         }finally{runCatching{j?.close(sealed)}}

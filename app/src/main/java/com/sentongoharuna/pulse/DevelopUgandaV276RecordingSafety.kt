@@ -652,7 +652,7 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
             } else {
                 recovered.joinToString("\n") {
                     val identity = DevelopUgandaFivemods12Identity.forModeText(it.takeId)
-                    "${identity?.badge ?: "MODE UNKNOWN"} • ${DevelopUgandaFivemods12Recovery.state(it).label} • RECOVERY 100% • ${it.message} • ORIGINALS PRESERVED"
+                    "${identity?.badge ?: "MODE UNKNOWN"} • ${DevelopUgandaFivemods12Recovery.state(it).label} • ${it.message} • ORIGINALS PRESERVED"
                 }
             },
             if (recovered.isEmpty()) green else gold

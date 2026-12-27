@@ -13,8 +13,8 @@ internal class Optical12(val v:Vision101){
     fun on(id:String)=prefs.getBoolean(id,false)
     var panel:Rail12?=null
     var holding=false;private set
-    val needsFace get()=holding||on("face")
-    val enabled get()=panel!=null||needsFace||on("protect")||on("wb")||on("tele")
+    val needsFace get()=v.engine.coaching||holding||on("face")
+    val enabled get()=v.engine.sampling||panel!=null||needsFace||on("protect")||on("wb")||on("tele")
     @Volatile var wantsWide=false
     var wide:Bitmap?=null;private set
     var wideZoom=1f;private set

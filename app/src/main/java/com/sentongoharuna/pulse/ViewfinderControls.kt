@@ -195,6 +195,7 @@ internal class ViewfinderControls(
         column.addView(value)
         camera.mainVision101()?.let{v->
             column.addView(button("Optical zoom & light"){zoomDialog?.dismiss();v.desk.open()}.apply{tag="zoom12_open"})
+            column.addView(button("Record & motion"){zoomDialog?.dismiss();v.engine.open()}.apply{tag="record13_open"})
         }
         val dial = camera.viewfinderDials(1).firstOrNull { it.name=="Zoom" }
         if (dial?.apply != null) {
