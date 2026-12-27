@@ -16,7 +16,7 @@ jobs:
       - name: Reassemble local test build and verify artifacts
         run: |
           cat parts/camera-* > base.apk
-          zstd -d --long=29 --patch-from=base.apk .github/upgrade66.zst -o files/DU-Camera-101.4-V299.66.apk
+          zstd -d --long=29 --patch-from=base.apk .github/upgrade67.zst -o files/DU-Camera-101.4-V299.67.apk
           cd files
           sha256sum -c SHA256SUMS.txt
           for apk in *.apk; do
@@ -27,5 +27,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/499713714 | jq -e '.draft and .tag_name=="du-101-29966" and .target_commitish=="de212f04d3d806559a3850828d40e4a1784a2f39"'
-          gh release upload du-101-29966 files/* --repo Sentongoharuna/Haruna --clobber
+          gh api repos/Sentongoharuna/Haruna/releases/499735711 | jq -e '.draft and .tag_name=="du-101-29967" and .target_commitish=="0fa84bc4d10bcca411daaeaf16ecd3a6f0e6e220"'
+          gh release upload du-101-29967 files/* --repo Sentongoharuna/Haruna --clobber
