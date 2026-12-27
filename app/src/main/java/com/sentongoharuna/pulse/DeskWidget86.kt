@@ -73,7 +73,7 @@ class DeskWidget86:AppWidgetProvider(){
         }
         private val buttons=intArrayOf(R.id.w86b0,R.id.w86b1,R.id.w86b2,R.id.w86b3,R.id.w86b4,R.id.w86b5,R.id.w86b6,R.id.w86b7,R.id.w86b8)
         internal fun launch(c:Context,dest:String)=when(dest){
-            "keypad","contacts","phone","settings"->Intent(c,DuPhone76::class.java).putExtra("tab",listOf("keypad","contacts","phone","settings").indexOf(dest))
+            "keypad","contacts","phone","settings"->Intent(c,DuPhone76::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("desk103",true).putExtra("tab",listOf("keypad","contacts","phone","settings").indexOf(dest))
             "calls","video","meetings"->Intent(c,IslandLanCallActivity::class.java).putExtra("page",if(dest=="video")"pickVideo86" else dest)
             "active"->if(IslandInCallService.active()!=null)Intent(c,IslandInCallActivity::class.java)else Intent(c,IslandLanCallActivity::class.java)
             else->Chat86Activity.open(c,dest)

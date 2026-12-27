@@ -57,6 +57,29 @@ class DuPhone76:Activity(){
         val h=IslandPhone67.get(this@DuPhone76,"appHandle",n)
         if(h.isNotBlank())putExtra("target",h) else putExtra("target",n.filter{it.isDigit()}.takeIf{it.length==9}.orEmpty())
     }
+    private fun readWidget103(i:Intent){
+        if(i.hasExtra("transfer103")){
+            val id=i.getIntExtra("transfer103",-1)
+            i.removeExtra("transfer103")
+            i.putExtra("number",DialWidget103.take(this,id))
+        }
+    }
+    override fun onNewIntent(next:Intent){
+        super.onNewIntent(next)
+        readWidget103(next)
+        setIntent(next)
+        if(!next.getBooleanExtra("desk103",false))return
+        next.getStringExtra("number")?.let{
+            raw=it.filter{c->c in "0123456789+#*"}.take(32)
+            pos=raw.length
+            chosen=null
+            ext=Data76.get(this,raw,"ext")
+            waitKey=Data76.get(this,raw,"wait")!="pause"
+        }
+        onlyStars=next.getBooleanExtra("stars103",false)
+        if(onlyStars){query="";pref.edit().remove("phone68.search").apply()}
+        go(next.getIntExtra("tab",0).coerceIn(0,3))
+    }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -67,11 +90,18 @@ class DuPhone76:Activity(){
             v.setPadding(edge.left+dp(14),edge.top+dp(5),edge.right+dp(14),edge.bottom+dp(4));insets
         }
         setContentView(root)
+        if(savedInstanceState==null)readWidget103(intent)
         raw=(savedInstanceState?.getString("raw") ?:intent.getStringExtra("number") ?:pref.getString("phone78.draft.number","")).orEmpty().take(32).filter{it in "0123456789+#*"}
         query=savedInstanceState?.getString("query") ?:pref.getString("phone68.search","").orEmpty()
         tab=(savedInstanceState?.getInt("tab") ?:intent.getIntExtra("tab",0)).coerceIn(0,3)
         ext=savedInstanceState?.getString("ext").orEmpty()
         chosen=savedInstanceState?.getString("sim");waitKey=savedInstanceState?.getBoolean("wait",true) ?:true
+        onlyStars=savedInstanceState?.getBoolean("stars103") ?:intent.getBooleanExtra("stars103",false)
+        if(onlyStars && savedInstanceState==null){query="";pref.edit().remove("phone68.search").apply()}
+        if(savedInstanceState==null && intent.hasExtra("number") && intent.getBooleanExtra("desk103",false)){
+            ext=Data76.get(this,raw,"ext")
+            waitKey=Data76.get(this,raw,"wait")!="pause"
+        }
         pos=raw.length
         region=pref.getString("d76.region","UG") ?:"UG"
         render()
@@ -82,7 +112,7 @@ class DuPhone76:Activity(){
     }
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){super.onConfigurationChanged(newConfig);root.post{render()}}
     override fun onSaveInstanceState(out:Bundle){
-        out.putString("raw",raw);out.putString("query",query);out.putInt("tab",tab)
+        out.putBoolean("stars103",onlyStars);out.putString("raw",raw);out.putString("query",query);out.putInt("tab",tab)
         out.putString("ext",ext);out.putString("sim",chosen);out.putBoolean("wait",waitKey)
         super.onSaveInstanceState(out)
     }
@@ -126,7 +156,7 @@ class DuPhone76:Activity(){
     internal fun pageScroll(view:View)=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(view,FrameLayout.LayoutParams(-1,-2))}
     private fun header():View{
         val top=row76()
-        top.add76(icon("back","Back to camera"){onBackPressed()},44,44)
+        top.add76(icon("back",if(intent.getBooleanExtra("desk103",false))"Back" else "Back to camera"){onBackPressed()},44,44)
         val logo=row76().apply{gravity=Gravity.CENTER;pad76(13,0);background=shape76(0xff02070c.toInt(),line76,26)}
         logo.add76(Icon76(this,"call",mint76),19,22)
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE

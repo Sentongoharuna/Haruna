@@ -79,6 +79,63 @@
         <activity android:name=".GlassStudio93" android:exported="false" android:resizeableActivity="true"/>
         <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".Action87" android:exported="false"/>
+        <activity android:name=".WorldMonitor103Activity" android:label="DU World Monitor" android:exported="false" android:taskAffinity="${applicationId}.world" />
+        <receiver android:name=".DialWidget103" android:label="DU Phone · full dialler" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_phone103" />
+        </receiver>
+        <receiver android:name=".AlertBeacon103" android:label="DU Alert Beacon" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".LiveCounters103" android:label="DU Live Counters" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".LocalWatch103" android:label="DU Local Watch" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".BreakingWire103" android:label="DU Breaking Wire" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".AirSeaTracker103" android:label="DU Air &amp; Sea Tracker" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".HazardsWeather103" android:label="DU Hazards &amp; Weather" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".MediaWatch103" android:label="DU Media Watch" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".WorldPulse103" android:label="DU World Pulse" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".OrbitWatch103" android:label="DU Orbit Watch" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".SourceMatrix103" android:label="DU Source Matrix" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".MonitorStories103" android:label="DU Monitor Stories" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".LocalNews103" android:label="DU Local News" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
+        <receiver android:name=".CommandCentre103" android:label="DU Command Centre" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+        </receiver>
         <receiver android:name=".DeskWidget86" android:label="DU Phone · calls and messages" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_desk86"/>
@@ -88,7 +145,7 @@
         <service android:name=".IslandVoiceNote68" android:exported="false" android:foregroundServiceType="microphone"/>
         <activity android:name=".IslandVoiceNotes68Activity" android:exported="false"/>
         <activity android:name=".IslandContactsSearch68Activity" android:exported="false"/>
-        <activity android:name=".DuPhone76" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
+        <activity android:name=".DuPhone76" android:label="DU Phone" android:taskAffinity="${applicationId}.phone" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
         <activity android:name=".DuRing76" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true"/>
         <activity android:name=".IslandDialerActivity" android:exported="true">
             <intent-filter>

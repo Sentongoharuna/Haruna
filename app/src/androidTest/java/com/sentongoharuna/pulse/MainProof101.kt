@@ -210,5 +210,6 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         image.eraseColor(0xff886644.toInt())
         DetailCopy101.apply(image,55,40){true}
         check(image.getPixel(13,60)==0xff886644.toInt());image.recycle()
+        widgetProof103(a,ui,shot)
     }finally{ui{a.finish()}}
 }

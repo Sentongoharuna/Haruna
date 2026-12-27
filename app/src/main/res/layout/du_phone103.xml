@@ -1,0 +1,82 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="10dp" android:background="@drawable/du_panel103">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.88" android:orientation="horizontal">
+        <TextView android:id="@+id/d103phone" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.4" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#7DE4D2" android:textSize="16sp" android:maxLines="1" android:ellipsize="end"
+            android:text="DU Phone"/>
+        <TextView android:id="@+id/d103log" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Recents" android:background="@drawable/du_hint103"/>
+        <TextView android:id="@+id/d103contacts" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Contacts" android:background="@drawable/du_hint103"/>
+        <TextView android:id="@+id/d103tools" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.8" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Tools" android:background="@drawable/du_hint103"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/d103plus" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.95" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="21sp" android:maxLines="1" android:ellipsize="end"
+            android:text="+" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103number" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3.8" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#7DE4D2" android:textSize="19sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Enter number"/>
+        <TextView android:id="@+id/d103del" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="21sp" android:maxLines="1" android:ellipsize="end"
+            android:text="⌫" android:contentDescription="Delete digit" android:background="@drawable/du_key103"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/d103k0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="1" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="2  ABC" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="3  DEF" android:background="@drawable/du_key103"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/d103k3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="4  GHI" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="5  JKL" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="6  MNO" android:background="@drawable/du_key103"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/d103k6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="7  PQRS" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="8  TUV" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="9  WXYZ" android:background="@drawable/du_key103"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <TextView android:id="@+id/d103k9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="*" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="0" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/d103k11" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="#" android:background="@drawable/du_key103"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.05" android:orientation="horizontal">
+        <TextView android:id="@+id/d103clear" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Clear" android:background="@drawable/du_hint103"/>
+        <TextView android:id="@+id/d103call" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.9" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#051E23" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Dial  ›" android:background="@drawable/du_mint103"/>
+        <TextView android:id="@+id/d103pin" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.2" android:layout_margin="2dp"
+            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+            android:text="★ Pinned" android:background="@drawable/du_hint103"/>
+    </LinearLayout>
+</LinearLayout>

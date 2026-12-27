@@ -1,0 +1,263 @@
+package com.sentongoharuna.pulse
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import kotlin.math.*
+
+class AlertBeacon103 : WorldPanel103(0)
+class LiveCounters103 : WorldPanel103(1)
+class LocalWatch103 : WorldPanel103(2)
+class BreakingWire103 : WorldPanel103(3)
+class AirSeaTracker103 : WorldPanel103(4)
+class HazardsWeather103 : WorldPanel103(5)
+class MediaWatch103 : WorldPanel103(6)
+class WorldPulse103 : WorldPanel103(7)
+class OrbitWatch103 : WorldPanel103(8)
+class SourceMatrix103 : WorldPanel103(9)
+class MonitorStories103 : WorldPanel103(10)
+class LocalNews103 : WorldPanel103(11)
+class CommandCentre103 : WorldPanel103(12)
+
+abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
+        ids.forEach{World103.refresh(c,it,kind,true)}
+        World103.schedule(c)
+    }
+    override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,b:Bundle){
+        World103.draw(c,id,kind)
+    }
+    override fun onReceive(c:Context,i:Intent){
+        if(i.action?.startsWith("du.world103.")!=true){super.onReceive(c,i);return}
+        val id=i.getIntExtra("widget",-1)
+        if(World103.kind(c,id)!=kind)return
+        val op=i.action.orEmpty().substringAfterLast('.')
+        if(op=="refresh"){
+            World103.refresh(c,id,kind,false)
+        }else{
+            val p=WorldFeeds103.prefs(c)
+            val count=i.getIntExtra("count",1).coerceIn(1,1000)
+            val page=Math.floorMod(p.getInt("page$id",0)+if(op=="next")1 else -1,count)
+            p.edit().putInt("page$id",page).apply()
+            World103.draw(c,id,kind)
+        }
+    }
+    override fun onDeleted(c:Context,ids:IntArray){
+        val e=WorldFeeds103.prefs(c).edit()
+        for(id in ids)for(k in listOf("region","page","label","level","auto","pending"))e.remove(k+id)
+        e.apply()
+    }
+    override fun onDisabled(c:Context){World103.schedule(c)}
+}
+
+internal object World103 {
+    val labels=listOf("Alert Beacon",
+        "Live Counters",
+        "Local Watch",
+        "Breaking Wire",
+        "Air & Sea Tracker",
+        "Hazards & Weather",
+        "Media Watch",
+        "World Pulse",
+        "Orbit Watch",
+        "Source Matrix",
+        "Monitor Stories",
+        "Local News",
+        "Command Centre")
+    private val panels=listOf(AlertBeacon103::class.java,
+        LiveCounters103::class.java,
+        LocalWatch103::class.java,
+        BreakingWire103::class.java,
+        AirSeaTracker103::class.java,
+        HazardsWeather103::class.java,
+        MediaWatch103::class.java,
+        WorldPulse103::class.java,
+        OrbitWatch103::class.java,
+        SourceMatrix103::class.java,
+        MonitorStories103::class.java,
+        LocalNews103::class.java,
+        CommandCentre103::class.java)
+    fun kind(c:Context,id:Int):Int{
+        val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?:return -1
+        return panels.indexOfFirst{ComponentName(c,it)==owner}
+    }
+    fun installed(c:Context):List<Pair<Int,Int>>{
+        val m=AppWidgetManager.getInstance(c)
+        return panels.flatMapIndexed{k,cls->m.getAppWidgetIds(ComponentName(c,cls)).map{it to k}}
+    }
+    fun feeds(c:Context,id:Int,kind:Int)=WorldFeeds103.sources(kind,WorldFeeds103.prefs(c).getInt("region$id",0))
+    private val online=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    fun schedule(c:Context){
+        val w=WorkManager.getInstance(c)
+        val enabled=installed(c).any{WorldFeeds103.prefs(c).getBoolean("auto"+it.first,true)}
+        if(!enabled){w.cancelUniqueWork("world103.periodic");return}
+        val task=PeriodicWorkRequest.Builder(WorldFetch103::class.java,60,TimeUnit.MINUTES)
+            .setInitialDelay(60,TimeUnit.MINUTES).setConstraints(online).build()
+        w.enqueueUniquePeriodicWork("world103.periodic",ExistingPeriodicWorkPolicy.KEEP,task)
+    }
+    fun refresh(c:Context,id:Int,k:Int,automatic:Boolean){
+        val p=WorldFeeds103.prefs(c)
+        val request=!automatic || p.getBoolean("auto$id",true)
+        if(request)p.edit().putLong("pending$id",System.currentTimeMillis()).apply()
+        draw(c,id,k)
+        if(request){
+            val job=OneTimeWorkRequest.Builder(WorldFetch103::class.java).setConstraints(online)
+                .setInputData(workDataOf("id" to id,"automatic" to automatic)).build()
+            WorkManager.getInstance(c).enqueueUniqueWork("world103.$id",ExistingWorkPolicy.KEEP,job)
+        }
+    }
+    fun draw(c:Context,id:Int,k:Int){
+        if(kind(c,id)!=k)return
+        val data=feeds(c,id,k).map{WorldFeeds103.read(c,it)}
+        AppWidgetManager.getInstance(c).updateAppWidget(id,render(c,id,k,data))
+    }
+    private fun globe(points:List<News103>,centre:Double):Bitmap{
+        val b=Bitmap.createBitmap(152,152,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(b)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color=0xff123749.toInt()
+        canvas.drawCircle(76f,76f,70f,p)
+        p.style=Paint.Style.STROKE;p.strokeWidth=2f;p.color=0xff43848e.toInt()
+        canvas.drawCircle(76f,76f,70f,p)
+        for(width in listOf(28f,54f))canvas.drawOval(76-width,6f,76+width,146f,p)
+        for(y in -2..2){
+            val dy=y*25f;val dx=sqrt(4900f-dy*dy)
+            canvas.drawLine(76-dx,76+dy,76+dx,76+dy,p)
+        }
+        p.style=Paint.Style.FILL
+        for(n in points){
+            val lat=Math.toRadians(n.lat?:continue)
+            val lon=Math.toRadians((n.lon?:continue)-centre)
+            if(cos(lon)<0)continue
+            p.color=if(n.level>0)0xffffb673.toInt()else 0xff74efd5.toInt()
+            canvas.drawCircle((76+70*cos(lat)*sin(lon)).toFloat(),(76-70*sin(lat)).toFloat(),4f,p)
+        }
+        return b
+    }
+    internal fun render(c:Context,id:Int,k:Int,data:List<Bulletin103>,sample:Boolean=false):RemoteViews{
+        val p=WorldFeeds103.prefs(c)
+        val page=p.getInt("page$id",0)
+        val area=WorldFeeds103.regions.getOrElse(p.getInt("region$id",0)){"Uganda"}
+        val level=p.getInt("level$id",if(k==0)1 else 0)
+        val now=System.currentTimeMillis()
+        val updating=now-p.getLong("pending$id",0) in 0L..180000L
+        fun stamp(t:Long,utc:Boolean=false)=SimpleDateFormat("dd MMM HH:mm",Locale.US).apply{
+            if(utc)timeZone=TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(t))
+        val good=data.count{!it.failed&&it.at>0}
+        val rows=data.flatMap{b->b.records.mapIndexed{index,n->Triple(n,b,index)}}
+            .filter{it.first.level>=level}
+            .sortedWith(compareByDescending<Triple<News103,Bulletin103,Int>>{if(k==0||k==7)it.first.level else 0}
+                .thenByDescending{if(k in listOf(3,11,2))it.first.published else 0}.thenBy{it.third})
+            .distinctBy{it.first.title.lowercase(Locale.ROOT)}
+        val summary=k==1||k==9
+        val count=if(summary)data.size else rows.size
+        val ix=Math.floorMod(page,count.coerceAtLeast(1))
+        val n=if(summary)null else rows.getOrNull(ix)?.first
+        val b=if(summary)data.getOrNull(ix)else rows.getOrNull(ix)?.second
+        val r=RemoteViews(c.packageName,R.layout.du_world103)
+        val name=p.getString("label$id","").orEmpty().ifBlank{labels[k]}
+        val where=if(k in listOf(2,11))" · $area" else ""
+        val fetch=when{
+            sample->"SAMPLE DATA"
+            b==null && updating->"Queued · needs internet"
+            b==null->"$good/${data.size} sources · tap Refresh"
+            b.at==0L->b.source+" · unavailable"
+            else->{
+                val state=when{
+                    b.failed || now-b.at>5400000L->"SAVED"
+                    b.source==WorldFeeds103.WITNESS->"UNVERIFIED"
+                    else->"REPORTED"
+                }
+                "$state · ${b.source} · "+stamp(b.at)
+            }
+        }
+        val story=when{
+            k==10 && p.getString("stories","").isNullOrBlank()->"Set your Monitor server in Setup to read public reports"
+            summary && b!=null->{
+                val total=data.sumOf{it.records.size}
+                if(k==1)"$total saved items · ${b.source} · ${b.records.size} items"
+                else "$good/${data.size} feeds OK · ${b.source} · "+when{b.failed->"last refresh failed";b.at==0L->"waiting";else->"${b.records.size} items received"}
+            }
+            n==null && updating->"Waiting for a public feed…"
+            n==null && good==0->"No data available · Refresh to try again"
+            n==null->"No matching reports · Check filters in Setup"
+            k==12->stamp(now).takeLast(5)+" local · "+stamp(now,true).takeLast(5)+" UTC · $good/${data.size} feeds\n"+n.title
+            k==0->"${rows.size} flagged · "+n.title
+            else->n.title
+        }
+        r.setTextViewText(R.id.wm103title,"DU  $name$where")
+        r.setTextViewText(R.id.wm103meta,fetch)
+        r.setTextViewText(R.id.wm103story,story)
+        r.setTextViewText(R.id.wm103page,if(count>0)"${ix+1} / $count" else "—")
+        r.setTextViewText(R.id.wm103refresh,if(updating)"Queued" else "Refresh")
+        if(k in listOf(7,8,12)){
+            r.setViewVisibility(R.id.wm103globe,View.VISIBLE)
+            r.setImageViewBitmap(R.id.wm103globe,globe(rows.map{it.first},n?.lon?:ix*35.0))
+        }
+        val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        fun button(view:Int,op:String){
+            val i=Intent(c,panels[k]).setAction("du.world103.$id.$op").putExtra("widget",id).putExtra("count",count)
+            r.setOnClickPendingIntent(view,PendingIntent.getBroadcast(c,id,i,flags))
+        }
+        button(R.id.wm103prev,"prev");button(R.id.wm103next,"next");button(R.id.wm103refresh,"refresh")
+        val config=Intent(c,WorldMonitor103Activity::class.java).putExtra("widget",id)
+            .setAction("du.world103.$id.setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val setup=PendingIntent.getActivity(c,id,config,flags)
+        r.setOnClickPendingIntent(R.id.wm103set,setup)
+        r.setOnClickPendingIntent(R.id.wm103title,setup)
+        val url=WorldFeeds103.safe(n?.url.orEmpty())
+        val link=if(url.isBlank())setup else PendingIntent.getActivity(c,id,
+            Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
+        r.setOnClickPendingIntent(R.id.wm103story,link)
+        return r
+    }
+}
+
+class WorldFetch103(c:Context,args:WorkerParameters):Worker(c,args){
+    override fun doWork():Result{
+        val c=applicationContext
+        val p=WorldFeeds103.prefs(c)
+        val target=inputData.getInt("id",-1)
+        val auto=inputData.getBoolean("automatic",true)
+        val active=World103.installed(c).filter{(id,_)->(target<0 || id==target) && (!auto||p.getBoolean("auto$id",true))}
+        synchronized(lock){
+            val needed=active.flatMap{(id,k)->World103.feeds(c,id,k)}.distinct()
+            for(source in needed){
+                if(isStopped)return Result.success()
+                WorldFeeds103.acquire(c,source)
+            }
+        }
+        active.forEach{(id,k)->
+            p.edit().remove("pending$id").apply()
+            World103.draw(c,id,k)
+        }
+        return Result.success()
+    }
+    companion object{private val lock=Any()}
+}
