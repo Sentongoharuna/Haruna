@@ -33,7 +33,9 @@ internal class Quick14(private val v:Vision101) {
     private val spaces=listOf("Personal","Weddings","Interviews","Sports","Journalism","Night")
     private fun dp(i:Int)=(i*a.resources.displayMetrics.density).roundToInt()
     private fun column()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
-    private val layer=FrameLayout(a)
+    // The glass palette and temporary shade belong to this overlay. Older
+    // theme passes must not turn the tray itself into a single solid card.
+    private val layer=FrameLayout(a).apply{tag="crystal992"}
     private val tray=column()
     private val body=column()
     private val grid=FrameLayout(a)
@@ -60,6 +62,7 @@ internal class Quick14(private val v:Vision101) {
         else->null
     }
     private fun word(s:String,n:Int=14,color:Int=ink)=TextView(a).apply{
+        if(theme.on("halo"))background=GlassInk17(this)
         text=s;textSize=n.toFloat();gravity=Gravity.CENTER;setTextColor(color)
         setPadding(dp(4),dp(4),dp(4),dp(4))
     }
@@ -67,12 +70,13 @@ internal class Quick14(private val v:Vision101) {
         val t=theme
         val base=if(card)"card" else "surface"
         val key=if(card)"cards" else "buttons"
-        b.background=GradientDrawable().apply{
+        val surface=GradientDrawable().apply{
             cornerRadius=dp(23).toFloat()
             val opacity=if(on)max(36,t.opacity(key)) else t.opacity(key)
             setColor((opacity shl 24) or ((if(on)accent else t.col(base)) and 0xffffff))
             setStroke(dp(1).coerceAtLeast(1),if(on)accent else ((80+175*t["light"]/100) shl 24) or (t.col("edge") and 0xffffff))
         }
+        b.background=Glass992.outlined(b,surface,t)
         b.setTextColor(if(on)Color.WHITE else t.col("ink"))
         b.isSelected=on
     }
@@ -177,9 +181,8 @@ internal class Quick14(private val v:Vision101) {
     }
     private fun avoid(){
         if(tray.width==0||root.height<=0||SystemClock.elapsedRealtime()-lastPlacement<1200)return
-        val point=v.target
         val obstacles=mutableListOf<Rect>()
-        if(point!=null){
+        for(point in listOfNotNull(v.target,v.desk.recentFace14())){
             val x=(point.x*root.width).toInt();val y=(point.y*root.height).toInt()
             obstacles+=Rect(x-dp(26),y-dp(26),x+dp(26),y+dp(26))
         }

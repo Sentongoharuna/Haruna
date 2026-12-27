@@ -35,6 +35,7 @@ internal class Optical12(val v:Vision101){
     private var base:Range12.Light?=null
     private var owner=""
     var status="";private set
+    fun recentFace14()=read?.takeIf{v.active&&SystemClock.elapsedRealtime()-it.time<1200}?.face
     fun fresh()=read?.takeIf{v.active&&SystemClock.elapsedRealtime()-it.time<1700}?.light
     fun open(){
         if(panel!=null||!a.visible101())return

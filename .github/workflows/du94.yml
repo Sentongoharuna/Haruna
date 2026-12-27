@@ -26,8 +26,8 @@ jobs:
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
           python3 ci/audit953.py
-          grep -F 'versionCode = 29966' app/build.gradle.kts
-          grep -F 'versionName = "299.66-main101.4"' app/build.gradle.kts
+          grep -F 'versionCode = 29967' app/build.gradle.kts
+          grep -F 'versionName = "299.67-main101.4"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5

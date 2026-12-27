@@ -96,6 +96,14 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         q("open");q("tab0");q("style3")
         check(v.quick.recipe()?.program==1)
         shot("Looks14")
+        ui{
+            val done=a.window.decorView.findViewWithTag<View>("q14.done")
+            val tray=done.parent.parent as View
+            val panel=tray.background as android.graphics.drawable.GradientDrawable
+            val palette=Glass992.active(a)?:Crystal992()
+            check(android.graphics.Color.alpha(checkNotNull(panel.color).defaultColor)==palette.opacity("panels"))
+            check(android.graphics.Color.alpha(((tray.parent as View).background as android.graphics.drawable.ColorDrawable).color)==palette["shade"]*255/100)
+        }
         q("tab1");shot("Capture14")
         q("tab2");wait(8,"Quick keys"){a.window.decorView.findViewWithTag<View>("q14.key0")!=null}
         shot("Quick14");q("tab3");q("left");shot("Layout14");q("right");q("done")

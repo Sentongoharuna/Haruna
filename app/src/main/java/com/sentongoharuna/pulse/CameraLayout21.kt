@@ -78,6 +78,7 @@ internal object CameraLayout21 {
     }
     // Keep meters, images, the viewfinder, shutter, text input and Android's own controls untouched.
     private fun sync(v:View,s:InterfaceSkin,changed:Boolean=false){
+        if(v.tag=="crystal992" || (v.tag as? String)?.startsWith("q14.")==true)return
         // Live glass owns this subtree, including any freshly populated children.
         if(v is LensPane16 && v.usesGlass || v.getTag(R.id.lens_glass_original)!=null)return
         if(v.tag=="power58" || v.tag=="monitor58" || v.tag=="field58_dock" || v.tag=="status57_handle" || v.tag=="mode57_handle" || v.tag=="mode57_hint")return

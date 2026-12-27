@@ -17225,6 +17225,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(!mainControlsEnabled()||recording!=null||operatorLocked)return
         bindCamera()
     }
+    internal fun previewReady14()=cameraPreviewStreaming&&!cameraBindInProgress&&!cameraBindRequested&&camera!=null
     internal fun isPhoto14()=captureModes[captureModeIndex]=="PHOTO"
     internal fun clean14(){if(mainControlsEnabled()&&!operatorLocked)viewfinderControls?.toggleClean()}
     internal fun cleanLabel14()=when{

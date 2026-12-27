@@ -227,6 +227,13 @@ internal class Glyph973(private val v:View,private val index:Int) {
                 }
             }
         }
+        if(active&&!state.saving&&!state.rolling&&!state.saved){
+            val main=(state.a as? DevelopUgandaCameraActivity)?.mainVision101()
+            if(main!=null){
+                ink(if(main.a.previewReady14())SignalLights.MINT else 0xffffc46d.toInt(),0f,alpha)
+                c.drawCircle(21.5f,2.5f,1.85f,p)
+            }
+        }
         if(!active && state.saving && !state.rolling){
             ink(state.hue,1.2f,alpha*2/3)
             c.drawArc(1f,1f,23f,23f,-90f,360f*(state.progress?:.2f),false,p)
