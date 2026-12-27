@@ -1,0 +1,101 @@
+name: Publish DU Camera 103.1 test APK and Android screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1031.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check signed draft and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(wc -l <files/SHA256SUMS.txt)" = 4
+          grep -Fx 'ce4e7bd97ee37805432537bc91a1810f01e954582a5f3c3d9d77fa720ec0b274  DU-Camera-103.1-V299.71.apk' files/SHA256SUMS.txt
+          gh api repos/Sentongoharuna/Haruna/releases/500020023 >draft.json
+          jq -e '.draft and .prerelease and .tag_name=="du-103-29971" and .target_commitish=="194192cbc73f4c226670a5aad2ded89149a0d61f" and (.assets|length)==5' draft.json
+          id=$(jq -er '.assets[]|select(.name=="DU-Camera-103.1-V299.71.apk")|.id' draft.json)
+          gh api -H "Accept: application/octet-stream" "repos/Sentongoharuna/Haruna/releases/assets/$id" >files/DU-Camera-103.1-V299.71.apk
+          (cd files; sha256sum -c SHA256SUMS.txt)
+          for f in files/*; do
+            jq -e --arg name "${f##*/}" --arg hash "sha256:$(sha256sum "$f"|cut -d' ' -f1)" '.assets[]|select(.name==$name and .state=="uploaded" and .digest==$hash)' draft.json >/dev/null
+          done
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs files/*.apk |grep -F b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+      - name: Collect matching Android evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..74}; do
+            gh api "repos/$GH_REPO/actions/runs/52172799348/jobs" > results.json
+            if jq -e '[.jobs[]|select(.name|startswith("controls ("))|select(.conclusion=="success")]|length==4' results.json;then break;fi
+            if jq -e 'any(.jobs[];.conclusion=="failure" or .conclusion=="cancelled")' results.json;then exit 1;fi
+            sleep 22
+          done
+          mkdir shots
+          for kind in viewphone viewfold phone fold; do
+            jq -e --arg name "controls ($kind)" '.jobs[]|select(.name==$name and .head_sha=="194192cbc73f4c226670a5aad2ded89149a0d61f" and .conclusion=="success")' results.json >/dev/null
+            gh run download 52172799348 --pattern "DU-Camera-1031-$kind-*" --dir "$kind"
+            d=$(dirname "$(find "$kind" -name '*.png' -print -quit)")
+            base=${kind#view}
+            if [[ $kind == view* ]];then
+              grep -F 'OK (1 device tests)' "$d/preview.txt"
+              list="Looks14 Quick14 Compare14 Capture14 Moment14 Layout14 Coach15 Frame15 Health15 Timing16 Sync16 Quality102 Bench102 Routes102 Ready103 Density103 Dial103 World103"
+            else
+              grep -F 'OK (1 device tests)' "$d/heat.txt"
+              grep -F 'durationMs=' "$d/main-recovery.txt"
+              list="MainHeat MainRecovered"
+            fi
+            for n in $list;do cp "$d/$n.png" "shots/${base^}-$n.png";done
+          done
+          test "$(ls shots/*.png|wc -l)" = 40
+          gh api repos/$GH_REPO/actions/runs/52173219106 |jq -e '.head_sha=="ee2411fcf86196bef0b98efcc07e663d828b1706" and .conclusion=="success"'
+          gh run download 52173219106 -n Android-widget-check -D dial
+          gh api repos/$GH_REPO/actions/runs/52175151393 | jq -e '.head_sha=="590abd9884a67f02368bd5ae992321b86989cd95" and .conclusion=="success"'
+          gh run download 52175151393 -n Android-widget-check -D monitor
+          cp dial/DialHost.png monitor/LocalNewsHost.png monitor/CommandHost.png monitor/SetupHost.png shots/
+          python3 -m pip install --quiet pillow
+          test -s shots/DialHost.png && test -s shots/LocalNewsHost.png
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import io,base64
+          for p in Path('shots').glob('*.png'):
+              with Image.open(p) as im:
+                  im.load()
+                  assert im.width>=500 and im.height>=700
+                  if p.stem.endswith(('Host','-Looks14','-Ready103','-Dial103','-World103')):
+                      im.thumbnail((300,475))
+                      b=io.BytesIO()
+                      im.convert('RGB').save(b,'JPEG',quality=75)
+                      print('THUMB',p,base64.b64encode(b.getvalue()).decode())
+          PY
+          cd shots
+          sha256sum *.png >Screenshots-SHA256.txt
+          zip -q -0 DU-103.1-Screenshots.zip *.png Screenshots-SHA256.txt
+      - name: Publish the prerelease and compare downloads byte for byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(files/* shots/*.zip shots/*-Ready103.png shots/*-Looks14.png shots/*-Dial103.png shots/*-World103.png shots/*Host.png)
+          gh release upload du-103-29971 shots/*.zip shots/*-Ready103.png shots/*-Looks14.png shots/*-Dial103.png shots/*-World103.png shots/*Host.png --repo Sentongoharuna/Haruna
+          gh api --method PATCH repos/Sentongoharuna/Haruna/releases/500020023 -f tag_name=du-103-29971 -f target_commitish=194192cbc73f4c226670a5aad2ded89149a0d61f -F draft=false -F prerelease=true --jq .html_url
+          for f in "${assets[@]}";do
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-103-29971/${f##*/}" |cmp - "$f"
+            echo "Download verified $f"
+          done
