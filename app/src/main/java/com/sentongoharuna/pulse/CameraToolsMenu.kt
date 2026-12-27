@@ -101,6 +101,8 @@ internal class CameraToolsMenu(
         })
     }
     fun reveal(list: Boolean = false) {
+        if(!list&&camera.mainVision101()?.quick?.covers103==true)return
+        if(list&&camera.mainVision101()?.quick?.covers103==true)camera.mainVision101()?.quick?.close()
         if (!list && expanded) return
         close()
         if (tools.isEmpty() || bounds() == null) return

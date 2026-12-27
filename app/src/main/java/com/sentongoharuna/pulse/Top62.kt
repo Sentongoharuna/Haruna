@@ -155,7 +155,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 val label=when(id){
                     "AF"->when(focus){"AF focused"->"AF ✓";"AF locked"->"LOCK";"AF missed"->"AF !";"AF seeking"->"AF …";"AF off"->"MF";else->"AF"}
                     "Mode"->mode
-                    "Q"->"QMAIN"
+                    "Q"->if(cam==Cam19.MAIN&&(a as? DevelopUgandaCameraActivity)?.mainVision101()?.quick?.unified103==true)"Controls" else "QMAIN"
                     "Coach"->"?"
                     "LUT"->(old[legacy[2]] as? TextView)?.text?.toString()?.let{Regex("[0-9]{1,3}%").find(it)?.value}?.let{"LUT $it"}?:"LUT"
                     else->id

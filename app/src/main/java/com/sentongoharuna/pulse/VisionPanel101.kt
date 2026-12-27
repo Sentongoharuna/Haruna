@@ -78,7 +78,7 @@ internal class VisionPanel101(private val v:Vision101){
         root.background=surface().apply{setColor(0xf408121f.toInt());cornerRadius=dp(24).toFloat()}
         val header=LinearLayout(a)
         val brand=col()
-        brand.addView(text("MAIN    /    102.1",12,gold).apply{letterSpacing=.15f})
+        brand.addView(text("MAIN    /    103.1",12,gold).apply{letterSpacing=.15f})
         brand.addView(text("Detail & focus",21,ink).apply{typeface=Typeface.DEFAULT_BOLD})
         header.addView(brand,LinearLayout.LayoutParams(0,-2,2.3f))
         key(header,"close","Done"){dialog.dismiss()}

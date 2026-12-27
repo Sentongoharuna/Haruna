@@ -1,0 +1,2238 @@
+{
+  "summary": {
+    "activities": 78,
+    "kotlinFiles": 654,
+    "xmlLayouts": 51,
+    "smallXmlDimensions": 0,
+    "reviewSites": {
+      "window brightness": 6,
+      "custom pointer handler": 62,
+      "delayed UI work": 341,
+      "manual hit rectangle": 11,
+      "window dim": 8
+    }
+  },
+  "activities": {
+    "CameraIslandActivity": "IslandDesk.kt",
+    "CameraReportActivity": "CameraReportActivity.kt",
+    "Chat86Activity": "Chat86Activity.kt",
+    "Cinema94": "Check generated or inherited activity",
+    "DevelopUgandaAllProCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaAudioGuardCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaAutoDirectorCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaBrandMetadataActivity": "DevelopUgandaBrandMetadataActivity.kt",
+    "DevelopUgandaBuildingPhotoCameraActivity": "DevelopUgandaPhotoSuiteActivity.kt",
+    "DevelopUgandaCameraActivity": "DevelopUgandaCameraActivity.kt",
+    "DevelopUgandaCameraHealthActivity": "DevelopUgandaCameraHealthActivity.kt",
+    "DevelopUgandaColorStudioActivity": "DevelopUgandaColorStudioActivity.kt",
+    "DevelopUgandaDeliveryQueueActivity": "DevelopUgandaDeliveryQueue.kt",
+    "DevelopUgandaEditorActivity": "DevelopUgandaEditorActivity.kt",
+    "DevelopUgandaFivemods12FieldConsoleActivity": "DevelopUgandaFivemods12FieldUi.kt",
+    "DevelopUgandaFocusAssistCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaGeneralHubActivity": "DevelopUgandaGeneralHubActivity.kt",
+    "DevelopUgandaHorizonCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaInterviewCameraActivity": "DevelopUgandaAdditiveCameraModes.kt",
+    "DevelopUgandaLiveActivity": "DevelopUgandaLiveActivity.kt",
+    "DevelopUgandaMeteringLockCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaModeSignatureCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaNewsroomActivity": "DevelopUgandaNewsroomActivity.kt",
+    "DevelopUgandaNightIntelligenceCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaNightPhotoCameraActivity": "DevelopUgandaPhotoSuiteActivity.kt",
+    "DevelopUgandaPeoplePhotoCameraActivity": "DevelopUgandaPhotoSuiteActivity.kt",
+    "DevelopUgandaPhotoProCameraActivity": "DevelopUgandaPhotoSuiteActivity.kt",
+    "DevelopUgandaRtmpsLiveActivity": "DevelopUgandaRtmpsLiveActivity.kt",
+    "DevelopUgandaSealVerificationActivity": "DevelopUgandaSealVerification.kt",
+    "DevelopUgandaSocialMediaCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaStatusCameraActivity": "DevelopUgandaAdditiveCameraModes.kt",
+    "DevelopUgandaSteadyShotCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaStoryPackagesActivity": "DevelopUgandaStoryPackagesActivity.kt",
+    "DevelopUgandaStoryPlayerActivity": "DevelopUgandaStoryPlayerActivity.kt",
+    "DevelopUgandaThermalSafeCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaTikTokCameraActivity": "DevelopUgandaAdditiveCameraModes.kt",
+    "DevelopUgandaV262RemoteDirectorActivity": "DevelopUgandaV262RemoteDirector.kt",
+    "DevelopUgandaV263MultiCamDirectorActivity": "DevelopUgandaV263MultiCamDirector.kt",
+    "DevelopUgandaV264LiveCutDirectorActivity": "DevelopUgandaV264LiveCutDirector.kt",
+    "DevelopUgandaV265ProxySyncReviewActivity": "DevelopUgandaV265ProxySyncReview.kt",
+    "DevelopUgandaV269SmartStoryDeskActivity": "DevelopUgandaV269SmartStoryDesk.kt",
+    "DevelopUgandaV274MediaVaultActivity": "DevelopUgandaV274MediaVault.kt",
+    "DevelopUgandaV275CameraSettingsActivity": "DevelopUgandaV275ControlSurface.kt",
+    "DevelopUgandaV275WorkflowSettingsActivity": "DevelopUgandaV275ControlSurface.kt",
+    "DevelopUgandaV276RecoveryCenterActivity": "DevelopUgandaV276RecordingSafety.kt",
+    "DevelopUgandaV277LightingExposureActivity": "DevelopUgandaV277LightingExposure.kt",
+    "DevelopUgandaVerifiedCameraActivity": "DevelopUgandaIndependentCameras.kt",
+    "DevelopUgandaVerifiedPhotoCameraActivity": "DevelopUgandaPhotoSuiteActivity.kt",
+    "DuPhone76": "Check generated or inherited activity",
+    "DuRing76": "Check generated or inherited activity",
+    "FieldMonitor58Activity": "FieldMonitor58Activity.kt",
+    "FieldStudioActivity": "FieldStudio.kt",
+    "GalleryActivity": "GalleryActivity.kt",
+    "GlassStudio93": "Check generated or inherited activity",
+    "ImagingLabActivity": "ImagingLabActivity.kt",
+    "Incoming91": "Check generated or inherited activity",
+    "IslandAppCallsActivity": "IslandAppCallsActivity.kt",
+    "IslandBlocked69Activity": "IslandBlocked69Activity.kt",
+    "IslandCentreActivity": "IslandHub26.kt",
+    "IslandConference69Activity": "IslandConference69Activity.kt",
+    "IslandContactsSearch68Activity": "IslandContactsSearch68Activity.kt",
+    "IslandDialerActivity": "IslandDialerActivity.kt",
+    "IslandInCallActivity": "IslandInCallActivity.kt",
+    "IslandInboxActivity": "IslandInboxActivity.kt",
+    "IslandLanCallActivity": "IslandLanCallActivity.kt",
+    "IslandPhoneBackup69Activity": "IslandPhoneBackup69Activity.kt",
+    "IslandPhoneSettingsActivity": "IslandPhoneSettingsActivity.kt",
+    "IslandPhoneTest69Activity": "IslandPhoneTest69Activity.kt",
+    "IslandPhoneWorkspace69Activity": "IslandPhoneWorkspace69Activity.kt",
+    "IslandVoiceNotes68Activity": "IslandVoiceNotes68Activity.kt",
+    "LocalDirectorMonitor": "Check generated or inherited activity",
+    "MeetingLink80": "Check generated or inherited activity",
+    "MotionActivity": "MotionActivity.kt",
+    "Private103Activity": "Private103Activity.kt",
+    "ProductionRunSheetActivity": "ProductionRunSheet.kt",
+    "Studio943": "Check generated or inherited activity",
+    "StudioPairActivity": "StudioPairActivity.kt",
+    "StudioRecordActivity": "StudioRecordActivity.kt"
+  },
+  "reviewSites": [
+    [
+      "Assist951.kt",
+      21,
+      "window brightness"
+    ],
+    [
+      "Assist951.kt",
+      26,
+      "window brightness"
+    ],
+    [
+      "Assist951.kt",
+      85,
+      "custom pointer handler"
+    ],
+    [
+      "Atlas953.kt",
+      89,
+      "delayed UI work"
+    ],
+    [
+      "Atlas953.kt",
+      97,
+      "delayed UI work"
+    ],
+    [
+      "Beacon95.kt",
+      155,
+      "custom pointer handler"
+    ],
+    [
+      "Beacon95.kt",
+      161,
+      "delayed UI work"
+    ],
+    [
+      "Beacon95.kt",
+      184,
+      "delayed UI work"
+    ],
+    [
+      "Beacon95.kt",
+      210,
+      "delayed UI work"
+    ],
+    [
+      "Beacon95.kt",
+      217,
+      "delayed UI work"
+    ],
+    [
+      "Call76.kt",
+      101,
+      "delayed UI work"
+    ],
+    [
+      "Call76.kt",
+      194,
+      "delayed UI work"
+    ],
+    [
+      "Call76.kt",
+      196,
+      "delayed UI work"
+    ],
+    [
+      "Call76.kt",
+      196,
+      "delayed UI work"
+    ],
+    [
+      "CameraControlOutlines.kt",
+      116,
+      "delayed UI work"
+    ],
+    [
+      "CameraControlOutlines.kt",
+      157,
+      "manual hit rectangle"
+    ],
+    [
+      "CameraControlOutlines.kt",
+      163,
+      "manual hit rectangle"
+    ],
+    [
+      "CameraControlSpace.kt",
+      16,
+      "manual hit rectangle"
+    ],
+    [
+      "CameraIslandService.kt",
+      353,
+      "custom pointer handler"
+    ],
+    [
+      "CameraIslandService.kt",
+      764,
+      "custom pointer handler"
+    ],
+    [
+      "CameraIslandService.kt",
+      356,
+      "delayed UI work"
+    ],
+    [
+      "CameraIslandService.kt",
+      684,
+      "delayed UI work"
+    ],
+    [
+      "CameraIslandService.kt",
+      807,
+      "delayed UI work"
+    ],
+    [
+      "CameraIslandService.kt",
+      823,
+      "delayed UI work"
+    ],
+    [
+      "CameraIslandService.kt",
+      897,
+      "delayed UI work"
+    ],
+    [
+      "CameraOptionTimeout.kt",
+      111,
+      "delayed UI work"
+    ],
+    [
+      "Capture53.kt",
+      82,
+      "delayed UI work"
+    ],
+    [
+      "CaptureController.kt",
+      83,
+      "delayed UI work"
+    ],
+    [
+      "CaptureController.kt",
+      109,
+      "delayed UI work"
+    ],
+    [
+      "CaptureController.kt",
+      120,
+      "delayed UI work"
+    ],
+    [
+      "CaptureController.kt",
+      173,
+      "delayed UI work"
+    ],
+    [
+      "Chat86Activity.kt",
+      809,
+      "custom pointer handler"
+    ],
+    [
+      "Chat86Activity.kt",
+      302,
+      "delayed UI work"
+    ],
+    [
+      "Chat86Activity.kt",
+      1013,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      2158,
+      "window brightness"
+    ],
+    [
+      "Cinema94.kt",
+      2160,
+      "window brightness"
+    ],
+    [
+      "Cinema94.kt",
+      365,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      1568,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      1987,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      1993,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      2000,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      2360,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      3605,
+      "delayed UI work"
+    ],
+    [
+      "Cinema94.kt",
+      3621,
+      "delayed UI work"
+    ],
+    [
+      "Clarity.kt",
+      91,
+      "delayed UI work"
+    ],
+    [
+      "Clarity.kt",
+      271,
+      "delayed UI work"
+    ],
+    [
+      "Cloud84.kt",
+      226,
+      "delayed UI work"
+    ],
+    [
+      "Coach87.kt",
+      511,
+      "delayed UI work"
+    ],
+    [
+      "Coach87.kt",
+      526,
+      "delayed UI work"
+    ],
+    [
+      "CoachPanel95.kt",
+      421,
+      "window dim"
+    ],
+    [
+      "CoachPanel95.kt",
+      26,
+      "delayed UI work"
+    ],
+    [
+      "CoachPanel95.kt",
+      54,
+      "delayed UI work"
+    ],
+    [
+      "CoachPanel95.kt",
+      247,
+      "delayed UI work"
+    ],
+    [
+      "CoachPanel95.kt",
+      250,
+      "delayed UI work"
+    ],
+    [
+      "Controls952.kt",
+      102,
+      "delayed UI work"
+    ],
+    [
+      "Design54.kt",
+      37,
+      "custom pointer handler"
+    ],
+    [
+      "DetailDesk28.kt",
+      156,
+      "delayed UI work"
+    ],
+    [
+      "DetailDesk28.kt",
+      270,
+      "delayed UI work"
+    ],
+    [
+      "DetailPanel.kt",
+      185,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaAdaptiveFormatUi.kt",
+      81,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaBroadcastCameraChrome.kt",
+      310,
+      "window brightness"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6477,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6481,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6485,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6489,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6493,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6497,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6501,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6505,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6509,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6513,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6517,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6521,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6525,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6529,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6533,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6537,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6541,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6545,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6549,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6553,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6557,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6561,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6565,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6569,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6573,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6577,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6581,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6585,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6612,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      807,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      1308,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      1390,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      1434,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      1864,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      1877,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      1889,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      2091,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      2208,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      2754,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      3026,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6475,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6476,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      6666,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      7629,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      8632,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      10519,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      10566,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      10717,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      10792,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      11132,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      11449,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      11514,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      12250,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      12375,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      12415,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      12617,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      12647,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      12904,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      13095,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      13103,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      13258,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      13513,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      13524,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      16234,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      17229,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      17929,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18022,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18035,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18065,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18093,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18169,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18171,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18195,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18201,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18274,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18344,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      18831,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      20596,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      20955,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      21023,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraActivity.kt",
+      21088,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraHealthActivity.kt",
+      57,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCameraModeNavigator.kt",
+      226,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaColorStudioActivity.kt",
+      419,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaCornerReplay.kt",
+      59,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaEditorActivity.kt",
+      2838,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaEditorActivity.kt",
+      2847,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaEditorActivity.kt",
+      2864,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaEditorActivity.kt",
+      3112,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaEditorActivity.kt",
+      3119,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFieldIntelligencePanel.kt",
+      223,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods12FieldUi.kt",
+      77,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods12FieldUi.kt",
+      105,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods12FieldUi.kt",
+      206,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods12FieldUi.kt",
+      740,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods12FieldUi.kt",
+      782,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods9DualOutputExporter.kt",
+      273,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods9DualOutputExporter.kt",
+      411,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaFivemods9DualOutputExporter.kt",
+      583,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaGeneralHubActivity.kt",
+      202,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaGeneralHubActivity.kt",
+      236,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaGeneralHubActivity.kt",
+      347,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaGeneralHubActivity.kt",
+      394,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaGeneralHubActivity.kt",
+      3127,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaGeneralHubActivity.kt",
+      3420,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      368,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      381,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      411,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      425,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      651,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      2242,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      4658,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      6223,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveActivity.kt",
+      6282,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveGradePanel.kt",
+      89,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveGradePanel.kt",
+      101,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaLiveReadout.kt",
+      253,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaOperatorExperience.kt",
+      52,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaOperatorExperience.kt",
+      141,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaPhotoSuiteActivity.kt",
+      604,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaPhotoSuiteActivity.kt",
+      132,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaPhotoSuiteActivity.kt",
+      167,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaPhotoSuiteActivity.kt",
+      198,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaPhotoSuiteActivity.kt",
+      203,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaReviewedCaptions.kt",
+      398,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaReviewedCaptions.kt",
+      510,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaStoryPackagesActivity.kt",
+      230,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaTranscriptEngine.kt",
+      415,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaTranscriptEngine.kt",
+      471,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaUnifiedControlDeck.kt",
+      90,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaUnifiedControlDeck.kt",
+      112,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      87,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      126,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      406,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      490,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      652,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      822,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      1576,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      1677,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      1719,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      1881,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      1936,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      1981,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      2169,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      2239,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      2511,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      3175,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      3255,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      3258,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV242QualityMatchPro.kt",
+      3398,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV244CinemaControl.kt",
+      56,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV262RemoteDirector.kt",
+      437,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV262RemoteDirector.kt",
+      445,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV263MultiCamDirector.kt",
+      279,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaV263MultiCamDirector.kt",
+      355,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV263MultiCamDirector.kt",
+      363,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV263MultiCamDirector.kt",
+      450,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV263MultiCamDirector.kt",
+      495,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV263MultiCamDirector.kt",
+      514,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      442,
+      "custom pointer handler"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      526,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      534,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      730,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      817,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      862,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV264LiveCutDirector.kt",
+      881,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV265ProxySyncReview.kt",
+      266,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV271LiveCoach.kt",
+      125,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV271LiveCoach.kt",
+      152,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV271LiveCoach.kt",
+      160,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV271LiveCoach.kt",
+      187,
+      "delayed UI work"
+    ],
+    [
+      "DevelopUgandaV273MotionShotControl.kt",
+      160,
+      "delayed UI work"
+    ],
+    [
+      "DuLiveText.kt",
+      179,
+      "delayed UI work"
+    ],
+    [
+      "DuRtcLeg.kt",
+      155,
+      "delayed UI work"
+    ],
+    [
+      "DuRtcLeg.kt",
+      158,
+      "delayed UI work"
+    ],
+    [
+      "DuSession75.kt",
+      62,
+      "delayed UI work"
+    ],
+    [
+      "EngineDirect.kt",
+      130,
+      "delayed UI work"
+    ],
+    [
+      "EngineDirect.kt",
+      133,
+      "delayed UI work"
+    ],
+    [
+      "EngineDirect.kt",
+      160,
+      "delayed UI work"
+    ],
+    [
+      "EngineDirect.kt",
+      206,
+      "delayed UI work"
+    ],
+    [
+      "EngineSetup.kt",
+      78,
+      "delayed UI work"
+    ],
+    [
+      "EngineSetup.kt",
+      81,
+      "delayed UI work"
+    ],
+    [
+      "EngineSetup.kt",
+      191,
+      "delayed UI work"
+    ],
+    [
+      "EngineSetup.kt",
+      324,
+      "delayed UI work"
+    ],
+    [
+      "ExposureController.kt",
+      751,
+      "delayed UI work"
+    ],
+    [
+      "ExposureController.kt",
+      753,
+      "delayed UI work"
+    ],
+    [
+      "ExposurePanel.kt",
+      135,
+      "delayed UI work"
+    ],
+    [
+      "FieldDesk9732.kt",
+      237,
+      "delayed UI work"
+    ],
+    [
+      "FieldDesk9732.kt",
+      239,
+      "delayed UI work"
+    ],
+    [
+      "FieldDesk9732.kt",
+      249,
+      "delayed UI work"
+    ],
+    [
+      "FieldDesk9732.kt",
+      308,
+      "delayed UI work"
+    ],
+    [
+      "FieldLab53.kt",
+      77,
+      "delayed UI work"
+    ],
+    [
+      "FieldLab53.kt",
+      306,
+      "delayed UI work"
+    ],
+    [
+      "FieldMonitor58Activity.kt",
+      171,
+      "delayed UI work"
+    ],
+    [
+      "FieldMonitor58Activity.kt",
+      174,
+      "delayed UI work"
+    ],
+    [
+      "Float993.kt",
+      66,
+      "custom pointer handler"
+    ],
+    [
+      "FrameCheck.kt",
+      46,
+      "delayed UI work"
+    ],
+    [
+      "FrameCheck.kt",
+      204,
+      "delayed UI work"
+    ],
+    [
+      "GalleryActivity.kt",
+      523,
+      "custom pointer handler"
+    ],
+    [
+      "GlassIsland93.kt",
+      236,
+      "custom pointer handler"
+    ],
+    [
+      "GlassIsland93.kt",
+      266,
+      "delayed UI work"
+    ],
+    [
+      "GlassIsland93.kt",
+      270,
+      "delayed UI work"
+    ],
+    [
+      "GroupMesh79.kt",
+      226,
+      "delayed UI work"
+    ],
+    [
+      "Help88.kt",
+      194,
+      "delayed UI work"
+    ],
+    [
+      "Help88.kt",
+      287,
+      "delayed UI work"
+    ],
+    [
+      "Help88.kt",
+      317,
+      "delayed UI work"
+    ],
+    [
+      "Hub85.kt",
+      246,
+      "delayed UI work"
+    ],
+    [
+      "IconDock973.kt",
+      279,
+      "delayed UI work"
+    ],
+    [
+      "IconStudio973.kt",
+      325,
+      "custom pointer handler"
+    ],
+    [
+      "ImagingLabActivity.kt",
+      177,
+      "custom pointer handler"
+    ],
+    [
+      "Incoming91.kt",
+      38,
+      "delayed UI work"
+    ],
+    [
+      "InterviewDesk27.kt",
+      340,
+      "delayed UI work"
+    ],
+    [
+      "InterviewDesk27.kt",
+      439,
+      "delayed UI work"
+    ],
+    [
+      "InterviewPlayback49.kt",
+      103,
+      "delayed UI work"
+    ],
+    [
+      "InterviewPlayback49.kt",
+      201,
+      "delayed UI work"
+    ],
+    [
+      "InterviewReview47.kt",
+      416,
+      "delayed UI work"
+    ],
+    [
+      "Island89.kt",
+      96,
+      "delayed UI work"
+    ],
+    [
+      "IslandAlerts.kt",
+      148,
+      "delayed UI work"
+    ],
+    [
+      "IslandAudio.kt",
+      122,
+      "delayed UI work"
+    ],
+    [
+      "IslandCamera26.kt",
+      227,
+      "delayed UI work"
+    ],
+    [
+      "IslandControls57.kt",
+      94,
+      "delayed UI work"
+    ],
+    [
+      "IslandDesk.kt",
+      144,
+      "delayed UI work"
+    ],
+    [
+      "IslandDesk.kt",
+      147,
+      "delayed UI work"
+    ],
+    [
+      "IslandDesk.kt",
+      185,
+      "delayed UI work"
+    ],
+    [
+      "IslandHub26.kt",
+      176,
+      "window dim"
+    ],
+    [
+      "IslandHub26.kt",
+      121,
+      "delayed UI work"
+    ],
+    [
+      "IslandHub26.kt",
+      156,
+      "delayed UI work"
+    ],
+    [
+      "IslandInCallActivity.kt",
+      38,
+      "delayed UI work"
+    ],
+    [
+      "IslandInCallActivity.kt",
+      275,
+      "delayed UI work"
+    ],
+    [
+      "IslandInboxActivity.kt",
+      204,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1533,
+      "custom pointer handler"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      76,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      172,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      244,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      629,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      713,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      715,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      775,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      966,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      987,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1032,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1364,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1668,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1814,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1854,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1934,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      1968,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2124,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2286,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2318,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2363,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2369,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2370,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2381,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2595,
+      "delayed UI work"
+    ],
+    [
+      "IslandLanCallActivity.kt",
+      2649,
+      "delayed UI work"
+    ],
+    [
+      "IslandSignals26.kt",
+      238,
+      "delayed UI work"
+    ],
+    [
+      "LensGlass16.kt",
+      124,
+      "window dim"
+    ],
+    [
+      "LensGlass16.kt",
+      271,
+      "window dim"
+    ],
+    [
+      "LensGlass16.kt",
+      401,
+      "custom pointer handler"
+    ],
+    [
+      "LensGlass16.kt",
+      184,
+      "delayed UI work"
+    ],
+    [
+      "LinkedCalendar82.kt",
+      33,
+      "delayed UI work"
+    ],
+    [
+      "LiveCoach.kt",
+      421,
+      "custom pointer handler"
+    ],
+    [
+      "LiveCoach.kt",
+      39,
+      "delayed UI work"
+    ],
+    [
+      "LiveCoach.kt",
+      148,
+      "delayed UI work"
+    ],
+    [
+      "LiveCoach.kt",
+      148,
+      "delayed UI work"
+    ],
+    [
+      "LiveCoach.kt",
+      366,
+      "delayed UI work"
+    ],
+    [
+      "LiveCoach.kt",
+      223,
+      "manual hit rectangle"
+    ],
+    [
+      "LiveCoach.kt",
+      249,
+      "manual hit rectangle"
+    ],
+    [
+      "LiveDesk21.kt",
+      245,
+      "window brightness"
+    ],
+    [
+      "LiveIsland.kt",
+      643,
+      "custom pointer handler"
+    ],
+    [
+      "LiveIsland.kt",
+      31,
+      "delayed UI work"
+    ],
+    [
+      "LiveIsland.kt",
+      39,
+      "delayed UI work"
+    ],
+    [
+      "LiveIsland.kt",
+      649,
+      "delayed UI work"
+    ],
+    [
+      "Looks20.kt",
+      251,
+      "window dim"
+    ],
+    [
+      "Looks20.kt",
+      265,
+      "window dim"
+    ],
+    [
+      "Looks20.kt",
+      260,
+      "delayed UI work"
+    ],
+    [
+      "Mail86.kt",
+      41,
+      "delayed UI work"
+    ],
+    [
+      "Mail86.kt",
+      363,
+      "delayed UI work"
+    ],
+    [
+      "Mail86.kt",
+      577,
+      "delayed UI work"
+    ],
+    [
+      "Main13.kt",
+      87,
+      "custom pointer handler"
+    ],
+    [
+      "MainActivity.kt",
+      111,
+      "delayed UI work"
+    ],
+    [
+      "MainCameraAdjustments.kt",
+      37,
+      "delayed UI work"
+    ],
+    [
+      "Meeting79.kt",
+      62,
+      "delayed UI work"
+    ],
+    [
+      "Meeting79.kt",
+      191,
+      "delayed UI work"
+    ],
+    [
+      "Meeting79.kt",
+      240,
+      "delayed UI work"
+    ],
+    [
+      "Meeting79.kt",
+      483,
+      "delayed UI work"
+    ],
+    [
+      "Meeting79.kt",
+      674,
+      "delayed UI work"
+    ],
+    [
+      "MixedPanel.kt",
+      254,
+      "delayed UI work"
+    ],
+    [
+      "MixedPanel.kt",
+      272,
+      "delayed UI work"
+    ],
+    [
+      "MixedPanel.kt",
+      309,
+      "delayed UI work"
+    ],
+    [
+      "ModeManager.kt",
+      78,
+      "delayed UI work"
+    ],
+    [
+      "MonitorWidget58.kt",
+      230,
+      "delayed UI work"
+    ],
+    [
+      "MotionCapture.kt",
+      251,
+      "delayed UI work"
+    ],
+    [
+      "Optics995.kt",
+      137,
+      "delayed UI work"
+    ],
+    [
+      "Panel982.kt",
+      109,
+      "custom pointer handler"
+    ],
+    [
+      "Panel982.kt",
+      184,
+      "delayed UI work"
+    ],
+    [
+      "Panel982.kt",
+      284,
+      "delayed UI work"
+    ],
+    [
+      "PhotoLab.kt",
+      75,
+      "delayed UI work"
+    ],
+    [
+      "PhotoLab.kt",
+      85,
+      "delayed UI work"
+    ],
+    [
+      "PictureDesk31.kt",
+      357,
+      "custom pointer handler"
+    ],
+    [
+      "PictureDesk31.kt",
+      389,
+      "delayed UI work"
+    ],
+    [
+      "PictureDesk31.kt",
+      415,
+      "delayed UI work"
+    ],
+    [
+      "PictureDesk31.kt",
+      475,
+      "delayed UI work"
+    ],
+    [
+      "PictureDesk31.kt",
+      650,
+      "delayed UI work"
+    ],
+    [
+      "PicturePanel23.kt",
+      108,
+      "delayed UI work"
+    ],
+    [
+      "PicturePanel23.kt",
+      188,
+      "delayed UI work"
+    ],
+    [
+      "Planner80.kt",
+      77,
+      "delayed UI work"
+    ],
+    [
+      "Preflight80.kt",
+      109,
+      "delayed UI work"
+    ],
+    [
+      "Private103Activity.kt",
+      91,
+      "delayed UI work"
+    ],
+    [
+      "Private103Activity.kt",
+      613,
+      "delayed UI work"
+    ],
+    [
+      "PrivateShare103.kt",
+      24,
+      "delayed UI work"
+    ],
+    [
+      "Projection79.kt",
+      71,
+      "delayed UI work"
+    ],
+    [
+      "Quick14.kt",
+      226,
+      "custom pointer handler"
+    ],
+    [
+      "Quick14.kt",
+      308,
+      "custom pointer handler"
+    ],
+    [
+      "Quick14.kt",
+      720,
+      "custom pointer handler"
+    ],
+    [
+      "Quick14.kt",
+      216,
+      "delayed UI work"
+    ],
+    [
+      "Quick14.kt",
+      43,
+      "manual hit rectangle"
+    ],
+    [
+      "Rack942.kt",
+      107,
+      "delayed UI work"
+    ],
+    [
+      "Radio34.kt",
+      98,
+      "delayed UI work"
+    ],
+    [
+      "Rail12.kt",
+      121,
+      "custom pointer handler"
+    ],
+    [
+      "Rail12.kt",
+      172,
+      "custom pointer handler"
+    ],
+    [
+      "Rail12.kt",
+      108,
+      "delayed UI work"
+    ],
+    [
+      "Review54.kt",
+      242,
+      "custom pointer handler"
+    ],
+    [
+      "Safety9712.kt",
+      55,
+      "delayed UI work"
+    ],
+    [
+      "Safety9712.kt",
+      60,
+      "delayed UI work"
+    ],
+    [
+      "Sensor100.kt",
+      62,
+      "delayed UI work"
+    ],
+    [
+      "Sensor100.kt",
+      63,
+      "delayed UI work"
+    ],
+    [
+      "Share86.kt",
+      180,
+      "delayed UI work"
+    ],
+    [
+      "Share86.kt",
+      207,
+      "delayed UI work"
+    ],
+    [
+      "Share86.kt",
+      310,
+      "delayed UI work"
+    ],
+    [
+      "ShootingDial.kt",
+      205,
+      "custom pointer handler"
+    ],
+    [
+      "ShotMatch.kt",
+      336,
+      "delayed UI work"
+    ],
+    [
+      "Signal89.kt",
+      96,
+      "delayed UI work"
+    ],
+    [
+      "Spectrum18.kt",
+      459,
+      "window dim"
+    ],
+    [
+      "SpotColour.kt",
+      46,
+      "delayed UI work"
+    ],
+    [
+      "SpotColour.kt",
+      242,
+      "delayed UI work"
+    ],
+    [
+      "SpotColour.kt",
+      249,
+      "delayed UI work"
+    ],
+    [
+      "SteadyPanel.kt",
+      194,
+      "delayed UI work"
+    ],
+    [
+      "Studies54.kt",
+      46,
+      "custom pointer handler"
+    ],
+    [
+      "Studio943.kt",
+      1122,
+      "delayed UI work"
+    ],
+    [
+      "Studio943.kt",
+      1135,
+      "delayed UI work"
+    ],
+    [
+      "StudioRecordActivity.kt",
+      106,
+      "custom pointer handler"
+    ],
+    [
+      "StudioRecordActivity.kt",
+      350,
+      "delayed UI work"
+    ],
+    [
+      "SubjectFocus.kt",
+      43,
+      "delayed UI work"
+    ],
+    [
+      "TactileSwitch.kt",
+      156,
+      "custom pointer handler"
+    ],
+    [
+      "TakeFiles56.kt",
+      162,
+      "delayed UI work"
+    ],
+    [
+      "TakePlayback40.kt",
+      123,
+      "delayed UI work"
+    ],
+    [
+      "TakeReplayDesk.kt",
+      113,
+      "delayed UI work"
+    ],
+    [
+      "TakeReplayDesk.kt",
+      253,
+      "delayed UI work"
+    ],
+    [
+      "TakeReviewControls.kt",
+      41,
+      "delayed UI work"
+    ],
+    [
+      "ThemeStudio992.kt",
+      96,
+      "window dim"
+    ],
+    [
+      "TonePanel972.kt",
+      414,
+      "custom pointer handler"
+    ],
+    [
+      "Tool01ClipAssembler.kt",
+      134,
+      "delayed UI work"
+    ],
+    [
+      "TouchCoach994.kt",
+      125,
+      "manual hit rectangle"
+    ],
+    [
+      "TouchCoach994.kt",
+      139,
+      "manual hit rectangle"
+    ],
+    [
+      "TouchCoach994.kt",
+      150,
+      "manual hit rectangle"
+    ],
+    [
+      "VideoCamera78.kt",
+      113,
+      "delayed UI work"
+    ],
+    [
+      "VideoCopy92.kt",
+      121,
+      "delayed UI work"
+    ],
+    [
+      "VideoLink78.kt",
+      164,
+      "delayed UI work"
+    ],
+    [
+      "ViewfinderControls.kt",
+      213,
+      "delayed UI work"
+    ],
+    [
+      "ViewfinderControls.kt",
+      400,
+      "delayed UI work"
+    ],
+    [
+      "ViewfinderControls.kt",
+      469,
+      "manual hit rectangle"
+    ],
+    [
+      "ViewfinderControls.kt",
+      475,
+      "manual hit rectangle"
+    ],
+    [
+      "VoiceCut09.kt",
+      158,
+      "delayed UI work"
+    ],
+    [
+      "WorkflowStageInspector.kt",
+      136,
+      "delayed UI work"
+    ],
+    [
+      "WorkflowTouchSettings.kt",
+      83,
+      "delayed UI work"
+    ]
+  ],
+  "smallXmlDimensions": []
+}

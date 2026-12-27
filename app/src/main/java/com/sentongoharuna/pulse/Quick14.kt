@@ -16,7 +16,7 @@ internal class Quick14(private val v:Vision101) {
     private val prefs=a.duSharedPreferences("main.quick14",0)
     private val root get()=a.studioRoot()
     private val shape get()=when{
-        a.resources.configuration.smallestScreenWidthDp>=600->"fold"
+        a.resources.configuration.smallestScreenWidthDp>=600->if(a.resources.configuration.orientation==2)"foldWide" else "fold"
         a.resources.configuration.orientation==2->"wide"
         else->"phone"
     }
@@ -29,13 +29,25 @@ internal class Quick14(private val v:Vision101) {
     private val amber=0xffffcb85.toInt()
     private val ink=0xfff2f9ff.toInt()
     private val accent get()=IconDock973.forHost(a)?.hue?.takeIf{it!=0}?:0xff8de9d9.toInt()
-    private val theme get()=Glass992.active(a)?:Crystal992()
+    private val theme get()=shade103?:Glass992.active(a)?:Crystal992()
     private val spaces=listOf("Personal","Weddings","Interviews","Sports","Journalism","Night")
     private fun dp(i:Int)=(i*a.resources.displayMetrics.density).roundToInt()
     private fun column()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
     // The glass palette and temporary shade belong to this overlay. Older
     // theme passes must not turn the tray itself into a single solid card.
-    private val layer=FrameLayout(a).apply{tag="crystal992"}
+    private val layer=object:FrameLayout(a){
+        private val bounds103=Rect()
+        override fun dispatchTouchEvent(ev:MotionEvent):Boolean{
+            if(ev.actionMasked==MotionEvent.ACTION_DOWN){
+                val cap=root.findViewWithTag<View>("gi4_professional_record_tally")
+                if(cap!=null&&cap.getGlobalVisibleRect(bounds103)&&bounds103.contains(ev.rawX.toInt(),ev.rawY.toInt())){
+                    // Let the real camera control own the gesture, including recording locks.
+                    return false
+                }
+            }
+            return super.dispatchTouchEvent(ev)
+        }
+    }.apply{tag="crystal992"}
     private val tray=column()
     private val body=column()
     private val grid=FrameLayout(a)
@@ -63,6 +75,35 @@ internal class Quick14(private val v:Vision101) {
         setting("info")==1->"Main  ·  "+(if(a.isPhoto14())"Photo" else "Video")+"  ·  "+spaces[space]
         else->null
     }
+    val unified103 get()=prefs.getBoolean("unified103",true)
+    val covers103 get()=opened
+    fun toggle103(){if(opened)close() else open()}
+    private val density103 get()=setting("density103",1).coerceIn(0,3)
+    private val edge103 get()=prefs.getInt("edge103",1).coerceIn(0,2)
+    private val frost103 get()=if(unified103)prefs.getInt("frost103",theme["blur"]).coerceIn(0,100) else 0
+    private var small103:Bitmap?=null
+    private var sampleAt103=0L
+    private var currentAccent103=0
+    private var shade103:Crystal992?=null
+    private var rail103:HorizontalScrollView?=null
+    fun clear103(){if(small103!=null){small103=null;tray.invalidate()}}
+    fun sample103(src:Bitmap){
+        if(!opened||!unified103||frost103==0||a.studioRecording()||theme.on("steady")){clear103();return}
+        val now=SystemClock.elapsedRealtime()
+        if(now-sampleAt103<480)return
+        sampleAt103=now
+        val edge=116-frost103
+        val scale=edge.toFloat()/max(src.width,src.height)
+        small103=Bitmap.createScaledBitmap(src,max(2,(src.width*scale).toInt()),max(2,(src.height*scale).toInt()),true)
+            .takeUnless{it===src}
+        // A display list can still own an old sample, so let Android reclaim it.
+        invalidateFaces103(tray)
+    }
+    private fun invalidateFaces103(view:View){
+        if(view is TextView)view.invalidate()
+        if(view is ViewGroup)for(i in 0 until view.childCount)invalidateFaces103(view.getChildAt(i))
+    }
+    private fun zone103()=Frame1031.zone(root.width,root.height,a.resources.displayMetrics.density,left,density103,setting("reach")==1)
     private fun word(s:String,n:Int=14,color:Int=ink)=TextView(a).apply{
         if(theme.on("halo"))background=GlassInk17(this)
         text=s;textSize=n.toFloat();gravity=Gravity.CENTER;setTextColor(color)
@@ -70,6 +111,30 @@ internal class Quick14(private val v:Vision101) {
     }
     private fun pill(b:TextView,on:Boolean=false,card:Boolean=false){
         val t=theme
+        if(unified103){
+            val hue=currentAccent103.takeIf{it!=0}?:accent
+            val key103=if(card)"cards" else "buttons"
+            fun face(pressed:Boolean)=Glass992.face(a,t,key103,pressed,on,hue).apply{
+                cornerRadius=dp(if(on)17 else 14).toFloat()
+                val opacity=if(on)max(54,t.opacity(key103)) else t.opacity(key103)
+                if(on||pressed)setColor(((if(pressed)155 else opacity) shl 24) or (hue and 0xffffff))
+                val weight=if(on||pressed)255 else (85+145*t["light"]/100)
+                setStroke(max(1,(dp(2)*listOf(.28f,.47f,.82f)[edge103]).roundToInt())+if(on)1 else 0,
+                    (weight shl 24) or ((if(on||pressed)hue else t.col("edge")) and 0xffffff))
+            }
+            val states=android.graphics.drawable.StateListDrawable().apply{
+                addState(intArrayOf(android.R.attr.state_pressed),face(true))
+                addState(intArrayOf(android.R.attr.state_focused),face(true))
+                addState(intArrayOf(),face(false))
+            }
+            val fill=if(frost103>0&&opened)android.graphics.drawable.LayerDrawable(arrayOf(
+                Surface1031(b,a.studioPreview(),{small103},min(186,34+frost103*2)),states)) else states
+            b.background=Glass992.outlined(b,fill,t)
+            b.setTextColor(if(on)Color.WHITE else t.col("ink"))
+            b.typeface=Typeface.create(if(on)"sans-serif-medium" else "sans-serif",Typeface.NORMAL)
+            b.isSelected=on
+            return
+        }
         val base=if(card)"card" else "surface"
         val key=if(card)"cards" else "buttons"
         val surface=GradientDrawable().apply{
@@ -83,7 +148,19 @@ internal class Quick14(private val v:Vision101) {
         b.isSelected=on
     }
     private fun key(id:String,s:String,on:Boolean=false,go:()->Unit)=word(s,13).apply{
-        tag="q14.$id";isFocusable=true;minHeight=dp(46);pill(this,on)
+        tag="q14.$id";isFocusable=true
+        minHeight=dp(if(unified103)listOf(44,48,54,42)[density103] else 46)
+        if(unified103){
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,listOf(12f,14f,15f,12f)[density103])
+            if(!theme.on("still")&&SignalLights.motion(a))setOnTouchListener{b,event->
+                when(event.actionMasked){
+                    MotionEvent.ACTION_DOWN->if(!a.studioRecording()&&!v.field.reduced)b.animate().scaleX(.96f).scaleY(.96f).setDuration(70).start()
+                    MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->b.animate().scaleX(1f).scaleY(1f).setDuration(125).start()
+                }
+                false
+            }
+        }
+        pill(this,on)
         setOnClickListener{go()}
     }
     private val pin=key("open","DU  ✦"){if(opened)close() else open()}
@@ -104,7 +181,13 @@ internal class Quick14(private val v:Vision101) {
     private val tick=object:Runnable{
         override fun run(){
             if(!a.isFinishing&&!a.isDestroyed){
-                if(form!=shape){close();form=shape;config=load(form)}
+                if(form!=shape){val resume103=opened;close();form=shape;config=load(form);if(resume103)open()}
+                if(opened&&unified103){
+                    val z=zone103()
+                    if(tray.layoutParams.width!=z.width||tray.layoutParams.height!=z.height){
+                        tray.layoutParams=FrameLayout.LayoutParams(z.width,z.height);position()
+                    }
+                }
                 val clean=root.findViewWithTag<View>("studio_clear_controls")!=null
                 val free=a.visible101()&&!clean&&root.findViewWithTag<View>("still14.review")==null
                 if(!free&&opened)close()
@@ -177,6 +260,12 @@ internal class Quick14(private val v:Vision101) {
         if(d.index!=i)d.apply.invoke(i)
     }
     private fun position(){
+        if(unified103){
+            val z=zone103()
+            tray.x=z.x(setting("x",if(left)0 else 1000)).toFloat()
+            tray.y=z.y(setting("y",if(setting("reach")==1)980 else 40)).toFloat()
+            return
+        }
         val xRoom=(root.width-tray.width).coerceAtLeast(0);val yRoom=(root.height-tray.height).coerceAtLeast(0)
         tray.x=xRoom*setting("x",if(left)6 else 94)/1000f
         tray.x=if(config.has("x"))tray.x else xRoom*(if(left).06f else .94f)
@@ -205,7 +294,10 @@ internal class Quick14(private val v:Vision101) {
         }
         var best=score(tray.x.toInt(),tray.y.toInt())
         if(best==0L)return
-        for(x in listOf(dp(5),root.width-tray.width-dp(5)))for(y in listOf(dp(58),root.height-tray.height-dp(100))){
+        val z=zone103()
+        val xs=if(unified103)listOf(z.left,z.maxX) else listOf(dp(5),root.width-tray.width-dp(5))
+        val ys=if(unified103)listOf(z.top,z.maxY) else listOf(dp(58),root.height-tray.height-dp(100))
+        for(x in xs)for(y in ys){
             if(x<0||y<0||y+tray.height>root.height)continue
             val cost=score(x,y)
             if(cost<best){best=cost;tray.x=x.toFloat();tray.y=y.toFloat();lastPlacement=SystemClock.elapsedRealtime()}
@@ -214,17 +306,22 @@ internal class Quick14(private val v:Vision101) {
     private fun move(header:View){
         var dx=0f;var dy=0f
         header.setOnTouchListener{_,e->
-            val rx=max(1,root.width-tray.width);val ry=max(1,root.height-tray.height)
+            val zone=if(unified103)zone103() else null
+            val ox=zone?.left?:0;val oy=zone?.top?:0
+            val rx=max(1,(zone?.maxX?: (root.width-tray.width))-ox);val ry=max(1,(zone?.maxY?: (root.height-tray.height))-oy)
             when(e.actionMasked){
                 MotionEvent.ACTION_DOWN->{dragging=true;dx=e.rawX-tray.x;dy=e.rawY-tray.y}
-                MotionEvent.ACTION_MOVE->{tray.x=(e.rawX-dx).coerceIn(0f,rx.toFloat());tray.y=(e.rawY-dy).coerceIn(0f,ry.toFloat())}
-                else->{dragging=false;lastPlacement=SystemClock.elapsedRealtime();put("x",(tray.x*1000/rx).roundToInt());put("y",(tray.y*1000/ry).roundToInt())}
+                MotionEvent.ACTION_MOVE->{tray.x=zone?.clampX(e.rawX-dx)?:(e.rawX-dx).coerceIn(0f,rx.toFloat());tray.y=zone?.clampY(e.rawY-dy)?:(e.rawY-dy).coerceIn(0f,ry.toFloat())}
+                else->{dragging=false;lastPlacement=SystemClock.elapsedRealtime();put("x",((tray.x-ox)*1000/rx).roundToInt());put("y",((tray.y-oy)*1000/ry).roundToInt())}
             };true
         }
     }
     fun open(){
         if(opened||a.studioRecording()||!a.visible101())return
         pin.visibility=View.GONE;info.visibility=View.GONE
+        a.closeCameraTools()
+        currentAccent103=accent
+        shade103=Glass992.active(a)?:Crystal992()
         v.engine.quick15(true)
         layer.removeAllViews();tray.removeAllViews()
         val theme14=theme
@@ -237,26 +334,34 @@ internal class Quick14(private val v:Vision101) {
             setColor((theme14.opacity("panels") shl 24) or (theme14.col("base") and 0xffffff))
         }
         val head=row(tray)
-        val title=word("⠿   MAIN    /    102.1",15,ink);move(title)
-        add(head,title,2f)
-        add(head,key("shutter15",if(a.isPhoto14())"Photo" else "● Record"){close();a.pressStudioRecord()})
+        val title=word(if(unified103)"⠿  MAIN" else "⠿   MAIN    /    103.1",14,ink)
+        title.contentDescription="Move Main controls"
+        move(title)
+        add(head,title,if(unified103)1f else 2f)
+        add(head,key("shutter15",if(a.isPhoto14())"Photo" else "● Record"){close();a.pressStudioRecord()}.apply{
+            if(unified103&&!a.isPhoto14())setTextColor(0xffffc5be.toInt())
+        })
         add(head,key("done","Done"){close()})
         tray.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val w=min(root.width-dp(12),dp(if(setting("reach")==1)326 else 398))
         val h=min(dp(505),(root.height*(if(form=="wide").75f else .65f)).toInt())
-        layer.addView(tray,FrameLayout.LayoutParams(w,h))
+        val zone=zone103()
+        layer.addView(tray,if(unified103)FrameLayout.LayoutParams(zone.width,zone.height) else FrameLayout.LayoutParams(w,h))
         a.add101(layer,-1,-1);layer.translationZ=a.studioPreview().z+dp(45);layer.bringToFront()
         back.isEnabled=true;a.onBackPressedDispatcher.addCallback(back)
-        tray.post{position();avoid()}
+        if(unified103)position()
+        tray.post{if(opened){position();if(setting("avoid",1)==1)avoid()}}
         render(setting("tab",0).coerceIn(0,6))
     }
-    fun close(){v.quality.stop();detail16=false;back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
+    fun close(){clear103();shade103=null;currentAccent103=0;rail103=null;v.quality.stop();detail16=false;back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
     private fun render(page:Int){
         update15=null;field15.guide=page==4
         if(page!=6)v.quality.stop()
         if(page!=5)detail16=false
         tab=page;put("tab",page)
         body.removeAllViews();scroll.scrollTo(0,0)
+        status=null
+        if(unified103)categories103(page) else{
         val tabs=row()
         listOf("Looks","Capture","Quick","Layout").forEachIndexed{i,s->add(tabs,key("tab$i",s,i==page){render(i)})}
         status=null
@@ -264,7 +369,36 @@ internal class Quick14(private val v:Vision101) {
         add(actions,key("coach15","✦ Live Coach",page==4){render(4)})
         add(actions,key("quality102","Quality",page==6){render(6)})
         add(actions,key("health15","Health",page==5){render(5)})
+        }
         when(page){0->looks();1->capture();2->quick();3->layout();4->coach15();5->health15();6->quality102()}
+    }
+    private fun categories103(page:Int){
+        val bar=LinearLayout(a)
+        val rail=HorizontalScrollView(a).apply{
+            tag="q14.rail103";isHorizontalScrollBarEnabled=true;isScrollbarFadingEnabled=false
+            addView(bar)
+        }
+        rail103=rail
+        body.addView(rail,-1,-2)
+        var focus:View?=null
+        fun item(id:String,s:String,selected:Boolean=false,click:()->Unit){
+            val b=key(id,s,selected,click)
+            b.setPadding(dp(12),dp(5),dp(12),dp(5))
+            b.isSingleLine=true
+            bar.addView(b,LinearLayout.LayoutParams(-2,-2).apply{setMargins(dp(2),dp(4),dp(2),dp(5))})
+            if(selected)focus=b
+        }
+        val ids=listOf("tab0","tab1","tab2","tab3","coach15","health15","quality102")
+        val labels=listOf("◐  Looks","◉  Capture","⚡ Quick","▦  Layout","?  Coach","＋ Health","◇  Quality")
+        for(i in listOf(0,1,2,6,3,4,5))item(ids[i],labels[i],page==i){render(i)}
+        item("tools103","Tools 1–12"){close();a.tools103()}
+        item("full103","QMAIN"){all103()}
+        rail.post{if(rail103===rail)focus?.let{rail.scrollTo(max(0,it.left-dp(24)),0)}}
+    }
+    private fun all103(){
+        val island=root.rootView.findViewWithTag<LiveIsland>("is17_layer")
+        close()
+        if(island!=null)island.fullMenu103() else root.rootView.findViewWithTag<View>("v287_main_q_button")?.performClick()
     }
     private val field15 get()=v.field
     private var topic=Guide15.Topic.Auto
@@ -542,6 +676,11 @@ internal class Quick14(private val v:Vision101) {
         slider("Light strength","power",60);slider("Background softness","depth",0)
     }
     private fun quick(){
+        if(unified103){
+            val r=row()
+            add(r,key("toolsNow","Tools 1–12"){close();a.tools103()})
+            add(r,key("allNow","All settings"){all103()})
+        }
         status=line(a.live14()).also{pill(it,false,true);it.setOnClickListener{put("info",1);close()}}
         val z=a.range12()
         val native=z?.lenses?.map{it.ratio}?.filter{it in z.min..z.max}?.distinctBy{(it*10).roundToInt()}?.sorted().orEmpty()
@@ -595,7 +734,44 @@ internal class Quick14(private val v:Vision101) {
         }
         add(row(),key("resize",if(sizeEdit)"Finish resizing" else "Resize controls",sizeEdit){sizeEdit=!sizeEdit;render(2)})
     }
+    private fun switch103(on:Boolean){
+        prefs.edit().putBoolean("unified103",on).apply()
+        close();open()
+    }
     private fun layout(){
+        val modes=row()
+        add(modes,key("new103","Crystal",unified103){switch103(true)})
+        add(modes,key("old103","Classic",!unified103){switch103(false)})
+        if(unified103){
+            line("Control density",accent)
+            listOf("Compact","Comfortable","Professional","Minimal").indices.chunked(2).forEach{pair->
+                val sizes=row()
+                pair.forEach{i->add(sizes,key("density103_$i",listOf("Compact","Comfortable","Professional","Minimal")[i],density103==i){
+                    put("density103",i);close();open()
+                })}
+            }
+            val edges=row()
+            listOf("Fine","Standard","Bold").forEachIndexed{i,label->
+                add(edges,key("edge103_$i",label,edge103==i){prefs.edit().putInt("edge103",i).apply();close();open()})
+            }
+            val frost=line("Glass blur   "+frost103+"%")
+            body.addView(SeekBar(a).apply{
+                max=100;progress=frost103;contentDescription="Glass blur"
+                Glass992.bar(this,theme)
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onStartTrackingTouch(bar:SeekBar){}
+                    override fun onProgressChanged(bar:SeekBar,n:Int,user:Boolean){
+                        if(user){frost.text="Glass blur   "+n+"%";prefs.edit().putInt("frost103",n).apply()}
+                    }
+                    override fun onStopTrackingTouch(bar:SeekBar){clear103();render(3)}
+                })
+            },-1,dp(46))
+            line("Blur uses idle preview samples. Recording keeps the glass clear.")
+        }
+        val cap=prefs.getBoolean("cap103",true)
+        add(row(),key("cap103",if(cap)"Signature shutter" else "Original shutter",cap){
+            prefs.edit().putBoolean("cap103",!cap).apply();a.refreshCap103();render(3)
+        })
         line("${form.uppercase()}   /   ${spaces[space]}",amber)
         val hands=row()
         add(hands,key("left","Left hand",left){put("left",1);put("x",50);position();render(3)})
@@ -621,6 +797,10 @@ internal class Quick14(private val v:Vision101) {
         }
         val bottom=row()
         add(bottom,key("pin","DU shortcut",setting("pin",1)==1){put("pin",1-setting("pin",1));render(3)})
-        add(bottom,key("reset","Restore layout"){config=JSONObject();save();close();open()})
+        add(bottom,key("reset","Restore layout"){val keep=JSONObject()
+            for(k in listOf("use","style","program","light","power","depth","inherit102"))if(config.has(k))keep.put(k,config.get(k))
+            config=keep
+            prefs.edit().remove("current.$form").remove("edge103").remove("frost103").remove("unified103").remove("cap103").apply()
+            a.refreshCap103();save();close();open()})
     }
 }

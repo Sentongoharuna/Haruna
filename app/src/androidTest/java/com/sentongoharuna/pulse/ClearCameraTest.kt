@@ -44,6 +44,10 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
         requireNotNull(result).getOrThrow()
     }
     val override = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+    // Exercise the retained Classic focus launcher and its pinned tool.
+    val main103=app.duSharedPreferences("main.quick14",0)
+    val old103=main103.all["unified103"] as? Boolean
+    main103.edit().putBoolean("unified103",false).commit()
     try {
         for ((name, size) in listOf("Phone" to "360x780", "Fold" to "900x1020")) {
             shell("wm size $size")
@@ -176,7 +180,9 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                 }
             } finally { ui { a.finish() }; test.waitForIdleSync() }
         }
-    } finally { shell("wm size " + (override ?: "reset")); SystemClock.sleep(450) }
+    } finally {
+        main103.edit().apply{if(old103==null)remove("unified103")else putBoolean("unified103",old103)}.commit()
+        shell("wm size " + (override ?: "reset")); SystemClock.sleep(450) }
 }
 
 /** A pedestrian crosses two others while the background pans, then all subjects leave. */

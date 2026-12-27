@@ -98,11 +98,14 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         fun q(id:String)=press14("q14.$id")
         fun review14()=a.window.decorView.findViewWithTag<View>("still14.review")?.isShown==true
         wait(15,"Photo shortcut after recording"){a.visible101()&&a.window.decorView.findViewWithTag<View>("q14.open")?.isShown==true}
+        shot("Ready103")
         q("open");q("tab0");q("style3")
         check(v.quick.recipe()?.program==1)
         shot("Looks14")
         ui{
             val done=a.window.decorView.findViewWithTag<View>("q14.done")
+            check(a.window.decorView.findViewWithTag<View>("numbered_tools_touch")?.isShown!=true)
+            check(a.window.decorView.findViewWithTag<View>("q14.rail103")?.isShown==true)
             val tray=done.parent.parent as View
             val panel=tray.background as android.graphics.drawable.GradientDrawable
             val palette=Glass992.active(a)?:Crystal992()
@@ -111,7 +114,8 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         }
         q("tab1");shot("Capture14")
         q("tab2");wait(8,"Quick keys"){a.window.decorView.findViewWithTag<View>("q14.key0")!=null}
-        shot("Quick14");q("tab3");q("left");shot("Layout14");q("right");q("done")
+        shot("Quick14");q("tab3");q("density103_0");shot("Density103")
+        q("density103_1");q("left");shot("Layout14");q("right");q("done")
         ui{v.quick.open()};q("coach15");q("guide1")
         wait(22,"New coach measurement"){v.field.tip(Guide15.Topic.Light).style>=0}
         shot("Coach15")

@@ -2740,6 +2740,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private val intent101=RecordIntent101()
     private var queued101:TextView?=null
     private fun cancel101(){
+        if(::recordButton.isInitialized)recordButton.queue103(false)
         intent101.cancel();uiHandler.removeCallbacks(check101)
         queued101?.let{root.removeView(it)};queued101=null
     }
@@ -2757,6 +2758,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
     private fun await101(){
         intent101.press(SystemClock.elapsedRealtime())
+        recordButton.queue103(true)
         queued101=TextView(this).apply{
             tag="main101.cancel";text="●   Record when ready     ×   Cancel";textSize=15f
             setTextColor(0xffffcf96.toInt());setBackgroundColor(0xed101c29.toInt())
@@ -3079,6 +3081,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
     internal fun installCameraTools(rows: List<CameraToolRow>) { viewfinderControls?.installCameraTools(rows) }
+    internal fun tools103(){viewfinderControls?.openToolList()}
+    internal fun refreshCap103(){
+        if(::recordButton.isInitialized){
+            recordButton.signature103=mainControlsEnabled()&&duSharedPreferences("main.quick14",0).getBoolean("cap103",true)
+            recordButton.invalidate()
+        }
+    }
     internal fun closeCameraTools() { viewfinderControls?.closeCameraTools() }
     internal fun openNightViewDeck() { viewfinderControls?.openNightVideo() }
     internal fun openLightScopeDeck() { viewfinderControls?.openLightScope() }
@@ -6306,6 +6315,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaFivemods8Theme.content
         ).apply { tag = "gi4_detached_light_control" }
         recordButton = makeRecordButton()
+        refreshCap103()
 
         reportRecordState =
             ReportRecordStateView(this)
@@ -24289,6 +24299,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
         lastRecordControlTapMs = now
+        recordButton.flash103()
         recordButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         toggleRecording()
     }
@@ -24347,6 +24358,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private class ProfessionalRecordButton(
         context: Context
     ) : Button(context) {
+        var signature103=false
+        private val cap103=Cap1031()
+        private var queued103=false
+        private var pulse103=0L
+        fun queue103(v:Boolean){queued103=v;invalidate()}
+        fun flash103(){
+            if(!signature103)return
+            pulse103=SystemClock.elapsedRealtime()+260
+            invalidate();postInvalidateDelayed(275)
+        }
         var waitingForPreview = true
             set(value) {
                 if (field == value) return
@@ -24391,6 +24412,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 isWaiting->ShutterHead.State.WAIT
                 isPhoto->ShutterHead.State.PHOTO
                 else->ShutterHead.State.READY
+            }
+            if(signature103){
+                val keep=state.contains("KEEP")
+                cap103.draw(this,canvas,mode,queued103,keep,SystemClock.elapsedRealtime()<pulse103)
+                val caption=when{
+                    keep->"Keep buffered recording"
+                    isRecording->"Stop recording"
+                    isSaving->"Saving recording"
+                    queued103->"Record queued. Tap to cancel"
+                    isPhoto->"Take photo"
+                    isWaiting->"Camera connecting. Queue recording"
+                    else->"Start recording"
+                }
+                if(contentDescription!=caption)contentDescription=caption
+                return
             }
             if(releaseCap.draw(this,canvas,mode)){
                 val description=when(mode){

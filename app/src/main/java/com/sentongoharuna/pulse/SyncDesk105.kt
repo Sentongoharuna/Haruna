@@ -56,7 +56,7 @@ internal class SyncDesk105(private val a:Activity,private val uri:Uri,private va
         val title=row(root)
         val brand=col()
         title.addView(brand,LinearLayout.LayoutParams(0,-2,2.4f))
-        text("DU    /    102.1",12,gold,brand).letterSpacing=.13f
+        text("DU    /    103.1",12,gold,brand).letterSpacing=.13f
         text("Sync Studio",23,white,brand).setTypeface(Typeface.DEFAULT_BOLD)
         key(title,"close","Done"){dialog.dismiss()}
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))

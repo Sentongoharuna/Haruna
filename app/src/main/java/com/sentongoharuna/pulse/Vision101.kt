@@ -154,6 +154,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         val need=desk.enabled||field.wantsLight
         val faceAssist=desk.needsFace||field.wantsFace
         val z=if(need)a.v273ZoomRatio() else 1f
+        if(!record&&!pressure&&!reduced)quick.sample103(bmp) else quick.clear103()
         val analyse102=!record&&(!pressure||quality.benchmarking)
         busy=true
         worker.execute{
