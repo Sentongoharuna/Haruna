@@ -56,7 +56,8 @@ internal class Quick14(private val v:Vision101) {
     val armed get()=a.armed14()
     val headline get()=when{
         !a.visible101()->null
-        opened->"DU   /   "+listOf("Looks","Capture","Quick","Layout")[tab]
+        opened->"DU   /   "+listOf("Looks","Capture","Quick","Layout","Live Coach","Health")[tab]
+        field15.hint()!=null->field15.hint()
         a.isPhoto14()&&setting("use")==1->Still14.looks[setting("style")]+"  ·  "+Still14.programs[setting("program")]
         setting("info")==1->"Main  ·  "+(if(a.isPhoto14())"Photo" else "Video")+"  ·  "+spaces[space]
         else->null
@@ -118,7 +119,8 @@ internal class Quick14(private val v:Vision101) {
                 val showInfo=free&&!opened&&setting("info")==1
                 info.visibility=if(showInfo)View.VISIBLE else View.GONE
                 if(showInfo||opened){
-                    val data=a.live14()
+                    update15?.invoke()
+                    val data=if(showInfo||status!=null)a.live14() else ""
                     if(showInfo){
                         val width=min(w-dp(20),dp(402))
                         if(info.layoutParams.width!=width)info.layoutParams=FrameLayout.LayoutParams(width,-2)
@@ -222,6 +224,7 @@ internal class Quick14(private val v:Vision101) {
     fun open(){
         if(opened||a.studioRecording()||!a.visible101())return
         pin.visibility=View.GONE;info.visibility=View.GONE
+        v.engine.quick15(true)
         layer.removeAllViews();tray.removeAllViews()
         val theme14=theme
         layer.setBackgroundColor((theme14["shade"]*255/100) shl 24)
@@ -233,25 +236,139 @@ internal class Quick14(private val v:Vision101) {
             setColor((theme14.opacity("panels") shl 24) or (theme14.col("base") and 0xffffff))
         }
         val head=row(tray)
-        val title=word("⠿   MAIN    /    101.4",15,ink);move(title)
-        add(head,title,2.5f);add(head,key("done","Done"){close()})
+        val title=word("⠿   MAIN    /    101.5",15,ink);move(title)
+        add(head,title,2f)
+        add(head,key("shutter15",if(a.isPhoto14())"Photo" else "● Record"){close();a.pressStudioRecord()})
+        add(head,key("done","Done"){close()})
         tray.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val w=min(root.width-dp(12),dp(if(setting("reach")==1)326 else 398))
-        val h=min(dp(468),(root.height*(if(form=="wide").75f else .60f)).toInt())
+        val h=min(dp(505),(root.height*(if(form=="wide").75f else .65f)).toInt())
         layer.addView(tray,FrameLayout.LayoutParams(w,h))
         a.add101(layer,-1,-1);layer.translationZ=a.studioPreview().z+dp(45);layer.bringToFront()
         back.isEnabled=true;a.onBackPressedDispatcher.addCallback(back)
         tray.post{position();avoid()}
-        render(setting("tab",0))
+        render(setting("tab",0).coerceIn(0,5))
     }
-    fun close(){back.remove();remove(layer);status=null;dragging=false}
+    fun close(){back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
     private fun render(page:Int){
+        update15=null;field15.guide=page==4
         tab=page;put("tab",page)
         body.removeAllViews();scroll.scrollTo(0,0)
         val tabs=row()
         listOf("Looks","Capture","Quick","Layout").forEachIndexed{i,s->add(tabs,key("tab$i",s,i==page){render(i)})}
         status=null
-        when(page){0->looks();1->capture();2->quick();else->layout()}
+        val actions=row()
+        add(actions,key("coach15","✦ Live Coach",page==4){render(4)})
+        add(actions,key("health15","Health",page==5){render(5)})
+        when(page){0->looks();1->capture();2->quick();3->layout();4->coach15();5->health15()}
+    }
+    private val field15 get()=v.field
+    private var topic=Guide15.Topic.Auto
+    private var update15:(()->Unit)?=null
+    private var undo15:(()->Boolean)?=null
+    private fun lessonText15(s:String,n:Int=14,tint:Int=ink)=word(s,n,tint).also{
+        it.gravity=Gravity.START or Gravity.CENTER_VERTICAL
+        it.setPadding(dp(10),dp(6),dp(10),dp(6))
+        body.addView(it,-1,-2)
+    }
+    private fun display15(label:TextView,s:String){
+        if(label.text.toString()!=s)label.text=s
+    }
+    private fun coach15(){
+        val f=field15
+        val topics=Guide15.Topic.values().toList()
+        topics.chunked(3).forEach{group->
+            val r=row()
+            group.forEach{t->add(r,key("guide"+t.ordinal,t.label,t==topic){topic=t;render(4)})}
+        }
+        val title=lessonText15("",18,accent)
+        val how=lessonText15("",15)
+        val reading=lessonText15("",13,amber)
+        val action=row()
+        fun useStyle(tip:Guide15.Tip){
+            if(tip.style<0||a.studioRecording())return
+            val saved=config.toString()
+            val previous=form
+            style14(tip.style)
+            val applied=config.toString()
+            undo15={
+                if(previous==form&&config.toString()==applied){
+                    config=JSONObject(saved);save();true
+                }else false
+            }
+            note("Photo look selected. Use Looks to switch to Photo.")
+            render(4)
+        }
+        var current=f.tip(topic)
+        val style=key("suggest",""){useStyle(current)}
+        add(action,style,1.35f)
+        val preview=key("evpreview","Try EV"){
+            val dial=a.mainEvDial()
+            val next=dial?.let{Guide15.target(it.index,it.step,current.delta,it.indices)}
+            if(next==null||a.studioRecording())note("No supported change now. Check auto exposure and lighting.")
+            else if(dial.set(next)){
+                undo15={a.mainEvDial()?.index==next&&dial.set(dial.index)}
+                note("Exposure requested. Check highlights and use Undo to restore.")
+                render(4)
+            }
+        }
+        add(action,preview)
+        val undo=key("undo","Undo"){
+            if(undo15?.invoke()==true)undo15=null else note("Settings changed. Check the current controls.")
+            render(4)
+        }
+        if(undo15!=null)add(action,undo)
+        val tools=row()
+        add(tools,key("saveTip","Save tip"){f.remember(current);render(4)})
+        add(tools,key("details",if(f.details)"Pro" else "Simple",f.details){f.details=!f.details;render(4)})
+        add(tools,key("hints",if(f.hints)"Island on" else "Island off",f.hints){f.hints=!f.hints;render(4)})
+        f.history()?.let{
+            lessonText15("Saved on this phone\n$it",13)
+            add(row(),key("forget","Forget saved tip"){f.forget();render(4)})
+        }
+        val go=row()
+        add(go,key("focus15","Detail & focus"){close();v.show()})
+        add(go,key("sound15","Sound"){close();MainCameraAdjustments(a,3).show()})
+        update15={
+            current=f.tip(topic)
+            display15(title,"✦  "+current.title)
+            display15(how,current.how)
+            display15(reading,if(f.details)current.why else "")
+            reading.visibility=if(f.details)View.VISIBLE else View.GONE
+            style.isEnabled=current.style>=0
+            display15(style,if(current.style<0)"Measuring" else "Set "+Still14.looks[current.style])
+            preview.visibility=if(current.delta!=0f)View.VISIBLE else View.GONE
+            display15(preview,"Try "+(if(current.delta>0)"+" else "")+current.delta+" EV")
+        }
+        update15?.invoke()
+    }
+    private fun health15(){
+        val f=field15
+        val stats=lessonText15("",15)
+        val r=row()
+        add(r,key("adaptive",if(f.adaptive)"Auto load" else "Standard",f.adaptive){f.adaptive=!f.adaptive;render(5)})
+        add(r,key("retry","Retry preview"){close();a.retry973()})
+        add(r,key("recovery","Recovery"){close();f.recover()})
+        val alert=lessonText15("",13,amber)
+        val report=lessonText15("",14)
+        val tools=row()
+        add(tools,key("fullCheck","File check"){close();v.engine.review15()})
+        add(tools,key("copyCheck","Copy report"){
+            val clip=android.content.ClipData.newPlainText("Main camera health",f.report())
+            a.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+            note("Technical report copied without media, file names or contacts")
+        })
+        lessonText15("Sensor intervals describe the preview. Phone time is an estimate. Review saved samples before judging the take. Status gaps can include Android callback delays.",13)
+        update15={
+            display15(stats,f.stats())
+            display15(alert,(if(a.sound15())"Sound requested" else "Sound off")+" · "+f.recovery())
+            display15(report,"LAST TAKE\n"+f.last())
+        }
+        update15?.invoke()
+    }
+    private fun style14(i:Int){
+        put("use",1);put("style",i);put("depth",if(i==1)58 else 0);put("light",if(i==1)1 else 0)
+        put("program",when(i){3->1;4->3;5->4;else->0})
     }
     private fun looks(){
         val style=setting("style")
@@ -263,8 +380,7 @@ internal class Quick14(private val v:Vision101) {
             val keys=row()
             group.forEach{i->
                 val b=key("style$i",Still14.looks[i],current&&i==style){
-                    put("use",1);put("style",i);put("depth",if(i==1)58 else 0);put("light",if(i==1)1 else 0)
-                    put("program",when(i){3->1;4->3;5->4;else->0});render(0)
+                    style14(i);render(0)
                 }
                 add(keys,b)
             }

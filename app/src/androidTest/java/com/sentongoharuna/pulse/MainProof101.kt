@@ -107,9 +107,29 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         q("tab1");shot("Capture14")
         q("tab2");wait(8,"Quick keys"){a.window.decorView.findViewWithTag<View>("q14.key0")!=null}
         shot("Quick14");q("tab3");q("left");shot("Layout14");q("right");q("done")
+        ui{v.quick.open()};q("coach15");q("guide1")
+        wait(22,"New coach measurement"){v.field.tip(Guide15.Topic.Light).style>=0}
+        shot("Coach15")
+        q("hints");check(v.field.hints);q("hints");check(!v.field.hints)
+        q("details");q("guide4");shot("Frame15");q("details")
+        q("health15");q("adaptive");check(!v.field.adaptive);q("adaptive");check(v.field.adaptive)
+        check(v.field.report().contains("video samples"))
+        shot("Health15");q("done")
         ui{v.photos.motion(clip,measured.duration/2)}
         wait(25,"Motion frame picker"){review14()}
-        shot("Moment14");press14("still14.close")
+        shot("Moment14");press14("still14.full")
+        wait(10,"Motion disclosure"){
+            android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+              .mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}
+              .firstOrNull{it.text.toString().equals("Save Motion",true)}?.performClick()==true
+        }
+        wait(30,"Embedded motion saved"){!v.photos.pending&&v.photos.finalCopy!=null&&!review14()}
+        fun bytes15(uri:android.net.Uri)=app.contentResolver.openInputStream(uri)!!.use{it.readBytes()}
+        val combined=bytes15(checkNotNull(v.photos.finalCopy))
+        val video=bytes15(clip)
+        check(combined.size>video.size&&combined.copyOfRange(combined.size-video.size,combined.size).contentEquals(video))
+        check(String(combined,0,1024).contains("Camera:MotionPhoto"))
+        android.util.Log.i("Cinema94","Motion Photo verified "+video.size+" embedded bytes")
         ui{v.quick.open()};q("tab0");q("photo")
         wait(35,"Main photo mode"){a.mainPhotoReady()}
         ui{check(a.photoIssue14()==null){a.mainPhotoStatus()};a.pressStudioRecord()}
@@ -119,6 +139,19 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         press14("still14.save")
         wait(30,"Separate JPEG"){!v.photos.pending&&PhotoLab.info(app,Cam19.MAIN)?.contains("enhanced copy")==true}
         check(originals.all{app.contentResolver.openInputStream(it)?.use{f->f.read()==255}==true})
+        ui{v.quick.open()};q("tab0");q("again")
+        wait(50,"Redevelop"){review14()}
+        press14("still14.full")
+        wait(60,"Full size merge"){!v.photos.pending&&v.photos.finalCopy!=null&&!review14()}
+        fun bounds15(uri:android.net.Uri):List<Int>{
+            val opt=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            app.contentResolver.openInputStream(uri)!!.use{android.graphics.BitmapFactory.decodeStream(it,null,opt)}
+            check(opt.outHeight>0&&opt.outWidth>0)
+            return listOf(opt.outWidth,opt.outHeight).sorted()
+        }
+        val actual=bounds15(checkNotNull(v.photos.finalCopy))
+        check(actual==bounds15(originals.first()))
+        android.util.Log.i("Cinema94","Full JPEG verified "+actual)
         ui{v.quick.open()};q("off");q("done")
         check(v.quick.recipe()==null)
         val image=Bitmap.createBitmap(256,160,Bitmap.Config.ARGB_8888)

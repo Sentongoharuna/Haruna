@@ -70,7 +70,9 @@ internal object Review13 {
                         if(size!=null&&setOf(w,h)!=setOf(size.width,size.height))append("\nCheck requested size $size")
                         if(count>0&&n!=count)append("\nWriter reported $count samples")
                         append("\n$gaps long frame intervals  ·  $empty empty samples")
-                        if(startAudio>=0)append("\nAudio start ${(startAudio-first)/1000} ms  ·  end ${(lastAudio-prev)/1000} ms  ·  $audioGaps gaps")
+                        if(startAudio>=0){
+                            append("\n"+Guide15.sync((startAudio-first)/1000,(lastAudio-prev)/1000,(prev-first)/1000))
+                            append("\nAudio start ${(startAudio-first)/1000} ms  ·  end ${(lastAudio-prev)/1000} ms  ·  $audioGaps gaps")}
                         else append(if(sound)"\nExpected audio missing" else "\nSilent video")
                     }
                 }finally{ex.release()}

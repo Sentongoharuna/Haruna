@@ -97,7 +97,7 @@ internal class Main13(private val v:Vision101):SensorEventListener{
 
     fun rate(base:Int,hdr:Boolean)=Engine13.bitrate(base,profile(a),v.scene?.movement?:0,v.scene?.sharp?:0,if(hdr)hevc else avc)
     fun prepare(size:Size?,rate:Int,mic:Boolean){
-        size13=size;rate13=rate
+        size13=size;rate13=rate;v.field.configured(rate)
         val token=++epoch
         val c=a.applicationContext
         val permitted=Performance973.granted(a,android.Manifest.permission.RECORD_AUDIO)
@@ -143,9 +143,11 @@ internal class Main13(private val v:Vision101):SensorEventListener{
             float(hud,96)
         }
         hudLabel?.text=if(s.armed)"● ARMED   ${s.pre.span/100000/10.0} / ${s.pre.seconds} s"
-            else s.cadence.line()+(if(s.cadence.slow)"\nUneven cadence" else "")+
+            else s.cadence.line()+(v.field.time()?.let{"  ·  $it phone"}?:"")+(if(s.cadence.slow)"\nUneven cadence" else "")+
                 (if(p.getBoolean("motion",false)&&gyro!=null)"  ·  $motion" else "")
     }
+    fun review15(){open();if(panel.parent!=null)draw(3)}
+    fun quick15(active:Boolean){if(!a.studioRecording())hud.visibility=if(active)View.INVISIBLE else View.VISIBLE}
     fun open(){
         if(panel.parent!=null||a.studioRecording())return
         panel.removeAllViews()
@@ -278,6 +280,8 @@ internal class Main13(private val v:Vision101):SensorEventListener{
     }
     private fun review(){
         line("LAST MAIN TAKE",13,mint)
+        line(v.field.last(),13)
+        line(v.field.recovery(),13,amber)
         line(p.getString("check",null)?:"Record a Main clip to check sample timing, format and audio.",15,white)
         line("Long intervals can include variable frame rate. Play back the take to check sound and picture.",13)
         p.getString("part",null)?.let{line("LAST LOCAL RECOVERY PART",13,amber);line(it)}

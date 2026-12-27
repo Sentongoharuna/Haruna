@@ -22,6 +22,7 @@ internal class Photo14(private val v:Vision101){
     private val back=object:OnBackPressedCallback(false){override fun handleOnBackPressed(){cancel()}}
     private val feed get()=IslandFeed.forHost(a)
     var pending=false;private set
+    var finalCopy:Uri?=null;private set
     var lastMotion:Uri?=null;private set
     private var preferMs=0L
     var last:Pair<List<Uri>,Still14.Recipe>?=null;private set
@@ -85,15 +86,17 @@ internal class Photo14(private val v:Vision101){
                 val b=decode(ref,side)
                 val w=b.width;val h=b.height
                 val arrays=mutableListOf(pixels(b))
+                val sources=mutableListOf(ref)
                 if(q.program in listOf(1,2,3,6))for((i,u) in files.withIndex()){
                     if(i==index)continue
                     check(work==ticket)
                     val other=decode(u,side)
-                    if(other.width==w&&other.height==h)arrays.add(pixels(other))
+                    if(other.width==w&&other.height==h){arrays.add(pixels(other));sources.add(u)}
                     other.recycle()
                 }
                 a.runOnUiThread{if(work==ticket)feed.photoStep(token,"Developing",2,4)}
-                val fused=if(arrays.size>1)Still14.fuse(arrays,w,q.program){work==ticket} else Still14.Fusion(arrays[0],1,0)
+                val shifts=arrays.drop(1).map{Still14.align(arrays.first(),it,w)}
+                val fused=if(arrays.size>1)Still14.fuse(arrays,w,q.program,shifts){work==ticket} else Still14.Fusion(arrays[0],1,0)
                 val portrait=q.style==1||q.light!=0||q.depth>0
                 check(work==ticket)
                 val matte=if(portrait){
@@ -122,7 +125,7 @@ internal class Photo14(private val v:Vision101){
                 a.runOnUiThread{
                     if(ticket!=work||a.studioRecording())return@runOnUiThread
                     pending=false;feed.photoDone(token,ref)
-                    show(b,image,line,ref,null)
+                    show(b,image,line,ref,null,NativePhoto15.Plan(sources,w,h,shifts,q,matte,background))
                 }
             }.onFailure{failed(work,"Cannot develop this set. Check the originals in Gallery.")}
         }
@@ -160,28 +163,50 @@ internal class Photo14(private val v:Vision101){
             return requireNotNull(r.getFrameAtTime(ms*1000L,MediaMetadataRetriever.OPTION_CLOSEST))
         }finally{r.release()}
     }
-    private fun publish(bitmap:Bitmap,original:Uri,motion:Boolean){
-        val work=startSave()
+    private fun publish(bitmap:Bitmap,original:Uri,motion:Boolean,plan:NativePhoto15.Plan?=null,embed:Boolean=false){
+        val work=start("Saving photo")
+        finalCopy=null
         worker.execute{
+            val r=a.contentResolver
+            var native:Bitmap?=null
+            val kind=when{embed->"Motion";motion->"Moment";plan!=null->"Full";else->"Enhanced"}
             runCatching{
-                val r=a.contentResolver
+                if(plan!=null)native=NativePhoto15.render(r,plan){work==ticket}
+                val picture=native?:bitmap
+                val length=if(embed)r.openAssetFileDescriptor(original,"r")!!.use{it.length} else 0L
+                check(work==ticket)
                 val values=ContentValues().apply{
-                    put("_display_name","DU_${if(motion)"Moment" else "Enhanced"}_${System.currentTimeMillis()}.jpg")
+                    put("_display_name","DU_"+System.currentTimeMillis()+"_"+(if(embed)"MP" else kind)+".jpg")
                     put("mime_type","image/jpeg")
                     if(Build.VERSION.SDK_INT>=29){put("relative_path","Pictures/DU");put("is_pending",1)}
                 }
                 val uri=requireNotNull(r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
                 try{
-                    r.openOutputStream(uri)!!.use{check(bitmap.compress(Bitmap.CompressFormat.JPEG,97,it))}
+                    r.openOutputStream(uri)!!.buffered().use{dst->
+                        if(embed){
+                            val still=java.io.ByteArrayOutputStream()
+                            check(bitmap.compress(Bitmap.CompressFormat.JPEG,97,still))
+                            r.openInputStream(original)!!.use{Motion15.write(still.toByteArray(),it,length,dst){work==ticket}}
+                        }else check(picture.compress(Bitmap.CompressFormat.JPEG,97,dst))
+                    }
+                    check(work==ticket)
                     if(Build.VERSION.SDK_INT>=29)check(r.update(uri,ContentValues().apply{put("is_pending",0)},null,null)>0)
-                }catch(e:Exception){r.delete(uri,null,null);throw e}
-                if(!motion)PhotoLab.remember(a,Cam19.MAIN,original,uri,"Main • enhanced copy")
-                a.runOnUiThread{if(work==ticket){pending=false;feed.photoDone(token,uri);note("JPEG saved to Pictures/DU")}}
-            }.onFailure{failed(work,"Could not save the copy. The original is unchanged.")}
+                }catch(e:Throwable){r.delete(uri,null,null);throw e}
+                if(!motion)PhotoLab.remember(a,Cam19.MAIN,original,uri,"Main • enhanced copy "+picture.width+" × "+picture.height)
+                a.runOnUiThread{if(work==ticket){
+                    finalCopy=uri;pending=false;feed.photoDone(token,uri);note("$kind saved to Pictures/DU");cancel()
+                }}
+            }.onFailure{
+                failed(work,when{
+                    embed->"Cannot embed this clip. Use Save frame or try a shorter MP4 under 512 MB."
+                    plan!=null->"Full size unavailable. Check free space or choose Save copy."
+                    else->"Could not save the copy. The original is unchanged."
+                })
+            }
+            native?.recycle()
         }
     }
-    private fun startSave()=start("Saving JPEG")
-    private fun show(original:Bitmap,copy:Bitmap,line:String,uri:Uri,duration:Int?){
+    private fun show(original:Bitmap,copy:Bitmap,line:String,uri:Uri,duration:Int?,plan:NativePhoto15.Plan?=null){
         if(a.isFinishing||a.isDestroyed||a.studioRecording())return
         val root=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xf208111b.toInt());isClickable=true}
         panel=root;root.tag="still14.review"
@@ -193,10 +218,11 @@ internal class Photo14(private val v:Vision101){
         val row=LinearLayout(a);val save=text(if(duration==null)"Save copy" else "Save frame")
         fun action(t:TextView,tag:String,go:()->Unit){
             t.tag="still14.$tag";t.minHeight=(52*a.resources.displayMetrics.density).toInt()
-            t.isFocusable=true;t.setOnClickListener{go()}
+            t.isFocusable=true;t.setOnClickListener{if(!pending||tag=="close")go()}
             row.addView(t,LinearLayout.LayoutParams(0,-2,1f))
         }
         action(text("Close"),"close"){cancel()}
+        val extra=text(if(duration==null)"Full size" else "Save Motion")
         if(duration==null){
             var before=false
             val compare=text("Original")
@@ -212,13 +238,14 @@ internal class Photo14(private val v:Vision101){
                     override fun onStartTrackingTouch(bar:SeekBar){}
                     override fun onProgressChanged(bar:SeekBar,n:Int,user:Boolean){label.text="Frame at $n ms"}
                     override fun onStopTrackingTouch(bar:SeekBar){
-                        val n=bar.progress;val work=++ticket;save.isEnabled=false
+                        if(pending)return
+                        val n=bar.progress;val work=++ticket;save.isEnabled=false;extra.isEnabled=false
                         worker.execute{
                             val b=runCatching{frame(uri,n)}.getOrNull()
                             a.runOnUiThread{if(work==ticket){
                                 if(b!=null){current=b;photo.setImageBitmap(b);preferMs=n.toLong()}
                                 else label.text="Frame unavailable. Keeping previous selection."
-                                save.isEnabled=true
+                                save.isEnabled=true;extra.isEnabled=true
                             }}
                         }
                     }
@@ -227,6 +254,15 @@ internal class Photo14(private val v:Vision101){
         }
         save.setTextColor(0xff83ebcc.toInt())
         action(save,"save"){publish(current,uri,duration!=null)}
+        extra.setTextColor(0xffffce91.toInt())
+        action(extra,"full"){
+            if(duration==null){label.text="Rendering full size   ·   Close to cancel";publish(current,uri,false,plan)}
+            else android.app.AlertDialog.Builder(a).setTitle("Include the whole clip?")
+                .setMessage("Anyone with this image can extract the complete video, including its audio and metadata. Up to 512 MB.")
+                .setPositiveButton("Save Motion"){_,_->if(panel===root&&!pending){
+                    label.text="Saving Motion Photo   ·   Close to cancel";publish(current,uri,true,embed=true)
+                }}.setNegativeButton("Cancel",null).show()
+        }
         root.addView(row,-1,-2)
         a.add101(root,-1,-1)
         root.translationZ=a.studioPreview().z+180*a.resources.displayMetrics.density;root.bringToFront()

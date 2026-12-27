@@ -14,6 +14,7 @@ import kotlin.math.*
 
 internal class Vision101(val a:DevelopUgandaCameraActivity){
     val prefs=a.duSharedPreferences("main.vision101",0)
+    val field=Field15(this)
     val desk=Optical12(this)
     val engine=Main13(this)
     val photos=Photo14(this)
@@ -57,7 +58,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         marker?.visibility=View.GONE;detail="Tap a target"
     }
     fun resetFrame(){
-        trackingReset();inspect=Inspection101();scene=null;crop=null;avg=0L;samples=0
+        field.clear();trackingReset();inspect=Inspection101();scene=null;crop=null;avg=0L;samples=0
         badge?.visibility=View.GONE;glass?.visibility=View.GONE
     }
     fun close(){quick.pause();photos.destroy();engine.pause();resetFrame();worker.execute{faces?.close();eyes?.close()};worker.shutdown()}
@@ -127,17 +128,18 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         if(!active||busy||worker.isShutdown||src.width<40||src.height<40)return
         if(lens.id!=lensId){resetFrame();lensId=lens.id}
         val now=SystemClock.elapsedRealtime()
-        if(now-lastFrame<(if(pressure)1500 else if(record)550 else 180))return
+        val reduced=field.reduced
+        if(now-lastFrame<(if(pressure)1500 else if(reduced)950 else if(record)550 else 180))return
         lastFrame=now
         val m=mode;val point=anchor;val search=follow;val calc=inspect;val generation=epoch
-        val edge=if(pressure)192 else if(record)312 else 480
+        val edge=if(pressure)192 else if(reduced)240 else if(record)312 else 480
         val scale=min(1f,edge.toFloat()/max(src.width,src.height))
         val bmp=Bitmap.createScaledBitmap(src,max(40,(src.width*scale).toInt()),max(40,(src.height*scale).toInt()),true)
             .let{if(it===src||it.config==Bitmap.Config.HARDWARE)it.copy(Bitmap.Config.ARGB_8888,false) else it}
         val baseline=if(on("learn"))rate(lens) else 60
         if(dialog!=null||glass?.isShown==true)updateCrop(src,target?:point)
-        val need=desk.enabled
-        val faceAssist=desk.needsFace
+        val need=desk.enabled||field.wantsLight
+        val faceAssist=desk.needsFace||field.wantsFace
         val z=if(need)a.v273ZoomRatio() else 1f
         busy=true
         worker.execute{
@@ -175,6 +177,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
                 val (r,p,label)=base12
                 scene=r;target=p;detail=label
                 if(need&&active)runCatching{desk.sample(reading)}
+                field.sample(now)
                 if(record){avg+=r.sharp;samples++}
                 if(watching&&p!=null&&SystemClock.elapsedRealtime()-now<1150){
                     val next=aim.next(p,now,if(m==9)0 else speed)

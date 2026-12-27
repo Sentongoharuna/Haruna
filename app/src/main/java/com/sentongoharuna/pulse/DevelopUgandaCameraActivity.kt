@@ -187,6 +187,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private lateinit var guidesView: GuidesView
     private var cameraUiReady = false
     private var cameraActivityResumed = false
+    internal val launch15=SystemClock.elapsedRealtime()
+    internal fun sound15()=proMic&&!studioMuted
     private var cameraPreviewStreaming = false
         set(value) {
             field = value
@@ -796,6 +798,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if(cameraPreviewStreaming && hasWindowFocus() && automaticRetries973<1 &&
                 performance973.cadence.stalled(SystemClock.elapsedRealtime()) && idle973()){
                 automaticRetries973++
+                vision101?.field?.retried()
                 performance973.fault="Sensor updates stopped · retried once"
                 bindCamera()
             }
@@ -13472,6 +13475,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             when (streamState) {
                 PreviewView.StreamState.STREAMING -> {
                     cameraPreviewStreaming = true
+                    vision101?.field?.live()
                     cameraPreviewRecoveryAttempts = 0
                     uiHandler.removeCallbacks(delayedIdleMessage19)
                     uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
@@ -17260,6 +17264,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(!s.armed||recording==null||s.pre.cancelled)return
         if(keep){
             vision101?.quick?.kept(s)
+            vision101?.field?.mark()
             s.pre.keep()
             keep13?.invoke()
             keep13=null
@@ -17488,12 +17493,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
             if (isInterviewCamera()) DevelopUgandaV271LiveCoach.silence(this)
             if (isTikTokCam()) recordedFlower = tikTokPrefs.getBoolean("flower_colour",false)
+            vision101?.field?.requested()
             recording = pending.start(
                 ContextCompat.getMainExecutor(this)
             ) recordingEvents@{ event ->
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            vision101?.field?.started(mic13&&!studioMuted,armSeconds>0)
                             vision101?.quick?.recording(armSeconds)
                             vision101?.started()
                             performance973.rolling33=true; checkpoint33.reset()
@@ -17594,6 +17601,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 clock13(event.recordingStats.recordedDurationNanos)
                             v255RecordedBytes =
                                 (if(armSeconds>0)session13?.bytes13?:0L else event.recordingStats.numBytesRecorded)
+                            vision101?.field?.progress(v255RecordedDurationNs,v255RecordedBytes,event.recordingStats.audioStats.audioAmplitude)
                             if (mainControlsEnabled()) {
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
                                 recognitionTimeline.update(v255RecordedDurationNs / 1000, recognitionSetting())
@@ -17710,6 +17718,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255RecordedDurationNs = clock13(event.recordingStats.recordedDurationNanos)
                             v255RecordedBytes = bytes
                             val cleanUri = original27?.let { Uri.fromFile(it) } ?: event.outputResults.outputUri
+                            vision101?.field?.finish(event.error,discarded13,durationMs,bytes)
                             vision101?.quick?.finished(if(!hadError&&cleanUri!=Uri.EMPTY)cleanUri else null)
                             if(!hadError && isInterviewCamera())rememberInterview48(cleanUri)
                             if (!hadError) {

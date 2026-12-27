@@ -4,6 +4,7 @@ package com.sentongoharuna.pulse
 internal data class Lesson994(val purpose:String,val steps:String,val result:String){
     companion object {
         fun find(tag:String,title:String):Lesson994?{
+            if(tag.startsWith("q14.")||tag.startsWith("still14."))lesson15(tag.substringAfterLast('.'))?.let{return it}
             val name=title.lowercase().trim()
             val code=tag.lowercase().substringAfterLast('.')
             fun has(vararg tokens:String)=tokens.any{word->

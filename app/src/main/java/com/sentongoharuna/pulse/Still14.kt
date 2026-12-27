@@ -61,10 +61,10 @@ internal object Still14 {
         }
         return Offset(dx,dy,gain,best)
     }
-    fun fuse(frames:List<IntArray>,w:Int,program:Int,active:()->Boolean={true}):Fusion{
+    fun fuse(frames:List<IntArray>,w:Int,program:Int,registered:List<Offset>?=null,active:()->Boolean={true}):Fusion{
         val a=frames.first();val h=a.size/w
-        require(w>=32&&h>=32&&frames.size<=5&&frames.all{it.size==a.size})
-        val shifts=frames.drop(1).map{align(a,it,w)}
+        require(w>=32&&h>=5&&frames.size<=5&&frames.all{it.size==a.size})
+        val shifts=registered?:frames.drop(1).map{align(a,it,w)}
         val output=a.copyOf()
         var protect=0
         for(y in 2 until h-2){
@@ -103,7 +103,7 @@ internal object Still14 {
         }
         return Fusion(output,1+shifts.count{it.residual<=25},protect)
     }
-    fun develop(p:IntArray,w:Int,recipe:Recipe,mask:FloatArray?,blur:IntArray?,active:()->Boolean={true}):IntArray{
+    fun develop(p:IntArray,w:Int,recipe:Recipe,mask:FloatArray?,blur:IntArray?,top:Int=0,fullHeight:Int=p.size/w,active:()->Boolean={true}):IntArray{
         val h=p.size/w
         val out=IntArray(p.size)
         val style=recipe.style
@@ -120,7 +120,7 @@ internal object Still14 {
                 val light=when(recipe.light){
                     1->.22f*(1-lum/255f)
                     2->.36f*(1-fx)-.06f
-                    3->.34f*(1-abs(fx-.5f))-.14f*y/h
+                    3->.34f*(1-abs(fx-.5f))-.14f*(top+y)/fullHeight
                     4->.36f*abs(fx-.5f)-.1f
                     else->0f
                 }*subject*recipe.power/100f
