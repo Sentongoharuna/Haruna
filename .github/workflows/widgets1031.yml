@@ -1,0 +1,37 @@
+name: DU 103.1 widget catalogue checks
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/widgets1031.yml']
+permissions:
+  contents: read
+jobs:
+  public-feeds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the fixed public feeds used in DU Camera without any credentials
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen, Request
+          from concurrent.futures import ThreadPoolExecutor
+          import xml.etree.ElementTree as ET
+          import json
+          def probe(item):
+              name,url=item
+              try:
+                  with urlopen(Request(url,headers={"User-Agent":"DUCamera/103.1 Android widgets"}),timeout=10) as response:
+                      assert response.geturl().startswith('https://')
+                      raw=response.read(1500001)
+                      assert len(raw)<1500001,'too large'
+                      if raw.lstrip().startswith((b'{',b'[')):
+                          body=json.loads(raw)
+                          metric=len(body) if isinstance(body,list) else ','.join(sorted(body.keys())[:8])
+                      elif name=='CAM':metric='camera directory' if b'webcam' in raw.lower() else 'no directory'
+                      elif name=='TV':metric=raw.count(b'#EXTINF')
+                      else:metric=len(ET.fromstring(raw).findall('.//item'))
+                      print('Feed',name,response.status,len(raw),metric)
+              except Exception as ex:print('Unavailable',name,type(ex).__name__,getattr(ex,'code',''))
+          with ThreadPoolExecutor(max_workers=3) as pool:
+              list(pool.map(probe,[["BBC","https://feeds.bbci.co.uk/news/world/rss.xml"],["AJ","https://www.aljazeera.com/xml/rss/all.xml"],["UG","https://news.google.com/rss?hl=en-UG&gl=UG&ceid=UG:en"],["LOCAL","https://www.independent.co.ug/feed/"],["East Africa","https://news.google.com/rss/search?q=East%20Africa&hl=en-UG&gl=UG&ceid=UG:en"],["Africa","https://feeds.bbci.co.uk/news/world/africa/rss.xml"],["QUAKE","https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"],["WEATHER","https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=40&days=14"],["AIR","https://opensky-network.org/api/states/all?lamin=-5&lamax=5&lomin=28&lomax=42"],["SEA","https://news.google.com/rss/search?q=shipping%20OR%20maritime%20OR%20ports&hl=en-US&gl=US&ceid=US:en"],["ORBIT","https://celestrak.org/NORAD/elements/gp.php?GROUP=STATIONS&FORMAT=JSON"],["RADIO","https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/UG?hidebroken=true&limit=30"],["TV","https://iptv-org.github.io/iptv/countries/ug.m3u"],["CAM","https://www.nps.gov/subjects/watchingwildlife/webcams.htm"],["ISS","https://api.wheretheiss.at/v1/satellites/25544"]]))
+          PY
