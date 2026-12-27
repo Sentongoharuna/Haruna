@@ -139,7 +139,7 @@ internal class Field15(private val v:Vision101) {
         return "First stream $open · $retries stall retries\nSensor "+c.samples+" · "+c.gaps+" long intervals\nAnalysis $sample · $cost\n"+
             if(free>=0)"Phone "+free/100000000/10.0+" GB free  "+(time()?:"") else "Phone space pending"
     }
-    fun report()="DU Camera 101.6 · Main\n"+stats()+"\n"+Performance973.permissions(a)+"\n"+recovery()+"\n"+last()+
+    fun report()="DU Camera 102.1 · Main\n"+stats()+"\n"+Performance973.permissions(a)+"\n"+recovery()+"\n"+last()+
         "\nLast file check\n"+checked()
     fun recover(){
         if(!a.studioRecording())a.startActivity(Intent(a,DevelopUgandaV276RecoveryCenterActivity::class.java))

@@ -796,7 +796,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         override fun run(){
             if(!cameraActivityResumed || isFinishing || isDestroyed)return
             if(cameraPreviewStreaming && hasWindowFocus() && automaticRetries973<1 &&
-                performance973.cadence.stalled(SystemClock.elapsedRealtime()) && idle973()){
+                !intent101.active && !Routes102.busy() && idle973() &&
+                (performance973.cadence.stalled(SystemClock.elapsedRealtime()) ||
+                 performance973.cadence.briefStall102(SystemClock.elapsedRealtime()))){
                 automaticRetries973++
                 vision101?.field?.retried()
                 performance973.fault="Sensor updates stopped · retried once"
@@ -833,6 +835,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     override fun onTrimMemory(level:Int){
         super.onTrimMemory(level)
         performance973.trim()
+        vision101?.trim102()
     }
 
     private val f9CaptureCallback =
@@ -1244,7 +1247,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val stripExposure = mainControlsEnabled() &&
                     (v261HighlightShadowAssistOn || stripHighlightWarnings() || viewfinderControls?.showingNight == true)
                 if (
-                    (vision101?.active==true || lightScopeActive || stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (vision101?.due102(pressure101(),recording!=null)==true || lightScopeActive || stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     (!cleanModeEnabled || proSensor.metersIso || viewfinderControls?.measuringHighlights == true) &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -2198,13 +2201,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             InterviewQueue49.restore(this)
             showInterviewConsentIfNeeded()
         }
-        if(mainControlsEnabled())requestPermissionsAndStart()
+        requestPermissionsAndStart()
         v262EnsureRemoteServerState()
         v257UpdateHomeMotionLoop()
         showRecordingRecoveryNoticeIfNeeded()
-        startAutoViewDescription()
-        startShotAssistLoop()
-        if(!mainControlsEnabled())requestPermissionsAndStart()
+        uiHandler.postDelayed({startHelpers102()},1800L)
         v267ConsumePendingQuickPreset()
         uiHandler.post(tick)
         if (cameraActivityResumed) {
@@ -2793,6 +2794,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var studioCurve = "Smooth"
     private var studioReview: CameraTakeReview? = null
 
+    internal fun reconfigure102()=idle973()&&!intent101.active&&!Routes102.busy()
     internal fun applyDetail28(){ if(recording==null && !proPhotosPending)bindCamera() }
     internal fun studioRecording() = recording != null
     internal fun studioRefreshable() = cameraActivityResumed && !isFinishing && !isDestroyed
@@ -8590,6 +8592,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
 
+    private var helpers102=false
+    private fun startHelpers102(){
+        if(helpers102||isFinishing||isDestroyed||!cameraActivityResumed)return
+        helpers102=true
+        startAutoViewDescription()
+        startShotAssistLoop()
+    }
     private fun startAutoViewDescription() {
         if (
             ::autoViewLabeler.isInitialized
@@ -13476,6 +13485,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 PreviewView.StreamState.STREAMING -> {
                     cameraPreviewStreaming = true
                     vision101?.field?.live()
+                    startHelpers102()
                     cameraPreviewRecoveryAttempts = 0
                     uiHandler.removeCallbacks(delayedIdleMessage19)
                     uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
@@ -14154,6 +14164,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if(mainControlsEnabled() || isAdditiveCameraPage())modeConsole.ready()
             if(!photoMode)vision101?.engine?.prepare(deliveredSize,coreDeliveredBitrateBps,proMic)
             resolution.signal(preview.resolutionInfo?.resolution,deliveredSize,coreDeliveredBitrateBps,photoMode)
+            vision101?.quality?.bound(preview.resolutionInfo?.resolution,deliveredSize,photoMode)
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             SpotColour.openIfRequested(this, currentCameraPage(), previewView)
             statusView.text =

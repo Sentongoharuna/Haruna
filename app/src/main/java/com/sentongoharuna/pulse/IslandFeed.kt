@@ -93,10 +93,11 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         engine20?.get()?.begin20()
         StudioLive19.begin(page);roll19.start(page)
         began=SystemClock.elapsedRealtime();duration=0;moments.clear();sound.reset();audioWarning=null;fps=null;gaps=null
-        sequence++; recording=true; event=null; bytes=0;peakAt=0L;level=null;history.fill(0f)
+        sequence++; recording=true; Routes102.start(app,page.name); event=null; bytes=0;peakAt=0L;level=null;history.fill(0f)
     }
     fun sample(stats:RecordingStats){
         if(!recording)return
+        Routes102.beat(page.name)
         bytes=stats.numBytesRecorded
         duration=stats.recordedDurationNanos/1_000_000L
         val audio=stats.audioStats
@@ -128,6 +129,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         }
         slate32=null
         val completed=recording
+        if(completed)Routes102.finish(app,page.name,duration,bytes,uri!=null&&uri!=Uri.EMPTY)
         if(completed)engine20?.get()?.end20(uri)
         StudioLive19.finish(app,page,uri,duration);roll19.end(uri)
         recording=false

@@ -62,6 +62,10 @@ internal class Backup103(private val ctx:Context,private val allowed:()->Boolean
             var remaining=f.length();var n=0
             while(remaining>0){
                 val buf=ByteArray(minOf(block.toLong(),remaining).toInt());src.readFully(buf)
+                if(Routes102.busy()&&android.os.Looper.myLooper()!=android.os.Looper.getMainLooper()){
+                    java.util.concurrent.locks.LockSupport.parkNanos(120_000_000L)
+                    check(allowed())
+                }
                 call("write",copy,n++,buf)
                 remaining-=buf.size;progress(((f.length()-remaining)*100/f.length()).toInt())
             }

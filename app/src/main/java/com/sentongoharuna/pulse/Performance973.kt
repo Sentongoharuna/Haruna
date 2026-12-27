@@ -34,6 +34,7 @@ internal class Cadence973 {
         }else late=(late-1).coerceAtLeast(0)
         baseline=(baseline*9+dt.coerceIn(4_000_000L,baseline*2))/10
     }
+    fun briefStall102(now:Long)=samples in 2..9&&seen>0L&&now-seen>9000L&&interval in 1..250_000_000L
     fun stalled(now:Long)=samples>=10 && now-seen>6500 && interval in 1..250_000_000L
 }
 
@@ -60,7 +61,7 @@ internal class Performance973 {
     fun busy()=pressure98 || light || SystemClock.elapsedRealtime()<maxOf(cadence.until,memoryUntil)
     fun sample(channel:Int):Boolean{
         val now=SystemClock.elapsedRealtime()
-        val minMs=when{busy()->1100L;rolling33->if(channel==0)240L else 420L;else->0L}
+        val minMs=when{busy()->1100L;Routes102.busy()->if(channel==0)350L else 650L;rolling33->if(channel==0)240L else 420L;else->0L}
         if(lastSample[channel]>0 && now-lastSample[channel]<minMs)return false
         lastSample[channel]=now;return true
     }

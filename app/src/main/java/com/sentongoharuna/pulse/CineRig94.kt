@@ -661,6 +661,12 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
             var lastCheckpoint104=0L
             val firstSpikes=run104.budget.spikes
             active=pending.start(main){e->
+                when(e){
+                    is VideoRecordEvent.Start->Routes102.start(ctx,"CINEMATIC")
+                    is VideoRecordEvent.Status->Routes102.beat("CINEMATIC")
+                    is VideoRecordEvent.Finalize->Routes102.finish(ctx,"CINEMATIC",e.recordingStats.recordedDurationNanos/1000000L,e.recordingStats.numBytesRecorded,!e.hasError())
+                    else->Unit
+                }
                 if(j.optBoolean("audio"))sound951.feed(e.recordingStats.audioStats.audioAmplitude)
                 val duration=e.recordingStats.recordedDurationNanos
                 if(production32!=null&&j.optBoolean("audio"))readings32.add(e.recordingStats.audioStats.audioAmplitude,duration/1000000)

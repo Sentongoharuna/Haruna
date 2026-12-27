@@ -56,8 +56,9 @@ internal class Quick14(private val v:Vision101) {
     val armed get()=a.armed14()
     val headline get()=when{
         !a.visible101()->null
-        opened->"DU   /   "+listOf("Looks","Capture","Quick","Layout","Live Coach","Health")[tab]
+        opened->"DU   /   "+listOf("Looks","Capture","Quick","Layout","Live Coach","Health","Quality")[tab]
         field15.hint()!=null->field15.hint()
+        field15.hints&&v.quality.hazeHint()!=null->v.quality.hazeHint()
         a.isPhoto14()&&setting("use")==1->Still14.looks[setting("style")]+"  ·  "+Still14.programs[setting("program")]
         setting("info")==1->"Main  ·  "+(if(a.isPhoto14())"Photo" else "Video")+"  ·  "+spaces[space]
         else->null
@@ -167,7 +168,7 @@ internal class Quick14(private val v:Vision101) {
         if(mark!=null&&uri!=null&&a.visible101())v.photos.motion(uri,mark)
     }
     fun recipe():Still14.Recipe?=if(setting("use")==1)
-        Still14.Recipe(setting("style"),setting("program"),setting("light"),setting("power",60),setting("depth")) else null
+        Still14.Recipe(setting("style"),setting("program"),setting("light"),setting("power",60),setting("depth"),if(setting("inherit102")==1||v.quality.mode==3)null else v.quality.recipe()) else null
     private fun switchPhoto(on:Boolean){
         val d=a.viewfinderDials(3).firstOrNull{it.name=="Capture mode"}?:return
         val i=d.values.indexOf(if(on)"PHOTO" else "VIDEO")
@@ -236,7 +237,7 @@ internal class Quick14(private val v:Vision101) {
             setColor((theme14.opacity("panels") shl 24) or (theme14.col("base") and 0xffffff))
         }
         val head=row(tray)
-        val title=word("⠿   MAIN    /    101.6",15,ink);move(title)
+        val title=word("⠿   MAIN    /    102.1",15,ink);move(title)
         add(head,title,2f)
         add(head,key("shutter15",if(a.isPhoto14())"Photo" else "● Record"){close();a.pressStudioRecord()})
         add(head,key("done","Done"){close()})
@@ -247,11 +248,12 @@ internal class Quick14(private val v:Vision101) {
         a.add101(layer,-1,-1);layer.translationZ=a.studioPreview().z+dp(45);layer.bringToFront()
         back.isEnabled=true;a.onBackPressedDispatcher.addCallback(back)
         tray.post{position();avoid()}
-        render(setting("tab",0).coerceIn(0,5))
+        render(setting("tab",0).coerceIn(0,6))
     }
-    fun close(){detail16=false;back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
+    fun close(){v.quality.stop();detail16=false;back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
     private fun render(page:Int){
         update15=null;field15.guide=page==4
+        if(page!=6)v.quality.stop()
         if(page!=5)detail16=false
         tab=page;put("tab",page)
         body.removeAllViews();scroll.scrollTo(0,0)
@@ -260,8 +262,9 @@ internal class Quick14(private val v:Vision101) {
         status=null
         val actions=row()
         add(actions,key("coach15","✦ Live Coach",page==4){render(4)})
+        add(actions,key("quality102","Quality",page==6){render(6)})
         add(actions,key("health15","Health",page==5){render(5)})
-        when(page){0->looks();1->capture();2->quick();3->layout();4->coach15();5->health15()}
+        when(page){0->looks();1->capture();2->quick();3->layout();4->coach15();5->health15();6->quality102()}
     }
     private val field15 get()=v.field
     private var topic=Guide15.Topic.Auto
@@ -274,6 +277,87 @@ internal class Quick14(private val v:Vision101) {
     }
     private fun display15(label:TextView,s:String){
         if(label.text.toString()!=s)label.text=s
+    }
+    private var area102=0
+    private fun quality102(){
+        val q=v.quality
+        val tabs=row()
+        listOf("Profiles","Lens test","History").forEachIndexed{i,title->
+            add(tabs,key(listOf("profiles102","calibrate102","routes102")[i],title,area102==i){
+                if(i!=1)q.stop()
+                area102=i;render(6)
+            })
+        }
+        if(area102==2){
+            lessonText15("Recording history",18,accent)
+            lessonText15("Local summaries only. An unconfirmed finish can also mean a delayed callback. Check the original in Recovery.",13)
+            val summary=lessonText15("")
+            add(row(),key("clear102","Clear history only"){
+                if(!a.studioRecording()&&!Routes102.busy())Routes102.clear(a)
+                render(6)
+            })
+            update15={display15(summary,Routes102.report(a))}
+        }else{
+            val metrics=lessonText15("",14,accent)
+            if(area102==1){
+                val sizes=lessonText15("",14)
+                val status102=lessonText15("",14,amber)
+                val actions=row()
+                add(actions,key("measure102","Measure"){q.begin()})
+                add(actions,key("cancel102","Cancel"){q.stop()})
+                add(actions,key("forget102","Forget"){q.forget()})
+                lessonText15("Hold on fine texture in good light. DU keeps the median of nine steady samples locally. These estimates depend on the scene. Use the same framing for repeats.",13)
+                val stream=row()
+                fun change102(id:String,default:Boolean){
+                    if(!a.reconfigure102()){note("Change the stream when the camera is idle");return}
+                    v.prefs.edit().putBoolean(id,!v.on(id,default)).apply()
+                    close();a.applyDetail28()
+                }
+                add(stream,key("max102","Max auto",q.maximum){change102("maximum",true)})
+                add(stream,key("fit102","Fit frame",v.on("fit",false)){change102("fit",false)})
+                lessonText15("Max auto requests the highest compatible automatic format. Fit frame reduces preview cropping. Check the saved dimensions in Health.",13)
+                update15={display15(metrics,q.readout());display15(sizes,q.format()+"\n"+q.receiptText());display15(status102,q.report())}
+            }else{
+                val inherit=setting("inherit102")==1
+                Quality102.names.indices.chunked(2).forEach{pair->
+                    val r=row()
+                    pair.forEach{i->add(r,key("profile102_"+i,Quality102.names[i],q.mode==i&&!inherit){
+                        q.set("mode",i);put("inherit102",0);put("use",1);render(6)
+                    })}
+                    if(pair.size==1)add(r,key("inherit102","Legacy",inherit){put("inherit102",1);render(6)})
+                }
+                lessonText15(when{
+                    inherit->"Original DU style processing. Select a profile to enable enhanced copies."
+                    q.mode==3->"Professional leaves detail to the selected photo look and bypasses extra sharpening."
+                    setting("use")!=1->"Select a profile to enable an enhanced copy. Original only is selected."
+                    else->"Enhanced photo copy · original kept. Texture protects warm, low-contrast areas. Haze adds contrast."
+                },13)
+                fun adjust(id:String,name:String){
+                    val label=lessonText15(name+"   "+q.number(id)+"%",13)
+                    body.addView(SeekBar(a).apply{
+                        max=100;progress=q.number(id);contentDescription=name
+                        setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                            override fun onProgressChanged(b:SeekBar,n:Int,user:Boolean){
+                                if(user){label.text=name+"   "+n+"%";q.set(id,n)}
+                            }
+                            override fun onStartTrackingTouch(b:SeekBar){}
+                            override fun onStopTrackingTouch(b:SeekBar){}
+                        })
+                    },-1,dp(44))
+                }
+                if(!inherit&&q.mode!=3){
+                    if(q.mode==6)adjust("detail","Detail")
+                    adjust("texture","Texture protection")
+                    adjust("haze","Haze reduction")
+                }
+                val more=row()
+                add(more,key("video102",if(q.video)"Video copy on" else "Video copy off",q.video){q.toggleVideo();render(6)})
+                add(more,key("reset102","Reset quality"){q.defaults();put("inherit102",0);render(6)})
+                lessonText15("Video uses the profile on supported enhanced SDR exports only. The recording master stays unchanged.",13)
+                update15={display15(metrics,q.readout())}
+            }
+        }
+        update15?.invoke()
     }
     private fun coach15(){
         val f=field15

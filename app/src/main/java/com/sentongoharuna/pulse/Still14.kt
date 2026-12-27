@@ -7,7 +7,7 @@ internal object Still14 {
     val looks=listOf("Natural","Portrait","Professional","High detail","Night","Sports","Landscape","Product","Document","Food","Monochrome","Cinematic")
     val programs=listOf("Single","Detail merge","HDR","Night stack","Freeze","Best face","Focus stack")
     val lights=listOf("Natural","Softbox","Window","Studio","Contour")
-    data class Recipe(val style:Int,val program:Int,val light:Int,val power:Int,val depth:Int)
+    data class Recipe(val style:Int,val program:Int,val light:Int,val power:Int,val depth:Int,val quality:Quality102.Recipe?=null)
     data class Offset(val dx:Int,val dy:Int,val gain:Float,val residual:Float)
     data class Fusion(val pixels:IntArray,val used:Int,val protected:Int)
     fun l(c:Int)=((c shr 16 and 255)*77+(c shr 8 and 255)*150+(c and 255)*29) shr 8
@@ -126,7 +126,9 @@ internal object Still14 {
                     4->.36f*abs(fx-.5f)-.1f
                     else->0f
                 }*subject*recipe.power/100f
-                val detail=if(style in 2..3||style==7||style==8||style==5){
+                val detail=if(recipe.quality!=null&&x in 1 until w-1&&y in 1 until h-1)
+                    Quality102.adjust(recipe.quality,c,lum,l(p[i-1]),l(p[i+1]),l(p[i-w]),l(p[i+w]))
+                else if(style in 2..3||style==7||style==8||style==5){
                     if(x in 1 until w-1&&y in 1 until h-1)
                         Image16.sharpen(lum,l(p[i-1]),l(p[i+1]),l(p[i-w]),l(p[i+w]),style==3)
                     else 0f

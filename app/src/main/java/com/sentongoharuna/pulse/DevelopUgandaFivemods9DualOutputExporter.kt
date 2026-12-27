@@ -264,8 +264,16 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }.start()
     }
 
+    private var waiting102=false
     private fun startNext() {
         if (active) return
+        if (queue.isNotEmpty() && Routes102.busy()) {
+            if(!waiting102){
+                waiting102=true
+                main.postDelayed({waiting102=false;startNext()},1000L)
+            }
+            return
+        }
         val request = queue.pollFirst() ?: return
         currentRequest = request
         active = true

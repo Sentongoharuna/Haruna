@@ -15,6 +15,7 @@ import kotlin.math.*
 internal class Vision101(val a:DevelopUgandaCameraActivity){
     val prefs=a.duSharedPreferences("main.vision101",0)
     val field=Field15(this)
+    val quality=Lens1021(this)
     val desk=Optical12(this)
     val engine=Main13(this)
     val photos=Photo14(this)
@@ -58,7 +59,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         marker?.visibility=View.GONE;detail="Tap a target"
     }
     fun resetFrame(){
-        field.clear();trackingReset();inspect=Inspection101();scene=null;crop=null;avg=0L;samples=0
+        quality.reset();field.clear();trackingReset();inspect=Inspection101();scene=null;crop=null;avg=0L;samples=0
         badge?.visibility=View.GONE;glass?.visibility=View.GONE
     }
     fun close(){quick.pause();photos.destroy();engine.pause();resetFrame();worker.execute{faces?.close();eyes?.close()};worker.shutdown()}
@@ -68,8 +69,9 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         anchor=Point101(x,y).valid()
         follow.select(anchor)
     }
-    fun started(){samples=0;avg=0}
+    fun started(){quality.stop();samples=0;avg=0}
     fun saved(uri:Uri,video:Boolean){
+        quality.receipt(uri,video)
         if(video){lastClip=uri;videoScene=scene}else{lastPhoto=uri;photoScene=scene}
         val r=scene?:return
         if(!on("learn")||!active||r.lens.id.isBlank())return
@@ -82,6 +84,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
             .putString("last.$id",r.lens.frame+" · "+r.lens.format+" · Detail $next/100").apply()
     }
     fun videoRecipe(base:Detail28):Detail28{
+        if(active&&quality.video&&quality.mode!=3)return quality.video(base)
         val s=scene?:return base
         if(!active||!on("autoVideo",false))return base
         val amount=Optics101.strength(s,amount(s.lens))
@@ -124,6 +127,16 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         val eye=eyes.minBy{abs(it.position.x-face.boundingBox.centerX())}.position
         return Point101(eye.x/b.width,eye.y/b.height) to "Eye · depth unconfirmed"
     }
+    // Only the single analysis worker can own the RGB scratch array. Temporal
+    // tracking retains luma history, so that buffer is never recycled here.
+    private var rgb102:IntArray?=null
+    fun trim102(){
+        crop=null
+        glass?.let{it.setImageDrawable(null);it.visibility=View.GONE}
+        if(!worker.isShutdown)worker.execute{rgb102=null}
+    }
+    fun due102(pressure:Boolean,record:Boolean)=active&&!busy&&!worker.isShutdown&&
+        SystemClock.elapsedRealtime()-lastFrame>=when{pressure->1500L;field.reduced->950L;record->550L;else->180L}
     fun offer(src:Bitmap,lens:Lens101,pressure:Boolean,record:Boolean){
         if(!active||busy||worker.isShutdown||src.width<40||src.height<40)return
         if(lens.id!=lensId){resetFrame();lensId=lens.id}
@@ -141,13 +154,17 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
         val need=desk.enabled||field.wantsLight
         val faceAssist=desk.needsFace||field.wantsFace
         val z=if(need)a.v273ZoomRatio() else 1f
+        val analyse102=!record&&(!pressure||quality.benchmarking)
         busy=true
         worker.execute{
             val result=runCatching{
                 val w=bmp.width;val h=bmp.height
                 val pixels=IntArray(w*h);bmp.getPixels(pixels,0,w,0,0,w,h)
                 width12=null
-                val rgb=if(need)pixels.copyOf() else null
+                val rgb=if(need){
+                    val buffer=rgb102?.takeIf{it.size==pixels.size}?:IntArray(pixels.size).also{rgb102=it}
+                    pixels.copyInto(buffer)
+                }else null
                 for(i in pixels.indices)pixels[i]=Optics101.luma(pixels[i])
                 val (xy,label)=when{
                     m==1||m==2||m==4->if(pressure)null to "Face analysis resting" else people(bmp,m,point)
@@ -167,13 +184,13 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
                 val reading=rgb?.let{Range12.measure(it,w,h,face?:xy?:point?:Point101(.5f,.5f),width12)}
                 val wide=if(need&&desk.wantsWide&&z<=1.05f&&!record&&!pressure)
                     Bitmap.createScaledBitmap(bmp,120,max(1,h*120/w),true).let{if(it===bmp)bmp.copy(Bitmap.Config.ARGB_8888,false) else it} else null
-                Triple(Triple(r,xy,label),Reading12(reading,face,width12,z,now,wide),lens.id)
+                Triple(Triple(r,xy,label),Reading12(reading,face,width12,z,now,wide),if(analyse102)Quality102.read(pixels,w) else null)
             }
             if(!bmp.isRecycled)bmp.recycle()
             a.runOnUiThread{
                 busy=false
                 if(generation!=epoch||a.isFinishing||a.isDestroyed)return@runOnUiThread
-                val (base12,reading,_)=result.getOrNull()?:run{detail="Analysis unavailable";return@runOnUiThread}
+                val (base12,reading,metrics102)=result.getOrNull()?:run{detail="Analysis unavailable";return@runOnUiThread}
                 val (r,p,label)=base12
                 // Never act on an old focus decision after a mode change,
                 // a slow detector pass or the start/end of a recording.
@@ -182,6 +199,7 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
                     return@runOnUiThread
                 }
                 scene=r;target=p;detail=label
+                metrics102?.let{quality.sample(it,r,now)}
                 if(need&&active)runCatching{desk.sample(reading)}
                 field.sample(now)
                 if(record){avg+=r.sharp;samples++}

@@ -17,7 +17,20 @@ internal object Review13 {
                     val v=(0 until ex.trackCount).first{ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true}
                     ex.selectTrack(v)
                     check(ex.sampleTime>=0 && ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC!=0)
-                    "Video keyframe found"
+                    val first=ex.sampleTime
+                    val span=ex.getTrackFormat(v).let{if(it.containsKey(MediaFormat.KEY_DURATION))it.getLong(MediaFormat.KEY_DURATION) else -1L}
+                    val audio=(0 until ex.trackCount).firstOrNull{ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true}
+                    val videoResult=if(span>0L){
+                        ex.seekTo((span-1L).coerceAtLeast(first),MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                        var n=0
+                        while(ex.sampleTime>=0&&ex.sampleTime<span-500000L&&n++<240&&ex.advance())Unit
+                        if(ex.sampleTime>=span-500000L)"Video start and tail sampled" else "Video tail unconfirmed · review part"
+                    }else "Keyframe found · duration unavailable"
+                    val sound=if(audio==null)"No audio track" else{
+                        ex.unselectTrack(v);ex.selectTrack(audio);ex.seekTo(0L,MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                        if(ex.sampleTime>=0)"Audio sample present" else "Check sound"
+                    }
+                    videoResult+" · "+sound
                 }finally{ex.release()}
             }.getOrDefault("Check this part in Recovery")
             Main13.prefs(c).edit().putString("part",file.name+"\n"+label).apply()
