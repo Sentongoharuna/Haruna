@@ -571,6 +571,9 @@ class Cinema94:ComponentActivity(){
                 rig.prefs.edit().putBoolean(k,!rig.prefs.getBoolean(k,true)).apply()
                 d.dismiss();run104()
             }
+            rig.lastFile?.takeIf{it.length()>0}?.let{file->
+                put(key("Last take   /   Sync Studio","sync105"){d.dismiss();SyncDesk105(a,CineMedia94.uri(a,file),CineMedia94.data(file)).show()})
+            }
             duo966(toggle("Adaptive","adaptive104"),toggle("Reconnect","recover104"))
             duo966(key("Refresh","check104"){d.dismiss();run104()},key("Sound & drive","desk104"){d.dismiss();Desk98(a).show()})
             put(title("Checks advertised encoder support and mic availability. Use a short trial to verify actual recording. Open Takes → Integrity and sync after capture.",13,dim),m=5)
@@ -1806,7 +1809,7 @@ class Cinema94:ComponentActivity(){
         val top=row()
         top.put(key("‹","back"){onBackPressed()}.apply{textSize=26f;contentDescription="Back"},48,48)
         val brand=row(true).apply{setPadding(unit(14),0,0,0)}
-        brand.put(title("DU   /   100.4",11,gold,true).apply{letterSpacing=.1f})
+        brand.put(title("DU   /   100.5",11,gold,true).apply{letterSpacing=.1f})
         brand.put(title("Cinematic",19,ink,true))
         top.put(brand,0,-2,1f)
         status=title("OPENING",12,mint,true).apply{
@@ -2407,7 +2410,7 @@ class Cinema94:ComponentActivity(){
         if(isDestroyed||isFinishing||rig.rolling)return
         val headingRow=row().apply{
             put(row(true).apply{
-                put(title("DU   /   100.4     •     CINEMATIC",11,gold,true),m=4)
+                put(title("DU   /   100.5     •     CINEMATIC",11,gold,true),m=4)
                 put(title(heading,23,ink,true),m=4)
             },0,-2,1f)
         }
@@ -2697,7 +2700,7 @@ class Cinema94:ComponentActivity(){
                             requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),942)
                         else{rig.audio=!rig.audio;refresh()}
                     })
-                body.put(key("Recording & sound   /   100.4","desk98"){Desk98(a).show()},m=3)
+                body.put(key("Recording & sound   /   100.5","desk98"){Desk98(a).show()},m=3)
                 pair(key("Camera map","map"){message("Advertised camera formats",rig.survey+"Fixed frame rates are checked per selected session. Log capture requires a verified vendor profile.")},
                     key("Log profiles","profiles"){profiles()})
                 pair(key("Shoot profiles","crew32"){shoot32()},key("Depth preview","depth32",depth32.radius>0){
@@ -3488,7 +3491,7 @@ class Cinema94:ComponentActivity(){
         val session98=rig.pcm33?.session
         if(rolling && session98!=null){
             health98?.text=listOf("Sensor  ${rig.live.fps.toInt()}    Target  "+(if(rig.fps>0)rig.rateText else "Auto")+"    Queue  ${session98.queued/1024} KiB",
-                session98.flow.stats()+"   ·   "+(available/1000000)+" MB",if(rig.audio)rig.route98?.label.orEmpty() else "",session98.sound,session98.mirror,session98.alert).filter{it.isNotBlank()}.joinToString("\n")
+                session98.flow.stats()+"   ·   "+(available/1000000)+" MB",if(rig.audio)rig.route98?.label.orEmpty() else "",session98.sound,if(rig.audio)rig.pcm33?.watch105?.hint.orEmpty() else "",session98.mirror,session98.alert).filter{it.isNotBlank()}.joinToString("\n")
         }
         status.text=when{
             rig.suspended->"●   PAUSED"
@@ -3740,6 +3743,7 @@ class Cinema94:ComponentActivity(){
         val j=CineMedia94.data(f)
         val actions=mutableListOf("Colour Studio 94.3","File report","Source scopes","Grade in editor","Apply monitor grade","Conform to project fps","Save master copy","Save metadata","Recheck or recover")
         actions.add(0,"Film Studio 97.2")
+        actions.add(1,"Sync Studio")
         actions.add("Integrity and sync")
         if(j.has("tone972"))actions.add(0,"Develop with saved curves")
         if(j.optBoolean("duLog982"))actions.add(0,"Decode DU Log 1")
@@ -3762,6 +3766,7 @@ class Cinema94:ComponentActivity(){
                 "Make cinematic"->Studio943.open(a,CineMedia94.uri(a,f),j.optString("profile"),true,true)
                 "Colour Studio 94.3","Film Studio 97.2"->Studio943.open(a,CineMedia94.uri(a,f),if(j.optBoolean("duLog982"))"DU Log 1" else j.optString("profile")+
                     (if(j.optBoolean("duLog982"))" · DU Log 1" else if(j.optString("masterTransform")=="DU Film 1.0")" · PRINT" else ""),actions[i]=="Film Studio 97.2")
+                "Sync Studio"->SyncDesk105(a,CineMedia94.uri(a,f),j).show()
                 "Integrity and sync"->message("Take integrity",j.optString("audit104","Choose Recheck or recover for this file.")+
                     "\n\nRecording   /   "+j.optInt("sensorSpikes104")+" long sensor intervals\n"+
                     j.optString("flow35")+"\n\nTimestamp differences flag possible drift. Use a clap to check real lip sync.")

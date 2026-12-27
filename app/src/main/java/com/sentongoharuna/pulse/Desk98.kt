@@ -89,7 +89,7 @@ internal class Desk98(private val a:Activity){
         root.background=panel(0xf109101c.toInt(),0xff45576a.toInt())
         root.setPadding(dp(11),dp(12),dp(11),dp(10))
         val h=row(root)
-        h.addView(TextView(a).apply{text="DU   /   100.4\nRecording & sound";textSize=16f;setTextColor(white)
+        h.addView(TextView(a).apply{text="DU   /   100.5\nRecording & sound";textSize=16f;setTextColor(white)
             setPadding(dp(49),0,0,0)},LinearLayout.LayoutParams(0,-2,2.55f))
         key(h,"Done","done"){dialog.dismiss()}
         root.addView(LinearLayout(a))
@@ -132,6 +132,22 @@ internal class Desk98(private val a:Activity){
             }
             1->{
                 note("Microphone & copies",white,19)
+                toggle(row(),"watch105","Level and phase coach",1)
+                fun threshold(k:String,label:String,base:Int,values:List<Int>){
+                    val now=p.getInt(k,base)
+                    key(row(),"$label    $now dBFS",k){
+                        AlertDialog.Builder(a).setTitle(label).setSingleChoiceItems(values.map{"$it dBFS"}.toTypedArray(),values.indexOf(now)){d,i->
+                            d.dismiss();save(k,values[i])
+                        }.show()
+                    }
+                }
+                threshold("floor105","Quiet signal",-48,listOf(-60,-54,-48,-42,-36))
+                threshold("ceiling105","Peak warning",-3,listOf(-12,-9,-6,-3,-1))
+                key(row(),"Restore metering defaults","restore105"){
+                    p.edit().remove("watch105").remove("floor105").remove("ceiling105").apply();draw()
+                }
+                note("Applies on the next take. Watch for low signal, uneven channels and phase cancellation. Source audio stays unchanged.")
+
                 row().also{toggle(it,"wav","Original WAV");toggle(it,"loud","LUFS meter")}
                 row().also{
                     pick(it,"safe","Safety WAV",listOf(0,6,12,18,99)){n->when(n){0->"Off";99->"Split L/R";else->"−$n dB"}}

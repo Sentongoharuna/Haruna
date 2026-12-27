@@ -59,14 +59,14 @@ internal class Sync104 {
         if(audioExpected&&audio.samples==0L)issues+="missing audio"
         if(audio.holes>0)issues+="audio gaps"
         if(abs(offset?:0L)>80000)issues+="startup offset"
-        if(abs(drift?:0L)>120000||peak>120000)issues+="possible drift"
+        if(abs(drift?:0L)>120000)issues+="possible drift"
         if(video.holes+video.repeats>0)issues+="frame timing"
         return buildString{
             append("Video   ${video.samples} samples   /   ${video.holes} long intervals   /   ${video.repeats} repeats")
             if(audio.samples>0)append("\nAudio   ${audio.samples} samples   /   ${audio.holes} gaps over 100 ms   /   longest ${audio.worst/1000} ms")
             if(offset!=null){
                 append("\nA/V start   ${offset!!/1000} ms   /   span change   ${drift!!/1000} ms")
-                if(windows>1)append("\n$windows windows   /   largest mean shift ${peak/1000} ms")
+                if(windows>1)append("\n$windows windows   /   delivery variation ${peak/1000} ms (buffering included)")
             }
             if(issues.isNotEmpty())append("\nCheck   "+issues.joinToString())
         }

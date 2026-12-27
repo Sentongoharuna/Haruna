@@ -220,7 +220,7 @@ class Private103Activity:ComponentActivity(){
         val root=LinearLayout(this).apply{orientation=1;setPadding(dp(12),dp(10),dp(12),dp(8))}
         frame.addView(root,FrameLayout.LayoutParams(minOf(dp(610),resources.displayMetrics.widthPixels),-1,Gravity.CENTER_HORIZONTAL))
         val heading=LinearLayout(this)
-        heading.addView(text("DU    /    100.4      +      PRIVATE",12,accent),LinearLayout.LayoutParams(0,-2,1f).apply{gravity=Gravity.CENTER_VERTICAL})
+        heading.addView(text("DU    /    100.5      +      PRIVATE",12,accent),LinearLayout.LayoutParams(0,-2,1f).apply{gravity=Gravity.CENTER_VERTICAL})
         heading.addView(button(if(unlocked)"Lock" else "Back","back"){onBackOrLock()},dp(82),-2)
         root.put(heading)
         root.put(text(title,26))

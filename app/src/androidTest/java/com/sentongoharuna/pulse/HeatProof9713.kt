@@ -48,9 +48,11 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(v?.performClick()==true){id}
     }
     val prefs98=Vault98.prefs(app)
+    val auditUris=linkedMapOf<String,android.net.Uri>()
     val syncLog=File(app.filesDir,"sync36.txt")
     syncLog.writeText("")
     fun audit(name:String,uri:android.net.Uri,flow:String){
+        auditUris[name]=uri
         val s=TakeCheck28.inspect(app,uri)
         val line="$name · ${s.count} video samples · ${s.span/1000} ms\n"+Review32.syncCheck(s)+"\n"+flow+"\n"
         syncLog.appendText(line)
@@ -362,5 +364,6 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         check(!field.on("frame.on"))
         File(app.filesDir,"desk32.txt").writeText("Virtual input "+File(app.filesDir,"input35.txt").readText()+"\n"+Review32.report(app,uri,written34)+"\n"+ "$flow35\nMain video wrote $written34 and saved $saved34 · Plan 3 · blocked 0 · saved 1 · next shot 2 · samples "+entry.optInt("samples")+" · highlights "+candidates.size+" · delivery verified · JPEG saved · angle follow-up 1/100 · "+entry.optString("issues33")+" · "+entry.optString("pcm33")+" · "+field.text("trackingReceipt33"))
         File(app.filesDir,"main-recovery.txt").writeText("durationMs=${info.duration} width=${info.w} height=${info.h} fps=${info.fps}")
+        for((name,uri105) in auditUris)auditSound105(app,name,uri105,syncLog)
     }finally{ui{main.finish()}}
 }

@@ -14,6 +14,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
     val receipt=Receipt34()
     val timing98=androidx.camera.video.AudioDrain98(receipt.flow::input)
     private var peaks=Plateau34()
+    @Volatile var watch105:Watch105?=null;private set
     private var channels=0
     private var rate=0
     private var active=false
@@ -41,6 +42,9 @@ internal class Meter33 : PassthroughAudioProcessor() {
         begin()
     }
     @Synchronized fun begin(){
+        watch105=session?.prefs?.takeIf{it.getInt("watch105",1)==1}?.let{
+            Watch105(it.getInt("floor105",-48),it.getInt("ceiling105",-3))
+        }
         peaks=Plateau34()
         receipt.flow.begin()
         total=0;limits=0;first=-1;different=false;peak.fill(0)
@@ -53,8 +57,10 @@ internal class Meter33 : PassthroughAudioProcessor() {
         buffer.order(ByteOrder.nativeOrder())
         var pos=buffer.position()
         val end=buffer.limit()-2*channels
+        val watch=watch105
         while(pos<=end){
             val x=buffer.getShort(pos)
+            if(watch!=null)watch.frame(x.toInt(),if(channels==2)buffer.getShort(pos+2).toInt() else x.toInt(),channels==2,rate)
             for(c in 0 until channels){
                 val value=if(c==0)x else buffer.getShort(pos+2)
                 peaks.add(c,value.toInt(),total)
@@ -84,7 +90,7 @@ internal class Meter33 : PassthroughAudioProcessor() {
         if(total==0L)return ""
         val kind=when{channels==1->"Mono";different->"Stereo";else->"Two identical channels"}
         return "$kind   ·   $total PCM frames observed\n$limits full-scale samples"+
-            (if(first>=0)"   ·   First at $first ms. Check for audible clipping." else "")+"\n"+peaks.summary(rate)
+            (if(first>=0)"   ·   First at $first ms. Check for audible clipping." else "")+"\n"+peaks.summary(rate)+"\n"+watch105?.report().orEmpty()
     }
     companion object {
         fun attach(b:Recorder.Builder)=Meter33().also{

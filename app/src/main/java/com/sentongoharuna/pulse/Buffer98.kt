@@ -27,6 +27,19 @@ internal data class Packet98(val track:Int,val time:Long,val flags:Int,val bytes
 internal class Roll98(val seconds:Int,private val cap:Long,private val sync:Boolean=true){
     @Volatile var armed=seconds>0;private set
     private val pending=ArrayDeque<Packet98>()
+    // Audio can be delivered before its corresponding GOP. Retain a bounded
+    // lead until the first sync sample establishes the video time origin.
+    private val lead=ArrayDeque<Packet98>()
+    private var leadBytes=0L
+    var videoTrack=-1
+    private fun restoreEarly(key:Packet98,items:Collection<Packet98>){
+        for(p in items.toList().asReversed()){
+            if(p.time>=key.time&&p.track!=key.track){
+                pending.addFirst(p);size+=p.bytes.size
+            }
+        }
+        pending.addFirst(key)
+    }
     private var size=0L
     private var keys=0
     @Volatile var span=0L;private set
@@ -53,27 +66,45 @@ internal class Roll98(val seconds:Int,private val cap:Long,private val sync:Bool
                 }else startReport="Check start · ${gap/1000} ms lead · no aligned keyframe before Keep"
             }
         }
+        // No keyframe yet when Keep was tapped. The next sync frame owns
+        // any overlapping microphone packets already received.
         armed=false
     }
     @Synchronized fun flush(emit:(Packet98)->Unit){
         if(!armed&&!cancelled)while(pending.isNotEmpty())emit(pending.removeFirst())
     }
-    @Synchronized fun discard(){if(armed)cancelled=true;pending.clear();size=0;keys=0;span=0}
+    @Synchronized fun discard(){if(armed)cancelled=true;pending.clear();lead.clear();leadBytes=0;size=0;keys=0;span=0}
     @Synchronized fun push(p:Packet98,emit:(Packet98)->Unit){
         if(cancelled)return
-        if(!armed){
-            while(pending.isNotEmpty())emit(pending.removeFirst())
-            emit(p);return
+        if(seconds>0 && keys==0 && sync && videoTrack>=0 && p.track!=videoTrack && !p.key && p.bytes.isNotEmpty()){
+            lead.add(p);leadBytes+=p.bytes.size
+            while(lead.size>128||leadBytes>minOf(512000L,cap/4))leadBytes-=lead.removeFirst().bytes.size
+            return
         }
-        if(p.key)keys++
+        if(p.key){
+            keys++
+            if(keys==1&&lead.isNotEmpty()){
+                size+=p.bytes.size;restoreEarly(p,lead);lead.clear();leadBytes=0
+            }
+        }
+        if(!armed){
+            val included=pending.peekFirst()===p
+            flush(emit)
+            if(!included)emit(p)
+            return
+        }
         if(keys==0)return
-        pending.add(p);size+=p.bytes.size
+        if(pending.peekFirst()!==p){pending.add(p);size+=p.bytes.size}
         while(pending.isNotEmpty() && (size>cap || pending.size>5000 ||
                     (keys>1 && p.time-pending.first.time>seconds*1000000L))){
+            val early=ArrayList<Packet98>()
+            val video=pending.first.track
             do{
                 val old=pending.removeFirst();size-=old.bytes.size
                 if(old.key)keys--
+                if(sync&&old.track!=video)early.add(old)
             }while(pending.isNotEmpty()&&!pending.first.key)
+            if(pending.isNotEmpty()&&early.isNotEmpty())restoreEarly(pending.removeFirst(),early)
         }
         span=if(pending.isEmpty())0 else maxOf(0,p.time-pending.first.time)
     }
@@ -107,6 +138,7 @@ internal class Buffer98(private val sink:Muxer,private val session:Session98,pri
         return idx
     }
     override fun start(){
+        session.pre.videoTrack=video
         sink.start()
         if(session.protect>0||session.directory!=null)shadow=Segments98(session,tracks.toMap(),rotate)
     }

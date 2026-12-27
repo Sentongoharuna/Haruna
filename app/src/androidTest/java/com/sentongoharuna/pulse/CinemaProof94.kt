@@ -150,6 +150,7 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             waitFor(24,"lens update"){r.tone972?.get("du104.Scatter")==25&&a.shaderActive}
             press993("cine94.film104");sheet100("remove104")
             waitFor(24,"clear film 2.0"){r.toneTable972?.finish104==null&&r.mode?.key==format&&r.ready}
+            syncProof105(app,a,printed104,::ui,::waitFor,::shot)
             tab("Focus")
             shot("Focus995")
             tab("Camera")
