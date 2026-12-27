@@ -213,15 +213,22 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
                 .firstOrNull{it.text.toString().equals("Use for this take",true)}?.performClick()
             main.studioRecording()
         }
-        Thread.sleep(4200)
-        shot("MainHeat")
-        ui{check(main.studioRecording()&&power.currentThermalStatus==PowerManager.THERMAL_STATUS_SEVERE)}
-        // Clear the emulator simulation during the same take, without another Record tap.
-        File(app.filesDir,"waiting9721.txt").writeText("ready")
-        waitFor(25,"continuity across thermal change"){power.currentThermalStatus in 0..2&&main.studioRecording()}
-        Thread.sleep(3200)
-        shot("MainRecovered")
-        ui{check(main.studioRecording());main.pressStudioRecord()}
+        // PNG compression on a two-core emulator can extend the trial past the 15 s
+        // segment boundary. Collect the live images now and encode them after Stop.
+        val samples=mutableListOf<Pair<String,Bitmap>>()
+        try{
+            Thread.sleep(2400)
+            samples+="MainHeat" to checkNotNull(t.uiAutomation.takeScreenshot())
+            ui{check(main.studioRecording()&&power.currentThermalStatus==PowerManager.THERMAL_STATUS_SEVERE)}
+            File(app.filesDir,"waiting9721.txt").writeText("ready")
+            waitFor(25,"continuity across thermal change"){power.currentThermalStatus in 0..2&&main.studioRecording()}
+            Thread.sleep(2400)
+            samples+="MainRecovered" to checkNotNull(t.uiAutomation.takeScreenshot())
+            ui{check(main.studioRecording());main.pressStudioRecord()}
+            for((name,bmp) in samples)File(app.filesDir,"$name-94.png").outputStream().use{
+                check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))
+            }
+        }finally{samples.forEach{it.second.recycle()}}
         waitFor(35,"saved main take"){
             settings.getString("original",null)?.let{it!=before&&ResolutionReceipt.read(app,android.net.Uri.parse(it))!=null}==true
         }
@@ -262,7 +269,7 @@ internal fun heatProof9713(t:Instrumentation,app:Context){
         waitFor(20,"Delivery controls"){FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_render")!=null}
         shot("Delivery32")
         action("render")
-        waitFor(230,"Delivery saved and checked"){
+        waitFor(330,"Delivery saved and checked"){
             check(field.text("exportError34").isEmpty()){field.text("exportError34")}
             field.text("delivered")==entry.optString("id")&&
                 FieldDesk9732.open.get()?.window?.decorView?.findViewWithTag<View>("fd32_exported")!=null
