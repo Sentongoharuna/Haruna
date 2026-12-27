@@ -1032,7 +1032,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
             val instruction = if (fix == DevelopUgandaFivemods12Fix.CONNECT_POWER) {
                 "Connect a charger, then tap the mode again to recheck the measured battery."
             } else {
-                "Stop recording, remove the case if safe, move out of heat, then tap the mode again to recheck Android thermal status."
+                "Move into shade and reduce optional effects. DU keeps recording while Android permits."
             }
             Toast.makeText(this, instruction, Toast.LENGTH_LONG).show()
             rebuildPreflight()

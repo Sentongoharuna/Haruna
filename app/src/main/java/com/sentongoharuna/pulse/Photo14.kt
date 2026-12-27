@@ -82,7 +82,13 @@ internal class Photo14(private val v:Vision101){
                 val scores=files.map{check(work==ticket);score(it,q.program==5)}
                 val index=if(q.program==2)files.size/2 else scores.indices.maxByOrNull{scores[it].first}?:0
                 val ref=files[index]
-                val side=if(Runtime.getRuntime().maxMemory()<300000000)1440 else 2048
+                val runtime=Runtime.getRuntime()
+                val headroom=runtime.maxMemory()-runtime.totalMemory()+runtime.freeMemory()
+                val side=when{
+                    headroom<120000000->1024
+                    headroom<240000000||runtime.maxMemory()<300000000->1440
+                    else->2048
+                }
                 val b=decode(ref,side)
                 val w=b.width;val h=b.height
                 val arrays=mutableListOf(pixels(b))
@@ -95,7 +101,7 @@ internal class Photo14(private val v:Vision101){
                     other.recycle()
                 }
                 a.runOnUiThread{if(work==ticket)feed.photoStep(token,"Developing",2,4)}
-                val shifts=arrays.drop(1).map{Still14.align(arrays.first(),it,w)}
+                val shifts=arrays.drop(1).map{check(work==ticket);Still14.align(arrays.first(),it,w)}
                 val fused=if(arrays.size>1)Still14.fuse(arrays,w,q.program,shifts){work==ticket} else Still14.Fusion(arrays[0],1,0)
                 val portrait=q.style==1||q.light!=0||q.depth>0
                 check(work==ticket)
@@ -103,19 +109,18 @@ internal class Photo14(private val v:Vision101){
                     val factor=min(1f,512f/max(w,h))
                     val mini=Bitmap.createScaledBitmap(b,(w*factor).roundToInt().coerceAtLeast(1),(h*factor).roundToInt().coerceAtLeast(1),true)
                     val mask=Vision32.mask(mini)
+                    val mw=mini.width;val mh=mini.height
+                    if(mini!==b)mini.recycle()
                     mask?.let{
-                        val mw=mini.width;val mh=mini.height
-                        val field=FloatArray(w*h){i->it[(i/w*mh/h)*mw+(i%w)*mw/w]}
+                        check(work==ticket)
+                        val field=Image16.matte(it,mw,mh,w,h)
                         Portrait33.refine(field,fused.pixels,w)
                         field.takeIf{it.any{p->p>.55f}}
                     }
                 }else null
-                val background=if(matte!=null&&q.depth>0){
-                    val tiny=Bitmap.createScaledBitmap(b,max(1,w/22),max(1,h/22),true)
-                    val big=Bitmap.createScaledBitmap(tiny,w,h,true)
-                    pixels(big).also{big.recycle();tiny.recycle()}
-                }else null
-                val result=Still14.develop(fused.pixels,w,q,matte,background){work==ticket}
+                check(work==ticket)
+                val background=if(matte!=null&&q.depth>0)Image16.soften(fused.pixels,w,matte){work==ticket} else null
+                val result=Still14.develop(fused.pixels,w,q,matte,background?.render(w,h,0,h){work==ticket}){work==ticket}
                 val image=Bitmap.createBitmap(result,w,h,Bitmap.Config.ARGB_8888)
                 val line=when{
                     q.program==5->"Recommended ${index+1} of ${files.size}  ·  "+if(scores[index].second>0)"${scores[index].second} faces" else "Sharpness only"
@@ -131,7 +136,7 @@ internal class Photo14(private val v:Vision101){
         }
     }
     private fun failed(work:Int,s:String)=a.runOnUiThread{
-        if(ticket==work){pending=false;feed.photoStart();note(s)}
+        if(ticket==work){pending=false;panel?.findViewWithTag<TextView>("still14.status")?.text=s;feed.photoStart();note(s)}
     }
     fun motion(uri:Uri,mark:Long){
         lastMotion=uri;preferMs=mark
@@ -164,14 +169,29 @@ internal class Photo14(private val v:Vision101){
         }finally{r.release()}
     }
     private fun publish(bitmap:Bitmap,original:Uri,motion:Boolean,plan:NativePhoto15.Plan?=null,embed:Boolean=false){
-        val work=start("Saving photo")
+        if(pending||panel==null)return
+        val work=++ticket
+        pending=true
+        token=feed.photoStart()
+        val label=panel?.findViewWithTag<TextView>("still14.status")
+        label?.text=if(plan!=null)"Full size   ·   Preparing" else "Saving a separate copy…"
+        feed.photoStep(token,"Saving photo")
         finalCopy=null
         worker.execute{
             val r=a.contentResolver
             var native:Bitmap?=null
             val kind=when{embed->"Motion";motion->"Moment";plan!=null->"Full";else->"Enhanced"}
             runCatching{
-                if(plan!=null)native=NativePhoto15.render(r,plan){work==ticket}
+                var lastPercent=0
+                if(plan!=null)native=NativePhoto15.render(r,plan,{pct->
+                    if(pct>=lastPercent+5||pct==100){
+                        lastPercent=pct
+                        a.runOnUiThread{if(ticket==work){
+                            label?.text=if(pct<100)"Full size   ·   $pct%   ·   Close cancels" else "Saving JPEG…"
+                            feed.photoStep(token,"Full size",pct,100)
+                        }}
+                    }
+                }){work==ticket}
                 val picture=native?:bitmap
                 val length=if(embed)r.openAssetFileDescriptor(original,"r")!!.use{it.length} else 0L
                 check(work==ticket)
@@ -182,14 +202,19 @@ internal class Photo14(private val v:Vision101){
                 }
                 val uri=requireNotNull(r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
                 try{
+                    var expected=0L
                     r.openOutputStream(uri)!!.buffered().use{dst->
                         if(embed){
                             val still=java.io.ByteArrayOutputStream()
                             check(bitmap.compress(Bitmap.CompressFormat.JPEG,97,still))
-                            r.openInputStream(original)!!.use{Motion15.write(still.toByteArray(),it,length,dst){work==ticket}}
+                            expected=r.openInputStream(original)!!.use{Motion15.write(still.toByteArray(),it,length,dst){work==ticket}}
                         }else check(picture.compress(Bitmap.CompressFormat.JPEG,97,dst))
                     }
                     check(work==ticket)
+                    if(embed){
+                        val stored=r.openFileDescriptor(uri,"r")!!.use{it.statSize}
+                        if(stored>=0L)check(stored==expected)
+                    }
                     if(Build.VERSION.SDK_INT>=29)check(r.update(uri,ContentValues().apply{put("is_pending",0)},null,null)>0)
                 }catch(e:Throwable){r.delete(uri,null,null);throw e}
                 if(!motion)PhotoLab.remember(a,Cam19.MAIN,original,uri,"Main • enhanced copy "+picture.width+" × "+picture.height)
@@ -211,7 +236,7 @@ internal class Photo14(private val v:Vision101){
         val root=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xf208111b.toInt());isClickable=true}
         panel=root;root.tag="still14.review"
         fun text(s:String)=TextView(a).apply{text=s;textSize=15f;setTextColor(Color.WHITE);gravity=Gravity.CENTER;setPadding(16,20,16,20)}
-        val label=text(line);root.addView(label,-1,-2)
+        val label=text(line).apply{tag="still14.status"};root.addView(label,-1,-2)
         var current=copy
         val photo=ImageView(a).apply{setImageBitmap(copy);scaleType=ImageView.ScaleType.FIT_CENTER}
         root.addView(photo,LinearLayout.LayoutParams(-1,0,1f))
@@ -233,18 +258,18 @@ internal class Photo14(private val v:Vision101){
             }
         }else{
             root.addView(SeekBar(a).apply{
-                max=(duration-80).coerceAtLeast(1);progress=preferMs.toInt().coerceIn(0,max);contentDescription="Motion frame"
+                isEnabled=true;max=(duration-80).coerceAtLeast(1);progress=preferMs.toInt().coerceIn(0,max);contentDescription="Motion frame"
                 setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                     override fun onStartTrackingTouch(bar:SeekBar){}
-                    override fun onProgressChanged(bar:SeekBar,n:Int,user:Boolean){label.text="Frame at $n ms"}
+                    override fun onProgressChanged(bar:SeekBar,n:Int,user:Boolean){if(!pending)label.text="Frame at $n ms"}
                     override fun onStopTrackingTouch(bar:SeekBar){
-                        if(pending)return
+                        if(pending){bar.progress=preferMs.toInt();return}
                         val n=bar.progress;val work=++ticket;save.isEnabled=false;extra.isEnabled=false
                         worker.execute{
                             val b=runCatching{frame(uri,n)}.getOrNull()
                             a.runOnUiThread{if(work==ticket){
                                 if(b!=null){current=b;photo.setImageBitmap(b);preferMs=n.toLong()}
-                                else label.text="Frame unavailable. Keeping previous selection."
+                                else {bar.progress=preferMs.toInt();label.text="Frame unavailable. Keeping previous selection."}
                                 save.isEnabled=true;extra.isEnabled=true
                             }}
                         }

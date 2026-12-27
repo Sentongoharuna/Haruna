@@ -175,6 +175,12 @@ internal class Vision101(val a:DevelopUgandaCameraActivity){
                 if(generation!=epoch||a.isFinishing||a.isDestroyed)return@runOnUiThread
                 val (base12,reading,_)=result.getOrNull()?:run{detail="Analysis unavailable";return@runOnUiThread}
                 val (r,p,label)=base12
+                // Never act on an old focus decision after a mode change,
+                // a slow detector pass or the start/end of a recording.
+                if(!active||m!=mode||record!=a.studioRecording()||SystemClock.elapsedRealtime()-now>1600){
+                    field.budget.observe(SystemClock.elapsedRealtime()-now,SystemClock.elapsedRealtime())
+                    return@runOnUiThread
+                }
                 scene=r;target=p;detail=label
                 if(need&&active)runCatching{desk.sample(reading)}
                 field.sample(now)

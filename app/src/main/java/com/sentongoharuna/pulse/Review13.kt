@@ -23,7 +23,14 @@ internal object Review13 {
             Main13.prefs(c).edit().putString("part",file.name+"\n"+label).apply()
         }
     }
-    fun inspect(c:Context,uri:Uri,size:Size?,count:Int,sound:Boolean){
+    // A slow scan of an older recording must never replace the current report.
+    private val revision=java.util.concurrent.atomic.AtomicLong()
+    @Synchronized fun invalidate(c:Context,message:String){
+        revision.incrementAndGet()
+        Main13.prefs(c).edit().putString("check",message).apply()
+    }
+    @Synchronized fun inspect(c:Context,uri:Uri,size:Size?,count:Int,sound:Boolean){
+        val id=revision.incrementAndGet()
         val p=Main13.prefs(c)
         p.edit().putString("check","Checking sample timing…").apply()
         Vault98.io.execute {
@@ -38,46 +45,53 @@ internal object Review13 {
                     val f=ex.getTrackFormat(video)
                     val w=f.getInteger(MediaFormat.KEY_WIDTH);val h=f.getInteger(MediaFormat.KEY_HEIGHT)
                     ex.selectTrack(video);audio?.let{ex.selectTrack(it)}
-                    var first=-1L;var prev=-1L;var startAudio=-1L;var lastAudio=-1L
-                    var n=0;var gaps=0;var audioGaps=0;var empty=0
-                    val steps=ArrayList<Long>()
-                    var threshold=100000L
+                    val v=Track16()
+                    val a=Track16(true)
+                    var empty=0
+                    var scanned=0
+                    var videoFirst=true
+                    var firstKey=false
                     while(ex.sampleTrackIndex>=0){
-                        val t=ex.sampleTime
+                        if(++scanned%512==0 && id!=revision.get())return@execute
                         if(android.os.Build.VERSION.SDK_INT>=28&&ex.sampleSize<=0)empty++
                         if(ex.sampleTrackIndex==video){
-                            if(n==0)first=t
-                            if(prev>=0){
-                                val step=t-prev
-                                if(step>0 && steps.size<31){
-                                    steps.add(step)
-                                    if(steps.size==31)threshold=steps.sorted()[15]*18/10
-                                }
-                                if(step>threshold)gaps++
-                            }
-                            prev=t;n++
-                        }else{
-                            if(startAudio<0)startAudio=t
-                            if(lastAudio>=0&&t-lastAudio>85000)audioGaps++
-                            lastAudio=t
-                        }
+                            if(videoFirst){firstKey=ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC!=0;videoFirst=false}
+                            v.put(ex.sampleTime)
+                        }else a.put(ex.sampleTime)
                         if(!ex.advance())break
                     }
-                    check(n>0)
+                    v.finish();a.finish()
+                    check(v.count>0)
+                    val length=v.length(runCatching{f.getLong(MediaFormat.KEY_DURATION)}.getOrDefault(0L))
                     buildString {
-                        append("$w×$h  ·  $n video samples")
-                        if(prev>first)append("  ·  ${((n-1)*1e7/(prev-first)).roundToInt()/10.0} fps")
+                        append("$w×$h  ·  "+f.getString(MediaFormat.KEY_MIME)?.substringAfter('/')?.uppercase()+"  ·  "+v.count+" video samples")
+                        if(v.last>v.first)append("  ·  "+((v.count-1)*1e7/(v.last-v.first)).roundToInt()/10.0+" fps")
+                        if(!firstKey)append("\nCheck playback at start. No initial sync frame.")
                         if(size!=null&&setOf(w,h)!=setOf(size.width,size.height))append("\nCheck requested size $size")
-                        if(count>0&&n!=count)append("\nWriter reported $count samples")
-                        append("\n$gaps long frame intervals  ·  $empty empty samples")
-                        if(startAudio>=0){
-                            append("\n"+Guide15.sync((startAudio-first)/1000,(lastAudio-prev)/1000,(prev-first)/1000))
-                            append("\nAudio start ${(startAudio-first)/1000} ms  ·  end ${(lastAudio-prev)/1000} ms  ·  $audioGaps gaps")}
-                        else append(if(sound)"\nExpected audio missing" else "\nSilent video")
+                        if(count>0&&v.count!=count.toLong())append("\nWriter reported $count samples")
+                        append("\n"+v.gaps+" long frame intervals  ·  $empty empty samples")
+                        if(v.gaps>0)append("\nLongest picture interval "+v.gap/1000+" ms near "+(v.where-v.first)/1000+" ms")
+                        if(a.count>=2&&v.count>=2){
+                            val start=a.first-v.first
+                            val end=a.last-v.first+a.step-length
+                            append("\nAudio start "+Timing16.offset(start)+"  ·  end "+Timing16.offset(end))
+                            append("\nSpan change "+Timing16.offset(end-start)+"  ·  "+a.gaps+" sound gaps")
+                            if(a.gaps>0)append("\nLongest sound interval "+a.gap/1000+" ms near "+max(0L,a.where-v.first)/1000+" ms")
+                            append("\n"+Timing16.advice(start,end,length,v.count,a.gap))
+                        }else append(when{
+                            v.count<2L->"\nInsufficient video samples."
+                            a.count>0L->"\nIncomplete audio track."
+                            sound->"\nExpected audio missing"
+                            else->"\nSilent video"
+                        })
+                        if(a.repeats+v.repeats+a.late+v.late>0)
+                            append("\nRepeated timestamps "+(a.repeats+v.repeats)+" · late "+(a.late+v.late))
                     }
                 }finally{ex.release()}
             }.getOrDefault("Container unreadable or unavailable. Keep the original and check Recovery.")
-            p.edit().putString("check",result).apply()
+            synchronized(this@Review13){
+                if(id==revision.get())p.edit().putString("check",result).apply()
+            }
         }
     }
 }

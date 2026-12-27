@@ -50,9 +50,11 @@ internal class Inspection101 {
     private var last:IntArray?=null
     private var mist=0
     private var previousId=""
+    private var oldWidth=0
     fun read(v:IntArray,w:Int,h:Int,p:Point101,l:Lens101,baseline:Int):Scene101{
         if(l.id!=previousId){last=null;mist=0;previousId=l.id}
-        val old=last?.takeIf{it.size==v.size}
+        val old=last?.takeIf{it.size==v.size&&oldWidth==w}
+        oldWidth=w
         val cx=(p.x*w).toInt();val cy=(p.y*h).toInt()
         val radius=max(6,min(w,h)/8)
         var sum=0L;var energy=0L;var count=0;var motion=0L;var grad=0L;var area=0
@@ -69,6 +71,21 @@ internal class Inspection101 {
         last=v
         val mean=(sum/count).toInt()
         val sd=sqrt(max(0.0,energy.toDouble()/count-(sum.toDouble()/count).pow(2))).toInt()
+        // Discount a moderate uniform exposure ramp, preserving local displacement.
+        // Strong changes are still an unreliable time to combine exposures.
+        val offset=if(old!=null&&motion>=count*10L){
+            var sumDiff=0L
+            for(y in 1 until h-1 step 2)for(x in 1 until w-1 step 2){
+                val i=y*w+x;sumDiff+=v[i]-old[i]
+            }
+            (sumDiff/count).toInt()
+        }else 0
+        if(old!=null&&abs(offset) in 6..48){
+            motion=0
+            for(y in 1 until h-1 step 2)for(x in 1 until w-1 step 2){
+                val i=y*w+x;motion+=abs(v[i]-old[i]-offset)
+            }
+        }
         val moving=(motion/count).toInt()
         val sharp=(grad*6/max(1,area)).toInt().coerceIn(0,100)
         mist=if(sd<35&&mean in 108..205&&bright>count/200&&haze>count*.60&&sharp<25&&moving<15)mist+1 else 0
@@ -113,12 +130,21 @@ internal class Follow101 {
         for(dy in -radius..radius)for(dx in -radius..radius){
             val x=cx+dx*step;val y=cy+dy*step
             if(x !in edge until w-edge||y !in edge until h-edge)continue
-            var score=(abs(dx)+abs(dy))*12
+            // Estimate a uniform shift on a sparse 3 x 3 grid. Reject
+            // textureless obstructions instead of following their average.
+            var delta=0
+            for(j in 1..7 step 3)for(i in 1..7 step 3)
+                delta+=v[(y+(j-4)*step)*w+x+(i-4)*step]-ref[j*9+i]
+            delta=(delta/9).coerceIn(-48,48)
+            var score=(abs(dx)+abs(dy))*12+abs(delta)*3
+            var low=255;var high=0
             for(i in ref.indices){
-                score+=abs(v[(y+(i/9-4)*step)*w+x+(i%9-4)*step]-ref[i])
+                val value=v[(y+(i/9-4)*step)*w+x+(i%9-4)*step]
+                low=min(low,value);high=max(high,value)
+                score+=abs(value-ref[i]-delta)
                 if(score>=best)break
             }
-            if(score<best){best=score;bx=x;by=y}
+            if(high-low>=14&&score<best){best=score;bx=x;by=y}
         }
         if(best>81*21)return null
         seen=now

@@ -4,7 +4,7 @@ import java.io.*
 
 /** Android Motion Photo v1, JPEG primary with the complete MP4 as the final item. */
 internal object Motion15 {
-    fun write(jpeg:ByteArray,video:InputStream,length:Long,out:OutputStream,active:()->Boolean){
+    fun write(jpeg:ByteArray,video:InputStream,length:Long,out:OutputStream,active:()->Boolean):Long{
         require(jpeg.size>=4 && jpeg[0]==(-1).toByte() && jpeg[1]==0xd8.toByte() &&
             jpeg[jpeg.lastIndex-1]==(-1).toByte() && jpeg.last()==0xd9.toByte())
         require(length in 12..536870912L)
@@ -36,5 +36,6 @@ internal object Motion15 {
         }
         check(data.read()==-1)
         dst.flush()
+        return dst.size().toLong()
     }
 }

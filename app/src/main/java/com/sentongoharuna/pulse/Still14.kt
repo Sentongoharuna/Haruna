@@ -65,6 +65,7 @@ internal object Still14 {
         val a=frames.first();val h=a.size/w
         require(w>=32&&h>=5&&frames.size<=5&&frames.all{it.size==a.size})
         val shifts=registered?:frames.drop(1).map{align(a,it,w)}
+        require(shifts.size==frames.size-1)
         val output=a.copyOf()
         var protect=0
         for(y in 2 until h-2){
@@ -83,6 +84,7 @@ internal object Still14 {
                     val clipped=hdr&&(lum>235&&v in 130..234||lum<25&&v in 26..110)
                     val diff=abs((l(p[j-1])+l(p[j+1])+l(p[j-w])+l(p[j+w]))*s.gain*.25f-
                             (l(a[i-1])+l(a[i+1])+l(a[i-w])+l(a[i+w]))*.25f)
+                    if((!hdr||abs(s.gain-1f)<.15f)&&Image16.chromaMismatch(c,value)){protect++;continue}
                     if(!clipped&&(err>(if(program==3)26 else 36)||diff>24)){protect++;continue}
                     if(program==6){
                         val local=edge(p,j,w)+edge(p,j-w,w)+edge(p,j+w,w)
@@ -126,7 +128,7 @@ internal object Still14 {
                 }*subject*recipe.power/100f
                 val detail=if(style in 2..3||style==7||style==8||style==5){
                     if(x in 1 until w-1&&y in 1 until h-1)
-                        ((lum*4-l(p[i-1])-l(p[i+1])-l(p[i-w])-l(p[i+w]))*if(style==3).13f else .065f).coerceIn(-10f,10f)
+                        Image16.sharpen(lum,l(p[i-1]),l(p[i+1]),l(p[i-w]),l(p[i+w]),style==3)
                     else 0f
                 }else 0f
                 val base=(lum-112)*contrast+112+detail+(if(style==4)min(lum*.33f,(255-lum)*.12f) else 0f)

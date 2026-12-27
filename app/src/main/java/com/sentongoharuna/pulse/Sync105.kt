@@ -17,30 +17,8 @@ internal object Sync105 {
         val hasSound get()=hz>0
         val advice get()=when{
             !hasSound->"Video only. No audio to align."
-            longest>150000->"Listen around the longest gap. Missing sound cannot be recovered."
-            abs(start)>80000->"Check the first clap. Keep timing preserves when the sound occurred."
-            abs(end)>threshold->"Review the final words. Fitting to picture can shorten the sound."
-            else->"Endpoints agree within tolerance. Confirm with a visible clap."
+            else->Timing16.advice(start,end,length,frames,longest)
         }
-    }
-    private class Track{
-        var first=Long.MAX_VALUE
-        var last=Long.MIN_VALUE
-        var count=0L
-        var gap=0L
-        var where=0L
-        // Estimate one last sample from positive deltas. Ignore reordered pictures.
-        val periods=LongArray(63)
-        var n=0
-        fun put(t:Long){
-            if(count>0&&t>last){
-                val delta=t-last
-                if(delta>gap){gap=delta;where=last}
-                if(delta<=1_000_000)periods[n++%periods.size]=delta
-            }
-            first=minOf(first,t);last=maxOf(last,t);count++
-        }
-        val step get()=if(n==0)0L else periods.copyOf(minOf(n,periods.size)).sortedArray()[minOf(n,periods.size)/2]
     }
     fun inspect(ctx:Context,uri:Uri):Clock{
         val ex=MediaExtractor()
@@ -52,16 +30,15 @@ internal object Sync105 {
             require(vi>=0){"Choose a readable video."}
             val vf=tracks[vi];val af=tracks.getOrNull(ai)
             ex.selectTrack(vi);if(ai>=0)ex.selectTrack(ai)
-            val v=Track();val a=Track()
+            val v=Track16();val a=Track16(true)
             while(ex.sampleTrackIndex>=0){
                 (if(ex.sampleTrackIndex==vi)v else a).put(ex.sampleTime)
                 if(!ex.advance())break
             }
+            v.finish();a.finish()
             require(v.count>=2&&v.last>v.first){"Not enough picture timestamps."}
             val sound=a.count>1
-            val span=v.last-v.first
-            val length=runCatching{vf.getLong(MediaFormat.KEY_DURATION)}.getOrDefault(0L)
-                .takeIf{it in span..(span+maxOf(500_000L,v.step*3))}?: (span+v.step)
+            val length=v.length(runCatching{vf.getLong(MediaFormat.KEY_DURATION)}.getOrDefault(0L))
             fun MediaFormat.num(k:String)=runCatching{getInteger(k)}.getOrNull()
             return Clock(if(sound)a.first-v.first else 0,if(sound)a.last-v.first+a.step-length else 0,
                 length,v.count,if(sound)af?.num(MediaFormat.KEY_SAMPLE_RATE)?:0 else 0,af?.num(MediaFormat.KEY_CHANNEL_COUNT)?:0,

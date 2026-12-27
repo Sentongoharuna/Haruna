@@ -65,7 +65,7 @@ internal class Dialogue953 {
         if(lang=="en-US"){
             val answer=prior.answer(q,now)
             if(answer!=null&&items.isEmpty())items+=answer
-            if(has("overheat","hot phone","too hot"))items+="Pause recording safely, stop effects and let the phone cool in shade. Check Android thermal status before restarting."
+            if(has("overheat","hot phone","too hot"))items+="Help the phone cool by moving into shade and reducing optional effects. DU keeps recording while Android permits."
             if(has("can't see","cannot see","invisible","doesn't show")&&has("ring","call","lock"))
                 items+="Check the incoming call channel, full-screen alerts and lock-screen visibility. Push receipt alone cannot confirm a visible screen."
         }

@@ -80,7 +80,17 @@ internal class Field15(private val v:Vision101) {
         statusTime=clock;worst=0;observedRate=0
         if(!armed)mark()
     }
-    fun mark(){p.edit().putBoolean("open",true).apply()}
+    fun mark(){
+        // Keep the previous unfinished-take warning through a subsequent successful recording.
+        p.edit().putBoolean("unresolved",p.getBoolean("open",false)||p.getBoolean("unresolved",false)).putBoolean("open",true).apply()
+        Review13.invalidate(a,"Recording in progress. Waiting for a saved file.")
+    }
+    fun unresolved()=p.getBoolean("unresolved",false)||p.getBoolean("open",false)&&!a.studioRecording()
+    fun acknowledge(){
+        if(!a.studioRecording())p.edit().remove("unresolved").remove("open").apply()
+    }
+    fun checked()=ledger.getString("check",null)?:"Record a Main clip to inspect it."
+
     fun progress(ns:Long,bytes:Long,amp:Double){
         val now=clock
         if(statusTime>0)worst=max(worst,now-statusTime)
@@ -106,12 +116,16 @@ internal class Field15(private val v:Vision101) {
     }
     fun finish(code:Int,discard:Boolean,ms:Long,bytes:Long){
         if(discard)return
+        if(code!=0||ms<=0||bytes<=0){
+            Review13.invalidate(a,"No confirmed output for this take. Check Recovery.")
+            v.lastClip=null
+        }
         val label=if(code==0&&ms>0&&bytes>0)"Finalised" else if(code==0)"Check empty output" else Performance973.recording(code)
         val line="$label · "+ms/1000.0+" s · "+bytes/100000/10.0+" MB\nStart callback "+lag+" ms · longest status gap "+worst+" ms\n"+audio()
         p.edit().remove("open").putString("last",line).putBoolean("failed",code!=0||ms==0L||bytes==0L).apply()
     }
     fun recovery()=when{
-        p.getBoolean("open",false)&&!a.studioRecording()->"Unconfirmed previous take. Inspect Recovery before deleting any part."
+        unresolved()->"Unconfirmed previous take. Inspect Recovery before deleting any part."
         p.getBoolean("failed",false)->"Inspect the last recording in Recovery."
         else->"Original recordings stay in their original destination."
     }
@@ -125,8 +139,8 @@ internal class Field15(private val v:Vision101) {
         return "First stream $open · $retries stall retries\nSensor "+c.samples+" · "+c.gaps+" long intervals\nAnalysis $sample · $cost\n"+
             if(free>=0)"Phone "+free/100000000/10.0+" GB free  "+(time()?:"") else "Phone space pending"
     }
-    fun report()="DU Camera 101.5 · Main\n"+stats()+"\n"+Performance973.permissions(a)+"\n"+recovery()+"\n"+last()+
-        "\nLast file check\n"+ledger.getString("check","No result")
+    fun report()="DU Camera 101.6 · Main\n"+stats()+"\n"+Performance973.permissions(a)+"\n"+recovery()+"\n"+last()+
+        "\nLast file check\n"+checked()
     fun recover(){
         if(!a.studioRecording())a.startActivity(Intent(a,DevelopUgandaV276RecoveryCenterActivity::class.java))
     }

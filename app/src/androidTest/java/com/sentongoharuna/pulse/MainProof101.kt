@@ -14,6 +14,11 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
             a.mainVision101()!=null && a.studioPreview().previewStreamState.value==PreviewView.StreamState.STREAMING
         }
         val v=checkNotNull(a.mainVision101())
+        val dock=DevelopUgandaCameraModeRoutes.all().map{"camera_tab_"+it.page.name}+listOf("camera_open_workflow","camera_tab_CINEMATIC")
+        check(dock.toSet().size==7)
+        wait(16,"Seven Main routes"){
+            dock.all{a.window.decorView.findViewWithTag<View>(it)?.isShown==true}
+        }
         wait(32,"Main detail measurement"){v.scene!=null}
         ui{check(a.window.decorView.findViewWithTag<View>("camera_open_workflow").performLongClick())}
         wait(10,"Main studio"){IconStudio973.open.get()?.window?.decorView?.findViewWithTag<View>("dock973_field")!=null}
@@ -114,7 +119,22 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         q("details");q("guide4");shot("Frame15");q("details")
         q("health15");q("adaptive");check(!v.field.adaptive);q("adaptive");check(v.field.adaptive)
         check(v.field.report().contains("video samples"))
-        shot("Health15");q("done")
+        shot("Health15");q("take16")
+        val clock=Sync105.inspect(app,clip)
+        val timing=v.field.checked()
+        check(timing.contains(clock.frames.toString()+" video samples"))
+        if(clock.hasSound){
+            check(timing.contains("Audio start "+Timing16.offset(clock.start)))
+            check(timing.contains("end "+Timing16.offset(clock.end)))
+        }
+        shot("Timing16");q("sync16")
+        fun studio16(tag:String)=android.view.inspector.WindowInspector.getGlobalWindowViews()
+            .asReversed().mapNotNull{it.findViewById<View>(android.R.id.content)?.findViewWithTag<View>("sync105.$tag")}.firstOrNull{it.isShown}
+        wait(24,"Sync Studio read"){studio16("tab0")!=null}
+        shot("Sync16")
+        ui{check(studio16("close")!!.performClick())}
+        wait(8,"Sync studio closed"){studio16("sheet")==null}
+        q("back16");q("done")
         ui{v.photos.motion(clip,measured.duration/2)}
         wait(25,"Motion frame picker"){review14()}
         shot("Moment14");press14("still14.full")

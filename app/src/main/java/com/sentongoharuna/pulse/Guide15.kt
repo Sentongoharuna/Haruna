@@ -42,7 +42,7 @@ internal object Guide15 {
                 when{ s.movement<16->"For fine detail, brace the phone and hold still through the three-shot merge."
                     s.light<72->"Add light before trying a shorter shutter. A fast shutter in low light needs more sensitivity."
                     else->"Try Sports in Photo. Freeze can request 1/500 or 1/1000 s if the sensor and ISO allow it."},
-                "Motion score "+s.movement+" · preview brightness "+s.light+"/255",if(s.movement>=16&&s.light>=72)5 else 3)
+                "Motion score "+s.movement+" · preview brightness "+s.light+"/255",when{s.movement<16->3;s.light>=72->5;else->0})
             Topic.Frame->{
                 val how=when{
                     p==null->"Select a subject with tracking or face priority. Leave room in front of movement."
@@ -86,4 +86,23 @@ internal class Budget15{
     }
     fun reduced(now:Long)=now<until
     fun reset(){delay=0;count=0;until=0}
+}
+
+
+/** Stabilise automatic suggestions only. Manual topics and stale readings change immediately. */
+internal class CoachHold16 {
+    private var shown:Guide15.Tip?=null
+    private var candidate:String?=null
+    private var since=0L
+    fun read(next:Guide15.Tip,now:Long):Guide15.Tip{
+        val previous=shown
+        if(next.style<0||previous==null||previous.title==next.title){
+            shown=next.takeIf{it.style>=0};candidate=null
+            return next
+        }
+        if(next.title!=candidate){candidate=next.title;since=now}
+        if(now-since<450)return previous.copy(delta=0f,style=-1,why="Checking a change in the scene…")
+        shown=next;candidate=null
+        return next
+    }
 }

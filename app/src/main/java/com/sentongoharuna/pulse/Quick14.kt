@@ -236,7 +236,7 @@ internal class Quick14(private val v:Vision101) {
             setColor((theme14.opacity("panels") shl 24) or (theme14.col("base") and 0xffffff))
         }
         val head=row(tray)
-        val title=word("⠿   MAIN    /    101.5",15,ink);move(title)
+        val title=word("⠿   MAIN    /    101.6",15,ink);move(title)
         add(head,title,2f)
         add(head,key("shutter15",if(a.isPhoto14())"Photo" else "● Record"){close();a.pressStudioRecord()})
         add(head,key("done","Done"){close()})
@@ -249,9 +249,10 @@ internal class Quick14(private val v:Vision101) {
         tray.post{position();avoid()}
         render(setting("tab",0).coerceIn(0,5))
     }
-    fun close(){back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
+    fun close(){detail16=false;back.remove();remove(layer);status=null;dragging=false;update15=null;field15.guide=false;v.engine.quick15(false)}
     private fun render(page:Int){
         update15=null;field15.guide=page==4
+        if(page!=5)detail16=false
         tab=page;put("tab",page)
         body.removeAllViews();scroll.scrollTo(0,0)
         val tabs=row()
@@ -299,6 +300,7 @@ internal class Quick14(private val v:Vision101) {
             note("Photo look selected. Use Looks to switch to Photo.")
             render(4)
         }
+        val stable=CoachHold16()
         var current=f.tip(topic)
         val style=key("suggest",""){useStyle(current)}
         add(action,style,1.35f)
@@ -330,7 +332,8 @@ internal class Quick14(private val v:Vision101) {
         add(go,key("focus15","Detail & focus"){close();v.show()})
         add(go,key("sound15","Sound"){close();MainCameraAdjustments(a,3).show()})
         update15={
-            current=f.tip(topic)
+            val fresh=f.tip(topic)
+            current=if(topic==Guide15.Topic.Auto)stable.read(fresh,SystemClock.elapsedRealtime()) else fresh
             display15(title,"✦  "+current.title)
             display15(how,current.how)
             display15(reading,if(f.details)current.why else "")
@@ -342,8 +345,32 @@ internal class Quick14(private val v:Vision101) {
         }
         update15?.invoke()
     }
+    private var detail16=false
     private fun health15(){
+        if(detail16){
+            val first=row()
+            add(first,key("back16","‹  Health"){detail16=false;render(5)})
+            add(first,key("sync16","Sync Studio",true){
+                val uri=v.lastClip
+                if(uri==null)note("Record a Main video this session or open a saved take from Review.")
+                else if(!a.studioRecording())SyncDesk105(a,uri,JSONObject()).show()
+            })
+            val result=lessonText15("",15)
+            lessonText15("Positive means sound starts or ends later. A track offset alone cannot measure lip sync. Play a clap near each end in Sync Studio.",13,amber)
+            lessonText15("Check timing before adjusting sound. Copy creates a new video and keeps the original.",13)
+            update15={display15(result,field15.checked())}
+            update15?.invoke()
+            return
+        }
         val f=field15
+        val top=row()
+        add(top,key("take16","Take timing  ›",true){detail16=true;render(5)})
+        if(f.unresolved())add(top,key("reviewed16","Acknowledge"){
+            android.app.AlertDialog.Builder(a).setTitle("Clear the interruption reminder?")
+                .setMessage("Recording parts stay in Recovery. This only clears the notice.")
+                .setPositiveButton("Clear"){_,_->f.acknowledge();if(opened)render(5)}
+                .setNegativeButton("Keep",null).show()
+        })
         val stats=lessonText15("",15)
         val r=row()
         add(r,key("adaptive",if(f.adaptive)"Auto load" else "Standard",f.adaptive){f.adaptive=!f.adaptive;render(5)})

@@ -56,7 +56,7 @@ internal class SyncDesk105(private val a:Activity,private val uri:Uri,private va
         val title=row(root)
         val brand=col()
         title.addView(brand,LinearLayout.LayoutParams(0,-2,2.4f))
-        text("DU    /    100.5",12,gold,brand).letterSpacing=.13f
+        text("DU    /    101.6",12,gold,brand).letterSpacing=.13f
         text("Sync Studio",23,white,brand).setTypeface(Typeface.DEFAULT_BOLD)
         key(title,"close","Done"){dialog.dismiss()}
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -87,7 +87,6 @@ internal class SyncDesk105(private val a:Activity,private val uri:Uri,private va
         runCatching{IslandMarks.jump(a,u,maxOf(0,time))}
             .onFailure{Toast.makeText(a,"Playback unavailable",Toast.LENGTH_SHORT).show()}
     }
-    private fun signed(us:Long)=if(us>0)"+${us/1000}" else "${us/1000}"
     private fun card(title:String,value:String,color:Int){
         val block=col();block.background=frame()
         text(title,12,pale,block);text(value,18,color,block).typeface=Typeface.MONOSPACE
@@ -96,8 +95,8 @@ internal class SyncDesk105(private val a:Activity,private val uri:Uri,private va
     private lateinit var line:LinearLayout
     private fun display(c:Sync105.Clock){
         line=row()
-        card("AUDIO START",signed(c.start)+" ms",if(abs(c.start)>80000)gold else mint)
-        card("AUDIO END",signed(c.end)+" ms",if(abs(c.end)>c.threshold)gold else mint)
+        card("AUDIO START",Timing16.offset(c.start),if(abs(c.start)>80000)gold else mint)
+        card("AUDIO END",Timing16.offset(c.end),if(abs(c.end)>c.threshold)gold else mint)
         body.addView(object:View(a){
             val paint=Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(canvas:Canvas){

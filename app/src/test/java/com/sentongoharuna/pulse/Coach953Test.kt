@@ -62,6 +62,7 @@ class Coach953Test{
     }
     @Test fun safetyAndHotConditions(){
         assertTrue(Dialogue953().reply("phone too hot","en-US",6)!!.contains("cool"))
+        assertTrue(Dialogue953().reply("phone too hot","en-US",6)!!.contains("keeps recording"))
         assertNull(Dialogue953().reply("unknown subject","en-US",6))
     }
 }
