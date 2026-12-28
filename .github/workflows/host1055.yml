@@ -350,6 +350,11 @@ jobs:
           python3 tap.py 'Colour'
           activity_xml
           adb exec-out screencap -p > shots/ColourHost.png
+          python3 tap.py 'Frame'
+          activity_xml
+          python3 tap.py '3D gold'
+          activity_xml
+          adb exec-out screencap -p > shots/FrameHost.png
           python3 tap.py 'Apply'
           sleep 2
           adb shell input keyevent 4
@@ -529,12 +534,12 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in {1..50}; do
-            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52336501365/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="de89a109b0bc0eec22ac5e554add48bb74212eb8")|.conclusion')
+            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52337034296/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="22b3c3e1a7d840aef9189703746c4e4bcd8751dd")|.conclusion')
             if [ "$status" = success ]; then break;fi
             if [ "$status" = failure ]; then exit 1;fi
             sleep 18
           done
-          gh run download 52336501365 -R Sentongoharuna/Haruna -n DU91-test-runner-52336501365 -D runner
+          gh run download 52337034296 -R Sentongoharuna/Haruna -n DU91-test-runner-52337034296 -D runner
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
