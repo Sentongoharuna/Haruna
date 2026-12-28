@@ -54,6 +54,8 @@ PersistentKeepalive = 5
             val h=(214*d).toInt()
             panel.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY))
             panel.layout(0,0,w,h)
+            val power=panel.findViewById<android.widget.ImageView>(R.id.vpn_power114)
+            check(power.hasOnClickListeners() && power.width>0 && power.height>0 && power.drawable!=null)
             val b=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888)
             panel.draw(android.graphics.Canvas(b))
             File(c.filesDir,"DU-VPN-$label.png").outputStream().use{

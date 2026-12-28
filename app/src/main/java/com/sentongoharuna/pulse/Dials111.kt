@@ -8,6 +8,53 @@ import android.os.*
 import android.telephony.*
 
 internal object Dials111 {
+    // An opaque centre keeps the power glyph legible even over a photo background.
+    // Cache the three small bitmaps so traffic updates need no animation loop.
+    private val idlePower by lazy { radiantPower(0xffed1928.toInt()) }
+    private val waitingPower by lazy { radiantPower(0xffff9b00.toInt()) }
+    private val livePower by lazy { radiantPower(0xff00ab67.toInt()) }
+    fun vpnPower(active:Boolean,verified:Boolean)=when{
+        !active->idlePower
+        verified->livePower
+        else->waitingPower
+    }
+    private fun radiantPower(ink:Int):Bitmap {
+        val b=Bitmap.createBitmap(320,320,Bitmap.Config.ARGB_8888)
+        val g=Canvas(b)
+        g.translate(160f,160f)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        fun shade(value:Float,alpha:Int=255)=Color.argb(alpha,(Color.red(ink)*value).toInt(),
+            (Color.green(ink)*value).toInt(),(Color.blue(ink)*value).toInt())
+        p.shader=RadialGradient(0f,0f,158f,intArrayOf(ink,shade(1f,182),shade(1f,40),shade(1f,0)),
+            floatArrayOf(0f,.44f,.72f,1f),Shader.TileMode.CLAMP)
+        g.drawCircle(0f,0f,158f,p)
+        p.shader=LinearGradient(0f,-77f,0f,-160f,ink,shade(1f,0),Shader.TileMode.CLAMP)
+        val ray=Path()
+        repeat(48){i->
+            val strong=i%6==0
+            val width=if(strong)9f else 2.4f
+            val tip=when{strong->-160f;i%2==0->-143f;else->-121f}
+            ray.reset()
+            ray.moveTo(-width,-76f)
+            ray.quadTo(-1.6f,-91f,0f,tip)
+            ray.quadTo(1.6f,-91f,width,-76f)
+            ray.close()
+            g.drawPath(ray,p)
+            g.rotate(7.5f)
+        }
+        p.shader=RadialGradient(0f,0f,82f,shade(.65f),0xff0d1022.toInt(),Shader.TileMode.CLAMP)
+        g.drawCircle(0f,0f,82f,p)
+        p.shader=RadialGradient(0f,0f,64f,intArrayOf(ink,ink,shade(.74f)),floatArrayOf(0f,.77f,1f),Shader.TileMode.CLAMP)
+        g.drawCircle(0f,0f,63f,p)
+        p.shader=null
+        p.style=Paint.Style.STROKE
+        p.strokeCap=Paint.Cap.ROUND
+        p.strokeWidth=11.5f
+        p.color=0xfffff9df.toInt()
+        g.drawArc(-43f,-43f,43f,43f,-62f,304f,false,p)
+        g.drawLine(0f,-47f,0f,-5f,p)
+        return b
+    }
     fun power(tint:Int,on:Boolean):Bitmap{
         val b=Bitmap.createBitmap(188,188,Bitmap.Config.ARGB_8888)
         val g=Canvas(b)

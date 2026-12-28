@@ -207,6 +207,7 @@ internal object Tiles106{
         if(small)v.setContentDescription(R.id.tile_label,titles[k]+". Edit widget")
         v.setContentDescription(R.id.tile_edit,"Edit "+titles[k])
         show(R.id.vpn114,false)
+        show(R.id.vpn_power114,false)
         show(R.id.tile_actions,showActions)
         show(R.id.tile_detail,s.detail)
         show(R.id.tile_value,true);show(R.id.tile_timer,false);show(R.id.tile_figure,false)
@@ -256,8 +257,14 @@ internal object Tiles106{
                 tap(R.id.tile_body,toggle)
                 v.setContentDescription(R.id.tile_body,"$status. $action DU VPN")
                 v.setInt(R.id.tile_detail,"setMaxLines",if(s.height>=160)3 else 1)
-                if((s.chart || s.width>=135 && s.height>=175) && p.dots && (!showActions || s.height>=202)){
-                    figure(Dials111.power(if(saved && !state.active)colours[Servers111.tint(c)] else lamp,state.verified),action+" WireGuard")
+                if((saved || state.active) && p.dots && s.width>=348 && s.height>=184){
+                    show(R.id.vpn_power114,true)
+                    v.putImage112(R.id.vpn_power114,Dials111.vpnPower(state.active,state.verified))
+                    v.setContentDescription(R.id.vpn_power114,"$action DU VPN. $status")
+                    tap(R.id.vpn_power114,toggle)
+                }else if((s.chart || s.width>=135 && s.height>=175) && p.dots && (!showActions || s.height>=202)){
+                    figure(if(saved || state.active)Dials111.vpnPower(state.active,state.verified)
+                        else Dials111.power(lamp,false),action+" WireGuard")
                     tap(R.id.tile_figure,toggle)
                 }
                 actions(listOf("Profile",action,"Traffic"),manage,toggle,launch(Intent(c,Network104Activity::class.java)))
