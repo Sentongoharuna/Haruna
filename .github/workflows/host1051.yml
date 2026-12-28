@@ -87,7 +87,8 @@ jobs:
               int[] pt=new int[2];v.getLocationOnScreen(pt);
               String name="";
               try{if(v.getId()>0)name=v.getResources().getResourceName(v.getId());}catch(Exception ignored){}
-              if(v instanceof ViewFlipper && name.endsWith("/lamp_pulse")){
+              if(v instanceof ViewFlipper && ((ViewFlipper)v).getChildCount()==6 &&
+                  v.getResources().getResourceName(((ViewFlipper)v).getChildAt(0).getId()).endsWith("/phase105a")){
                 int n=((ViewFlipper)v).getDisplayedChild();
                 if(phase>=0 && n!=phase)android.util.Log.i("Fixture","pulse changed "+phase+" to "+n);
                 phase=n;
@@ -164,6 +165,9 @@ jobs:
            dump_ui
           }
           # Let the Android emulator finish setup and package broadcasts after installation.
+          adb shell svc data enable
+          adb shell svc wifi enable
+          adb shell cmd wifi set-wifi-enabled enabled || true
           sleep 36
           host_widget DialWidget103
           # WorkManager enables its Android receivers on initial bind. Await the resulting PACKAGE_CHANGED.
@@ -304,6 +308,8 @@ jobs:
           dump_ui
           adb exec-out screencap -p > shots/OnlineHost.png
           grep -Eq 'text="2"[^>]+d103number' ui.xml
+          for i in {1..10};do grep -Eq 'ONLINE|METERED|SAVER' ui.xml && break;sleep 2;dump_ui;done
+          grep -Eq 'ONLINE|METERED|SAVER' ui.xml
           adb shell svc wifi disable
           adb shell svc data disable
           sleep 6
