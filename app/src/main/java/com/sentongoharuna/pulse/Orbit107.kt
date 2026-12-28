@@ -59,7 +59,9 @@ internal object Orbit107 {
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
         if(frame){
             p.color=ColorUtils.blendARGB(0xff051021.toInt(),tint,.13f)
+            p.shader=RadialGradient(35f,19f,72f,intArrayOf(ColorUtils.blendARGB(tint,Color.WHITE,.35f),ColorUtils.blendARGB(0xff101f36.toInt(),tint,.28f),0xff091123.toInt()),floatArrayOf(0f,.41f,1f),Shader.TileMode.CLAMP)
             cv.drawCircle(48f,48f,44f,p)
+            p.shader=null
             p.style=Paint.Style.STROKE
             p.strokeWidth=2f;p.color=tint;p.alpha=88
             cv.drawCircle(48f,48f,44f,p)
@@ -71,7 +73,14 @@ internal object Orbit107 {
             cv.translate(12f,12f);cv.scale(3f,3f)
         }
         p.style=Paint.Style.STROKE;p.color=tint;p.strokeWidth=2.05f
-        cv.drawPath(PathParser.createPathFromPathData(m.line)!!,p)
+        val path=PathParser.createPathFromPathData(m.line)!!
+        if(frame){
+            p.color=0xcc020716.toInt()
+            cv.save();cv.translate(0f,1f);cv.drawPath(path,p);cv.restore()
+            p.color=tint
+            p.shader=LinearGradient(0f,2f,6f,23f,intArrayOf(Color.WHITE,tint,ColorUtils.blendARGB(tint,Color.WHITE,.32f)),null,Shader.TileMode.CLAMP)
+        }
+        cv.drawPath(path,p)
         return b
     }
     fun mark(v:RemoteViews,m:Mark107,s:Rings104,enabled:Boolean=true){

@@ -23,6 +23,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         "International media round-up","World news and public alerts","Satellite tracking updates",
         "Source availability","Community reports","Local headlines","Daily briefing")
     val root=File(c.filesDir,"picker").apply{mkdirs()}
+    val report=mutableListOf("provider,width_dp,targets,findings")
     for(info in all){
         val name=info.provider.shortClassName.substringAfterLast('.')
         val k=Deck104.providers.indexOfFirst{it.simpleName==name}
@@ -68,9 +69,12 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
             val frame=FrameLayout(c)
             val widget=view.apply(c,frame)
             frame.addView(widget,FrameLayout.LayoutParams(-1,-1))
-            frame.measure(View.MeasureSpec.makeMeasureSpec(b.width,View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(b.height,View.MeasureSpec.EXACTLY))
-            frame.layout(0,0,b.width,b.height)
+            for(w in listOf(282,450,366)){
+                frame.measure(View.MeasureSpec.makeMeasureSpec(px(w),View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(b.height,View.MeasureSpec.EXACTLY))
+                frame.layout(0,0,px(w),b.height)
+                report.add(inspect105(frame,name,w))
+            }
             frame.draw(Canvas(b))
         }
         File(root,"preview_"+name.lowercase(Locale.ROOT)+".png").outputStream().use{
@@ -78,4 +82,6 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         }
         b.recycle()
     }
+    check(report.size==103)
+    File(root,"layout105.csv").writeText(report.joinToString("\n"))
 }

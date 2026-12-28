@@ -14,10 +14,12 @@ android:orientation="vertical" android:background="@drawable/du_glass93">
 </LinearLayout>
 <FrameLayout android:id="@+id/signal_lamp" android:layout_width="15dp" android:layout_height="15dp" android:layout_gravity="top|end" android:layout_margin="2dp" android:visibility="gone">
                 <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                <FrameLayout android:id="@+id/alienLamp105" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants"/>
                 <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:visibility="gone" android:flipInterval="1100" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants">
                     <android.widget.ImageView android:id="@+id/lamp_on" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
                     <android.widget.ImageView android:id="@+id/lamp_rest" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.38" android:scaleType="fitCenter"/>
                 </ViewFlipper>
             </FrameLayout>
     <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+    <FrameLayout android:id="@+id/alienTrack105" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="noHideDescendants"/>
 </FrameLayout>

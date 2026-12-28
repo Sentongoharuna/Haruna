@@ -1,5 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
     <android.widget.ImageView android:id="@+id/deck_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/du_panel103" android:importantForAccessibility="no"/>
+    <FrameLayout android:id="@+id/alienTrack105" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="noHideDescendants"/>
 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="10dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.84" android:orientation="horizontal">
         <android.widget.ImageView android:id="@+id/mark107" android:layout_width="29dp" android:layout_height="29dp" android:layout_gravity="center_vertical" android:layout_marginEnd="4dp" android:scaleType="fitCenter" android:visibility="gone"/>
@@ -11,6 +12,7 @@
             android:text="Setup" android:background="@drawable/du_hint103"/>
         <FrameLayout android:id="@+id/signal_lamp" android:layout_width="32dp" android:layout_height="match_parent" android:visibility="gone">
                 <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                <FrameLayout android:id="@+id/alienLamp105" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants"/>
                 <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:visibility="gone" android:flipInterval="1100" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants">
                     <android.widget.ImageView android:id="@+id/lamp_on" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
                     <android.widget.ImageView android:id="@+id/lamp_rest" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.38" android:scaleType="fitCenter"/>

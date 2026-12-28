@@ -20,7 +20,7 @@ class DeskWidget86:AppWidgetProvider(){
                 val variants=linkedMapOf<android.util.SizeF,RemoteViews>()
                 for((width,height) in listOf(44 to 44,100 to 44,100 to 98,210 to 98,210 to 153,210 to 236)){
                     val (size,style)=Order09.widget(width,height)
-                    variants[android.util.SizeF(width.toFloat(),height.toFloat())]=render(c,size,style)
+                    variants[android.util.SizeF(width.toFloat(),height.toFloat())]=render(c,size,style,id)
                 }
                 // Android charges every size against one per-widget bitmap budget.
                 // Some launchers have a smaller limit even on high-density screens.
@@ -29,9 +29,9 @@ class DeskWidget86:AppWidgetProvider(){
                 } catch (e:IllegalArgumentException) {
                     if(e.message?.contains("bitmap",ignoreCase=true)!=true)throw e
                     val (size,style)=Order09.widget(w,h)
-                    m.updateAppWidget(id,render(c,size,style))
+                    m.updateAppWidget(id,render(c,size,style,id))
                 }
-            }else m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact))
+            }else m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact,id))
         }
     }
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,o:Bundle){onUpdate(c,m,intArrayOf(id))}
@@ -86,7 +86,7 @@ class DeskWidget86:AppWidgetProvider(){
             "active"->if(IslandInCallService.active()!=null)Intent(c,IslandInCallActivity::class.java)else Intent(c,IslandLanCallActivity::class.java)
             else->Chat86Activity.open(c,dest)
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or (if(dest=="active")Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0))
-        internal fun render(c:Context,size:Int=2,compact:Int=0):RemoteViews{
+        internal fun render(c:Context,size:Int=2,compact:Int=0,id:Int=-1):RemoteViews{
             Cloud84.init(c)
             val layout=if(Glass93.on(c)){
                 if(compact==0) R.layout.du_desk93 else R.layout.du_compact93
@@ -108,7 +108,7 @@ class DeskWidget86:AppWidgetProvider(){
                 else->Link104.read(c).light().second
             }
             Signal104.edge(c,r,hue,compactBitmap=true)
-            if(Island89.prefs(c).getBoolean("widget89",true))Signal104.illuminate(c,r,hue,true)
+            if(Island89.prefs(c).getBoolean("widget89",true))Signal104.illuminate(c,r,hue,true,type106,id,live,Link104.read(c).light().second,hue,missed>0,true)
             else r.setViewVisibility(R.id.signal_lamp,View.GONE)
             val status=when{
                 stage==IslandAppCallState.Stage.ACTIVE->"DU call   ·   "+IslandAppCallState.quality90.ifBlank{"Controls"}

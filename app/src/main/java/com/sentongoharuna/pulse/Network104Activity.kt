@@ -40,6 +40,17 @@ class Network104Activity:Activity(){
         stats=line("",13,ice76)
         col.add76(stats)
         stats.visibility=if(Rings104.read(this).details)View.VISIBLE else View.GONE
+        lateinit var live:TextView
+        fun label()=if(LiveLink105.running)"Stop live signals" else "Start live signals"
+        live=btn76(label()){
+            val intent=Intent(this,LiveLink105::class.java)
+            if(LiveLink105.running)stopService(intent)
+            else runCatching{androidx.core.content.ContextCompat.startForegroundService(this,intent.setAction(LiveLink105.START))}
+                .onFailure{Toast.makeText(this,"Could not start live signals",Toast.LENGTH_SHORT).show()}
+            live.postDelayed({live.text=label()},650)
+        }
+        col.add76(live,-1,46)
+        col.add76(line("Optional live signals keep Android network callbacks active until stopped. This uses a foreground service and may use more battery. No traffic is forwarded.",12,hint76))
         val tools=row76()
         lateinit var pause:TextView
         pause=btn76("Pause"){
@@ -61,12 +72,8 @@ class Network104Activity:Activity(){
         col.add76(actions)
         col.add76(line("The graph measures all device traffic while this window is visible. Link estimates describe the connection. They do not measure internet speed.",13,hint76))
         col.add76(line("Ring guide",15,ice76))
-        listOf(0xff59f5ba.toInt() to "Android verified internet access",
-            0xffc2a2ff.toInt() to "Metered connection",
-            0xffffc766.toInt() to "Sign-in, restricted, saved data or ringing",
-            0xff6bc7ff.toInt() to "Call activity, demo or feed syncing",
-            0xffff737e.toInt() to "Offline or flagged Monitor alert",
-            0xffc2d0db.toInt() to "Connection unknown").forEach{(color,t)->col.add76(line("●   $t",13,color))}
+        val style=Rings104.read(this)
+        Rings104.names.forEachIndexed{i,t->col.add76(line("●   "+t,13,style.colours[i]))}
     }
     override fun onStart(){
         super.onStart()

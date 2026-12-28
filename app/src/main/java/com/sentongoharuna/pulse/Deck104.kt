@@ -176,6 +176,7 @@ internal object Deck104 {
         if(s.gradient && style.theme!=6)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(base,tint,.24f),base,Shader.TileMode.CLAMP)
         pen.alpha=s.alpha*255/100
         cv.drawRoundRect(rect,r,r,pen)
+        if(s.gradient && style.theme!=6)Alien105.glass(cv,rect,r,tint,style,s.alpha*255/100)
         pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=edge?:tint
         if(style.width>0 && style.opacity>0)for(i in 4 downTo 1){
             pen.strokeWidth=style.stroke*i

@@ -13,7 +13,9 @@ internal data class Rings104(
     val bars:Boolean=true, val clock:Boolean=true, val headlines:Boolean=true, val details:Boolean=true,
     val automatic:Boolean=true,val follow:Boolean=true,val fixed:Int=0xff8fd9ff.toInt(),
     val colours:List<Int> = palette, val theme:Int=0, val type:Int=1,
-    val emblems:Boolean=true,val circuit:Boolean=true,val explain:Boolean=true
+    val emblems:Boolean=true,val circuit:Boolean=true,val explain:Boolean=true,
+    val alien:Boolean=true,val strength:Int=70,val gradient:Int=0,val adapt:Boolean=false,
+    val wall:Int?=null,val light:Int=100
 ){
     fun text(v:RemoteViews,base:Int,vararg keys:Int){
         val size=(base+shift).coerceAtLeast(10).toFloat()
@@ -26,8 +28,8 @@ internal data class Rings104(
     fun border(status:Int)=if(follow)ink(status) else fixed
 
     companion object{
-        val palette=listOf(0xff59f5ba,0xffc2a2ff,0xffffc766,0xff6bc7ff,0xffff737e,0xffc2d0db).map{it.toInt()}
-        val names=listOf("Online","Metered","Attention","Active","Offline / alert","Unknown")
+        val palette=listOf(0xff59f5ba,0xffc2a2ff,0xffffc766,0xff6bc7ff,0xffff737e,0xffc2d0db,0xffac86ff,0xffff82cd,0xff40ebff,0xffffdf52,0xfff5f9ff).map{it.toInt()}
+        val names=listOf("Online","Metered","Attention","Active","Offline / alert","Unknown","Sync","Communication","Transfer","Attention","Information")
         fun group(c:Int)=when(c){
             0xffffb54a.toInt()->2
             0xff84c7ff.toInt()->3
@@ -42,7 +44,8 @@ internal data class Rings104(
                 p.getBoolean("details",true),p.getBoolean("auto",true),p.getBoolean("follow",true),
                 p.getInt("fixed",0xff8fd9ff.toInt()),palette.mapIndexed{i,v->p.getInt("colour$i",v)},
                 p.getInt("theme",0).coerceIn(0,6),p.getInt("type",1).coerceIn(1,3),
-                p.getBoolean("emblems",true),p.getBoolean("circuit",true),p.getBoolean("explain",true))
+                p.getBoolean("emblems",true),p.getBoolean("circuit",true),p.getBoolean("explain",true),
+                p.getBoolean("alien",true),p.getInt("strength",70).coerceIn(0,100),p.getInt("gradient",0).coerceIn(0,5),p.getBoolean("adapt",false))
         }
         fun save(c:Context,s:Rings104){
             val p=prefs(c).edit().putInt("width",s.width).putInt("glow",s.glow).putInt("opacity",s.opacity)
@@ -51,6 +54,7 @@ internal data class Rings104(
                 .putBoolean("auto",s.automatic).putBoolean("follow",s.follow).putInt("fixed",s.fixed)
             p.putInt("theme",s.theme).putInt("type",s.type)
             p.putBoolean("emblems",s.emblems).putBoolean("circuit",s.circuit).putBoolean("explain",s.explain)
+            p.putBoolean("alien",s.alien).putBoolean("adapt",s.adapt).putInt("strength",s.strength).putInt("gradient",s.gradient)
             s.colours.forEachIndexed{i,v->p.putInt("colour$i",v)}
             p.apply()
         }
@@ -75,17 +79,27 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
     val controls=row76(true)
     outer.add76(ScrollView(this).apply{addView(controls)},-1,0,1f)
     var s=Rings104.read(this)
+    val settings=duSharedPreferences("ring104",0)
+    val manager=android.appwidget.AppWidgetManager.getInstance(this)
+    val copies=manager.installedProviders.filter{it.provider.packageName==packageName}.flatMap{info->
+        manager.getAppWidgetIds(info.provider).map{it to (info.loadLabel(packageManager)+" · #"+it)}
+    }
+    var target=0
+    var shared=Alien105.motion(this,0)
+    val custom=mutableMapOf<Int,Pulse105>()
+    copies.forEach{(id,_)->if(settings.contains("pulse$id"))custom[id]=Alien105.motion(this,id)}
     var state=0
     fun show(){
         val source=Rings104.palette[state]
         val colour=s.ink(source)
-        bg.setImageBitmap(Deck104.plate(Skin104(),s.border(source),false,s))
+        bg.setImageBitmap(Deck104.plate(Skin104(),s.border(source),false,Alien105.ambient(this,s)))
         icon.visibility=if(s.emblems)View.VISIBLE else View.GONE
-        icon.setImageBitmap(Orbit107.emblem(listOf(Mark107.PHONE,Mark107.SAT,Mark107.STORM,Mark107.CHAT,Mark107.ALERT,Mark107.WIFI)[state]))
+        icon.setImageBitmap(Orbit107.emblem(listOf(Mark107.PHONE,Mark107.SAT,Mark107.STORM,Mark107.CHAT,Mark107.ALERT,Mark107.WIFI)[state%6]))
         legend.pad76(if(s.emblems)50 else 18,0)
         legend.textSize=(16+s.shift).toFloat()
         legend.text=Rings104.names[state]+"   ·   Test  ›"
         lamp.setImageBitmap(Signal104.lamp(colour,s.dotSize))
+        lamp.alpha=(custom[target]?:shared).brightness/100f
         lamp.visibility=if(s.lamp==2)View.GONE else View.VISIBLE
     }
     fun label(t:String){controls.add76(type76(t,13,hint76).apply{maxLines=6;pad76(2,8)})}
@@ -119,6 +133,29 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         controls.add76(btn76("Text   ·   "+Tiles106.fonts[s.type]){
             pick76("Widget text",Tiles106.fonts.drop(1)){s=s.copy(type=it+1);draw()}
         },-1,48)
+        toggle("Alien glass",s.alien){s=s.copy(alien=it)}
+        controls.add76(btn76("Hologram   ·   "+Alien105.gradients[s.gradient]){
+            pick76("Glass gradient",Alien105.gradients){s=s.copy(gradient=it);draw()}
+        },-1,48)
+        adjust("Glass intensity",0,s.strength){s=s.copy(strength=it)}
+        toggle("Follow wallpaper and time",s.adapt){s=s.copy(adapt=it)}
+        label("Ambient colour uses Android’s wallpaper palette when available and softens reflections at night. Status colours stay independent.")
+        controls.add76(btn76("Motion   ·   "+(copies.find{it.first==target}?.second?:"All widgets")){
+            pick76("Adjust a widget",listOf("All widgets")+copies.map{it.second}){target=copies.getOrNull(it-1)?.first?:0;draw()}
+        },-1,48)
+        var pulse=custom[target]?:shared
+        fun change(v:Pulse105){pulse=v;if(target==0)shared=v else custom[target]=v;show()}
+        if(target>0)controls.add76(btn76(if(target in custom)"Restore shared motion" else "Using shared motion"){custom.remove(target);draw()},-1,48)
+        controls.add76(btn76("Pattern   ·   "+Pulse105.labels[pulse.pattern]){
+            pick76("Light pattern",Pulse105.labels){change(pulse.copy(pattern=it));draw()}
+        },-1,48)
+        controls.add76(btn76("Speed   ·   "+Pulse105.speeds[pulse.speed]){
+            pick76("Animation speed",Pulse105.speeds){change(pulse.copy(speed=it));draw()}
+        },-1,48)
+        adjust("Signal brightness",10,pulse.brightness){change(pulse.copy(brightness=it))}
+        toggle("Travelling activity light",pulse.trail){change(pulse.copy(trail=it))}
+        toggle("Secondary indicators",pulse.satellites){change(pulse.copy(satellites=it))}
+        label("Around the main light, top left shows internet and top right shows service status. Bottom left is activity and bottom right is a warning. Field instruments keep their own sensors. Reduced motion and power saving take priority.")
         toggle("Orbital icons",s.emblems){s=s.copy(emblems=it)}
         toggle("Circuit detail",s.circuit){s=s.copy(circuit=it)}
         toggle("Explain status",s.explain){s=s.copy(explain=it)}
@@ -133,7 +170,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
             val button=btn76("●   "+title+"    "+String.format(java.util.Locale.US,"#%06X",colour and 0xffffff)){
                 val input=EditText(this).apply{setSingleLine();setText(String.format(java.util.Locale.US,"#%06X",colour and 0xffffff));selectAll()}
                 val options=listOf("Mint","Violet","Amber","Blue","Coral","Grey","White","Gold","Pink","Custom RGB")
-                val entries=Rings104.palette+listOf(Color.WHITE,0xffffd277.toInt(),0xffff82cd.toInt())
+                val entries=Rings104.palette.take(6)+listOf(Color.WHITE,0xffffd277.toInt(),0xffff82cd.toInt())
                 fun use(rgb:Int){
                     if(index<0)s=s.copy(fixed=rgb,follow=false)
                     else{state=index;s=s.copy(colours=s.colours.mapIndexed{j,c->if(j==index)rgb else c})}
@@ -161,7 +198,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         val modes=listOf("Use widget pulse settings","Steady lights","Hide lights")
         controls.add76(btn76(modes[s.lamp]+"  ›"){pick76("Signal lights",modes){s=s.copy(lamp=it);draw()}},-1,48)
         adjust("Light size",55,s.dotSize){s=s.copy(dotSize=it)}
-        toggle("Wi-Fi strength bars",s.bars){s=s.copy(bars=it)}
+        toggle("Wi-Fi and mobile bars",s.bars){s=s.copy(bars=it)}
         toggle("Last reading time",s.clock){s=s.copy(clock=it)}
         toggle("Extra reconnect check",s.automatic){s=s.copy(automatic=it)}
         toggle("Next headline on tall widgets",s.headlines){s=s.copy(headlines=it)}
@@ -169,9 +206,13 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
     }
     preview.tap76{state=(state+1)%Rings104.names.size;draw()}
     val actions=row76()
-    actions.add76(btn76("Default"){s=Rings104();state=0;draw()},0,48,1f,2)
+    actions.add76(btn76("Default"){s=Rings104();state=0;target=0;shared=Pulse105();custom.clear();draw()},0,48,1f,2)
     actions.add76(btn76("Cancel"){dialog.dismiss()},0,48,1f,2)
     actions.add76(btn76("Apply"){
+        val editor=settings.edit().putString("pulse",shared.serial())
+        settings.all.keys.filter{it.startsWith("pulse") && it!="pulse"}.forEach{editor.remove(it)}
+        custom.forEach{(id,pulse)->editor.putString("pulse$id",pulse.serial())}
+        editor.apply()
         Rings104.save(this,s)
         val app=applicationContext
         Signal104.configure(app,s.automatic)

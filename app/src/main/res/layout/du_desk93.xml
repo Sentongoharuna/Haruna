@@ -14,6 +14,7 @@ android:orientation="vertical" android:background="@drawable/du_glass93">
 <TextView android:id="@+id/w86more" android:layout_width="54dp" android:layout_height="match_parent" android:gravity="center" android:text="More" android:textColor="#ABD6FF" android:textSize="14sp"/>
 <FrameLayout android:id="@+id/signal_lamp" android:layout_width="22dp" android:layout_height="match_parent" android:visibility="gone">
                 <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                <FrameLayout android:id="@+id/alienLamp105" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants"/>
                 <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:visibility="gone" android:flipInterval="1100" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants">
                     <android.widget.ImageView android:id="@+id/lamp_on" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
                     <android.widget.ImageView android:id="@+id/lamp_rest" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.38" android:scaleType="fitCenter"/>
@@ -45,4 +46,5 @@ android:orientation="vertical" android:background="@drawable/du_glass93">
 </LinearLayout>
 </LinearLayout>
     <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+    <FrameLayout android:id="@+id/alienTrack105" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="noHideDescendants"/>
 </FrameLayout>

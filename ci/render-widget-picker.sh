@@ -17,4 +17,8 @@ grep -F 'OK (1 device tests)' outcome.log
 for f in app/src/main/res/drawable-nodpi/preview_*.png; do
   adb exec-out run-as "$app" cat "files/picker/$(basename "$f")" >"$f"
 done
+if adb shell run-as "$app" test -s files/picker/layout105.csv; then
+  adb exec-out run-as "$app" cat files/picker/layout105.csv > layout105.csv
+  cat layout105.csv
+fi
 python3 ci/check_widget_previews.py

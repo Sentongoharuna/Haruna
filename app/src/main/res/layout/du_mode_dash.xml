@@ -8,4 +8,5 @@
     <include layout="@layout/du_mw_keys"/>
 </LinearLayout>
     <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+    <FrameLayout android:id="@+id/alienTrack105" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="noHideDescendants"/>
 </FrameLayout>

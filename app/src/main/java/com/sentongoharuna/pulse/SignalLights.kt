@@ -47,16 +47,18 @@ internal object SignalLights {
     val options=listOf("Overview","Alerts only","Battery","Free space","Heat")
     fun motion(c:Context)=!Glass93.reduced(c)&&c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled!=true &&
         (Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled())
-    fun render(c:Context,v:RemoteViews,here:Boolean,record:Boolean=ModeFaces.session()!=null,sample:Sample=read(c)) {
+    fun render(c:Context,v:RemoteViews,here:Boolean,record:Boolean=ModeFaces.session()!=null,sample:Sample=read(c),id:Int=-1) {
         val p=WorkflowSetup.prefs(c)
         val k=ModeFaces.key(here)
         val source=p.getInt(k+"signal",0).coerceIn(options.indices)
         val light=sample.light(record,source)
         val policy=Rings104.read(c)
         val enabled=policy.lamp!=2 && p.getInt("widget21.count",0)!=2 && p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
-        val pulse=enabled && policy.lamp==0 && p.getBoolean(k+"blink",true) && motion(c) && !Load104.busy() &&
+        val cfg=Alien105.motion(c,id)
+        val pulse=cfg.pattern!=4 && enabled && policy.lamp==0 && p.getBoolean(k+"blink",true) && motion(c) && !Load104.busy() &&
             !c.getSystemService(PowerManager::class.java).isPowerSaveMode
         Signal104.edge(c,v,if(enabled)light.second else MUTED)
+        Alien105.animate(c,v,id,policy,light.second,pulse,light.second==RED || light.second==GOLD,lamps=false)
         val right=p.getBoolean(k+"right",true)
         fun show(id:Int,on:Boolean)=v.setViewVisibility(id,if(on)View.VISIBLE else View.GONE)
         val lamp=if(right)R.id.du_signal_right else R.id.du_signal_left
@@ -68,13 +70,14 @@ internal object SignalLights {
             val flags=sample.flags(record,source)
             val lights=if(source==0)WidgetTools21.lamps(c,sample,record) else listOf(light)
             if(source==0)v.setContentDescription(lamp,lights.joinToString(", "){it.first})
-            fun phase(bright:Boolean) {
+            fun phase(level:Int) {
+                val bright=level>=60
                 val dots=RemoteViews(c.packageName,R.layout.du_signal_phase)
                 for((i,dot) in listOf(R.id.du_bulb_a,R.id.du_bulb_b,R.id.du_bulb_c).withIndex()) {
                     val item=if(source==0)null else lights.getOrNull(i)
                     dots.setViewVisibility(dot,if(item!=null)View.VISIBLE else View.GONE)
                     if(item!=null) {
-                        val color=if(bright)item.second else (item.second and 0xffffff) or 0x61000000
+                        val color=androidx.core.graphics.ColorUtils.setAlphaComponent(item.second,level*255/100)
                         dots.setTextColor(dot,color)
                         dots.setContentDescription(dot,item.first)
                     }
@@ -85,8 +88,7 @@ internal object SignalLights {
                 }
                 v.addView(lamp,dots)
             }
-            phase(true)
-            if(pulse)phase(false)
+            if(pulse)cfg.frames(light.second==RED).forEach{phase(it)} else phase(cfg.brightness)
         }
     }
 }

@@ -135,7 +135,9 @@ internal object Panel58{
             val i=Intent(c,MonitorWidget58::class.java).setAction(c.packageName+".panel58."+op).putExtra("id",id)
             v.setOnClickPendingIntent(key,PendingIntent.getBroadcast(c,id,i,flags))
         }
-        Signal104.edge(c,v,SignalPanel61.light(d,ModeFaces.session()!=null,display("exports")).ink)
+        val signal105=SignalPanel61.light(d,ModeFaces.session()!=null,display("exports"))
+        Signal104.edge(c,v,signal105.ink)
+        Alien105.animate(c,v,id,type106,signal105.ink,signals,signal105.label in listOf("EXPORT","ALERT"),compact=true,lamps=false)
         val hot=d.warning
         val session=ModeFaces.session()
         val rolling=session!=null

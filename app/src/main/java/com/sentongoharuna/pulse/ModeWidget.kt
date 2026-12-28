@@ -191,7 +191,7 @@ internal object ModeFaces {
         visible(R.id.mw_time,!small && on("clock") && !recording)
         visible(R.id.mw_chrono,recording)
         remote.setChronometer(R.id.mw_chrono,since,null,recording)
-        SignalLights.render(c,remote,here,recording,sample)
+        SignalLights.render(c,remote,here,recording,sample,id)
         visible(R.id.mw_update,!small)
         remote.removeAllViews(R.id.mw_flip)
         for(i in 0 until (if(on("rotate") && motion)lines.size else 1)){

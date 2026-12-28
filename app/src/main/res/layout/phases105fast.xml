@@ -1,0 +1,8 @@
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="320" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out">
+    <android.widget.ImageView android:id="@+id/phase105a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <android.widget.ImageView android:id="@+id/phase105b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <android.widget.ImageView android:id="@+id/phase105c" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <android.widget.ImageView android:id="@+id/phase105d" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <android.widget.ImageView android:id="@+id/phase105e" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+    <android.widget.ImageView android:id="@+id/phase105f" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+</ViewFlipper>

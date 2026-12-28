@@ -457,7 +457,8 @@ internal object Mail86 {
         return count
     }
 
-    private fun upload(user:String,j:JSONObject){
+    private fun upload(user:String,j:JSONObject)=FileMotion105.transfer(app){uploadBody105(user,j)}
+    private fun uploadBody105(user:String,j:JSONObject){
         val file=local(j,user)
         val size=j.getLong("size")
         require(file.length()==size){"Original is missing"}
@@ -620,7 +621,8 @@ internal object Mail86 {
             }
         }
     }
-    private fun download(user:String,j:JSONObject){
+    private fun download(user:String,j:JSONObject)=FileMotion105.transfer(app){downloadBody105(user,j)}
+    private fun downloadBody105(user:String,j:JSONObject){
         val f=local(j,user);val id=j.str("file")
         val tmp=File(f.path+".part")
         val size=j.getLong("size")

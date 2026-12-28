@@ -16,19 +16,21 @@ import java.util.concurrent.TimeUnit
 /** Estimates, device counters and reachability have different meanings. Never turn one into another. */
 internal data class Link104(
     val route:String, val status:String, val metered:Boolean=false, val saver:Boolean=false,
-    val downK:Int=0,val upK:Int=0,val dbm:Int?=null,val handle:Long=0
+    val downK:Int=0,val upK:Int=0,val dbm:Int?=null,val handle:Long=0,val cell:Int?=null
 ){
     val down get()=speed(downK)
     val up get()=speed(upK)
     val billing get()=if(handle==0L)"No cost estimate" else if(metered)"Metered" else "Unmetered"
     val policy get()=if(saver)"Data Saver restricted" else "Background data allowed"
-    val signal get()=dbm?.let{"Wi-Fi  ·  $it dBm"}?:"Signal unavailable"
+    val signal get()=cell?.let{"Mobile  ·  $it of 4"}?:dbm?.let{"Wi-Fi  ·  $it dBm"}?:"Signal unavailable"
     fun light(call:String="",feed:String=""):Pair<String,Int> = when{
-        call=="RINGING" -> "RINGING" to 0xffffb54a.toInt()
+        call=="RINGING" -> "RINGING" to 0xffff82cd.toInt()
         call.isNotEmpty() -> call to 0xff6bc7ff.toInt()
         status=="Offline" -> "OFFLINE" to 0xffff737e.toInt()
         status=="Unknown" -> "UNKNOWN" to 0xffc2d0db.toInt()
         status!="Online" -> status.uppercase(Locale.US) to 0xffffc766.toInt()
+        feed=="SYNC" -> feed to 0xffac86ff.toInt()
+        feed=="TRANSFER" -> feed to 0xff40ebff.toInt()
         feed=="ALERT" -> feed to 0xffff737e.toInt()
         feed in listOf("SAVED","PARTIAL","STALE","NO FEED") -> feed to 0xffffc766.toInt()
         feed.isNotEmpty() -> feed to 0xff84c7ff.toInt()
@@ -42,6 +44,7 @@ internal data class Link104(
         "SIGN IN"->"Network needs sign-in"
         "LOCAL ONLY"->"Local link · no internet"
         "UNVERIFIED"->"Internet not confirmed"
+        "TRANSFER"->"Sending or receiving a file"
         "SYNC"->"Fetching new reports"
         "ALERT"->"Priority report · check source"
         "PARTIAL"->"Some sources did not respond"
@@ -104,8 +107,11 @@ internal data class Link104(
                 else->"Local only"
             }
             val dbm=if(Build.VERSION.SDK_INT>=29 && route=="Wi-Fi")n.signalStrength.takeIf{it in -126..-1} else null
+            val cell=if(route=="Mobile" && Build.VERSION.SDK_INT>=28)runCatching{
+                c.getSystemService(android.telephony.TelephonyManager::class.java).signalStrength?.level?.takeIf{it in 1..4}
+            }.getOrNull() else null
             Link104(route,status,!n.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),saver,
-                n.linkDownstreamBandwidthKbps,n.linkUpstreamBandwidthKbps,dbm,net.networkHandle)
+                n.linkDownstreamBandwidthKbps,n.linkUpstreamBandwidthKbps,dbm,net.networkHandle,cell)
         }.getOrDefault(Link104("Network","Unknown"))
     }
 }
@@ -122,15 +128,16 @@ internal object Signal104{
         val b=Bitmap.createBitmap(if(compactBitmap) 180 else 300,if(compactBitmap) 110 else 184,Bitmap.Config.ARGB_8888)
         val cv=Canvas(b)
         cv.scale(b.width/300f,b.height/184f)
-        val style=Rings104.read(c)
+        val style=Alien105.ambient(c,Rings104.read(c))
         val outline=style.width>0 && style.opacity>0
-        v.setViewVisibility(R.id.signal_edge,if(outline || style.circuit || style.theme!=0)View.VISIBLE else View.GONE)
-        if(!outline && !style.circuit && style.theme==0)return
+        v.setViewVisibility(R.id.signal_edge,if(style.alien || outline || style.circuit || style.theme!=0)View.VISIBLE else View.GONE)
+        if(!style.alien && !outline && !style.circuit && style.theme==0)return
         val tint=Tiles106.colours[style.theme]
         if(style.theme!=0){
             val wash=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint;alpha=if(style.theme==6)6 else 18}
             cv.drawRoundRect(3f,3f,297f,181f,20f,20f,wash)
         }
+        Alien105.glass(cv,RectF(3f,3f,297f,181f),20f,tint,style,125)
         if(style.circuit)Orbit107.bezel(cv,300f,184f,tint)
         if(!outline){v.setImageViewBitmap(R.id.signal_edge,b);return}
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.style=Paint.Style.STROKE;color=style.border(ink)}
@@ -158,16 +165,10 @@ internal object Signal104{
         cv.drawCircle(36f,35f,4f,p)
         return b
     }
-    fun illuminate(c:Context,v:RemoteViews,colour:Int,blink:Boolean,style:Rings104=Rings104.read(c)){
+    fun illuminate(c:Context,v:RemoteViews,colour:Int,blink:Boolean,style:Rings104=Rings104.read(c),id:Int=-1,
+        activity:Boolean=false,network:Int?=null,service:Int?=null,warning:Boolean=false,compact:Boolean=false,round:Float=.09f){
         v.setViewVisibility(R.id.signal_lamp,if(style.lamp==2)View.GONE else View.VISIBLE)
-        val dot=lamp(style.ink(colour),style.dotSize)
-        val animated=blink && style.lamp==0 && SignalLights.motion(c) && !Load104.busy() &&
-            !c.getSystemService(PowerManager::class.java).isPowerSaveMode
-        v.setViewVisibility(R.id.lamp_static,if(animated)View.GONE else View.VISIBLE)
-        v.setViewVisibility(R.id.lamp_pulse,if(animated)View.VISIBLE else View.GONE)
-        v.setImageViewBitmap(R.id.lamp_static,dot)
-        v.setImageViewBitmap(R.id.lamp_on,dot)
-        v.setImageViewBitmap(R.id.lamp_rest,dot)
+        Alien105.animate(c,v,id,style,colour,blink,activity,network,service,warning,compact,round=round)
     }
     fun bind(c:Context,v:RemoteViews,id:Int,s:Skin104,mode:Int,tall:Boolean=false,sample:Boolean=false,
              feed:String="",link:Link104=Link104.read(c),summary:String="",panel:Mark107?=Orbit107.deck.getOrNull(mode)):Link104{
@@ -178,8 +179,9 @@ internal object Signal104{
             null,Call.STATE_DISCONNECTED->""
             else->"IN CALL"
         }else ""
-        val (name,source)=link.light(call,feed)
-        val style=Rings104.read(c)
+        val event=if(mode==1 && !sample && FileMotion105.active())"TRANSFER" else feed
+        val (name,source)=link.light(call,event)
+        val style=Alien105.ambient(c,Rings104.read(c))
         val colour=style.ink(source)
         val shown=if(s.signals)View.VISIBLE else View.GONE
         v.setViewVisibility(R.id.signal_line,shown)
@@ -190,26 +192,31 @@ internal object Signal104{
         val extra=when{
             call!="" || feed!=""->link.status
             link.status=="Offline"->"Check settings"
+            link.cell!=null->"Signal "+link.cell+"/4"
             link.dbm!=null->"${link.dbm} dBm"
             link.downK>0->"Est. ↓ "+link.down
             else->"Details"
         }
         val info="${link.route}  ·  $extra"+if(style.clock)"  ·  $stamp" else ""
-        illuminate(c,v,source,s.blink,style)
+        val work=name in listOf("SYNC","ALERT","TRANSFER","RINGING","DIALING","IN CALL","UNVERIFIED")
+        val warn=name in listOf("ALERT","OFFLINE","SIGN IN","PARTIAL","STALE","NO FEED","SAVED")
+        illuminate(c,v,source,s.blink,style,id,work,link.light().second,
+            if(event.isNotBlank() || call.isNotBlank() || mode==12)Link104("","Online").light(call,event).second else null,
+            warn,round=s.shape/(if(tall)480f else 320f))
         v.setTextViewText(R.id.signal_label,"↻  "+name)
         v.setContentDescription(R.id.signal_label,"$name. Refresh widget connection")
         val refresh=Intent(c,RefreshSignal104::class.java).setAction("du.refresh104")
         v.setOnClickPendingIntent(R.id.signal_label,PendingIntent.getBroadcast(c,0,refresh,PendingIntent.FLAG_IMMUTABLE))
-        val level=Readings104.bars(link.dbm).takeIf{style.bars}
+        val level=(link.cell?:Readings104.bars(link.dbm)).takeIf{style.bars}
         v.setViewVisibility(R.id.signal_bars,if(level==null)View.GONE else View.VISIBLE)
         if(level!=null){
             v.setTextViewText(R.id.signal_bars,"▂▄▆█".take(level))
             v.setTextColor(R.id.signal_bars,colour)
-            v.setContentDescription(R.id.signal_bars,"Wi-Fi signal $level of 4")
+            v.setContentDescription(R.id.signal_bars,"${link.route} signal $level of 4")
         }
         v.setTextColor(R.id.signal_label,colour)
-        val why=link.explain(name,mode,summary)
-        val animate=style.explain && style.lamp==0 && s.blink && SignalLights.motion(c) &&
+        val why=if(name=="ONLINE" && !sample && restored())"Internet restored · verified" else link.explain(name,mode,summary)
+        val animate=Alien105.motion(c,id).pattern!=4 && style.explain && style.lamp==0 && s.blink && SignalLights.motion(c) &&
             !Load104.busy() && !c.getSystemService(PowerManager::class.java).isPowerSaveMode
         style.text(v,11,R.id.signal_static107,R.id.reason107,R.id.signal_reading)
         v.setViewVisibility(R.id.report107,if(animate)View.VISIBLE else View.GONE)
@@ -238,6 +245,7 @@ internal object Signal104{
     }
     private const val RETURN_JOB="du.signal104.connected"
     fun configure(c:Context,on:Boolean){
+        Return105.arm(c,on)
         if(!on)WorkManager.getInstance(c).cancelUniqueWork(RETURN_JOB)
         else if(Link104.read(c).status=="Offline")waitForInternet(c.applicationContext)
     }
@@ -256,6 +264,7 @@ internal object Signal104{
 
     /** A process-scoped callback, no foreground service. Read settled capabilities off the callback thread. */
     @Synchronized private fun watch(c:Context){
+        if(Rings104.read(c).automatic)Return105.arm(c,true)
         if(callback!=null)return
         val cb=object:ConnectivityManager.NetworkCallback(){
             override fun onAvailable(network:Network)=changed(c)
@@ -264,27 +273,48 @@ internal object Signal104{
         }
         runCatching{c.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(cb);callback=cb}
     }
-    @Synchronized fun changed(c:Context){
+    @Volatile private var recoveredAt=-60000L
+    private var forceNext=false
+    private fun restored()=android.os.SystemClock.elapsedRealtime()-recoveredAt in 0..20000L
+    @Synchronized fun changed(c:Context,force:Boolean=false){
+        forceNext=forceNext || force
         if(task!=null)return
+        val app=c.applicationContext
         task=Runnable{
-            synchronized(this){task=null}
-            Deck104.executor.execute{
-                val link=Link104.read(c)
-                if(Load104.busy()){
-                    last=null
-                }else if(link!=last){
-                    runCatching{redraw(c,link);last=link}
-                }
-            }
+            val requested=synchronized(this){task=null;val r=forceNext;forceNext=false;r}
+            Deck104.executor.execute{reconcile(app,requested)}
         }
-        handler.postDelayed(task!!,700)
+        handler.postDelayed(task!!,if(force)150 else 400)
     }
+    fun reconcile(c:Context,force:Boolean=false){
+        if(Load104.busy()){
+            // Defer all decorative work until capture releases its resources.
+            last=null
+            handler.removeCallbacks(retry)
+            deferred=c.applicationContext
+            handler.postDelayed(retry,12000)
+            return
+        }
+        val link=Link104.read(c)
+        val previous=last
+        if(previous?.status!=null && previous.status!="Online" && link.status=="Online"){
+            recoveredAt=android.os.SystemClock.elapsedRealtime()
+            handler.postDelayed({changed(c,true)},21000)
+        }
+        if(force || previous!=link){
+            runCatching{redraw(c,link);last=if(Load104.busy())null else link}
+        }
+    }
+    @Volatile private var deferred:Context?=null
+    private val retry=Runnable{deferred?.let{deferred=null;changed(it,true)}}
     fun schedule(c:Context){
         val app=c.applicationContext
         Deck104.executor.execute{
             val any=Tiles106.installed(app).any{it.second==0} || Deck104.installed(app).isNotEmpty() || World103.installed(app).isNotEmpty()
             val work=WorkManager.getInstance(app)
+            Return105.arm(app,any && Rings104.read(app).automatic)
             if(!any){
+                if(LiveLink105.running)app.stopService(Intent(app,LiveLink105::class.java))
                 work.cancelUniqueWork("du.signal104")
                 work.cancelUniqueWork(RETURN_JOB)
                 synchronized(this){
@@ -328,7 +358,7 @@ class SignalWork104(c:Context,p:WorkerParameters):Worker(c,p){
         if(Load104.busy())return Result.retry()
         val link=Link104.read(applicationContext)
         if("du.signal104.connected" in tags && link.status!="Online" && runAttemptCount<3)return Result.retry()
-        Signal104.redraw(applicationContext,link)
+        Signal104.reconcile(applicationContext,true)
         return Result.success()
     }
 }
@@ -340,7 +370,7 @@ class RefreshSignal104:BroadcastReceiver(){
         val c=context.applicationContext
         val pending=goAsync()
         Deck104.executor.execute{
-            try{Signal104.redraw(c,Link104.read(c))}finally{pending.finish()}
+            try{Signal104.reconcile(c,true)}finally{pending.finish()}
         }
     }
 }

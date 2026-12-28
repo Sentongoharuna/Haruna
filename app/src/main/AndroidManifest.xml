@@ -118,6 +118,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_today104widget"/>
         </receiver>
+        <receiver android:name=".Return105" android:exported="false"/>
+        <service android:name=".LiveLink105" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started live network change indicators for home-screen widgets"/>
+        </service>
         <activity android:name=".Network104Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.signal" android:excludeFromRecents="true" android:label="DU Internet" android:exported="false"/>
         <activity android:name=".Vpn107Activity" android:launchMode="singleTop" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.vpn" android:excludeFromRecents="true" android:label="DU VPN" android:exported="false"/>
         <service android:name="com.wireguard.android.backend.GoBackend$VpnService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">

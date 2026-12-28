@@ -152,7 +152,7 @@ internal object Tiles106{
         val v=RemoteViews(c.packageName,R.layout.tile106)
         val now=System.currentTimeMillis()
         val today=Calendar.getInstance()
-        val style=Rings104.read(c)
+        val style=Alien105.ambient(c,Rings104.read(c))
         Orbit107.mark(v,Orbit107.tiles[k],style,s.width>=188)
         val theme=p.theme.takeIf{it>0}?:style.theme.takeIf{it>0}?:intArrayOf(1,4,5)[k]
         val accent=colours[theme]
@@ -271,7 +271,14 @@ internal object Tiles106{
                 actions(listOf("‹  Prev","Today","Next  ›"),op("prev"),op("today"),op("next"))
             }
         }
-        if(p.lights)Signal104.illuminate(c,v,lamp,p.pulse,style) else show(R.id.signal_lamp,false)
+        val activity=when(k){
+            0->!sample && Vpn107.reading.active && !Vpn107.reading.verified
+            1->p.remaining(now) in 1L..3600000L
+            else->false
+        }
+        if(p.lights)Signal104.illuminate(c,v,lamp,p.pulse,style,id,activity,
+            if(k==0)Link104.read(c).light().second else null,lamp,lamp==0xffff737e.toInt(),round=if(s.compact).45f else .15f)
+        else{show(R.id.signal_lamp,false);show(R.id.alienTrack105,false)}
         tap(R.id.signal_lamp,op("refresh"));v.setContentDescription(R.id.signal_lamp,"Refresh "+titles[k])
         v.setImageViewBitmap(R.id.tile_bg,TileArt106.background(s,theme,style.border(lamp),style))
         return v
