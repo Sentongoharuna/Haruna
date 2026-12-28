@@ -13,6 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /parts/camera-*
+            /.github/upgrade80.zst
+            /files/
       - name: Reassemble local test build and verify artifacts
         run: |
           cat parts/camera-* > base.apk
