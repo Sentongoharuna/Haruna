@@ -52,8 +52,10 @@ internal object SignalLights {
         val k=ModeFaces.key(here)
         val source=p.getInt(k+"signal",0).coerceIn(options.indices)
         val light=sample.light(record,source)
-        val enabled=p.getInt("widget21.count",0)!=2 && p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
-        val pulse=enabled && p.getBoolean(k+"blink",true) && motion(c)
+        val policy=Rings104.read(c)
+        val enabled=policy.lamp!=2 && p.getInt("widget21.count",0)!=2 && p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
+        val pulse=enabled && policy.lamp==0 && p.getBoolean(k+"blink",true) && motion(c) && !Load104.busy() &&
+            !c.getSystemService(PowerManager::class.java).isPowerSaveMode
         Signal104.edge(c,v,if(enabled)light.second else MUTED)
         val right=p.getBoolean(k+"right",true)
         fun show(id:Int,on:Boolean)=v.setViewVisibility(id,if(on)View.VISIBLE else View.GONE)

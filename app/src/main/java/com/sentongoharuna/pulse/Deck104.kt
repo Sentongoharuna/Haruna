@@ -155,19 +155,23 @@ internal object Deck104 {
         if(kind(c,id)==k)runCatching{m.updateAppWidget(id,remote)}
     }
     // Keep only the most recent non-personal surface. Reuse it on repeated number taps.
-    private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean,val style:Rings104)
+    private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean,val style:Rings104,val signature:Int?)
     private var previousPlate:Pair<PlateKey,Bitmap>?=null
-    @Synchronized fun plate(s:Skin104,edge:Int?=null,tall:Boolean=false,style:Rings104=Rings104()):Bitmap{
-        val key=PlateKey(s.shape,s.tone,s.alpha,s.glow,s.gradient,edge,tall,style)
+    @Synchronized fun plate(s:Skin104,edge:Int?=null,tall:Boolean=false,style:Rings104=Rings104(),signature:Int?=null):Bitmap{
+        val key=PlateKey(s.shape,s.tone,s.alpha,s.glow,s.gradient,edge,tall,style,signature)
         previousPlate?.takeIf{it.first==key && !it.second.isRecycled}?.let{return it.second}
         val h=if(tall)480 else 320
         val b=Bitmap.createBitmap(480,h,Bitmap.Config.ARGB_8888)
         val pen=Paint(Paint.ANTI_ALIAS_FLAG)
         val cv=Canvas(b)
-        val tint=if(style.theme==0)colors[s.tone] else Tiles106.colours[style.theme]
+        val tint=when{
+            style.theme!=0->Tiles106.colours[style.theme]
+            style.circuit && signature!=null && s.tone==0->signature
+            else->colors[s.tone]
+        }
         val r=s.shape.toFloat()
         val rect=RectF(4f,4f,476f,h-4f)
-        val base=Tiles106.bases[style.theme]
+        val base=if(style.theme==0 && style.circuit)0xff070f22.toInt() else Tiles106.bases[style.theme]
         pen.color=base
         if(s.gradient && style.theme!=6)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(base,tint,.24f),base,Shader.TileMode.CLAMP)
         pen.alpha=s.alpha*255/100
@@ -179,6 +183,7 @@ internal object Deck104 {
                 else (s.glow*style.glow*style.alpha/5000/i/i).coerceIn(0,255)
             cv.drawRoundRect(rect,r,r,pen)
         }
+        if(style.circuit && s.alpha>0)Orbit107.bezel(cv,480f,h.toFloat(),tint,s.alpha*255/100)
         previousPlate=key to b
         return b
     }
@@ -206,7 +211,9 @@ internal object Deck104 {
         shared.text(v,15,R.id.deck_title)
         shared.text(v,20,R.id.deck_sync)
         shared.text(v,21,R.id.deck_prev,R.id.deck_next)
-        val accent=colors[s.tone]
+        val symbol=if(k==7)Mark107.STACK else Orbit107.deck[mode]
+        Orbit107.mark(v,symbol,shared,s.icons)
+        val accent=if(shared.emblems && s.tone==0 && s.icons)Orbit107.tone(Orbit107.deck[mode]) else colors[s.tone]
         val edit=Intent(c,WidgetStudio104Activity::class.java).putExtra("widget",id)
         fun send(key:Int,op:String){v.setOnClickPendingIntent(key,button(c,id,k,op))}
         fun text(key:Int,msg:String){v.setTextViewText(key,msg)}
@@ -231,9 +238,20 @@ internal object Deck104 {
             v.setTextViewText(rows[n],Instruments104.subtitle(label,info))
             if(info.isNotBlank())v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size.coerceAtMost(15)+shared.shift).coerceAtLeast(10).toFloat())
             v.setContentDescription(rows[n],listOf(label,detail).filter{it.isNotBlank()}.joinToString(", "))
-            if(s.icons && mode in listOf(0,1,3,4,5,9,10) && (width==0 || width>=265)){
+            if(s.icons && (mode in listOf(0,1,3,4,5,9,10) || (shared.emblems && mode==6)) && (width==0 || width>=265)){
                 v.setViewVisibility(photos[n],View.VISIBLE)
-                v.setImageViewBitmap(photos[n],Instruments104.badge(mode,slot,accent))
+                val mark=when{
+                    !shared.emblems -> null
+                    mode==6 -> listOf(Mark107.SUN,Mark107.NEWS,Mark107.PHONE,Mark107.CAMERA)[n]
+                    mode==1 -> when(label){
+                        "Files and transfers"->Mark107.FILE
+                        "Private previews","Message filters"->Mark107.LOCK
+                        "Find a contact","Choose a contact"->Mark107.CONTACT
+                        else->Mark107.CHAT
+                    }
+                    else->null
+                }
+                v.setImageViewBitmap(photos[n],if(mark==null)Instruments104.badge(mode,slot,accent) else Orbit107.emblem(mark,frame=false))
                 open(photos[n],i)
             }
             v.setTextColor(keys[n],accent)
@@ -262,7 +280,8 @@ internal object Deck104 {
             v.setOnClickPendingIntent(rows[j],null)
             v.setOnClickPendingIntent(keys[j],null)
         }
-        val link=Signal104.bind(c,v,id,s,mode,sample=sample)
+        val link=Signal104.bind(c,v,id,s,mode,sample=sample,
+            panel=symbol,summary=if(k==7)"Use arrows to switch pages" else "")
         v.setTextColor(R.id.deck_title,accent)
         text(R.id.deck_title,(if(k==7)"${index+1}  /  " else "DU   ")+titles[mode])
         text(R.id.deck_edit,"Edit");open(R.id.deck_edit,edit)
@@ -371,10 +390,10 @@ internal object Deck104 {
                 val home=desk("home")
                 open(R.id.deck_title,home)
                 if(!visible || Cloud84.me.isEmpty() || Private93.hidden(c,Cloud84.me,"")){
-                    row(0,"Open messages",home,"New",home)
-                    row(1,"Files and transfers",desk("files"),"Calls",desk("calls"))
-                    row(2,"Private previews",edit,"Edit")
-                    row(3,"Find a contact",desk("contacts"),"People")
+                    row(0,"Open messages",home,"New",home,"Read threads or write a message")
+                    row(1,"Files and transfers",desk("files"),"Calls",desk("calls"),"Check shared files and progress")
+                    row(2,"Private previews",edit,"Edit",edit,"Choose which details appear here")
+                    row(3,"Find a contact",desk("contacts"),"People",desk("contacts"),"Search by name or number")
                 }else{
                     Mail86.init(c)
                     val user=Cloud84.me

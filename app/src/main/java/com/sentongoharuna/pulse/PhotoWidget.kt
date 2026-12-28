@@ -51,6 +51,7 @@ internal object PhotoWidget {
         val photo=PhotoSettings.read(c,m)
         val remote=RemoteViews(c.packageName,R.layout.du_photo_widget)
         val type106=Rings104.read(c)
+        Orbit107.mark(remote,Mark107.PHOTO,type106)
         type106.text(remote,12,R.id.still_widget_storage)
         type106.text(remote,13,R.id.still_widget_title,R.id.still_widget_note,R.id.still_widget_open,R.id.still_widget_other,R.id.still_widget_more)
         fun show(view:Int,visible:Boolean)=remote.setViewVisibility(view,if(visible)View.VISIBLE else View.GONE)

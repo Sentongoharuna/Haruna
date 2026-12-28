@@ -50,6 +50,8 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
             holder.removeAllViews()
             for(k in World103.labels.indices){
                 val v=World103.render(a,702+k,k,demo,true).apply(a,holder)
+                check(v.findViewById<ImageView>(R.id.mark107).drawable!=null)
+                check(v.findViewById<View>(R.id.mark107).contentDescription==Orbit107.world[k].label)
                 check(v.findViewById<View>(R.id.wm103refresh).hasOnClickListeners())
             }
             card(World103.render(a,710,12,demo,true),242,-124)
@@ -57,6 +59,16 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         }
         Thread.sleep(500)
         shot("World103")
+        ui{
+            holder.removeAllViews()
+            val sky=demo.map{it.copy(records=listOf(News103("Orbital tracking bulletin",level=1)))}
+            val weather=demo.map{it.copy(records=listOf(News103("Weather outlook for East Africa",level=1)))}
+            card(World103.render(a,708,8,sky,true),238,-128)
+            card(World103.render(a,705,5,weather,true),238,128)
+            for(icon in Mark107.entries)check(Orbit107.emblem(icon).width==96)
+        }
+        Thread.sleep(500)
+        shot("Orbit107")
         fun deck(kind:Int,page:Int=0,skin:Skin104=Skin104())=Deck104.render(a,900+kind,kind,skin,page,sample=true)
         ui{
             holder.removeAllViews()

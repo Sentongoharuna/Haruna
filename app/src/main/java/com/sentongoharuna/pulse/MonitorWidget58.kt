@@ -108,6 +108,7 @@ internal object Panel58{
         val signals=n>=6 || size>=3 || Field58.on(c,cam,"signals61")
         val v=if(signals)SignalPanel61.watch(c,cam,n,size,d) else RemoteViews(c.packageName,R.layout.fm58_widget)
         val type106=Rings104.read(c)
+        Orbit107.mark(v,Mark107.MONITOR,type106)
         type106.text(v,11,R.id.fm58_kicker)
         type106.text(v,12,R.id.fm58_stamp,R.id.fm58_extra,R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review)
         type106.text(v,13,R.id.fm58_detail)

@@ -153,6 +153,7 @@ internal object Tiles106{
         val now=System.currentTimeMillis()
         val today=Calendar.getInstance()
         val style=Rings104.read(c)
+        Orbit107.mark(v,Orbit107.tiles[k],style,s.width>=188)
         val theme=p.theme.takeIf{it>0}?:style.theme.takeIf{it>0}?:intArrayOf(1,4,5)[k]
         val accent=colours[theme]
         val scale=if(p.scale==0)style.type else p.scale

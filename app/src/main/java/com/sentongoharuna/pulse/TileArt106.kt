@@ -22,6 +22,7 @@ internal object TileArt106 {
             if(theme!=6)p.shader=LinearGradient(0f,0f,320f,h.toFloat(),intArrayOf(
                 ColorUtils.blendARGB(base,accent,.21f),base,ColorUtils.blendARGB(base,accent,.075f)),floatArrayOf(0f,.55f,1f),Shader.TileMode.CLAMP)
             drawRoundRect(box,r,r,p)
+            if(style.circuit && !s.compact)Orbit107.bezel(this,360f,h.toFloat(),accent)
             p.shader=null;p.style=Paint.Style.STROKE;p.color=edge
             if(style.width>0)for(i in 4 downTo 1){
                 p.strokeWidth=style.stroke*.75f*i

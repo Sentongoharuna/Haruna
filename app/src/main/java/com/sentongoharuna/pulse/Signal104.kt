@@ -36,6 +36,38 @@ internal data class Link104(
         metered -> "METERED" to 0xffc2a2ff.toInt()
         else -> "ONLINE" to 0xff59f5ba.toInt()
     }
+    fun explain(state:String,mode:Int,summary:String=""):String=when(state){
+        "OFFLINE"->"No link · check Wi-Fi or data"
+        "UNKNOWN"->"Route unknown · tap to check"
+        "SIGN IN"->"Network needs sign-in"
+        "LOCAL ONLY"->"Local link · no internet"
+        "UNVERIFIED"->"Internet not confirmed"
+        "SYNC"->"Fetching new reports"
+        "ALERT"->"Priority report · check source"
+        "PARTIAL"->"Some sources did not respond"
+        "SAVED","STALE"->"Saved data · refresh to check"
+        "NO FEED"->"No reports · check Setup"
+        "SAVER"->"Data Saver · updates may wait"
+        "METERED"->"Data charges may apply"
+        "IN CALL"->"Connected · open call controls"
+        "DIALING"->"Waiting for connection"
+        "RINGING"->"Incoming call · open Phone"
+        "ON HOLD"->"Call paused · return to Phone"
+        else->summary.ifBlank{when(mode){
+            0,9->"Tap a name to open a contact"
+            1->"Edit to set message privacy"
+            2->"Edit to change time zones"
+            3->"Tap a mode to open its camera"
+            4->"Check shots before recording"
+            5->"Review battery and storage"
+            6->"Edit to choose a weather city"
+            7->"Use arrows to switch pages"
+            8->"Calls use the selected route"
+            10->"Tap a row for call options"
+            11->"Tap the light for live traffic"
+            else->"Tap the light for network data"
+        }}
+    }
     companion object{
         fun speed(k:Int)=when{
             k<=0 -> "Unavailable"
@@ -91,8 +123,16 @@ internal object Signal104{
         val cv=Canvas(b)
         cv.scale(b.width/300f,b.height/184f)
         val style=Rings104.read(c)
-        v.setViewVisibility(R.id.signal_edge,if(style.width==0 || style.opacity==0)View.GONE else View.VISIBLE)
-        if(style.width==0 || style.opacity==0)return
+        val outline=style.width>0 && style.opacity>0
+        v.setViewVisibility(R.id.signal_edge,if(outline || style.circuit || style.theme!=0)View.VISIBLE else View.GONE)
+        if(!outline && !style.circuit && style.theme==0)return
+        val tint=Tiles106.colours[style.theme]
+        if(style.theme!=0){
+            val wash=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint;alpha=if(style.theme==6)6 else 18}
+            cv.drawRoundRect(3f,3f,297f,181f,20f,20f,wash)
+        }
+        if(style.circuit)Orbit107.bezel(cv,300f,184f,tint)
+        if(!outline){v.setImageViewBitmap(R.id.signal_edge,b);return}
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.style=Paint.Style.STROKE;color=style.border(ink)}
         for(i in 3 downTo 1){
             p.strokeWidth=style.stroke*.675f*i;p.alpha=if(i==1)style.alpha else style.glow*style.alpha/(100*i)
@@ -130,7 +170,7 @@ internal object Signal104{
         v.setImageViewBitmap(R.id.lamp_rest,dot)
     }
     fun bind(c:Context,v:RemoteViews,id:Int,s:Skin104,mode:Int,tall:Boolean=false,sample:Boolean=false,
-             feed:String="",link:Link104=Link104.read(c)):Link104{
+             feed:String="",link:Link104=Link104.read(c),summary:String="",panel:Mark107?=Orbit107.deck.getOrNull(mode)):Link104{
         val call=if(mode==8 && !sample)when(IslandInCallService.active()?.state){
             Call.STATE_RINGING->"RINGING"
             Call.STATE_DIALING,Call.STATE_CONNECTING->"DIALING"
@@ -144,7 +184,7 @@ internal object Signal104{
         val shown=if(s.signals)View.VISIBLE else View.GONE
         v.setViewVisibility(R.id.signal_line,shown)
         v.setViewVisibility(R.id.signal_lamp,shown)
-        v.setImageViewBitmap(R.id.deck_bg,Deck104.plate(s,style.border(source).takeIf{s.signals},tall,style))
+        v.setImageViewBitmap(R.id.deck_bg,Deck104.plate(s,style.border(source).takeIf{s.signals},tall,style,panel?.let{Orbit107.tone(it)}))
         if(!s.signals)return link
         val stamp=java.text.SimpleDateFormat("HH:mm",Locale.US).format(java.util.Date())
         val extra=when{
@@ -168,12 +208,21 @@ internal object Signal104{
             v.setContentDescription(R.id.signal_bars,"Wi-Fi signal $level of 4")
         }
         v.setTextColor(R.id.signal_label,colour)
+        val why=link.explain(name,mode,summary)
+        val animate=style.explain && style.lamp==0 && s.blink && SignalLights.motion(c) &&
+            !Load104.busy() && !c.getSystemService(PowerManager::class.java).isPowerSaveMode
+        style.text(v,11,R.id.signal_static107,R.id.reason107,R.id.signal_reading)
+        v.setViewVisibility(R.id.report107,if(animate)View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.signal_static107,if(animate)View.GONE else View.VISIBLE)
+        v.setTextViewText(R.id.signal_static107,if(style.explain && name !in listOf("ONLINE","DEMO"))why else info)
+        v.setTextViewText(R.id.reason107,why)
+        v.setTextColor(R.id.reason107,colour)
         v.setTextViewText(R.id.signal_reading,info)
         val i=Intent(c,Network104Activity::class.java).setAction("du.link104.$id")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val tap=PendingIntent.getActivity(c,id,i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         for(view in intArrayOf(R.id.signal_lamp,R.id.signal_line)){
-            v.setContentDescription(view,"$name. $info. Open live device traffic")
+            v.setContentDescription(view,"$name. $info. "+(if(style.explain)"$why. " else "")+"Open live device traffic")
             v.setOnClickPendingIntent(view,tap)
         }
         if(!sample && id>0){
@@ -262,7 +311,9 @@ internal object Signal104{
             val keys=k==8 && Math.floorMod(Deck104.prefs(c).getInt("page$id",0),4)==0
             // Do not replace keypad state, typed numbers, private rows or click actions.
             val v=RemoteViews(c.packageName,if(keys)R.layout.du_phone103 else R.layout.deck104)
-            bind(c,v,id,skin,k,tall=keys,link=link)
+            val page=Deck104.prefs(c).getInt("page$id",0)
+            val mode=if(k==8)listOf(8,0,9,10)[Math.floorMod(page,4)] else k
+            bind(c,v,id,skin,mode,tall=keys,link=link)
             runCatching{m.partiallyUpdateAppWidget(id,v)}
         }
         for((id,k) in World103.installed(c)){

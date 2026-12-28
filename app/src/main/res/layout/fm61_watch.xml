@@ -3,6 +3,7 @@
     android:background="@drawable/fm61_watch" android:paddingLeft="13dp" android:paddingRight="10dp" android:paddingBottom="2dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:baselineAligned="false">
         <ViewFlipper android:id="@+id/fm61_lamp" android:layout_width="32dp" android:layout_height="22dp" android:layout_marginEnd="5dp" android:flipInterval="790" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
+        <android.widget.ImageView android:id="@+id/mark107" android:layout_width="21dp" android:layout_height="21dp" android:layout_gravity="center_vertical" android:layout_marginEnd="4dp" android:scaleType="fitCenter" android:visibility="gone"/>
         <android.widget.TextView android:id="@+id/fm58_title" android:layout_width="0dp" android:layout_height="match_parent" android:gravity="start|center_vertical"
     android:text="DU  /  MAIN" android:textColor="#E9F4FF" android:textSize="14sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"

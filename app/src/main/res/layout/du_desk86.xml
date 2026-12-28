@@ -3,7 +3,8 @@
 android:layout_width="match_parent" android:layout_height="match_parent" android:padding="9dp"
 android:orientation="vertical" android:background="@drawable/du_widget86">
 <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.06" android:gravity="center_vertical">
-<ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@android:drawable/sym_action_call" android:tint="#72E7CA" android:contentDescription="DU phone"/>
+        <android.widget.ImageView android:id="@+id/mark107" android:layout_width="34dp" android:layout_height="34dp" android:layout_gravity="center_vertical" android:layout_marginEnd="4dp" android:scaleType="fitCenter" android:visibility="gone"/>
+<ImageView android:id="@+id/callClassic107" android:layout_width="36dp" android:layout_height="36dp" android:src="@android:drawable/sym_action_call" android:tint="#72E7CA" android:contentDescription="DU phone"/>
 <LinearLayout android:id="@+id/w86head" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="6dp" android:orientation="vertical">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DU   /   PHONE" android:textSize="11sp" android:textColor="#81ECD1" android:letterSpacing="0.12"/>
 <TextView android:id="@+id/w86status" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:text="Tap for DU calls" android:textSize="14sp" android:textColor="#F2F7FF"/>

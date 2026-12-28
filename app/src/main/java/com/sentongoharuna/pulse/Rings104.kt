@@ -12,7 +12,8 @@ internal data class Rings104(
     val width:Int=45, val glow:Int=35, val opacity:Int=86, val lamp:Int=0, val dotSize:Int=90,
     val bars:Boolean=true, val clock:Boolean=true, val headlines:Boolean=true, val details:Boolean=true,
     val automatic:Boolean=true,val follow:Boolean=true,val fixed:Int=0xff8fd9ff.toInt(),
-    val colours:List<Int> = palette, val theme:Int=0, val type:Int=1
+    val colours:List<Int> = palette, val theme:Int=0, val type:Int=1,
+    val emblems:Boolean=true,val circuit:Boolean=true,val explain:Boolean=true
 ){
     fun text(v:RemoteViews,base:Int,vararg keys:Int){
         val size=(base+shift).coerceAtLeast(10).toFloat()
@@ -40,7 +41,8 @@ internal data class Rings104(
                 p.getBoolean("bars",true),p.getBoolean("time",true),p.getBoolean("next",true),
                 p.getBoolean("details",true),p.getBoolean("auto",true),p.getBoolean("follow",true),
                 p.getInt("fixed",0xff8fd9ff.toInt()),palette.mapIndexed{i,v->p.getInt("colour$i",v)},
-                p.getInt("theme",0).coerceIn(0,6),p.getInt("type",1).coerceIn(1,3))
+                p.getInt("theme",0).coerceIn(0,6),p.getInt("type",1).coerceIn(1,3),
+                p.getBoolean("emblems",true),p.getBoolean("circuit",true),p.getBoolean("explain",true))
         }
         fun save(c:Context,s:Rings104){
             val p=prefs(c).edit().putInt("width",s.width).putInt("glow",s.glow).putInt("opacity",s.opacity)
@@ -48,6 +50,7 @@ internal data class Rings104(
                 .putBoolean("time",s.clock).putBoolean("next",s.headlines).putBoolean("details",s.details)
                 .putBoolean("auto",s.automatic).putBoolean("follow",s.follow).putInt("fixed",s.fixed)
             p.putInt("theme",s.theme).putInt("type",s.type)
+            p.putBoolean("emblems",s.emblems).putBoolean("circuit",s.circuit).putBoolean("explain",s.explain)
             s.colours.forEachIndexed{i,v->p.putInt("colour$i",v)}
             p.apply()
         }
@@ -61,8 +64,10 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
     val preview=FrameLayout(this)
     val bg=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_XY}
     val legend=type76("",16,ice76,true).apply{pad76(18,0)}
+    val icon=ImageView(this)
     val lamp=ImageView(this)
     preview.addView(bg,FrameLayout.LayoutParams(-1,-1))
+    preview.addView(icon,FrameLayout.LayoutParams(dp76(32),dp76(32),Gravity.CENTER_VERTICAL or Gravity.START).apply{marginStart=dp76(12)})
     preview.addView(legend,FrameLayout.LayoutParams(-1,-1))
     preview.addView(lamp,FrameLayout.LayoutParams(dp76(36),dp76(36),Gravity.CENTER_VERTICAL or Gravity.END).apply{marginEnd=dp76(14)})
     outer.add76(type76("Rings & signals",21,ice76,true),-1,38)
@@ -75,6 +80,9 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         val source=Rings104.palette[state]
         val colour=s.ink(source)
         bg.setImageBitmap(Deck104.plate(Skin104(),s.border(source),false,s))
+        icon.visibility=if(s.emblems)View.VISIBLE else View.GONE
+        icon.setImageBitmap(Orbit107.emblem(listOf(Mark107.PHONE,Mark107.SAT,Mark107.STORM,Mark107.CHAT,Mark107.ALERT,Mark107.WIFI)[state]))
+        legend.pad76(if(s.emblems)50 else 18,0)
         legend.textSize=(16+s.shift).toFloat()
         legend.text=Rings104.names[state]+"   ·   Test  ›"
         lamp.setImageBitmap(Signal104.lamp(colour,s.dotSize))
@@ -111,6 +119,10 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         controls.add76(btn76("Text   ·   "+Tiles106.fonts[s.type]){
             pick76("Widget text",Tiles106.fonts.drop(1)){s=s.copy(type=it+1);draw()}
         },-1,48)
+        toggle("Orbital icons",s.emblems){s=s.copy(emblems=it)}
+        toggle("Circuit detail",s.circuit){s=s.copy(circuit=it)}
+        toggle("Explain status",s.explain){s=s.copy(explain=it)}
+        label("The symbol identifies the widget. The ring and lamp indicate status. When motion is enabled, readings alternate with a short explanation.")
         adjust("Ring width",0,s.width){s=s.copy(width=it)}
         adjust("Ring opacity",0,s.opacity){s=s.copy(opacity=it)}
         adjust("Edge glow",0,s.glow){s=s.copy(glow=it)}

@@ -115,6 +115,7 @@ internal object ModeFaces {
         val other=pick("two",ShootMode.VIDEO)
         val remote=RemoteViews(c.packageName,deck.layout)
         val type106=Rings104.read(c)
+        Orbit107.mark(remote,Mark107.RADAR,type106)
         type106.text(remote,10,R.id.mw_time)
         type106.text(remote,11,R.id.mw_title,R.id.mw_fact,R.id.mw_stamp)
         type106.text(remote,12,R.id.mw_clip,R.id.mw_job)
