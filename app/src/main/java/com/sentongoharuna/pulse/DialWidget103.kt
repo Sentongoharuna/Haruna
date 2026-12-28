@@ -15,12 +15,14 @@ import android.widget.RemoteViews
 /** Draft digits live in memory. Number actions transfer once to the private phone task. */
 class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
+        Signal104.schedule(c)
         ids.forEach{
             if(Deck104.prefs(c).getInt("page$it",0)%4==0)m.updateAppWidget(it,render(c,it,current(it)))
             else Deck104.executor.execute{Deck104.update(c.applicationContext,it)}
         }
     }
 
+    override fun onDisabled(c:Context){Signal104.schedule(c)}
     override fun onDeleted(c:Context,ids:IntArray){ ids.forEach{ forget(it); Deck104.clear(c,it) } }
 
     override fun onReceive(c:Context,i:Intent){
@@ -164,6 +166,7 @@ class DialWidget103 : AppWidgetProvider() {
                 }
             }
             if(speed)r.setTextViewText(R.id.d103number,"Speed dial · 1–9")
+            Signal104.bind(c,r,id,skin,8,tall=true)
             return r
         }
     }

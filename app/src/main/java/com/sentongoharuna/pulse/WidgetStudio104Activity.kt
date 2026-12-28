@@ -13,7 +13,7 @@ import android.widget.*
 class WidgetStudio104Activity:Activity(){
     private val manager by lazy{AppWidgetManager.getInstance(this)}
     private val providers by lazy{Deck104.providers+World103.panels}
-    private val names by lazy{Deck104.titles.take(9)+World103.labels}
+    private val names by lazy{Deck104.titles.take(9)+"Internet monitor"+World103.labels}
     private val box by lazy{row76(true)}
     private val scroll by lazy{ScrollView(this)}
     private val sample by lazy{FrameLayout(this)}
@@ -21,7 +21,7 @@ class WidgetStudio104Activity:Activity(){
     private var kind=3
     private var page=0
     private var skin=Skin104()
-    private val editable get()=kind<=8
+    private val editable get()=kind<=9
     private fun hint(s:String){Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
     private fun pick(k:Int,id:Int=-1){
         copyId=id;kind=k;page=0
@@ -48,7 +48,7 @@ class WidgetStudio104Activity:Activity(){
         val id=-1100-kind
         runCatching{
             val remote=when{
-                kind>8->World103.render(this,id,kind-9,World103.feeds(this,id,kind-9).map{WorldFeeds103.read(this,it)})
+                kind>9->World103.render(this,id,kind-10,World103.feeds(this,id,kind-10).map{WorldFeeds103.read(this,it)})
                 kind==8 && page==0->DialWidget103.render(this,id,"",skin=skin)
                 else->Deck104.render(this,id,kind,skin,page,sample=true)
             }
@@ -73,11 +73,11 @@ class WidgetStudio104Activity:Activity(){
         }else hint("Default saved for new copies")
     }
     private fun copies(){
-        val list=Deck104.installed(this)+World103.installed(this).map{it.first to it.second+9}
+        val list=Deck104.installed(this)+World103.installed(this).map{it.first to it.second+10}
         if(list.isEmpty()){hint("Pin a widget first");return}
         pick76("Installed copies",list.map{(id,k)->names[k]+"  ·  "+id}){n->
             val (id,k)=list[n]
-            if(k>8)startActivity(Intent(this,WorldMonitor103Activity::class.java).putExtra("widget",id)) else pick(k,id)
+            if(k>9)startActivity(Intent(this,WorldMonitor103Activity::class.java).putExtra("widget",id)) else pick(k,id)
         }
     }
     private fun draw(){
@@ -120,6 +120,9 @@ class WidgetStudio104Activity:Activity(){
         if(editable){
             line(if(copyId>0)"Changes affect only this copy. Previews hide private information." else "Save defaults before pinning. Edit an installed copy from its header.")
             buttons((if(copyId>0)"Apply" else "Save defaults") to {applySkin()},"Reset" to {change(Skin104())},"Cancel" to {finish()})
+            buttons((if(skin.signals)"Signal light and ring on" else "Signal light and ring off") to {change(skin.copy(signals=!skin.signals))},
+                "Live traffic" to {startActivity(Intent(this,Network104Activity::class.java))})
+            line("Tap the signal strip for live device traffic. Link estimates come from Android. The time shows the last network check.")
             buttons(Deck104.tones[skin.tone] to {choice("Accent",Deck104.tones){change(skin.copy(tone=it))}},
                 (if(skin.gradient)"Gradient" else "Flat") to {change(skin.copy(gradient=!skin.gradient))})
             buttons((if(skin.icons)"Icons on" else "Icons off") to {change(skin.copy(icons=!skin.icons))},

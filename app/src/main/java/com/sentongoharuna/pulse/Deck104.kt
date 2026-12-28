@@ -21,6 +21,7 @@ class Shoot104Widget:DeckProvider104()
 class Health104Widget:DeckProvider104()
 class Today104Widget:DeckProvider104()
 class Stack104Widget:DeckProvider104()
+class Internet104Widget:DeckProvider104()
 
 abstract class DeckProvider104:AppWidgetProvider(){
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){Deck104.dispatch(this,c,intArrayOf(id))}
@@ -38,12 +39,12 @@ abstract class DeckProvider104:AppWidgetProvider(){
 internal data class Skin104(val tone:Int=0,val alpha:Int=95,val size:Int=15,val shape:Int=28,val glow:Int=35,
     val gradient:Boolean=true,val names:Boolean=false,val snippets:Boolean=false,val zone:Int=0,val analog:Boolean=false,
     val city:Int=0,val stack:String="6253041",val action:Int=0,val news:Boolean=false,val source:Int=0,val unread:Boolean=false,val icons:Boolean=true,
-    val firstCamera:Int=0,val secondZone:Int=2,val fahrenheit:Boolean=false,val moreInfo:Boolean=true){
+    val firstCamera:Int=0,val secondZone:Int=2,val fahrenheit:Boolean=false,val moreInfo:Boolean=true,val signals:Boolean=true){
     fun save()=JSONObject().put("t",tone).put("a",alpha).put("s",size).put("r",shape).put("g",glow)
         .put("gradient",gradient).put("names",names).put("text",snippets).put("zone",zone).put("analog",analog)
         .put("city",city).put("order",stack).put("action",action).put("news",news).put("source",source)
         .put("unread",unread).put("icons",icons).put("firstCamera",firstCamera).put("second",secondZone)
-        .put("fahrenheit",fahrenheit).put("moreInfo",moreInfo).toString()
+        .put("fahrenheit",fahrenheit).put("moreInfo",moreInfo).put("signals",signals).toString()
     companion object{
         fun read(v:String?):Skin104{
             val j=runCatching{JSONObject(v?:"{}")}.getOrElse{return Skin104()}
@@ -53,7 +54,7 @@ internal data class Skin104(val tone:Int=0,val alpha:Int=95,val size:Int=15,val 
                 j.optInt("city").coerceIn(0,5),j.optString("order").filter{it in '0'..'6'}.toList().distinct().joinToString("").ifEmpty{"6253041"},
                 j.optInt("action").coerceIn(0,2),j.optBoolean("news"),j.optInt("source").coerceIn(Instruments104.sources.indices),
                 j.optBoolean("unread"),j.optBoolean("icons",true),j.optInt("firstCamera").coerceIn(0,7),
-                j.optInt("second",2).coerceIn(Instruments104.places.indices),j.optBoolean("fahrenheit"),j.optBoolean("moreInfo",true))
+                j.optInt("second",2).coerceIn(Instruments104.places.indices),j.optBoolean("fahrenheit"),j.optBoolean("moreInfo",true),j.optBoolean("signals",true))
         }
     }
 }
@@ -61,8 +62,8 @@ internal data class Skin104(val tone:Int=0,val alpha:Int=95,val size:Int=15,val 
 internal object Deck104 {
     val providers=listOf(People104Widget::class.java,Inbox104Widget::class.java,Clock104Widget::class.java,
         Camera104Widget::class.java,Shoot104Widget::class.java,Health104Widget::class.java,Today104Widget::class.java,
-        Stack104Widget::class.java,DialWidget103::class.java)
-    val titles=listOf("Favourites","Messages","World clock","Camera","Production","Device health","Today","Smart stack","DU Phone","Contacts","Recent calls")
+        Stack104Widget::class.java,DialWidget103::class.java,Internet104Widget::class.java)
+    val titles=listOf("Favourites","Messages","World clock","Camera","Production","Device health","Today","Smart stack","DU Phone","Contacts","Recent calls","Internet")
     val zones=Instruments104.places
     val cities=listOf("Off","Kampala","Entebbe","Nairobi","London","Dubai")
     val coords=listOf("","0.35,32.58","0.06,32.46","-1.29,36.82","51.51,-0.13","25.20,55.27")
@@ -103,8 +104,9 @@ internal object Deck104 {
         return providers.flatMapIndexed{k,cls->m.getAppWidgetIds(ComponentName(c,cls)).map{it to k}}
     }
     fun schedule(c:Context){
+        Signal104.schedule(c)
         val w=WorkManager.getInstance(c)
-        if(installed(c).none{it.second!=8}){w.cancelUniqueWork("deck104");return}
+        if(installed(c).none{it.second!=8 && it.second!=9}){w.cancelUniqueWork("deck104");return}
         val work=PeriodicWorkRequest.Builder(DeckWork104::class.java,30,TimeUnit.MINUTES).build()
         w.enqueueUniquePeriodicWork("deck104",ExistingPeriodicWorkPolicy.KEEP,work)
     }
@@ -124,7 +126,7 @@ internal object Deck104 {
         val p=prefs(c)
         val field=if(op=="more")"offset$id" else "page$id"
         val value=p.getInt(field,0)
-        if(op=="refresh")request(c)
+        if(op=="refresh"){if(k!=9)request(c)}
         else p.edit().apply{
             putInt(field,when(op){"home"->0;"prev"->value-1;"more","next"->value+1;else->value})
             if(op!="more")remove("offset$id")
@@ -152,22 +154,30 @@ internal object Deck104 {
         }
         if(kind(c,id)==k)runCatching{m.updateAppWidget(id,remote)}
     }
-    private fun plate(s:Skin104):Bitmap{
-        val b=Bitmap.createBitmap(480,320,Bitmap.Config.ARGB_8888)
+    // Keep only the most recent non-personal surface. Reuse it on repeated number taps.
+    private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean)
+    private var previousPlate:Pair<PlateKey,Bitmap>?=null
+    @Synchronized fun plate(s:Skin104,edge:Int?=null,tall:Boolean=false):Bitmap{
+        val key=PlateKey(s.shape,s.tone,s.alpha,s.glow,s.gradient,edge,tall)
+        previousPlate?.takeIf{it.first==key && !it.second.isRecycled}?.let{return it.second}
+        val h=if(tall)480 else 320
+        val b=Bitmap.createBitmap(480,h,Bitmap.Config.ARGB_8888)
         val pen=Paint(Paint.ANTI_ALIAS_FLAG)
         val cv=Canvas(b)
         val tint=colors[s.tone]
         val r=s.shape.toFloat()
-        val rect=RectF(3f,3f,477f,317f)
+        val rect=RectF(3f,3f,477f,h-3f)
         pen.color=night76
         if(s.gradient)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(night76,tint,.24f),night76,Shader.TileMode.CLAMP)
         pen.alpha=s.alpha*255/100
         cv.drawRoundRect(rect,r,r,pen)
-        pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=tint
+        pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=edge?:tint
         for(i in 1..4){
-            pen.strokeWidth=i*2f;pen.alpha=s.glow*2/i/i
+            pen.strokeWidth=if(edge!=null)3.2f*i else i*2f
+            pen.alpha=if(i==1 && edge!=null)210 else s.glow*2/i/i
             cv.drawRoundRect(rect,r,r,pen)
         }
+        previousPlate=key to b
         return b
     }
     private fun portrait(c:Context,p:Person76):Bitmap?=runCatching{
@@ -182,7 +192,7 @@ internal object Deck104 {
     private val keys=intArrayOf(R.id.deck_key0,R.id.deck_key1,R.id.deck_key2,R.id.deck_key3)
     private val photos=intArrayOf(R.id.avatar0,R.id.avatar1,R.id.avatar2,R.id.avatar3)
     fun render(c:Context,id:Int,k:Int,s:Skin104,page:Int=0,offset:Int=0,safe:Boolean=false,sample:Boolean=false):RemoteViews{
-        val pages=when(k){7->s.stack.map{it-'0'};8->listOf(8,0,9,10);else->listOf(k)}
+        val pages=when(k){7->s.stack.map{it-'0'};8->listOf(8,0,9,10);9->listOf(11);else->listOf(k)}
         val index=Math.floorMod(page,pages.size)
         val mode=pages[index]
         val v=RemoteViews(c.packageName,R.layout.deck104)
@@ -238,7 +248,7 @@ internal object Deck104 {
             v.setOnClickPendingIntent(rows[j],null)
             v.setOnClickPendingIntent(keys[j],null)
         }
-        v.setImageViewBitmap(R.id.deck_bg,plate(s))
+        val link=Signal104.bind(c,v,id,s,mode,sample=sample)
         v.setTextColor(R.id.deck_title,accent)
         text(R.id.deck_title,(if(k==7)"${index+1}  /  " else "DU   ")+titles[mode])
         text(R.id.deck_edit,"Edit");open(R.id.deck_edit,edit)
@@ -270,6 +280,24 @@ internal object Deck104 {
         val health=Intent(c,DevelopUgandaCameraHealthActivity::class.java)
         val zone=zones[if(Math.floorMod(section,2)==0)s.zone else s.secondZone]
         when(mode){
+            11->{
+                val monitor=Intent(c,Network104Activity::class.java)
+                val settings=Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
+                pageLabel(2)
+                if(Math.floorMod(section,2)==0){
+                    row(0,link.route+"  ·  "+link.status,monitor,"Live  ›",monitor,link.policy)
+                    row(1,"↓  "+link.down,monitor,"Down",monitor,"Android link estimate")
+                    row(2,"↑  "+link.up,monitor,"Up",monitor,"Android link estimate")
+                    row(3,link.signal,monitor,"Settings",settings,link.billing)
+                }else{
+                    val rx=android.net.TrafficStats.getTotalRxBytes()
+                    val tx=android.net.TrafficStats.getTotalTxBytes()
+                    row(0,"Device since boot",monitor,"Live  ›",monitor,"All interfaces combined")
+                    row(1,"↓  "+Link104.volume(rx),monitor,"Received")
+                    row(2,"↑  "+Link104.volume(tx),monitor,"Sent")
+                    row(3,link.billing,monitor,"Settings",settings,link.policy)
+                }
+            }
             0,9,10->{
                 val dest=if(mode==10)"phone" else "contacts"
                 val launch=desk(dest).putExtra("stars103",mode==0)

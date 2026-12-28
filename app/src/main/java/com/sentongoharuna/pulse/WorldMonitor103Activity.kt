@@ -65,6 +65,12 @@ class WorldMonitor103Activity:Activity(){
             line("Use your public HTTPS Monitor API base without a token. This address is shared by all Monitor Stories widgets. Clear it to disconnect.",true)
             edit(p.getString("stories","").orEmpty(),"https://…")
         }else null
+        val signals=CheckBox(this).apply{
+            text="Show internet light and status ring"
+            isChecked=p.getBoolean("signals$id",true)
+            setTextColor(ice76)
+        }
+        box.addView(signals)
         val filtering=k!=1 && k!=9
         if(filtering)line("Topic watch · on this widget only")
         if(filtering)line("Use commas for alternatives, for example Kampala, Entebbe, airport. Terms are checked against saved headlines on this device. A filter can hide alerts.",true)
@@ -97,7 +103,7 @@ class WorldMonitor103Activity:Activity(){
             }
             e.putString("include$id",include?.text?.toString()?.take(160).orEmpty())
                 .putString("exclude$id",exclude?.text?.toString()?.take(160).orEmpty()).putBoolean("latest$id",latest.isChecked)
-            e.putBoolean("auto$id",auto.isChecked).putString("label$id",name.text.toString().trim().take(24))
+            e.putBoolean("signals$id",signals.isChecked).putBoolean("auto$id",auto.isChecked).putString("label$id",name.text.toString().trim().take(24))
                 .putInt("region$id",region?.let{selected(it)}?:0).putInt("level$id",level?.let{selected(it)}?:0)
                 .putInt("page$id",0).apply()
             World103.schedule(this)

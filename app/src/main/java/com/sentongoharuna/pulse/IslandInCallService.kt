@@ -88,6 +88,7 @@ class IslandInCallService:InCallService(){
                 if(watched.containsKey(call)){waits76.add(call);notifyViews()}
             }}
             override fun onStateChanged(call:Call,state:Int){main.post{
+                DialWidget103.refreshCalls(this@IslandInCallService)
                 if(callStates[call]!=state)Call76.state(this@IslandInCallService,call,state)
                 if(state==Call.STATE_RINGING)IslandPhone69.ring(call)
                 if(callStates.put(call,state)!=state)IslandPhone78.stateHaptic(this@IslandInCallService,state)

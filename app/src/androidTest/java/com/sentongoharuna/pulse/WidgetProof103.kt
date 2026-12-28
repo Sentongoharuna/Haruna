@@ -107,5 +107,18 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         }
         Thread.sleep(500)
         shot("Phone104")
+        ui{
+            holder.removeAllViews()
+            val net=card(deck(9),265,-137)
+            check(net.findViewById<View>(R.id.signal_lamp).hasOnClickListeners())
+            check(net.findViewById<View>(R.id.signal_line).visibility==View.VISIBLE)
+            val totals=card(deck(9,1),265,137)
+            check(totals.findViewById<TextView>(R.id.deck_row0).text.contains("Device since boot"))
+            val original=deck(9,0,Skin104(signals=false)).apply(a,holder)
+            check(original.findViewById<View>(R.id.signal_line).visibility==View.GONE)
+            check(!Skin104.read(Skin104(signals=false).save()).signals)
+        }
+        Thread.sleep(500)
+        shot("Internet104")
     }finally{ui{(holder.parent as? android.view.ViewGroup)?.removeView(holder)}}
 }

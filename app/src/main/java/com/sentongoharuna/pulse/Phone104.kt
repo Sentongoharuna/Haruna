@@ -124,5 +124,5 @@ internal object Load104{
     @Synchronized fun cinema(key:Any,started:Boolean){if(started)cameras[key]=true else cameras.remove(key)}
     @Synchronized fun busy()=cameras.isNotEmpty() || Call76.rolling()
     fun independent(a:Activity)=a is DuPhone76 || a is IslandInCallActivity || a is PhoneLauncher104Activity ||
-        a is ReplyDesk104Activity || a is WidgetStudio104Activity || a is Chat86Activity || a is Incoming91 || a is DuRing76
+        a is Network104Activity || a is ReplyDesk104Activity || a is WidgetStudio104Activity || a is Chat86Activity || a is Incoming91 || a is DuRing76
 }

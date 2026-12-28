@@ -11,7 +11,7 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
     override fun doWork():Result{
         val c=applicationContext
         if(Load104.busy())return Result.retry()
-        val installed=Deck104.installed(c).filter{it.second!=8}
+        val installed=Deck104.installed(c).filter{it.second!=8 && it.second!=9}
         val skins=installed.filter{it.second in listOf(2,6,7)}.map{Deck104.style(c,it.first)}
         if(!Cloud84.privateHost(c)){
             for(source in skins.filter{it.news}.map{Instruments104.sources[it.source]}.distinct()){

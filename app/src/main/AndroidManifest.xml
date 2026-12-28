@@ -116,6 +116,11 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
         </receiver>
+        <activity android:name=".Network104Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.signal" android:excludeFromRecents="true" android:label="DU Internet" android:exported="false"/>
+        <receiver android:name=".Internet104Widget" android:label="DU · Internet monitor" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
         <receiver android:name=".Stack104Widget" android:label="DU · Smart stack" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>

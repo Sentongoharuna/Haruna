@@ -68,7 +68,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
     }
     override fun onDeleted(c:Context,ids:IntArray){
         val e=WorldFeeds103.prefs(c).edit()
-        for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest"))e.remove(k+id)
+        for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest","signals"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -112,6 +112,7 @@ internal object World103 {
     fun feeds(c:Context,id:Int,kind:Int)=WorldFeeds103.sources(kind,WorldFeeds103.prefs(c).getInt("region$id",0))
     private val online=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     fun schedule(c:Context){
+        Signal104.schedule(c)
         val w=WorkManager.getInstance(c)
         val enabled=installed(c).any{WorldFeeds103.prefs(c).getBoolean("auto"+it.first,true)}
         if(!enabled){w.cancelUniqueWork("world103.periodic");return}
@@ -183,6 +184,15 @@ internal object World103 {
         val n=if(summary)null else rows.getOrNull(ix)?.first
         val b=if(summary)data.getOrNull(ix)else rows.getOrNull(ix)?.second
         val r=RemoteViews(c.packageName,R.layout.du_world103)
+        val state=when{
+            sample->"DEMO"
+            updating->"SYNC"
+            b!=null && (b.failed || b.at==0L || now-b.at>5400000L)->"SAVED"
+            n!=null && n.level>=2->"ALERT"
+            data.any{it.failed}->"PARTIAL"
+            else->""
+        }
+        Signal104.bind(c,r,id,Skin104(signals=p.getBoolean("signals$id",true)),12,sample=sample,feed=state)
         val name=p.getString("label$id","").orEmpty().ifBlank{labels[k]}
         val where=if(k in listOf(2,11))" · $area" else ""
         val fetch=when{
