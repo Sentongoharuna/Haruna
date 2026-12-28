@@ -246,15 +246,13 @@ internal object World103 {
         val meta=if(age.isNotEmpty() && !sample && b!=null && !b.failed && b.at>0 && now-b.at in 0L..5400000L)
             (if(b.source==WorldFeeds103.WITNESS)"UNVERIFIED · " else "")+b.source+" · "+age+" · checked "+stamp(b.at).takeLast(5) else fetch
         r.setTextViewText(R.id.wm103meta,meta)
-        val height=if(sample)previewHeight else AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
-            .getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)
+        val frame=if(sample)Frame108(0,0) else Frame108.read(c,id)
+        val height=if(sample)previewHeight else frame.h
         // For two-row launchers, keep attribution, status lamp, the story and all navigation.
         val slim=height in 1..165
         if(slim)r.setViewVisibility(R.id.signal_line,View.GONE)
         r.setInt(R.id.wm103story,"setMaxLines",when{slim->2;height>=300->5;else->3})
         val fmt=Format108.read(c,id)
-        val frame=if(sample)Frame108(0,0) else Frame108.read(c,id)
         val another=height>=226 && count>1 && type106.headlines
         val nextIndex=(ix+1)%count.coerceAtLeast(1)
         val next=if(!another)"" else if(summary){

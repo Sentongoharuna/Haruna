@@ -14,6 +14,32 @@ import android.widget.*
 internal object Phone108{
     val groups=listOf("Favourites","Family","Business","Emergency contacts","Colleagues")
     fun group(c:Context)=Data76.p(c).getInt("speed108.page",0).coerceIn(groups.indices)
+    fun group(c:Context,id:Int)=Deck104.prefs(c).getInt("speed109.$id",group(c)).coerceIn(groups.indices)
+    val controls=linkedMapOf(
+        "order" to listOf("Telephone","Calculator","Mirrored"),
+        "shape" to listOf("Rounded","Square","Pill"),
+        "fill" to listOf("Glass","Clear","Solid"),
+        "size" to listOf("Standard","Smaller","Larger"),
+        "feedback" to listOf("Follow phone","Visual only","Quiet"))
+    private val names=listOf("Key layout","Key shape","Key surface","Number size","Touch feedback")
+    fun copyOption(c:Context,id:Int,k:String)=Deck104.prefs(c).getInt("key109.$id.$k",option(c,k)).coerceIn(controls.getValue(k).indices)
+    fun clearCopy(c:Context,id:Int){
+        Deck104.prefs(c).edit().apply{
+            remove("speed109.$id")
+            for(k in controls.keys)remove("key109.$id.$k")
+        }.apply()
+    }
+    fun settings(c:Context,id:Int,pages:Page108):PendingIntent{
+        val first=Page108.key(c,id,"go","keysorder")
+        controls.entries.forEachIndexed{i,(k,items)->
+            pages.add("keys$k",names[i],items[copyOption(c,id,k)],
+                "Phone widget #$id  ·  Use the arrows for more settings.",
+                "Change "+names[i].lowercase(),Page108.key(c,id,"keypad",k))
+        }
+        pages.add("reset109","Phone defaults","Follow DU Phone","Reset key settings and group selection on this copy. Saved numbers stay in place.",
+            "Use phone defaults",Page108.key(c,id,"inherit"))
+        return first
+    }
     fun slot(page:Int,i:Int)=if(page==0)"speed104.$i" else "speed108.$page.$i"
     fun option(c:Context,key:String)=Data76.p(c).getInt("keys108.$key",0)
     fun colour(c:Context)=Deck104.colors[option(c,"colour").coerceIn(Deck104.colors.indices)]
@@ -25,13 +51,14 @@ internal object Phone108{
     fun digits(c:Context)=order(option(c,"order"))
     fun shape(c:Context)=listOf(18,6,28)[option(c,"shape")]
     fun alpha(c:Context)=listOf(190,65,245)[option(c,"fill")]
-    fun surface(c:Context,tint:Int,pressed:Boolean=false)=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-        intArrayOf((if(pressed)0x83000000.toInt() else 0x13000000) or (tint and 0xffffff),(alpha(c) shl 24) or 0x202630)).apply{
+    fun surface(c:Context,tint:Int,pressed:Boolean=false,opacity:Int=alpha(c))=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        intArrayOf((if(pressed)0x83000000.toInt() else 0x13000000) or (tint and 0xffffff),(opacity shl 24) or 0x202630)).apply{
         cornerRadius=c.dp76(shape(c)).toFloat()
         setStroke(c.dp76(1).coerceAtLeast(1),0x39000000.toInt() or (tint and 0xffffff))
     }
-    fun plate(c:Context,tint:Int,hit:Boolean)=Bitmap.createBitmap(192,84,Bitmap.Config.ARGB_8888).apply{
-        surface(c,tint,hit).apply{setBounds(1,1,191,83);cornerRadius=shape(c)*1.75f;setStroke(2,(if(hit)tint else 0x26d8e7ff))}.draw(Canvas(this))
+    fun plate(c:Context,tint:Int,hit:Boolean,id:Int=0)=Bitmap.createBitmap(192,84,Bitmap.Config.ARGB_8888).apply{
+        val opacity=listOf(190,65,245)[copyOption(c,id,"fill")]
+        surface(c,tint,hit,opacity).apply{setBounds(1,1,191,83);cornerRadius=listOf(18,6,28)[copyOption(c,id,"shape")]*1.75f;setStroke(2,(if(hit)tint else 0x26d8e7ff))}.draw(Canvas(this))
     }
     fun line(c:Context,account:PhoneAccount):String{
         val label=account.label.toString()
@@ -60,7 +87,21 @@ internal object Phone108{
     @Synchronized fun token(call:Call)=tokens.getOrPut(call){java.util.UUID.randomUUID().toString()}
     fun handle(c:Context,cmd:String){
         val call=IslandInCallService.active()?:return
-        if(!personal(c) || token(call)!=cmd.substringAfter(':') || call.state!=Call.STATE_RINGING)return
+        if(!personal(c) || token(call)!=cmd.substringAfter(':'))return
+        val op=cmd.substringBefore(':')
+        val service=IslandInCallService.current?:return
+        if(call.state==Call.STATE_ACTIVE || call.state==Call.STATE_HOLDING){
+            runCatching{
+                when(op){
+                    "mute"->service.setMuted(true)
+                    "unmute"->service.setMuted(false)
+                    "hold"->if(call.state==Call.STATE_ACTIVE && call.details.can(Call.Details.CAPABILITY_HOLD))call.hold()
+                    "resume"->if(call.state==Call.STATE_HOLDING && call.details.can(Call.Details.CAPABILITY_HOLD))call.unhold()
+                }
+            }.onFailure{Toast.makeText(c,"Call control unavailable",Toast.LENGTH_SHORT).show()}
+            return
+        }
+        if(call.state!=Call.STATE_RINGING)return
         if(cmd.startsWith("answer:"))IslandInCallService.handle("ANSWER")
         if(cmd.startsWith("reject:"))IslandInCallService.handle("DECLINE")
     }

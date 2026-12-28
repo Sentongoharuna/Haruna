@@ -104,10 +104,8 @@ internal object Tiles106{
         alarm(c,id,0)
     }
     fun size(c:Context,id:Int,p:TilePrefs106):TileSize106{
-        val o=AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
-        val land=c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        return TileSize106(o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,250),
-            o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,140),p.layout)
+        val f=Frame108.read(c,id)
+        return if(f.known)TileSize106(f.w,f.h,p.layout) else TileSize106(250,140,p.layout)
     }
     fun refresh(c:Context,vpnOnly:Boolean=false){
         installed(c).forEach{(id,k)->if(!vpnOnly || k==0)update(c,id)}
@@ -265,7 +263,7 @@ internal object Tiles106{
                 val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+(if(p.offset==0)now else date.timeInMillis)))
                 val open=if(calendar.resolveActivity(c.packageManager)!=null)launch(calendar) else edit
                 text(R.id.tile_label,label,13,accent)
-                val grid=s.chart
+                val grid=s.chart && (sample || s.width>=200 || s.height>=160)
                 val value=when{
                     !grid && p.offset==0->todayText
                     !grid->SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(date.time)
@@ -303,11 +301,19 @@ internal object Tiles106{
             tap(btn[0],Page108.key(c,id,"go","time5"))
             if(p.end==0L)tap(btn[2],Page108.key(c,id,"go","time5"))
         }
-        if(!sample && (s.width<134 || s.height<84 || fmt.density<2)){
+        if(!sample && (s.width<134 || s.height<101 || s.width<200 && s.height<160 || fmt.density<2)){
             return inside.finish(Instrument108.draw(c,id,Frame108(s.width,s.height),fmt,Orbit107.tiles[k],Skin104(signals=p.lights,blink=p.pulse),
                 labels108[R.id.tile_label]?:titles[k],labels108[R.id.tile_value]?:labels108[R.id.tile_detail].orEmpty(),
                 labels108[R.id.tile_detail].orEmpty(),taps108.getValue(R.id.tile_body),config,
-                labels108.getValue(btn[0]) to taps108.getValue(btn[0]),labels108.getValue(btn[2]) to taps108.getValue(btn[2]),
+                when(k){
+                    0->"Profile" to taps108.getValue(btn[0])
+                    1->"Timer" to Page108.key(c,id,"go","time5")
+                    else->"Prev" to taps108.getValue(btn[0])
+                },when(k){
+                    0->"Status" to taps108.getValue(btn[2])
+                    1->"Sync" to op("refresh")
+                    else->"Next" to taps108.getValue(btn[2])
+                },
                 lamp,until=if(k==1)p.end else 0))
         }
         val activity=when(k){

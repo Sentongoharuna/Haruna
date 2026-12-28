@@ -94,7 +94,7 @@ internal object Deck104 {
         p.edit().putString("skin$id",initial.save()).apply()
         return initial
     }
-    fun clear(c:Context,id:Int){prefs(c).edit().remove("sim108.$id").remove("inside$id").remove("turn$id").apply();Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
+    fun clear(c:Context,id:Int){Phone108.clearCopy(c,id);prefs(c).edit().remove("sim108.$id").remove("inside$id").remove("turn$id").apply();Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
     fun kind(c:Context,id:Int):Int{
         val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider ?:return -1
         return providers.indexOfFirst{owner==ComponentName(c,it)}
@@ -237,10 +237,8 @@ internal object Deck104 {
             v.setOnClickPendingIntent(key,PendingIntent.getActivity(c,31*id+key,target,flags))
         }
         fun desk(dest:String)=DeskWidget86.launch(c,dest)
-        val options=if(id>0 && !sample)runCatching{AppWidgetManager.getInstance(c).getAppWidgetOptions(id)}.getOrNull() else null
-        val landscape=c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val height=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)?:0
-        val width=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)?:0
+        val height=frame.h
+        val width=frame.w
         val lines=intArrayOf(R.id.line104_0,R.id.line104_1,R.id.line104_2,R.id.line104_3)
         val pages108=Page108(c,id)
         val entries=mutableListOf<Triple<String,Intent,String>>()
@@ -544,7 +542,7 @@ internal object Deck104 {
             return pages108.finish(Instrument108.draw(c,id,frame,fmt,symbol,s,if(mode==6)"Weather" else titles[mode],
                 first.first,first.third.ifBlank{extra},primary,setup108,
                 (if(k==8)"Keys" else "Open") to (if(k==8)Page108.key(c,id,"dial","0") else primary),if(mode==6 && alt!=null)"News" to Page108.key(c,id,"go","row1")
-                    else (if(k==7 || mode==2)"Next" else "Sync") to button(c,id,k,if(k==7 || mode==2)"next" else "refresh"),
+                    else (if(k==8 || k==7 || mode==2)"Next" else "Sync") to button(c,id,k,if(k==8 || k==7 || mode==2)"next" else "refresh"),
                 link.light().second,zone=if(mode==2)zone else null))
         }
         return pages108.finish(v)

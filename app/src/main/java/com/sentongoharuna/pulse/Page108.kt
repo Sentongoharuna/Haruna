@@ -28,6 +28,13 @@ internal class Page108(val c:Context,val id:Int){
         val tap=add("layout","Layout",levels[p.density]+" density","Applies to this widget only","Change density",key(c,id,"density"))
         add("colour","Appearance",listOf("Inherit","Mint","Sky","Gold","Violet","Rose","Ice")[p.tint],"Widget accent","Change colour",key(c,id,"tint"))
         add("point","Typography",listOf("Small","Regular","Large","Larger")[p.size]+" text","Applies to this copy","Change size",key(c,id,"point"))
+        fun type(k:String,label:String,value:String){
+            add(k,label,value,"Applies to this widget only","Change "+label.lowercase(),key(c,id,"format",k))
+        }
+        type("weight","Weight",listOf("Regular","Bold","Light")[p.weight])
+        type("spacing","Spacing",listOf("Condensed","Natural","Expanded")[p.spacing])
+        type("digits","Numerals",listOf("Standard","Monospaced")[p.mono])
+        type("heading","Heading",listOf("Original","Uppercase","Strong")[p.heading])
         if(target!=null)add("advanced","Customise","Advanced options","Edit this copy in the separate settings workspace.","Settings ↗",target)
         return tap
     }
@@ -47,9 +54,21 @@ internal class Page108(val c:Context,val id:Int){
             return PendingIntent.getBroadcast(c,id,b,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
         fun draw(c:Context,id:Int,page:Section,n:Int,count:Int,frame:Frame108=Frame108.read(c,id)):RemoteViews{
+            if(frame.rail){
+                val row=RemoteViews(c.packageName,R.layout.page_strip109)
+                val label=if(page.target==null)"Refresh" else page.label
+                Format108.read(c,id).put(row,R.id.text108,page.body,12)
+                row.setContentDescription(R.id.text108,page.title+". "+page.body+". "+page.detail+". Refresh")
+                row.setTextViewText(R.id.do108,label)
+                row.setOnClickPendingIntent(R.id.back108,key(c,id,"back"))
+                row.setOnClickPendingIntent(R.id.next108,key(c,id,"next"))
+                row.setOnClickPendingIntent(R.id.text108,key(c,id,"refresh"))
+                row.setOnClickPendingIntent(R.id.do108,page.target?:key(c,id,"refresh"))
+                return row
+            }
             val r=RemoteViews(c.packageName,R.layout.page108)
-            val small=frame.known && (frame.h<155 || frame.w<200)
-            val tiny=frame.known && (frame.h<92 || frame.w<101)
+            val small=frame.known && (frame.h<145 || frame.w<180)
+            val tiny=frame.known && (frame.h<82 || frame.w<101)
             val p=Format108.read(c,id)
             fun show(k:Int,on:Boolean){r.setViewVisibility(k,if(on)View.VISIBLE else View.GONE)}
             fun tap(k:Int,pi:PendingIntent){r.setOnClickPendingIntent(k,pi)}
@@ -62,7 +81,16 @@ internal class Page108(val c:Context,val id:Int){
             show(R.id.foot108,!tiny)
             show(R.id.sub108,!small && frame.h>=199 && page.detail.isNotBlank())
             p.put(r,R.id.title108,page.title,15,true)
-            p.put(r,R.id.text108,(if(small)"‹  " else "")+page.body,if(small)12 else if(frame.wide)19 else 16)
+            val caption=if(small && !tiny)"‹  "+page.title+"  ·  " else if(tiny)"‹  " else ""
+            p.put(r,R.id.text108,caption+page.body,if(small)12 else if(frame.wide)19 else 16)
+            if(small)p.put(r,R.id.do108,if(page.target==null)"$n / $count" else page.label,11)
+            if(!small && frame.h>=253){
+                val total=page.body.length+page.detail.length
+                val inset=c.dp76(if(frame.wide)20 else 10)
+                r.setViewPadding(R.id.text108,inset,0,inset,0)
+                r.setViewPadding(R.id.sub108,inset,0,inset,0)
+                p.put(r,R.id.text108,page.body,if(total<130)21 else 17)
+            }
             r.setInt(R.id.text108,"setMaxLines",when{tiny->2;small->3;else->((frame.h-95)/28).coerceIn(2,14)})
             r.setTextViewText(R.id.sub108,page.detail)
             r.setTextViewText(R.id.do108,if(page.target==null)"$n / $count" else page.label)
@@ -107,8 +135,24 @@ class PageReceiver108:BroadcastReceiver(){
                 reset();edit.putInt("page$id",page.toIntOrNull()?.coerceIn(0,3)?:0).remove("offset$id")
             }
             "group"->if(dial){
-                Data76.p(c).edit().putInt("speed108.page",(Phone108.group(c)+1)%Phone108.groups.size).apply()
-                DialWidget103.refreshCalls(c)
+                edit.putInt("speed109.$id",(Phone108.group(c,id)+1)%Phone108.groups.size)
+                reset()
+            }
+            "keypad"->if(dial){
+                val values=Phone108.controls[page]?:return
+                edit.putInt("key109.$id.$page",(Phone108.copyOption(c,id,page)+1)%values.size)
+            }
+            "inherit"->if(dial){Phone108.clearCopy(c,id);reset()}
+            "format"->{
+                val format=Format108.read(c,id)
+                val next=when(page){
+                    "weight"->format.copy(weight=(format.weight+1)%3)
+                    "spacing"->format.copy(spacing=(format.spacing+1)%3)
+                    "digits"->format.copy(mono=1-format.mono)
+                    "heading"->format.copy(heading=(format.heading+1)%3)
+                    else->return
+                }
+                edit.putString("format108.$id",next.encode())
             }
             "density","tint","point"->{
                 val f=Format108.read(c,id)

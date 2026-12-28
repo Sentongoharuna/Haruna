@@ -39,7 +39,7 @@ class DialWidget103 : AppWidgetProvider() {
         if(m.getAppWidgetInfo(id)?.provider!=ComponentName(c,javaClass))return
         val locked=c.getSystemService(KeyguardManager::class.java)?.isDeviceLocked!=false
         val command=i.action.orEmpty().substringAfterLast('.')
-        if(command.startsWith("answer:") || command.startsWith("reject:")){
+        if(command.substringBefore(':') in setOf("answer","reject","mute","unmute","hold","resume")){
             if(!locked)Phone108.handle(c,command)
             refreshCalls(c)
             return
@@ -56,8 +56,13 @@ class DialWidget103 : AppWidgetProvider() {
             pick!=null->pick
             locked->""
             command=="keys"->current(id)
-            command=="candidate"->suggestions[id]?.second?:current(id)
-            command.startsWith("load")->Numbers104.get(c,command.drop(4).toIntOrNull()?:0)?:current(id)
+            command=="candidate"->if(eligible(c,id))suggestions[id]?.firstOrNull()?.second?:current(id) else current(id)
+            command.startsWith("load")->{
+                val page=command.substringAfter(':',"").toIntOrNull()
+                val slot=command.substringBefore(':').drop(4).toIntOrNull()?:return
+                if(page==null || page!=Phone108.group(c,id) || slot !in 1..9 || !Phone108.personal(c))return
+                Numbers104.get(c,slot,page)?:current(id)
+            }
             else->edit(current(id),command)
         }
         forget(id)
@@ -76,11 +81,16 @@ class DialWidget103 : AppWidgetProvider() {
             val app=c.applicationContext
             timer.postDelayed({
                 if(drafts[id]===target && eligible(app,id))Deck104.executor.execute{
-                    val best=runCatching{rank104(Data76.contacts(app).filter{!it.work},updated,emptyMap()).firstOrNull()}.getOrNull()
-                    val num=best?.phone.orEmpty().filter{it.isDigit() || it=='+'}
-                    if(best!=null && Numbers104.plain(num))timer.post{
+                    val matches=runCatching{
+                        rank104(Data76.contacts(app).filter{!it.work},updated,emptyMap()).asSequence().mapNotNull{person->
+                            val number=person.phone.filter{it.isDigit() || it=='+'}
+                            if(Numbers104.plain(number))person.name to number else null
+                        }.distinctBy{it.second}.take(5).toList()
+                    }.getOrDefault(emptyList())
+                    if(matches.isNotEmpty())timer.post{
                         if(drafts[id]===target && id !in speedPages && eligible(app,id) && Deck104.kind(app,id)==8){
-                            suggestions[id]=best.name to num
+                            suggestions[id]=matches
+                            if(Deck104.prefs(app).getInt("page$id",0)%4!=0)return@post
                             m.updateAppWidget(id,live108(app,id))
                         }
                     }
@@ -111,7 +121,7 @@ class DialWidget103 : AppWidgetProvider() {
             it.until>SystemClock.elapsedRealtime() && Deck104.style(c,id).names && Phone108.personal(c)
         }?.value
         private val drafts=java.util.concurrent.ConcurrentHashMap<Int,Draft>()
-        private val suggestions=java.util.concurrent.ConcurrentHashMap<Int,Pair<String,String>>()
+        private val suggestions=java.util.concurrent.ConcurrentHashMap<Int,List<Pair<String,String>>>()
         private fun eligible(c:Context,id:Int)=Deck104.style(c,id).names && Phone108.option(c,"match")==0 && Phone108.personal(c)
         internal fun live108(c:Context,id:Int)=render(c,id,current(id),id in speedPages)
         // Match the draft lifetime. A launcher update must not silently reinterpret a speed key.
@@ -140,6 +150,9 @@ class DialWidget103 : AppWidgetProvider() {
                 runCatching{
                     val m=AppWidgetManager.getInstance(app)
                     m.getAppWidgetIds(ComponentName(app,DialWidget103::class.java)).forEach{id->
+                        if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING && Phone108.personal(app)){
+                            Deck104.prefs(app).edit().remove("inside$id").remove("turn$id").putInt("page$id",0).apply()
+                        }
                         if(Deck104.prefs(app).getInt("page$id",0)%4==0)m.updateAppWidget(id,render(app,id,current(id),speed=id in speedPages))
                     }
                 }
@@ -154,7 +167,8 @@ class DialWidget103 : AppWidgetProvider() {
                 if(op!=null)putExtra("action104",op)
                 if(dest=="keypad")putExtra("transfer103",id)
             })
-            val group=pages.add("group","Speed dial",Phone108.groups[Phone108.group(c)],"Nine slots per group","Next group",Page108.key(c,id,"group"))
+            val groupPage=Phone108.group(c,id)
+            val group=pages.add("group","Speed dial",Phone108.groups[groupPage],"Nine slots per group","Next group",Page108.key(c,id,"group"))
             val menu=pages.add("phone","DU Phone","Dialler and contacts","Open the keypad, go to recent calls or check your SIM lines.","Keypad ↗",desk108(61,"keypad"))
             val account=if(Deck104.prefs(c).contains("inside$id") && !Call76.locked(c))Data76.sims(c) else emptyList()
             val sim=pages.add("sim","SIM lines",account.joinToString("\n"){Phone108.line(c,it)}.ifBlank{"No lines reported"},
@@ -167,19 +181,20 @@ class DialWidget103 : AppWidgetProvider() {
                     if(preferred==lineId)"Use default" else "Prefer line",Page108.key(c,id,"line",if(preferred==lineId)"-" else lineId))
             }
             val net=pages.network(Instrument108.open(c,id,63,Intent(c,Network104Activity::class.java)))
-            val details=pages.add("tools","Phone settings","Keys & contacts","Configure number size, key shape, feedback, portraits and T9.",
+            pages.add("tools","Phone settings","Keys & contacts","Configure number size, key shape, feedback, portraits and T9.",
                 "Phone settings ↗",desk108(64,"settings"))
+            val localKeys=Phone108.settings(c,id,pages)
             val config=pages.settings(Instrument108.open(c,id,65,Intent(c,WidgetStudio104Activity::class.java).putExtra("widget",id)))
             fun dial(page:Int)=Page108.key(c,id,"dial",page.toString())
             if(call!=null || !skin.names) suggestions.remove(id)
-            if(call!=null)Deck104.prefs(c).edit().remove("inside$id").apply()
+            if(call?.state==android.telecom.Call.STATE_RINGING)Deck104.prefs(c).edit().remove("inside$id").remove("turn$id").apply()
             if(f.known && (f.w<244 || f.h<275 || fmt.density==0)){
                 fun phone(dest:String,slot:Int)=Instrument108.open(c,id,slot,DeskWidget86.launch(c,dest).apply{
                     if(dest=="keypad")putExtra("transfer103",id)
                 })
                 val main=phone(if(call!=null)"active" else "keypad",41)
                 return pages.finish(Instrument108.draw(c,id,f,fmt,Mark107.PHONE,skin,"DU Phone",call?.let{IslandPhone78.state(it)}?:"Keypad",
-                    Link104.read(c).signal,if(call!=null || f.mini)main else menu,config,"Recent" to dial(3),"People" to dial(2),
+                    Link104.read(c).signal,if(call!=null || !f.rail && (f.w<101 || f.h<82))main else menu,config,"Recent" to dial(3),"People" to dial(2),
                     if(call==null)Link104.read(c).light().second else warm76))
             }
             val r=RemoteViews(c.packageName,R.layout.du_phone103)
@@ -206,7 +221,7 @@ class DialWidget103 : AppWidgetProvider() {
             }
             val keys=intArrayOf(R.id.d103k0,R.id.d103k1,R.id.d103k2,R.id.d103k3,R.id.d103k4,R.id.d103k5,
                 R.id.d103k6,R.id.d103k7,R.id.d103k8,R.id.d103k9,R.id.d103k10,R.id.d103k11)
-            val order=Phone108.digits(c)
+            val order=Phone108.order(Phone108.copyOption(c,id,"order"))
             keys.forEachIndexed{j,v->key(v,order[j].toString())}
             key(R.id.d103plus,"+")
             key(R.id.d103del,"delete")
@@ -224,15 +239,15 @@ class DialWidget103 : AppWidgetProvider() {
             open(R.id.d103tools,"settings")
             fun action(view:Int,op:String,transfer:Boolean=true){
                 val launch=DeskWidget86.launch(c,"keypad").setAction("du.dialdesk104.$id.$view.$op")
-                    .putExtra("action104",op)
+                    .putExtra("action104",op).putExtra("group109",groupPage)
                 if(transfer)launch.putExtra("transfer103",id)
                 r.setOnClickPendingIntent(view,PendingIntent.getActivity(c,id,launch,flags))
             }
             val accent=if(fmt.tint>0)Deck104.colors[fmt.tint-1] else if(Phone108.option(c,"colour")>0)Phone108.colour(c) else Deck104.colors[skin.tone]
             val backgrounds=intArrayOf(R.id.back108_0,R.id.back108_1,R.id.back108_2,R.id.back108_3,R.id.back108_4,R.id.back108_5,R.id.back108_6,R.id.back108_7,R.id.back108_8,R.id.back108_9,R.id.back108_10,R.id.back108_11)
-            val normal=Phone108.plate(c,accent,false)
-            val hot=Phone108.plate(c,accent,true)
-            val size108=listOf(0,-2,2)[Phone108.option(c,"size")]
+            val normal=Phone108.plate(c,accent,false,id)
+            val hot=Phone108.plate(c,accent,true,id)
+            val size108=listOf(0,-2,2)[Phone108.copyOption(c,id,"size")]
             r.setTextViewTextSize(R.id.d103number,android.util.TypedValue.COMPLEX_UNIT_SP,(18+fmt.size+size108).toFloat())
             for(v in intArrayOf(R.id.d103phone,R.id.phone_options,R.id.phone_last,R.id.phone_sim,R.id.phone_fast))r.setTextColor(v,accent)
             r.setTextColor(R.id.d103number,if(n.isBlank())hint76 else ice76)
@@ -255,28 +270,28 @@ class DialWidget103 : AppWidgetProvider() {
             key(R.id.phone_fast,if(speed)"keys" else "speed")
             val labels=listOf("1","2  ABC","3  DEF","4  GHI","5  JKL","6  MNO","7  PQRS","8  TUV","9  WXYZ","✱","0","#")
             keys.forEachIndexed{j,view->
-                val set=speed && j<9 && Numbers104.get(c,j+1)!=null
+                val set=speed && j<9 && Numbers104.get(c,j+1,groupPage)!=null
                 val label=when{
                     !speed->labels["123456789*0#".indexOf(order[j])]
                     j>=9->listOf("Manage","Keypad","Groups")[j-9]
                     set->"★   "+(j+1)
                     else->"+   "+(j+1)
                 }
-                val lit=Phone108.option(c,"feedback")!=2 && !speed && pressed==order[j].toString()
+                val lit=Phone108.copyOption(c,id,"feedback")!=2 && !speed && pressed==order[j].toString()
                 r.setImageViewBitmap(backgrounds[j],if(lit)hot else normal)
                 fmt.put(r,view,label,(skin.size+shift+size108+if(f.wide)4 else 1).coerceIn(11,22))
                 r.setContentDescription(view,if(speed && j<9)(if(set)"Load speed dial " else "Assign speed dial ")+(j+1) else label)
                 r.setTextColor(view,if(set || lit)accent else ice76)
                 if(speed)when{
-                    set->key(view,"load"+(j+1))
+                    set->key(view,"load"+(j+1)+":"+groupPage)
                     j==10->key(view,"keys")
                     j<9->action(view,"slot"+(j+1))
                     j==11->action(view,"group",false)
                     else->action(view,"speed")
                 }
             }
-            if(speed)r.setTextViewText(R.id.d103number,Phone108.groups[Phone108.group(c)]+"  ·  1–9")
-            val suggestion=suggestions[id]?.takeIf{!speed && eligible(c,id) && n==current(id)}
+            if(speed)r.setTextViewText(R.id.d103number,Phone108.groups[groupPage]+"  ·  1–9")
+            val suggestion=suggestions[id]?.firstOrNull()?.takeIf{!speed && eligible(c,id) && n==current(id)}
             val active=call?.state==android.telecom.Call.STATE_ACTIVE || call?.state==android.telecom.Call.STATE_HOLDING
             val ringing=call?.state==android.telecom.Call.STATE_RINGING
             val svc=IslandInCallService.current
@@ -313,13 +328,24 @@ class DialWidget103 : AppWidgetProvider() {
             r.setOnClickPendingIntent(R.id.d103log,dial(3))
             r.setOnClickPendingIntent(R.id.d103contacts,dial(2))
             r.setOnClickPendingIntent(R.id.d103pin,dial(1))
-            r.setOnClickPendingIntent(R.id.d103tools,details)
+            r.setOnClickPendingIntent(R.id.d103tools,localKeys)
             r.setOnClickPendingIntent(R.id.phone_sim,sim)
             r.setOnClickPendingIntent(R.id.signal_lamp,net)
             r.setOnClickPendingIntent(R.id.signal_line,net)
             if(speed)r.setOnClickPendingIntent(keys[11],group)
+            if(active && call!=null && svc!=null && Phone108.personal(c)){
+                val idCall=Phone108.token(call)
+                val held=call.state==android.telecom.Call.STATE_HOLDING
+                r.setTextViewText(R.id.phone_sim,if(svc.isMuted())"Unmute" else "Mute")
+                key(R.id.phone_sim,(if(svc.isMuted())"unmute:" else "mute:")+idCall)
+                if(call.details.can(android.telecom.Call.Details.CAPABILITY_HOLD)){
+                    r.setTextViewText(R.id.phone_options,if(held)"Resume" else "Hold")
+                    key(R.id.phone_options,(if(held)"resume:" else "hold:")+idCall)
+                }
+            }
             if(!inCall){
-                val match=suggestions[id]?.takeIf{eligible(c,id)}
+                val matches=suggestions[id]?.takeIf{eligible(c,id)}.orEmpty()
+                val match=matches.firstOrNull()
                 val hint=if(n.isEmpty())"Browse previous calls" else if(match!=null)"T9 · "+match.first else if(!skin.names)"Private · names hidden" else "Matching contacts"
                 val lookup=pages.add("lookup","Phone",hint,if(n.isEmpty())"Recent calls" else "Tap the matching name above the keypad to load its number.",
                     if(n.isEmpty())"Recent" else "Find contact ↗",if(n.isEmpty())dial(3) else desk108(66,"keypad","matches"))
@@ -331,8 +357,15 @@ class DialWidget103 : AppWidgetProvider() {
                     r.setOnClickPendingIntent(R.id.phone_last,pages.add("redial","Redial","Last outgoing call",
                         "Open recent calls to choose a number or review the last number in DU Phone.","Review ↗",desk108(68,"keypad","redial")))
                 }
-                if(match!=null)r.setOnClickPendingIntent(R.id.phone_last,pages.add("t9","T9 match",match.first,
-                    "•••"+match.second.takeLast(3),"Load on keypad",choose108(c,id,match.second)))
+                matches.forEachIndexed{index,item->
+                    val browse=pages.add("t9$index","T9  ·  ${index+1} / ${matches.size}",item.first,
+                        "•••"+item.second.takeLast(3),"Load on keypad",choose108(c,id,item.second))
+                    if(index==0){
+                        r.setTextViewText(R.id.phone_last,"T9  ·  "+matches.size)
+                        r.setOnClickPendingIntent(R.id.phone_last,browse)
+                    }
+                }
+                if(!speed)r.setOnClickPendingIntent(R.id.d103number,if(matches.isEmpty())lookup else Page108.key(c,id,"go","t90"))
             }
             return pages.finish(r)
         }

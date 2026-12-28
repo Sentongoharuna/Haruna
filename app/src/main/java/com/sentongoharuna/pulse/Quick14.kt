@@ -315,7 +315,7 @@ internal class Quick14(private val v:Vision101) {
             setColor((theme14.opacity("panels") shl 24) or (theme14.col("base") and 0xffffff))
         }
         val head=row(tray)
-        val title=word(if(unified103)"⠿  MAIN" else "⠿   MAIN    /    105.2",14,ink)
+        val title=word(if(unified103)"⠿  MAIN" else "⠿   MAIN    /    105.2.1",14,ink)
         title.contentDescription="Move Main controls"
         move(title)
         add(head,title,if(unified103)1f else 2f)

@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/page108">
+    <TextView android:id="@+id/back108" android:layout_width="40dp" android:layout_height="match_parent"
+        android:gravity="center" android:text="‹" android:contentDescription="Back" android:textSize="24sp" android:textColor="#9DBFD6"/>
+    <TextView android:id="@+id/text108" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:gravity="center_vertical" android:maxLines="2" android:ellipsize="end" android:textColor="#F0F6FC" android:includeFontPadding="false"/>
+    <TextView android:id="@+id/do108" android:layout_width="80dp" android:layout_height="match_parent" android:layout_marginVertical="3dp"
+        android:gravity="center" android:paddingHorizontal="3dp" android:maxLines="2" android:ellipsize="end"
+        android:background="@drawable/du_key103" android:textColor="#97EBCE" android:textSize="11sp" android:includeFontPadding="false"/>
+    <TextView android:id="@+id/next108" android:layout_width="40dp" android:layout_height="match_parent"
+        android:gravity="center" android:text="›" android:contentDescription="Next page" android:textSize="24sp" android:textColor="#9DBFD6"/>
+</LinearLayout>

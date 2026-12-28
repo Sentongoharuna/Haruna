@@ -20,7 +20,7 @@ internal object Numbers104 {
                 country+"  ·  "+lib.format(parsed,PhoneNumberUtil.PhoneNumberFormat.INTERNATIONAL)
         }.getOrDefault("Check the country code and number")
     }
-    fun get(c:Context,i:Int)=Data76.p(c).getString(Phone108.slot(Phone108.group(c),i),null)?.takeIf(::plain)
+    fun get(c:Context,i:Int,page:Int=Phone108.group(c))=Data76.p(c).getString(Phone108.slot(page,i),null)?.takeIf(::plain)
     fun last(list:List<Event76>)=list.firstOrNull{it.kind==CallLog.Calls.OUTGOING_TYPE && plain(it.number)}
     fun label(type:Int)=when(type){1->"Incoming";2->"Outgoing";3->"Missed";4->"Voicemail";5->"Declined";6->"Blocked";7->"Answered elsewhere";else->"Call"}
     fun matches(event:Event76,sim:String,days:Int,now:Long)=
@@ -31,18 +31,17 @@ internal object Numbers104 {
     }
 }
 
-internal fun DuPhone76.speed104(slot:Int=0,assign:String=""){
-    val page=Phone108.group(this)
+internal fun DuPhone76.speed104(slot:Int=0,assign:String="",page:Int=Phone108.group(this)){
     if(slot==0){
         val labels=(1..9).map{i->
-            val n=Numbers104.get(this,i)
+            val n=Numbers104.get(this,i,page)
             "$i    "+(people.firstOrNull{!it.work && it.key==IslandPhone67.number(n.orEmpty())}?.name ?: n ?: "Assign number")
         }
         pick76(Phone108.groups[page]+if(assign.isEmpty())" · Speed dial" else " · Assign $assign",
-            listOf("Switch group  ›")+labels){if(it==0)group108(assign) else speed104(it,assign)}
+            listOf("Switch group  ›")+labels){if(it==0)group108(assign) else speed104(it,assign,page)}
         return
     }
-    val old=Numbers104.get(this,slot)
+    val old=Numbers104.get(this,slot,page)
     fun set(value:String){
         if(!Numbers104.plain(value)){tell("Enter a regular telephone number first");return}
         AlertDialog.Builder(this).setTitle("Speed dial $slot").setMessage(if(old==null)"Save $value?" else "Replace $old with $value?")

@@ -53,16 +53,18 @@ class DuPhone76:Activity(){
     override fun onPostResume(){
         super.onPostResume()
         val op=intent.getStringExtra("action104")?:return
+        val page=intent.getIntExtra("group109",Phone108.group(this)).coerceIn(Phone108.groups.indices)
+        intent.removeExtra("group109")
         intent.removeExtra("action104")
         root.post{
             if(!isFinishing && !isDestroyed && !Call76.locked(this))when(op){
                 "redial"->redial104()
-                "speed"->speed104()
+                "speed"->speed104(page=page)
                 "group"->group108()
                 "video108"->if(raw.isNotBlank())video108(raw)
                 "sms108"->sms104(raw)
                 "t9108"->if(raw.isNotEmpty())refreshMatches()
-                in (1..9).map{"slot$it"}->speed104(op.last()-'0',raw.takeIf{Numbers104.plain(it)}.orEmpty())
+                in (1..9).map{"slot$it"}->speed104(op.last()-'0',raw.takeIf{Numbers104.plain(it)}.orEmpty(),page)
                 "actions"->numberActions104()
                 "sim"->choose76()
                 "matches"->{

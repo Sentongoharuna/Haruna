@@ -52,8 +52,27 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
                 check(v.findViewById<View>(R.id.alienLamp105).visibility==View.GONE)
                 check((v.findViewById<View>(R.id.solo108).visibility==View.VISIBLE)==(f.w==64))
                 check(v.findViewById<View>(R.id.lamp_static).visibility==View.VISIBLE)
+                if(f.rail){
+                    val left=v.findViewById<View>(R.id.left108)
+                    val right=v.findViewById<View>(R.id.right108)
+                    check(left.hasOnClickListeners() && left.width>=dp(42) && right.width>=dp(42))
+                    check(right.hasOnClickListeners() && left.right<=right.left)
+                    val detail=Page108.draw(a,770,Page108.Section("Traffic","Connected","Wi-Fi","Sync",launch),1,3,f).apply(a,layout)
+                    for(key in listOf(R.id.back108,R.id.text108,R.id.next108,R.id.do108))
+                        check(detail.findViewById<View>(key).hasOnClickListeners())
+                }
                 tile.reapply(a,v)
             }
+            val copyA=8900001
+            val copyB=8900002
+            try{
+                Deck104.prefs(a).edit().putInt("speed109.$copyA",1).putInt("speed109.$copyB",3)
+                    .putInt("key109.$copyA.order",1).putInt("key109.$copyB.order",2).apply()
+                check(Phone108.group(a,copyA)==1 && Phone108.group(a,copyB)==3)
+                check(Phone108.copyOption(a,copyA,"order")==1 && Phone108.copyOption(a,copyB,"order")==2)
+                Phone108.clearCopy(a,copyA)
+                check(Phone108.group(a,copyB)==3 && Phone108.copyOption(a,copyB,"order")==2)
+            }finally{Phone108.clearCopy(a,copyA);Phone108.clearCopy(a,copyB)}
             val page=Page108.draw(a,770,Page108.Section("Connection","Wi-Fi   ·   Online","Device route","Refresh",launch),1,3,Frame108(330,212))
             val v=card(page,212,0)
             for(key in listOf(R.id.back108,R.id.prev108,R.id.next108,R.id.do108,R.id.refresh108))

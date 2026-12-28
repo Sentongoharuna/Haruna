@@ -1,0 +1,23 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+  <android.widget.ImageView android:id="@+id/face108" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+  <FrameLayout android:id="@+id/alienTrack105" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="noHideDescendants" />
+  <LinearLayout android:id="@+id/body108" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:padding="6dp">
+    <android.widget.ImageView android:id="@+id/solo108" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+    <LinearLayout android:id="@+id/head108" android:layout_width="34dp" android:layout_height="match_parent" android:gravity="center_vertical">
+      <android.widget.ImageView android:id="@+id/logo108" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="yes" />
+      <TextView android:id="@+id/name108" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="6dp" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+      <TextView android:id="@+id/more108" android:layout_width="42dp" android:layout_height="match_parent" android:gravity="center" android:textSize="18sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/main108" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingHorizontal="5dp" android:gravity="center_vertical" android:textColor="#F4F9FF" android:includeFontPadding="false" android:ellipsize="end" android:maxLines="2" />
+    <TextClock android:id="@+id/clock108" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:textColor="#F4F9FF" android:visibility="gone" />
+    <Chronometer android:id="@+id/time108" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:fontFamily="monospace" android:textColor="#F4F9FF" android:visibility="gone" />
+    <TextView android:id="@+id/detail108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="5dp" android:textColor="#C3D1E5" android:includeFontPadding="false" android:ellipsize="end" android:maxLines="2" />
+    <LinearLayout android:id="@+id/actions108" android:layout_width="104dp" android:layout_height="match_parent" android:layout_marginEnd="7dp">
+      <TextView android:id="@+id/left108" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:layout_margin="1dp" android:background="@drawable/du_key103" android:maxLines="1" android:ellipsize="end" />
+      <TextView android:id="@+id/right108" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:layout_margin="1dp" android:background="@drawable/du_key103" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+  </LinearLayout>
+  <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="13dp" android:layout_height="13dp" android:layout_gravity="top|end" android:layout_margin="3dp" android:importantForAccessibility="no" />
+  <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" />
+  <FrameLayout android:id="@+id/alienLamp105" android:layout_width="13dp" android:layout_height="13dp" android:layout_gravity="top|end" android:layout_margin="3dp" android:importantForAccessibility="noHideDescendants" />
+</FrameLayout>

@@ -22,10 +22,21 @@ internal data class Frame108(val w:Int,val h:Int){
             if(id<=0)return Frame108(0,0)
             val o=AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
             val land=c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            return Frame108(o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            val bounds=Frame108(o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
                 o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+            if(android.os.Build.VERSION.SDK_INT<31)return bounds
+            @Suppress("DEPRECATION")
+            val measured=o.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            return nearest(bounds,measured.orEmpty().map{Frame108(it.width.toInt(),it.height.toInt())})
+        }
+        // Foldable launchers may report unpaired min/max bounds. Never invent a cross-panel size.
+        fun nearest(bounds:Frame108,choices:List<Frame108>):Frame108{
+            val valid=choices.filter{it.known}
+            if(!bounds.known)return valid.minByOrNull{it.w.toLong()*it.h}?:bounds
+            return valid.minByOrNull{kotlin.math.abs(it.w-bounds.w)+kotlin.math.abs(it.h-bounds.h)}?:bounds
         }
     }
+    val rail get()=w>=242 && h in 32..100
     val known get()=w>0 && h>0
 }
 internal data class Format108(val density:Int=2,val size:Int=1,val weight:Int=0,val spacing:Int=1,
@@ -48,7 +59,7 @@ internal data class Format108(val density:Int=2,val size:Int=1,val weight:Int=0,
         fun decode(data:String?):Format108{
             val v=data?.split(",")?.mapNotNull{it.toIntOrNull()}?:return Format108()
             val limits=listOf(4,3,2,2,1,2,5,6)
-            if(v.size!=8 || limits.indices.any{v[it] !in 0..limits[it]})return Format108()
+            if(data.count{it==','}!=7 || v.size!=8 || limits.indices.any{v[it] !in 0..limits[it]})return Format108()
             return Format108(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7])
         }
         fun read(c:Context,id:Int)=decode(Deck104.prefs(c).getString("format108.$id",null))
@@ -64,7 +75,7 @@ internal object Instrument108{
     fun draw(c:Context,id:Int,f:Frame108,p:Format108,mark:Mark107,skin:Skin104,title:String,value:String,detail:String,
              launch:PendingIntent,edit:PendingIntent,left:Pair<String,PendingIntent>,right:Pair<String,PendingIntent>,
              status:Int,until:Long=0,zone:String?=null):RemoteViews{
-        val r=RemoteViews(c.packageName,R.layout.instrument108)
+        val r=RemoteViews(c.packageName,if(f.rail)R.layout.strip109 else R.layout.instrument108)
         val style=Alien105.ambient(c,Rings104.read(c))
         val tone=if(p.tint>0)Deck104.colors[p.tint-1] else if(skin.tone==0)Orbit107.tone(mark) else Deck104.colors[skin.tone]
         val lamp=status
@@ -73,23 +84,23 @@ internal object Instrument108{
         fun show(k:Int,on:Boolean)=r.setViewVisibility(k,if(on)View.VISIBLE else View.GONE)
         fun tap(k:Int,a:PendingIntent)=r.setOnClickPendingIntent(k,a)
         val one=f.mini && f.h<86
-        val single=f.h<58
-        val tools=f.h>=110 && f.w>=112 && p.density>0
+        val single=f.h<58 && !f.rail
+        val tools=(f.rail || f.h>=110 && f.w>=112) && p.density>0
         val second=!f.mini && p.density>=2 && f.h>=152 || f.h>=192 && p.density==1
         val scale=when{f.mini->11;f.w<164->12;f.wide->18;f.dashboard->17;else->14}
         val remaining=until>System.currentTimeMillis() && !one
         val clock=zone!=null && !one
         val combined=single && !one && !remaining && !clock
         show(R.id.head108,!single || !remaining && !clock)
-        show(R.id.name108,!one)
-        show(R.id.more108,f.w>=195 && f.h>=58)
+        show(R.id.name108,!one && !f.rail)
+        show(R.id.more108,!f.rail && f.w>=195 && f.h>=58)
         show(R.id.actions108,tools)
         show(R.id.detail108,second && detail.isNotBlank())
         show(R.id.time108,remaining)
         show(R.id.clock108,clock)
         show(R.id.main108,!one && !single && !remaining && !clock)
         show(R.id.logo108,!one)
-        val inset=if(one)0 else (6*c.resources.displayMetrics.density).toInt()
+        val inset=if(one)0 else c.dp76(if(f.rail)2 else 6)
         r.setViewPadding(R.id.body108,inset,inset,inset,inset)
         if(one){
             
@@ -99,8 +110,8 @@ internal object Instrument108{
         show(R.id.solo108,one)
         p.put(r,R.id.name108,if(combined)value else title,if(combined)scale else scale-2,true)
         r.setTextColor(R.id.name108,tone)
-        p.put(r,R.id.main108,value,scale)
-        r.setInt(R.id.main108,"setMaxLines",when{f.h<110->1;f.h>=300->4;else->2})
+        p.put(r,R.id.main108,value,if(f.rail)13 else scale)
+        r.setInt(R.id.main108,"setMaxLines",when{f.rail && f.h>=54->2;f.h<110->1;f.h>=300->4;else->2})
         p.put(r,R.id.detail108,detail,scale-2)
         r.setInt(R.id.detail108,"setMaxLines",if(f.h>=285)5 else 2)
         r.setChronometerCountDown(R.id.time108,true)
@@ -111,6 +122,10 @@ internal object Instrument108{
         r.setTextColor(R.id.more108,tone)
         r.setContentDescription(R.id.more108,"Edit $title")
         tap(R.id.more108,edit)
+        if(f.rail){
+            tap(R.id.logo108,edit)
+            r.setContentDescription(R.id.logo108,"Configure $title")
+        }
         val primary=when(p.action){
             1->left.second;2->right.second;3->edit
             4->Page108.key(c,id,"torch")
@@ -127,7 +142,7 @@ internal object Instrument108{
         r.setContentDescription(R.id.body108,"$title. $value. $detail. $label")
         listOf(left,right).forEachIndexed{i,a->
             val key=if(i==0)R.id.left108 else R.id.right108
-            p.put(r,key,a.first,if(f.w<170)10 else 13)
+            p.put(r,key,a.first,when{f.w<170->10;f.rail->11;else->13})
             r.setTextColor(key,if(i==0)ice76 else tone)
             tap(key,a.second)
         }

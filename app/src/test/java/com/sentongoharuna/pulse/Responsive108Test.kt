@@ -34,4 +34,22 @@ class Responsive108Test {
     @Test fun directionSymbols(){
         assertEquals(5,listOf(1,2,3,5,6).map{Phone108.glyph(it)}.distinct().size)
     }
+    @Test fun reportedPanelsStayPaired(){
+        val cover=Frame108(218,320)
+        val inner=Frame108(500,360)
+        val sizes=listOf(cover,inner)
+        assertEquals(cover,Frame108.nearest(Frame108(218,360),sizes))
+        assertEquals(inner,Frame108.nearest(Frame108(500,320),sizes))
+        assertEquals(cover,Frame108.nearest(Frame108(0,0),sizes))
+        assertEquals(inner,Frame108.nearest(inner,listOf(Frame108(0,0))))
+    }
+    @Test fun horizontalActionsNeedRoom(){
+        assertTrue(Frame108(350,58).rail)
+        assertTrue(Frame108(242,100).rail)
+        assertFalse(Frame108(124,58).rail)
+        assertFalse(Frame108(290,168).rail)
+    }
+    @Test fun malformedAppearanceDoesNotShiftFields(){
+        assertEquals(Format108(),Format108.decode("4,x,1,1,1,1,1,1,1"))
+    }
 }
