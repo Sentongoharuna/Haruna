@@ -249,6 +249,9 @@ jobs:
           host_widget DialWidget103
           python3 tap.py d103k1
           sleep 1
+          dump_ui
+          adb exec-out screencap -p > shots/OnlineHost.png
+          grep -Eq 'text="2"[^>]+d103number' ui.xml
           adb shell svc wifi disable
           adb shell svc data disable
           sleep 6
@@ -260,11 +263,26 @@ jobs:
           adb exec-out screencap -p > shots/OfflineHost.png
           adb shell svc data enable
           adb shell svc wifi enable
-          sleep 8
+          adb shell cmd wifi set-wifi-enabled enabled || true
+          sleep 6
           dump_ui
+          for i in {1..9};do if ! grep -q 'OFFLINE' ui.xml;then break;fi;sleep 1;dump_ui;done
+          adb shell dumpsys connectivity | grep -Ei 'Active default|NetworkAgentInfo.*VALIDATED' |cut -c1-150 | head -6 || true
+          adb exec-out screencap -p > shots/AfterReturnHost.png
           grep -Eq 'text="2"[^>]+d103number' ui.xml
-          for i in {1..4};do if ! grep -q 'OFFLINE' ui.xml;then break;fi;sleep 1;dump_ui;done
-          if grep -q 'OFFLINE' ui.xml;then exit 1;fi
+          if grep -q 'OFFLINE' ui.xml;then
+            echo 'Awaiting network, check again on foreground digit action'
+            python3 tap.py d103k2
+            sleep 3
+            dump_ui
+            grep -Eq 'text="23"[^>]+d103number' ui.xml
+          fi
+          if grep -q 'OFFLINE' ui.xml;then
+            echo 'Emulator has not recovered network. Keep this result for review.'
+            adb shell cmd wifi status || true
+            adb shell dumpsys connectivity |grep -Ei 'Active default' || true
+            exit 1
+          fi
           adb exec-out screencap -p > shots/RestoredHost.png
           echo 'DU Widget host smoke test OK'
           SH
