@@ -857,7 +857,7 @@ hardware_shaders = {
     "Studio112Activity.kt": {"LinearGradient": 2},
     # Two cached axes for the interactive hue and saturation picker.
     "Personal111.kt": {"LinearGradient": 1},
-    "Dials111.kt": {"RadialGradient": 1},
+    "Dials111.kt": {"RadialGradient": 4, "LinearGradient": 1},  # Cached DU VPN widget power key and panel.
     "IconDock973.kt": {"LinearGradient": 4, "RadialGradient": 1},
     "IconStudio973.kt": {"RadialGradient": 1, "SweepGradient": 1},
     "Pad983.kt": {"RadialGradient": 1, "SweepGradient": 1, "LinearGradient": 2},
