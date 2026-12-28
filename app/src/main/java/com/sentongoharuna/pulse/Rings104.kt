@@ -137,7 +137,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         adjust("Light size",55,s.dotSize){s=s.copy(dotSize=it)}
         toggle("Wi-Fi strength bars",s.bars){s=s.copy(bars=it)}
         toggle("Last reading time",s.clock){s=s.copy(clock=it)}
-        toggle("Refresh on reconnect",s.automatic){s=s.copy(automatic=it)}
+        toggle("Extra reconnect check",s.automatic){s=s.copy(automatic=it)}
         toggle("Next headline on tall widgets",s.headlines){s=s.copy(headlines=it)}
         toggle("Traffic session statistics",s.details){s=s.copy(details=it)}
     }

@@ -216,13 +216,14 @@ internal object Signal104{
         task=Runnable{
             synchronized(this){task=null}
             Deck104.executor.execute{
-            val link=Link104.read(c)
-            if(Load104.busy()){
-                last=null
-            }else if(link!=last){
-                runCatching{redraw(c,link);last=link}
+                val link=Link104.read(c)
+                if(Load104.busy()){
+                    last=null
+                }else if(link!=last){
+                    runCatching{redraw(c,link);last=link}
+                }
             }
-        }}
+        }
         handler.postDelayed(task!!,700)
     }
     fun schedule(c:Context){

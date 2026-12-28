@@ -61,6 +61,52 @@ class WidgetStudio104Activity:Activity(){
             manager.requestPinAppWidget(component,null,null)}.getOrDefault(false))return
         hint("Long-press your home screen, then open Widgets and select DU.")
     }
+    /** Long press opens the same renderer as a pinned copy. Keep preview controls inert. */
+    private fun inspect(info:android.appwidget.AppWidgetProviderInfo){
+        val provider=providers.indexOfFirst{it.name==info.provider.className}
+        val ids=manager.getAppWidgetIds(info.provider)
+        fun show(id:Int){
+            val dialog=android.app.Dialog(this)
+            val column=row76(true).apply{setBackgroundColor(night76);pad76(12,8)}
+            val heading=info.loadLabel(packageManager)
+            column.add76(type76(heading,18,ice76,true),-1,46)
+            val frame=FrameLayout(this)
+            val page=if(id>0)Deck104.prefs(this).getInt("page$id",0) else 0
+            val keypad=provider==8 && Math.floorMod(page,4)==0
+            val instance=if(id>0)id else -1400-provider
+            val rendered=if(provider<0 || Load104.busy())false else runCatching{
+                val remote=if(provider<10){
+                    val style=Deck104.style(this,if(id>0)id else -1-provider)
+                    if(keypad)DialWidget103.render(this,instance,"",skin=style)
+                    else Deck104.render(this,instance,provider,style,page,if(id>0)Deck104.prefs(this).getInt("offset$id",0) else 0,sample=true)
+                }else{
+                    val panel=provider-10
+                    World103.render(this,instance,panel,World103.feeds(this,instance,panel).map{WorldFeeds103.read(this,it)})
+                }
+                frame.addView(remote.apply(this,frame),FrameLayout.LayoutParams(-1,-1))
+                true
+            }.getOrDefault(false)
+            if(!rendered)frame.addView(ImageView(this).apply{setImageResource(info.previewImage);scaleType=ImageView.ScaleType.FIT_CENTER})
+            frame.descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            frame.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            frame.addView(View(this).apply{isClickable=true},FrameLayout.LayoutParams(-1,-1))
+            column.add76(frame,-1,if(keypad)416 else 252)
+            val note=if(!rendered)"Default layout · sample readings"
+                else (if(id>0)"Installed copy $id" else "Current defaults")+" · private rows and keypad digits hidden"
+            column.add76(type76(note,13,hint76).apply{maxLines=3},-1,54)
+            val buttons=row76()
+            buttons.add76(btn76("Back"){dialog.dismiss()},0,48,1f,2)
+            buttons.add76(btn76("Pin new"){dialog.dismiss();pin(info.provider)},0,48,1f,2)
+            column.add76(buttons)
+            dialog.setContentView(ScrollView(this).apply{addView(column)})
+            dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            dialog.show()
+            dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels,dp76(420)),WindowManager.LayoutParams.WRAP_CONTENT)
+        }
+        if(provider>=0 && ids.isNotEmpty()){
+            pick76("Preview layout",listOf("New widget")+ids.map{"Installed copy $it"}){i->show(ids.getOrNull(i-1)?:-1)}
+        }else show(-1)
+    }
     /** Uses the same provider metadata the Android launcher reads. Load only visible cards. */
     private fun gallery(){
         val all=manager.installedProviders.filter{it.provider.packageName==packageName}.sortedBy{it.loadLabel(packageManager)}
@@ -87,7 +133,7 @@ class WidgetStudio104Activity:Activity(){
             val q=search.text.toString().trim()
             widgets.clear()
             widgets.addAll(all.filter{(!installed || copies.getValue(it)>0) && labels.getValue(it).contains(q,true)})
-            count.text=if(widgets.isEmpty())"No matches. Try another name or All." else "${widgets.size} examples   ·   Tap to pin"
+            count.text=if(widgets.isEmpty())"No matches. Try another name or All." else "${widgets.size}   ·   Tap to pin   ·   Hold to inspect"
             (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
             list.setSelection(0)
         }
@@ -117,6 +163,7 @@ class WidgetStudio104Activity:Activity(){
             }
         }
         update()
+        list.setOnItemLongClickListener{_,_,position,_->inspect(widgets[position]);true}
         list.setOnItemClickListener{_,_,position,_->dialog.dismiss();pin(widgets[position].provider)}
         column.add76(list,-1,0,1f)
         dialog.setContentView(column)
