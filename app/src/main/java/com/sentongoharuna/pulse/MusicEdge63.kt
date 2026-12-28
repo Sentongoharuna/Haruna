@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.media.AudioManager
 import android.media.audiofx.Visualizer
@@ -74,15 +73,13 @@ internal class MusicEdge63(context:Context):View(context) {
     override fun onDraw(canvas:Canvas){
         val density=resources.displayMetrics.density
         val pad=3f*density
-        ink.style=Paint.Style.FILL;ink.color=0xc911151e.toInt()
-        canvas.drawRoundRect(pad,pad,width-pad,height-pad,8f*density,8f*density,ink)
-        ink.style=Paint.Style.STROKE;ink.strokeWidth=density;ink.color=0xff71889a.toInt()
-        canvas.drawRoundRect(pad,pad,width-pad,height-pad,8f*density,8f*density,ink)
+        // This layer shares the bottom edge with the camera dock. Only paint sound.
         ink.style=Paint.Style.FILL
         val available=width-pad*3
         val step=available/bands.size
         for(i in bands.indices){
             val v=bands[i]
+            if(v<=0f)continue
             ink.color=colours[min(colours.lastIndex,i*colours.size/bands.size)]
             val x=pad*1.5f+i*step
             canvas.drawRoundRect(x,height-pad*1.7f-v*(height-pad*3),x+step*.7f,

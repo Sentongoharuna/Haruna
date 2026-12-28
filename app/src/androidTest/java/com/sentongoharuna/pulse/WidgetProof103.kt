@@ -14,7 +14,21 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
     val pm=a.packageManager
     check(pm.getActivityInfo(phone.component!!,0).taskAffinity==a.packageName+".phone")
     lateinit var holder:FrameLayout
-    ui{holder=FrameLayout(a)}
+    ui{
+        holder=FrameLayout(a)
+        val edge=MusicEdge63(a)
+        val image=android.graphics.Bitmap.createBitmap(1153,64,android.graphics.Bitmap.Config.ARGB_8888)
+        try{
+            edge.visibility=View.VISIBLE
+            edge.layout(0,0,image.width,image.height)
+            edge.draw(android.graphics.Canvas(image))
+            val row=IntArray(image.width)
+            for(y in 0 until image.height){
+                image.getPixels(row,0,row.size,0,y,row.size,1)
+                check(row.all{it==0}){"Silent visualiser obscures camera icons"}
+            }
+        }finally{image.recycle()}
+    }
     val density=a.resources.displayMetrics.density
     fun dp(v:Int)=(density*v).toInt()
     val width=minOf(dp(396),a.resources.displayMetrics.widthPixels-dp(24))
