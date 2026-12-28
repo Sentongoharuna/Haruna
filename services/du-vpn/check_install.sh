@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 test "$(id -u)" = 0
 test "$(. /etc/os-release && echo "$VERSION_ID")" = 24.04
 install -d -m 700 /etc/wireguard
-dir=$(mktemp -d /run/du-install-test.XXXXXXXX)
+dir=$(mktemp -d /var/lib/du-install-test.XXXXXXXX)
 test -n "$dir"
 ns="du-install-$$"
 cleanup() {
