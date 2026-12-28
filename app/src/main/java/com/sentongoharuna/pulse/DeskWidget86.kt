@@ -22,7 +22,15 @@ class DeskWidget86:AppWidgetProvider(){
                     val (size,style)=Order09.widget(width,height)
                     variants[android.util.SizeF(width.toFloat(),height.toFloat())]=render(c,size,style)
                 }
-                m.updateAppWidget(id,RemoteViews(variants))
+                // Android charges every size against one per-widget bitmap budget.
+                // Some launchers have a smaller limit even on high-density screens.
+                try {
+                    m.updateAppWidget(id,RemoteViews(variants))
+                } catch (e:IllegalArgumentException) {
+                    if(e.message?.contains("bitmap",ignoreCase=true)!=true)throw e
+                    val (size,style)=Order09.widget(w,h)
+                    m.updateAppWidget(id,render(c,size,style))
+                }
             }else m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact))
         }
     }
@@ -93,7 +101,7 @@ class DeskWidget86:AppWidgetProvider(){
                 missed>0->warm76
                 else->Link104.read(c).light().second
             }
-            Signal104.edge(r,hue)
+            Signal104.edge(r,hue,compactBitmap=true)
             if(Island89.prefs(c).getBoolean("widget89",true))Signal104.illuminate(c,r,hue,true)
             else r.setViewVisibility(R.id.signal_lamp,View.GONE)
             val status=when{

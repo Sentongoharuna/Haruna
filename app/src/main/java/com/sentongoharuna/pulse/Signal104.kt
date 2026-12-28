@@ -85,9 +85,11 @@ internal object Signal104{
     private var task:Runnable?=null
 
     /** Transparent outline only. Legacy field panels keep their own data, colours and lamps. */
-    fun edge(v:RemoteViews,ink:Int){
-        val b=Bitmap.createBitmap(300,184,Bitmap.Config.ARGB_8888)
+    fun edge(v:RemoteViews,ink:Int,compactBitmap:Boolean=false){
+        // Keep the six responsive Calls sizes under Android's shared memory cap.
+        val b=Bitmap.createBitmap(if(compactBitmap) 180 else 300,if(compactBitmap) 110 else 184,Bitmap.Config.ARGB_8888)
         val cv=Canvas(b)
+        cv.scale(b.width/300f,b.height/184f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;color=ink}
         for(i in 3 downTo 1){
             p.strokeWidth=2.7f*i;p.alpha=if(i==1)222 else 36
@@ -166,6 +168,7 @@ internal object Signal104{
     @Synchronized private fun watch(c:Context){
         if(callback!=null)return
         val cb=object:ConnectivityManager.NetworkCallback(){
+            override fun onAvailable(network:Network)=changed(c)
             override fun onLost(network:Network)=changed(c)
             override fun onCapabilitiesChanged(network:Network,caps:NetworkCapabilities)=changed(c)
         }
