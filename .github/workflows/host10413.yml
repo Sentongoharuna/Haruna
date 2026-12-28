@@ -111,8 +111,8 @@ jobs:
            adb shell am start -S -W -n org.duwidget.test/.Host --es widget "$1"
            sleep 8
            dump_ui
-           for i in {1..6};do if grep -Eq 'd103|deck_|bind_widget|Allow' ui.xml;then break;fi;sleep 4;dump_ui;done
-           if grep -qi 'allow\|bind_widget' ui.xml; then python3 tap.py 'Allow|Create|Add';sleep 3;dump_ui;fi
+           for i in {1..6};do if grep -Eq 'd103|deck_|w86|field_widget|bind_widget|Allow' ui.xml;then break;fi;sleep 4;dump_ui;done
+           if grep -qi 'text="Allow"\|bind_widget' ui.xml; then python3 tap.py 'Allow|Create|Add';sleep 3;dump_ui;fi
           }
           function check_phone {
            python3 tap.py "$1"
@@ -213,6 +213,7 @@ jobs:
           sleep 6
           dump_ui
           adb exec-out screencap -p > shots/BeforeOfflineHost.png
+          for i in {1..4};do grep -q 'OFFLINE' ui.xml && break;sleep 1;dump_ui;done
           grep -q 'OFFLINE' ui.xml
           grep -Eq 'text="2"[^>]+d103number' ui.xml
           adb exec-out screencap -p > shots/OfflineHost.png
@@ -221,7 +222,8 @@ jobs:
           sleep 8
           dump_ui
           grep -Eq 'text="2"[^>]+d103number' ui.xml
-          grep -q 'OFFLINE' ui.xml && exit 1
+          for i in {1..4};do if ! grep -q 'OFFLINE' ui.xml;then break;fi;sleep 1;dump_ui;done
+          if grep -q 'OFFLINE' ui.xml;then exit 1;fi
           adb exec-out screencap -p > shots/RestoredHost.png
           echo 'DU Widget host smoke test OK'
           SH
