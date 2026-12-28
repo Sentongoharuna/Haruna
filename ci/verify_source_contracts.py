@@ -870,7 +870,6 @@ hardware_shaders = {
     "Deck104.kt": {"LinearGradient": 1},  # Home screen bitmap only.
     "TileArt106.kt": {"LinearGradient": 1},  # Home screen bitmap only.
     "Alien105.kt": {"LinearGradient": 2, "RadialGradient": 1},  # Widget glass only.
-    "Orbit107.kt": {"LinearGradient": 1, "RadialGradient": 1},  # Widget emblem only.
 }
 for src in PACKAGE.rglob("*.kt"):
     body = src.read_text(encoding="utf-8")

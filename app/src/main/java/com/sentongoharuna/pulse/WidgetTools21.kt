@@ -42,7 +42,7 @@ internal object WidgetTools21 {
         button("More widget styles and lights","advanced"){ModeFaces.setup(a,false){}}
         body.addView(WorkflowSetup.title(a,"Expand the home-screen widget to show all three keys. The six lights show battery, storage, heat, charging, recording and floating Island status at refresh. Grey means inactive or unavailable."))
     }
-    fun decorate(c:Context,v:RemoteViews,kind:FieldWidgetKind,id:Int,deck:WidgetDeck){
+    fun decorate(c:Context,v:RemoteViews,kind:FieldWidgetKind,id:Int,deck:WidgetDeck,inside:Page108=Page108(c,id)){
         val p=WorkflowSetup.prefs(c)
         val tab=when(kind){FieldWidgetKind.CAMERA->0;FieldWidgetKind.READINESS->1;FieldWidgetKind.BUDGET->2;else->3}
         val home=id!=AppWidgetManager.INVALID_APPWIDGET_ID
@@ -72,7 +72,8 @@ internal object WidgetTools21 {
             v.setTextColor(key,if(deck.lightKeys)0xff0b1620.toInt() else Color.WHITE)
             v.setTextViewText(key,options[pos])
             v.setContentDescription(key,IslandDesk.name(cam)+" • "+options[pos])
-            v.setOnClickPendingIntent(key,PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            v.setOnClickPendingIntent(key,inside.add("quick$i",IslandDesk.name(cam),options[pos],deck.name,"Open tool ↗",
+                PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)))
         }
     }
     fun lamps(c:Context,s:SignalLights.Sample,record:Boolean):List<Pair<String,Int>>{

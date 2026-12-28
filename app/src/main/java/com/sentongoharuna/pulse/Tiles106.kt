@@ -282,12 +282,33 @@ internal object Tiles106{
                 actions(listOf("‹  Prev","Today","Next  ›"),op("prev"),op("today"),op("next"))
             }
         }
+        val inside=Page108(c,id)
+        val summary108=labels108[R.id.tile_value]?:labels108[R.id.tile_detail].orEmpty()
+        val extra108=labels108[R.id.tile_detail].orEmpty()
+        val info=inside.add("overview",titles[k],summary108,extra108,
+            if(k==0)"Profile ↗" else if(k==1)"Set date ↗" else "Calendar ↗",
+            taps108[if(k==0)btn[0] else R.id.tile_body])
+        if(k==1)for(minutes in listOf(5,15,30,60)){
+            inside.add("time$minutes","Countdown","$minutes minutes","Replaces this timer when started",
+                "Start",Page108.key(c,id,"minutes",minutes.toString()))
+        }
+        val config=inside.settings(edit)
+        tap(R.id.tile_label,info);tap(R.id.tile_edit,config)
+        if(k!=0)tap(R.id.tile_body,info)
+        if(k==0){
+            tap(btn[0],info)
+            tap(btn[2],inside.network(taps108[btn[2]]))
+        }
+        if(k==1){
+            tap(btn[0],Page108.key(c,id,"go","time5"))
+            if(p.end==0L)tap(btn[2],Page108.key(c,id,"go","time5"))
+        }
         if(!sample && (s.width<134 || s.height<84 || fmt.density<2)){
-            return Instrument108.draw(c,id,Frame108(s.width,s.height),fmt,Orbit107.tiles[k],Skin104(signals=p.lights,blink=p.pulse),
+            return inside.finish(Instrument108.draw(c,id,Frame108(s.width,s.height),fmt,Orbit107.tiles[k],Skin104(signals=p.lights,blink=p.pulse),
                 labels108[R.id.tile_label]?:titles[k],labels108[R.id.tile_value]?:labels108[R.id.tile_detail].orEmpty(),
-                labels108[R.id.tile_detail].orEmpty(),taps108.getValue(R.id.tile_body),edit,
+                labels108[R.id.tile_detail].orEmpty(),taps108.getValue(R.id.tile_body),config,
                 labels108.getValue(btn[0]) to taps108.getValue(btn[0]),labels108.getValue(btn[2]) to taps108.getValue(btn[2]),
-                lamp,until=if(k==1)p.end else 0)
+                lamp,until=if(k==1)p.end else 0))
         }
         val activity=when(k){
             0->!sample && Vpn107.reading.active && !Vpn107.reading.verified
@@ -299,6 +320,6 @@ internal object Tiles106{
         else{show(R.id.signal_lamp,false);show(R.id.alienTrack105,false)}
         tap(R.id.signal_lamp,op("refresh"));v.setContentDescription(R.id.signal_lamp,"Refresh "+titles[k])
         v.setImageViewBitmap(R.id.tile_bg,TileArt106.background(s,theme,style.border(lamp),style))
-        return v
+        return inside.finish(v)
     }
 }

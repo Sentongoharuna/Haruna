@@ -100,10 +100,17 @@ class DuPhone76:Activity(){
         if(h.isNotBlank())putExtra("target",h) else putExtra("target",n.filter{it.isDigit()}.takeIf{it.length==9}.orEmpty())
     }
     private fun readWidget103(i:Intent){
+        if(i.getBooleanExtra("first108",false)){
+            i.removeExtra("first108")
+            val favourite=pref.getString("speed104.1",null)?.takeIf{Numbers104.plain(it)}
+            i.putExtra("number",favourite.orEmpty())
+            if(favourite==null)i.putExtra("action104","speed")
+        }
         if(i.hasExtra("transfer103")){
             val id=i.getIntExtra("transfer103",-1)
             i.removeExtra("transfer103")
             i.putExtra("number",DialWidget103.take(this,id))
+            Deck104.prefs(this).getString("sim108.$id",null)?.let{i.putExtra("line108",it)}
         }
     }
     override fun onNewIntent(next:Intent){
@@ -114,7 +121,7 @@ class DuPhone76:Activity(){
         next.getStringExtra("number")?.let{
             raw=it.filter{c->c in "0123456789+#*"}.take(32)
             pos=raw.length
-            chosen=null
+            chosen=next.getStringExtra("line108")
             ext=Data76.get(this,raw,"ext")
             waitKey=Data76.get(this,raw,"wait")!="pause"
         }
@@ -141,7 +148,7 @@ class DuPhone76:Activity(){
         query=savedInstanceState?.getString("query") ?:pref.getString("phone68.search","").orEmpty()
         tab=(savedInstanceState?.getInt("tab") ?:intent.getIntExtra("tab",0)).coerceIn(0,3)
         ext=savedInstanceState?.getString("ext").orEmpty()
-        chosen=savedInstanceState?.getString("sim");waitKey=savedInstanceState?.getBoolean("wait",true) ?:true
+        chosen=if(savedInstanceState==null)intent.getStringExtra("line108") else savedInstanceState.getString("sim");waitKey=savedInstanceState?.getBoolean("wait",true) ?:true
         onlyStars=savedInstanceState?.getBoolean("stars103") ?:intent.getBooleanExtra("stars103",false)
         if(onlyStars && savedInstanceState==null){query="";pref.edit().remove("phone68.search").apply()}
         if(savedInstanceState==null && intent.hasExtra("number") && intent.getBooleanExtra("desk103",false)){

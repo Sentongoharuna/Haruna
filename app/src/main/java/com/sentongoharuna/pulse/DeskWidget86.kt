@@ -108,8 +108,9 @@ class DeskWidget86:AppWidgetProvider(){
                 else->Link104.read(c).light().second
             }
             Signal104.edge(c,r,hue,compactBitmap=true)
-            if(Island89.prefs(c).getBoolean("widget89",true))Signal104.illuminate(c,r,hue,true,type106,id,live,Link104.read(c).light().second,hue,missed>0,true)
+            if(Island89.prefs(c).getBoolean("widget89",true))Signal104.illuminate(c,r,hue,true,type106,id,stage==IslandAppCallState.Stage.RINGING,Link104.read(c).light().second,hue,false,true)
             else r.setViewVisibility(R.id.signal_lamp,View.GONE)
+            val inside=Page108(c,id)
             val status=when{
                 stage==IslandAppCallState.Stage.ACTIVE->"DU call   ·   "+IslandAppCallState.quality90.ifBlank{"Controls"}
                 live->"Call in progress  ›  Controls"
@@ -124,14 +125,15 @@ class DeskWidget86:AppWidgetProvider(){
                 r.setViewVisibility(R.id.f871,if(compact==1)View.GONE else View.VISIBLE)
                 for((index,b)in listOf(R.id.f870,R.id.f871,R.id.f872,R.id.w86more).withIndex()){
                     val person=fav.getOrNull(index)
-                    if(person!=null && !live)bindFavourite90(c,r,b,index,person,names)
+                    if(person!=null && !live)bindFavourite90(c,r,b,index,person,names,inside)
                     else{
                         val dest=if(live)"active" else "tools"
                         r.setTextViewText(b,if(live)"Return" else if(index==3)"More" else "+ Add")
-                        r.setOnClickPendingIntent(b,PendingIntent.getActivity(c,b,launch(c,dest).setAction("du.compact."+dest),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                        val open108=Instrument108.open(c,id,b,launch(c,dest))
+                        r.setOnClickPendingIntent(b,if(live)open108 else inside.add("desk$b","DU Phone",status,Link104.read(c).route,"Phone tools ↗",open108))
                     }
                 }
-                return r
+                return inside.finish(r)
             }
             r.setTextViewText(R.id.w86status,status)
             val start=IslandAppCallState.startedAt
@@ -145,7 +147,9 @@ class DeskWidget86:AppWidgetProvider(){
             r.setViewVisibility(R.id.signal89,if(!timer&&Island89.prefs(c).getBoolean("widget89",true))View.VISIBLE else View.GONE)
             fun bind(id:Int,k:String){
                 val i=launch(c,k).setAction("com.sentongoharuna.du.desk."+k)
-                r.setOnClickPendingIntent(id,PendingIntent.getActivity(c,id,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                val target=PendingIntent.getActivity(c,id,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                r.setOnClickPendingIntent(id,if(live && k=="active")target else inside.add("entry$id","DU Phone",k.replaceFirstChar{it.uppercase()},
+                    status+"  ·  "+route,"Phone tool ↗",target))
             }
             bind(R.id.signal89,if(missed>0)"log" else "network")
             bind(R.id.clock89,"active")
@@ -163,7 +167,7 @@ class DeskWidget86:AppWidgetProvider(){
                 r.setViewVisibility(image,if(photo==null)View.GONE else View.VISIBLE)
                 if(photo!=null)r.setImageViewBitmap(image,photo)
                 if(h==null){r.setTextViewText(b,"+ Favourite");bind(b,"tools")}
-                else bindFavourite90(c,r,b,i,h,names)
+                else bindFavourite90(c,r,b,i,h,names,inside)
             }
             if(live)r.setTextViewText(buttons[0],"Controls")
             if(stage==IslandAppCallState.Stage.ACTIVE||stage==IslandAppCallState.Stage.RINGING){
@@ -194,9 +198,9 @@ class DeskWidget86:AppWidgetProvider(){
                     }
                 }
             }
-            return r
+            return inside.finish(r)
         }
-        private fun bindFavourite90(c:Context,r:RemoteViews,b:Int,i:Int,h:String,names:Boolean){
+        private fun bindFavourite90(c:Context,r:RemoteViews,b:Int,i:Int,h:String,names:Boolean,inside:Page108){
             val mode=mode90(c,h)
             val lastRead=Pulse87.prefs(c).getLong(Cloud84.me+".read",0L)
             val log=Cloud84.history()
@@ -214,7 +218,8 @@ class DeskWidget86:AppWidgetProvider(){
                 else->Chat86Activity.direct(c,h).putExtra("widget90",mode)
             }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if(mode!=4)i87.action="du.favourite."+i
-            r.setOnClickPendingIntent(b,PendingIntent.getActivity(c,b,i87,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            r.setOnClickPendingIntent(b,inside.add("fav$b","Favourite",if(names)h.duName86() else "Contact "+(i+1),
+                count,actions90[mode]+" ↗",Instrument108.open(c,inside.id,b,i87)))
         }
         private var last=""
         internal fun refresh(c:Context,force:Boolean=false){

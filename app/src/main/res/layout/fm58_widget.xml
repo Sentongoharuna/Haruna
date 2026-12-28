@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fm58_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:background="@drawable/fm58_panel">
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <ViewFlipper android:id="@+id/fm61_lamp" android:layout_width="32dp" android:layout_height="22dp" android:layout_marginEnd="5dp" android:flipInterval="790" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
+        <ViewFlipper android:id="@+id/fm61_lamp" android:layout_width="32dp" android:layout_height="22dp" android:layout_marginEnd="5dp" android:flipInterval="4200" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
         <android.widget.ImageView android:id="@+id/mark107" android:layout_width="21dp" android:layout_height="21dp" android:layout_gravity="center_vertical" android:layout_marginEnd="4dp" android:scaleType="fitCenter" android:visibility="gone"/>
         <android.widget.TextView android:id="@+id/fm58_title" android:layout_marginEnd="4dp" android:layout_width="0dp" android:layout_height="match_parent"
         android:gravity="center_vertical|start" android:text="DU  63   /   MAIN" android:textColor="#84E7FF" android:textSize="15sp"

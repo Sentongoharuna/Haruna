@@ -94,7 +94,7 @@ internal object Deck104 {
         p.edit().putString("skin$id",initial.save()).apply()
         return initial
     }
-    fun clear(c:Context,id:Int){Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
+    fun clear(c:Context,id:Int){prefs(c).edit().remove("sim108.$id").remove("inside$id").remove("turn$id").apply();Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
     fun kind(c:Context,id:Int):Int{
         val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider ?:return -1
         return providers.indexOfFirst{owner==ComponentName(c,it)}
@@ -208,6 +208,7 @@ internal object Deck104 {
     private val rows=intArrayOf(R.id.deck_row0,R.id.deck_row1,R.id.deck_row2,R.id.deck_row3)
     private val keys=intArrayOf(R.id.deck_key0,R.id.deck_key1,R.id.deck_key2,R.id.deck_key3)
     private val photos=intArrayOf(R.id.avatar0,R.id.avatar1,R.id.avatar2,R.id.avatar3)
+    private fun visible108(c:Context,s:Skin104)=s.names && Phone108.personal(c)
     fun render(c:Context,id:Int,k:Int,s:Skin104,page:Int=0,offset:Int=0,safe:Boolean=false,sample:Boolean=false):RemoteViews{
         val pages=when(k){7->s.stack.map{it-'0'};8->listOf(8,0,9,10);9->listOf(11);else->listOf(k)}
         val index=Math.floorMod(page,pages.size)
@@ -241,6 +242,7 @@ internal object Deck104 {
         val height=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)?:0
         val width=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)?:0
         val lines=intArrayOf(R.id.line104_0,R.id.line104_1,R.id.line104_2,R.id.line104_3)
+        val pages108=Page108(c,id)
         val entries=mutableListOf<Triple<String,Intent,String>>()
         val rich=(s.moreInfo || fmt.density>=3) && mode!=2 && (height==0 || height>=if(fmt.density>=3)215 else 244) && (width==0 || width>=275)
         fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i,detail:String="",slot:Int=n){
@@ -270,6 +272,17 @@ internal object Deck104 {
                 open(photos[n],i)
             }
             v.setTextColor(keys[n],accent)
+            val handoff=Instrument108.open(c,id,301+n,i)
+            val load=if(k==8 && mode in listOf(0,9,10) && visible108(c,s))
+                i.getStringExtra("number")?.let{DialWidget103.choose108(c,id,it)} else null
+            val primary=pages108.add("row$n",titles[mode],label,detail,
+                if(load==null)"Open tool ↗" else "Load on keypad",load?:handoff)
+            v.setOnClickPendingIntent(rows[n],primary)
+            if(mode !in listOf(0,9,10) || !visible108(c,s)){
+                v.setOnClickPendingIntent(photos[n],primary)
+                v.setOnClickPendingIntent(keys[n],pages108.add("act$n",action.ifBlank{titles[mode]},label,detail,
+                    (action.ifBlank{"Open"})+" ↗",Instrument108.open(c,id,311+n,target)))
+            }
         }
         fun footer(label:String){
             text(R.id.deck_page,label);send(R.id.deck_page,if(k==8)"home" else "more")
@@ -374,7 +387,7 @@ internal object Deck104 {
                         row(3,"Phone settings",desk("settings"),"Tools")
                     }
                     data.drop(slots(data.size)).take(4).forEachIndexed{j,e->
-                        row(j,e.label.ifBlank{"Caller"}+"  ·  "+Data76.stamp(e.at),launch,if(e.number.isBlank())"Log" else "Review",
+                        row(j,Phone108.glyph(e.kind)+"  "+e.label.ifBlank{"Caller"}+"  ·  "+Data76.stamp(e.at),Intent(launch).putExtra("number",e.number),if(e.number.isBlank())"Log" else "Review",
                             if(e.number.isBlank())launch else desk("keypad").putExtra("number",e.number),
                             Numbers104.label(e.kind)+"  ·  "+Rules76.clock(e.seconds*1000))
                     }
@@ -481,7 +494,7 @@ internal object Deck104 {
                         row(2,if(busy)"Recording priority" else "Preview available",health,"Workload")
                         row(3,"${estimate.reserve} GB reserved",sheet,"Budget",sheet,estimate.margin.orEmpty())
                     }
-                    return v
+                    return pages108.finish(v)
                 }
                 if(mode==4){
                     row(0,"Shot list  ·  ${store.progress(c)}%",planner,"Planner",planner,"${store.SHOTS.count{store.isShotDone(c,it)}} of ${store.SHOTS.size} complete")
@@ -504,17 +517,36 @@ internal object Deck104 {
                 row(3,"Main camera",Intent(c,DevelopUgandaModeProfiles.all().first().destination),"Shots",planner)
             }
         }
+        if(mode==2 || mode==6){
+            pages108.add("city","Weather location",cities[s.city],conditions.ifBlank{"Select a city. No GPS required."},
+                "Next city",Page108.key(c,id,"city"))
+            pages108.add("units","Temperature",weather,"Weather from Open-Meteo","Switch °C / °F",Page108.key(c,id,"units"))
+        }
+        val setup108=pages108.settings(Instrument108.open(c,id,3020,edit))
+        val net108=pages108.network(Instrument108.open(c,id,3021,Intent(c,Network104Activity::class.java)))
+        v.setOnClickPendingIntent(R.id.deck_edit,setup108)
+        if(mode==6 || mode==2){
+            val weatherRow=if(mode==6)0 else 1
+            v.setOnClickPendingIntent(rows[weatherRow],Page108.key(c,id,"go","city"))
+        }
+        if(k==8){
+            text(R.id.deck_page,"‹ Keypad")
+            v.setOnClickPendingIntent(R.id.deck_page,Page108.key(c,id,"dial","0"))
+        }
+        v.setOnClickPendingIntent(R.id.deck_title,Page108.key(c,id,"go","row0"))
+        v.setOnClickPendingIntent(R.id.signal_lamp,net108)
+        v.setOnClickPendingIntent(R.id.signal_line,net108)
         if(frame.known && frame.small(fmt.density) && entries.isNotEmpty()){
             val first=entries.first()
-            val primary=Instrument108.open(c,id,31,first.second)
+            val primary=Page108.key(c,id,"go","row0")
             val alt=entries.getOrNull(1)
             val extra=entries.drop(1).take(if(frame.h>=275)3 else 1).joinToString("  ·  "){it.first}
-            return Instrument108.draw(c,id,frame,fmt,symbol,s,if(mode==6)"Weather" else titles[mode],
-                first.first,first.third.ifBlank{extra},primary,Instrument108.open(c,id,32,edit),
-                "Open" to primary,if(mode==6 && alt!=null)"News" to Instrument108.open(c,id,33,alt.second)
+            return pages108.finish(Instrument108.draw(c,id,frame,fmt,symbol,s,if(mode==6)"Weather" else titles[mode],
+                first.first,first.third.ifBlank{extra},primary,setup108,
+                (if(k==8)"Keys" else "Open") to (if(k==8)Page108.key(c,id,"dial","0") else primary),if(mode==6 && alt!=null)"News" to Page108.key(c,id,"go","row1")
                     else (if(k==7 || mode==2)"Next" else "Sync") to button(c,id,k,if(k==7 || mode==2)"next" else "refresh"),
-                link.light().second,zone=if(mode==2)zone else null)
+                link.light().second,zone=if(mode==2)zone else null))
         }
-        return v
+        return pages108.finish(v)
     }
 }

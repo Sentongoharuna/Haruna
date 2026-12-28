@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/panel108" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/page108" android:orientation="vertical" android:padding="10dp">
+    <LinearLayout android:id="@+id/top108" android:layout_width="match_parent" android:layout_height="42dp" android:gravity="center_vertical">
+        <TextView android:id="@+id/back108" android:layout_width="52dp" android:layout_height="match_parent" android:gravity="center" android:text="‹ Back" android:textColor="#A9CFEE" android:textSize="14sp"/>
+        <TextView android:id="@+id/title108" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textColor="#E6EBF0" android:fontFamily="sans-serif-medium" android:textSize="15sp"/>
+        <TextView android:id="@+id/refresh108" android:layout_width="56dp" android:layout_height="match_parent" android:gravity="center" android:text="Refresh" android:textColor="#9FD7C5" android:textSize="12sp"/>
+    </LinearLayout>
+    <TextView android:id="@+id/text108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:textColor="#F2F4F8" android:paddingHorizontal="6dp" android:textSize="16sp" android:ellipsize="end" android:maxLines="5"/>
+    <TextView android:id="@+id/sub108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.64" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:textColor="#ADC2D4" android:textSize="12sp" android:maxLines="3" android:ellipsize="end"/>
+    <LinearLayout android:id="@+id/foot108" android:layout_width="match_parent" android:layout_height="43dp">
+        <TextView android:id="@+id/prev108" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center" android:text="‹" android:textColor="#DFEAF5" android:textSize="23sp" android:contentDescription="Previous page"/>
+        <TextView android:id="@+id/do108" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:textColor="#B6DEFF" android:fontFamily="sans-serif-medium" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:background="@drawable/du_key103"/>
+        <TextView android:id="@+id/next108" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center" android:text="›" android:textColor="#DFEAF5" android:textSize="23sp" android:contentDescription="Next page"/>
+    </LinearLayout>
+</LinearLayout>

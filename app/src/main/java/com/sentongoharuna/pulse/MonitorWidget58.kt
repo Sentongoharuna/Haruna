@@ -127,9 +127,11 @@ internal object Panel58{
             v.setTextViewText(key,text)
             v.setContentDescription(key,text)
         }
+        val inside=Page108(c,id)
         fun launch(key:Int,i:Intent){
             i.setAction(c.packageName+".panelOpen.$id.$key."+cam.name+"."+n).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            v.setOnClickPendingIntent(key,PendingIntent.getActivity(c,id,i,flags))
+            v.setOnClickPendingIntent(key,inside.add("field$key",name,mode.name,
+                d.space+"  ·  "+d.time,"Open tool ↗",PendingIntent.getActivity(c,id,i,flags)))
         }
         fun press(key:Int,op:String){
             val i=Intent(c,MonitorWidget58::class.java).setAction(c.packageName+".panel58."+op).putExtra("id",id)
@@ -220,7 +222,7 @@ internal object Panel58{
             if(rolling)press(key,"refresh") else launch(key,Field58.open(c,cam,step,id))
         }
         if(rolling)press(R.id.fm58_launch,"refresh")else launch(R.id.fm58_launch,ModeManager.intent(c,cam,mode))
-        return v
+        return inside.finish(v)
     }
     // The workspace uses the launcher's RemoteViews and the same state transitions.
     fun workspace(a:Activity,holder:FrameLayout){

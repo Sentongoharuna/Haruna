@@ -37,6 +37,30 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         shot("Dial103")
         ui{
             holder.removeAllViews()
+            val launch=Page108.key(a,770,"refresh")
+            val examples=listOf(Frame108(64,64),Frame108(142,138),Frame108(354,60),Frame108(320,135),Frame108(500,278))
+            for(f in examples){
+                val tile=Instrument108.draw(a,770,f,Format108(),Mark107.SHIELD,Skin104(),"VPN","Profile needed","No configuration",
+                    launch,launch,"Profile" to launch,"Traffic" to launch,sky76)
+                val layout=FrameLayout(a)
+                val v=tile.apply(a,layout)
+                layout.addView(v,FrameLayout.LayoutParams(-1,-1))
+                layout.measure(View.MeasureSpec.makeMeasureSpec(dp(f.w),View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(dp(f.h),View.MeasureSpec.EXACTLY))
+                layout.layout(0,0,dp(f.w),dp(f.h))
+                check(v.findViewById<View>(R.id.body108).hasOnClickListeners())
+                check(v.findViewById<View>(R.id.alienLamp105).visibility==View.GONE)
+                check((v.findViewById<View>(R.id.solo108).visibility==View.VISIBLE)==(f.w==64))
+                check(v.findViewById<View>(R.id.lamp_static).visibility==View.VISIBLE)
+                tile.reapply(a,v)
+            }
+            val page=Page108.draw(a,770,Page108.Section("Connection","Wi-Fi   ·   Online","Device route","Refresh",launch),1,3,Frame108(330,212))
+            val v=card(page,212,0)
+            for(key in listOf(R.id.back108,R.id.prev108,R.id.next108,R.id.do108,R.id.refresh108))
+                check(v.findViewById<View>(key).hasOnClickListeners())
+        }
+        ui{
+            holder.removeAllViews()
             val fast=card(DialWidget103.render(a,701,"",speed=true),420,0)
             check(fast.findViewById<TextView>(R.id.phone_fast).text=="Keypad")
             check(fast.findViewById<View>(R.id.phone_last).hasOnClickListeners())

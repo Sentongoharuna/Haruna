@@ -97,13 +97,16 @@ internal object FieldWidgets {
         remote.setViewVisibility(R.id.widget_row_0, if (camera) View.VISIBLE else View.GONE)
         remote.setViewVisibility(R.id.widget_row_1, if (camera) View.VISIBLE else View.GONE)
         remote.setViewVisibility(R.id.widget_row_2, if (camera) View.GONE else View.VISIBLE)
+        val inside=Page108(c,id)
+        val system108=SignalLights.read(c)
         fun open(view: Int, title: String, target: Class<out Activity>, page: DevelopUgandaCameraPage? = null) {
             val intent = Intent(c, target).setAction(c.packageName + ".widget.open." + kind.name + "." + view)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (page != null) intent.putExtra("camera",page.name)
             if(view==R.id.widget_photo_still)intent.putExtra(PhotoLab.EXTRA,DevelopUgandaCameraPage.MAIN.name)
             remote.setTextViewText(view, title)
-            remote.setOnClickPendingIntent(view, PendingIntent.getActivity(c, id, intent, flags))
+            remote.setOnClickPendingIntent(view,inside.add("open$view",c.getString(kind.title),title,
+                system108.space+" free  ·  Battery "+system108.power,"Open tool ↗",PendingIntent.getActivity(c, id, intent, flags)))
         }
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
         val settings = WorkflowSetup.prefs(c)
@@ -197,8 +200,10 @@ internal object FieldWidgets {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id))
             remote.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(c, id, intent, flags))
         }
-        WidgetTools21.decorate(c,remote,kind,id,deck)
-        return remote
+        WidgetTools21.decorate(c,remote,kind,id,deck,inside)
+        remote.setOnClickPendingIntent(R.id.field_widget_title,inside.add("summary",c.getString(kind.title),
+            detail.ifBlank{system108.space+" free"},"Battery "+system108.power,"Refresh",Page108.key(c,id,"refresh")))
+        return inside.finish(remote)
     }
 
     class Workspace(private val a: Activity) : LinearLayout(a) {

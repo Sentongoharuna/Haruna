@@ -86,11 +86,13 @@ internal object PhotoWidget {
         }
         show(R.id.still_widget_note,size>=3 && details.isNotEmpty())
         remote.setTextViewText(R.id.still_widget_note,details.joinToString("   /   "))
+        val inside=Page108(c,id)
         fun launch(view:Int,target:Class<out Activity>,extra:Boolean=false) {
             val intent=Intent(c,target).setAction(c.packageName+".photoDesk."+id+"."+view+"."+m.name+"."+second.page.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if(extra)intent.putExtra(PhotoLab.EXTRA,m.name)
-            remote.setOnClickPendingIntent(view,PendingIntent.getActivity(c,id,intent,flags))
+            remote.setOnClickPendingIntent(view,inside.add("photo$view",active.shortName,title,
+                details.joinToString(" · "),"Open camera tool ↗",PendingIntent.getActivity(c,id,intent,flags)))
         }
         val dest=if(m==DevelopUgandaCameraPage.LIVE)DevelopUgandaAllProCameraActivity::class.java else active.destination
         launch(R.id.still_widget_open,dest,true)
@@ -107,7 +109,7 @@ internal object PhotoWidget {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,intArrayOf(id))
             remote.setOnClickPendingIntent(R.id.still_widget_storage,PendingIntent.getBroadcast(c,id,intent,flags))
         }
-        return remote
+        return inside.finish(remote)
     }
     fun customise(a:Activity,workspace:Boolean,changed:()->Unit) {
         val p=WorkflowSetup.prefs(a)

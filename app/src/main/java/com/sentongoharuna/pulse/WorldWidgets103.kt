@@ -303,14 +303,33 @@ internal object World103 {
         val link=if(url.isBlank())setup else PendingIntent.getActivity(c,id,
             Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
-        r.setOnClickPendingIntent(R.id.wm103story,link)
+        val inside=Page108(c,id)
+        val place=listOfNotNull(n?.lat,n?.lon).joinToString("°, ")
+        val report=inside.add("report",name,story,listOf(fetch,age,place).filter{it.isNotBlank()}.joinToString("  ·  "),
+            if(url.isNotBlank())"Source ↗" else "",link.takeIf{url.isNotBlank()})
+        rows.drop(ix+1).plus(rows.take(ix)).take(8).forEachIndexed{j,(article,feed,_)->
+            val source=WorldFeeds103.safe(article.url)
+            inside.add("article$j",feed.source,article.title,Readings104.age(article.published,now),"Source ↗",
+                source.takeIf{it.isNotBlank()}?.let{Instrument108.open(c,id,500+j,Intent(Intent.ACTION_VIEW,Uri.parse(it)))})
+        }
+        data.forEachIndexed{j,d->inside.add("feed$j","Feed status",d.source,
+            if(d.at<=0)"Waiting for reports" else Readings104.age(d.at,now)+" · "+d.records.size+" reports"+if(d.failed)" · Saved" else "",
+            "Refresh",Page108.key(c,id,"refresh"))}
+        if(k in listOf(2,11))inside.add("region","Area",area,"Choose a different local feed","Next region",Page108.key(c,id,"region"))
+        val configure=inside.settings(setup)
+        val net=inside.network(Instrument108.open(c,id,495,Intent(c,Network104Activity::class.java)))
+        r.setOnClickPendingIntent(R.id.wm103story,report)
+        r.setOnClickPendingIntent(R.id.wm103title,report)
+        r.setOnClickPendingIntent(R.id.wm103set,configure)
+        r.setOnClickPendingIntent(R.id.signal_lamp,net)
+        r.setOnClickPendingIntent(R.id.signal_line,net)
         if(frame.known && (frame.h<126 || frame.w<205 || fmt.density<2)){
             fun op108(op:String)=PendingIntent.getBroadcast(c,id,Intent(c,panels[k]).setAction("du.world103.$id.$op")
                 .putExtra("widget",id).putExtra("count",count),flags)
-            return Instrument108.draw(c,id,frame,fmt,symbol,Skin104(signals=p.getBoolean("signals$id",true),blink=p.getBoolean("blink$id",true)),
-                name,story,fetch,link,setup,"Sync" to op108("refresh"),"Next" to op108("next"),Link104.read(c).light(feed=state).second)
+            return inside.finish(Instrument108.draw(c,id,frame,fmt,symbol,Skin104(signals=p.getBoolean("signals$id",true),blink=p.getBoolean("blink$id",true)),
+                name,story,fetch,report,configure,"Sync" to op108("refresh"),"Next" to op108("next"),Link104.read(c).light(feed=state).second))
         }
-        return r
+        return inside.finish(r)
     }
 }
 

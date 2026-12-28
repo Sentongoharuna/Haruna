@@ -128,12 +128,15 @@ internal object ModeFaces {
         remote.setContentDescription(R.id.mw_title,if(small)"Refresh readings" else deck.style.title+" · Mode monitor settings")
         fun visible(v:Int,value:Boolean)=remote.setViewVisibility(v,if(value)View.VISIBLE else View.GONE)
         fun text(v:Int,value:String){remote.setTextViewText(v,value)}
+        val inside=Page108(c,id)
+        val reading=SignalLights.read(c)
         fun route(v:Int,which:String,mode:ShootMode?=null){
             val launch=if(mode!=null)ModeManager.intent(c,camera,mode)
             else Intent(c,DevelopUgandaGeneralHubActivity::class.java).putExtra(PAGE,camera.name).putExtra(ACTION,which)
             launch.action=c.packageName+".modeGo.$id.$v.$which."+camera.name+"."+mode?.name
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            remote.setOnClickPendingIntent(v,PendingIntent.getActivity(c,id,launch,flags))
+            remote.setOnClickPendingIntent(v,inside.add("mode$v",camera.name,mode?.name?:which,
+                "Battery "+reading.power+"  ·  "+reading.space+" free","Open tool ↗",PendingIntent.getActivity(c,id,launch,flags)))
         }
         fun command(v:Int,by:Int,label:String){
             remote.setContentDescription(v,label)
@@ -212,7 +215,8 @@ internal object ModeFaces {
         val job=Intent(c,deck.target).setAction(c.packageName+".widgetJob.$id."+deck.name+"."+camera.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if(deck==WidgetDeck.LENS)job.putExtra("camera",camera.name)
-        remote.setOnClickPendingIntent(R.id.mw_job,PendingIntent.getActivity(c,id,job,flags))
+        remote.setOnClickPendingIntent(R.id.mw_job,inside.add("job",name,deck.job,plan.orEmpty(),"Open workflow ↗",
+            PendingIntent.getActivity(c,id,job,flags)))
         visible(R.id.mw_clip,large && on("take"))
         text(R.id.mw_clip,if(file==null)"Open $name video  ·  First take" else "Last take  /  $file")
         visible(R.id.mw_keys,large && on("keys"))
@@ -231,7 +235,7 @@ internal object ModeFaces {
         command(R.id.mw_back,-1,"Previous reading")
         command(R.id.mw_ahead,1,"Next reading")
         if(small)command(R.id.mw_title,0,"Refresh readings")
-        return remote
+        return inside.finish(remote)
     }
     fun handle(a:Activity){
         val action=a.intent.getStringExtra(ACTION) ?:return

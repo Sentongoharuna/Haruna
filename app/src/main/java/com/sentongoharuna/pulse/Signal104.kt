@@ -221,7 +221,7 @@ internal object Signal104{
         v.setTextViewText(R.id.signal_reading,info)
         val i=Intent(c,Network104Activity::class.java).setAction("du.link104.$id")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val tap=PendingIntent.getActivity(c,id,i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val tap=Page108.key(c,id,"go","network")
         for(view in intArrayOf(R.id.signal_lamp,R.id.signal_line)){
             v.setContentDescription(view,"$name. $info. "+(if(style.explain)"$why. " else "")+"Open live device traffic")
             v.setOnClickPendingIntent(view,tap)
@@ -330,7 +330,12 @@ internal object Signal104{
         for((id,k) in Deck104.installed(c)){
             if(Load104.busy())return
             val skin=Deck104.style(c,id)
-            if(k==9){Deck104.update(c,id);continue}
+            val frame=Frame108.read(c,id)
+            if(k==9 || Deck104.prefs(c).contains("inside$id") ||
+                frame.known && (frame.small(Format108.read(c,id).density) || k==8 && (frame.w<244 || frame.h<275))){
+                Deck104.update(c,id)
+                continue
+            }
 
             val keys=k==8 && Math.floorMod(Deck104.prefs(c).getInt("page$id",0),4)==0
             // Do not replace keypad state, typed numbers, private rows or click actions.

@@ -47,11 +47,12 @@ internal data class Format108(val density:Int=2,val size:Int=1,val weight:Int=0,
     companion object{
         fun decode(data:String?):Format108{
             val v=data?.split(",")?.mapNotNull{it.toIntOrNull()}?:return Format108()
-            if(v.size!=8 || listOf(4,3,2,2,1,2,3,6).indices.any{v[it] !in 0..listOf(4,3,2,2,1,2,3,6)[it]})return Format108()
+            val limits=listOf(4,3,2,2,1,2,5,6)
+            if(v.size!=8 || limits.indices.any{v[it] !in 0..limits[it]})return Format108()
             return Format108(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7])
         }
         fun read(c:Context,id:Int)=decode(Deck104.prefs(c).getString("format108.$id",null))
-        fun clear(c:Context,id:Int){Deck104.prefs(c).edit().remove("format108.$id").apply()}
+        fun clear(c:Context,id:Int){Deck104.prefs(c).edit().remove("inside$id").remove("turn$id").remove("format108.$id").apply()}
     }
 }
 internal object Instrument108{
@@ -66,7 +67,7 @@ internal object Instrument108{
         val r=RemoteViews(c.packageName,R.layout.instrument108)
         val style=Alien105.ambient(c,Rings104.read(c))
         val tone=if(p.tint>0)Deck104.colors[p.tint-1] else if(skin.tone==0)Orbit107.tone(mark) else Deck104.colors[skin.tone]
-        val lamp=if(p.tint>0)tone else status
+        val lamp=status
         r.setImageViewBitmap(R.id.face108,Deck104.plate(skin,style.border(lamp),false,style,tone))
         r.setImageViewBitmap(R.id.logo108,Orbit107.emblem(mark,tone))
         fun show(k:Int,on:Boolean)=r.setViewVisibility(k,if(on)View.VISIBLE else View.GONE)
@@ -110,9 +111,19 @@ internal object Instrument108{
         r.setTextColor(R.id.more108,tone)
         r.setContentDescription(R.id.more108,"Edit $title")
         tap(R.id.more108,edit)
-        val primary=when(p.action){1->left.second;2->right.second;3->edit;else->launch}
+        val primary=when(p.action){
+            1->left.second;2->right.second;3->edit
+            4->Page108.key(c,id,"torch")
+            5->Instrument108.open(c,id,451,DeskWidget86.launch(c,"keypad").putExtra("first108",true))
+            else->launch
+        }
+        if(p.action>=4){
+            val alt=if(p.action==4)Mark107.CAMERA else Mark107.CONTACT
+            r.setImageViewBitmap(if(one)R.id.solo108 else R.id.logo108,Orbit107.emblem(alt,tone))
+            r.setTextViewText(R.id.name108,if(p.action==4)"Torch" else "Favourite")
+        }
         tap(R.id.body108,primary)
-        val label=when(p.action){1->left.first;2->right.first;3->"Edit";else->"Open"}
+        val label=when(p.action){1->left.first;2->right.first;3->"Edit";4->"Flashlight";5->"Review first favourite";else->"Open"}
         r.setContentDescription(R.id.body108,"$title. $value. $detail. $label")
         listOf(left,right).forEachIndexed{i,a->
             val key=if(i==0)R.id.left108 else R.id.right108
@@ -139,7 +150,7 @@ internal fun Activity.layout108(){
         fun menu(){
             val choices=listOf(group,listOf("Small","Regular","Large","Larger"),listOf("Regular","Bold","Light"),
                 listOf("Condensed","Natural","Expanded"),listOf("Standard","Monospaced"),listOf("Original","Uppercase","Strong"),
-                listOf("Default","Left shortcut","Right shortcut","Settings"),listOf("Inherit","Mint","Sky","Gold","Violet","Rose","Ice"))
+                listOf("Default","Left shortcut","Right shortcut","Settings","Flashlight","Review favourite 1"),listOf("Inherit","Mint","Sky","Gold","Violet","Rose","Ice"))
             val labels=listOf("Density","Text size","Weight","Spacing","Digits","Heading","Compact tap","Accent")
             val values=p.encode().split(",").map{it.toInt()}
             pick76("Widget #$id · Layout",labels.mapIndexed{i,t->"$t   ·   "+choices[i][values[i]]}+listOf("Reset","Apply")){n->

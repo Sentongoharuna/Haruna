@@ -22,15 +22,15 @@ internal object Signal63{
         val c=Canvas(b)
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         val x=if(matrix)21f else 58f
-        val r=if(matrix)12f else 16f
+        val r=if(matrix)6f else 8f
         p.color=ink;p.alpha=if(phase==0)65 else 25
-        c.drawCircle(x,40f,r+8,p)
+        c.drawCircle(x,40f,r+2,p)
         p.color=ink;p.style=Paint.Style.STROKE;p.strokeWidth=2f
-        c.drawCircle(x,40f,r+3,p)
+        c.drawCircle(x,40f,r,p)
         p.style=Paint.Style.FILL;p.alpha=if(phase==0)255 else 110
         c.drawCircle(x,40f,r-1,p)
         p.color=Color.WHITE;p.alpha=if(phase==0)175 else 65
-        c.drawCircle(x-3,36f,3f,p)
+        c.drawCircle(x-1,39f,1f,p)
         val colours=when(palette){1->ice;3->amber;else->spectrum}
         if(matrix){
             for(i in 0..3)for(j in 0..2){
@@ -46,7 +46,7 @@ internal object Signal63{
     fun attach(v:RemoteViews,c:Context,cam:Cam19,n:Int,lamp:SignalPanel61.Light){
         val prefix="w62_"+n+"_"
         val dots=Field58.on(c,cam,prefix+"dots")
-        val blink=SignalLights.motion(c) && Field58.on(c,cam,"pulse61") && Field58.on(c,cam,prefix+"pulse")
+        val blink=lamp.label in listOf("ALERT","EXPORT") && !Load104.busy() && SignalLights.motion(c) && Field58.on(c,cam,"pulse61") && Field58.on(c,cam,prefix+"pulse")
         val palette=Field58.index(c,cam,prefix+"spectrum",styles.size)
         v.removeAllViews(R.id.fm61_lamp)
         for(i in 0 until (if(blink)2 else 1)){
