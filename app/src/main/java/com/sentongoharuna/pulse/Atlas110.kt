@@ -91,7 +91,7 @@ internal object Atlas110 {
     }
     @Volatile private var continents:Path?=null
     // Public domain Natural Earth 1:110m land, coordinates rounded to 0.001 degree.
-    private fun land(c:Context)=continents?:Path().apply{
+    internal fun land(c:Context)=continents?:Path().apply{
         fillType=Path.FillType.EVEN_ODD
         c.resources.openRawResource(R.raw.world110).bufferedReader().useLines{lines->
             lines.forEach{line->line.split(" ").forEachIndexed{i,v->

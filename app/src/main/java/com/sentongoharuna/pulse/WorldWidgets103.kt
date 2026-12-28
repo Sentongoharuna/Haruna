@@ -56,7 +56,9 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
         val id=i.getIntExtra("widget",-1)
         if(World103.kind(c,id)!=kind)return
         val op=i.action.orEmpty().substringAfterLast('.')
-        if(op=="refresh"){
+        if(kind==4 && (op=="watch" || op=="endwatch")){
+            World103.watch(c,id,op=="watch")
+        }else if(op=="refresh"){
             World103.refresh(c,id,kind,false)
         }else{
             val p=WorldFeeds103.prefs(c)
@@ -69,7 +71,8 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
     override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);
         ids.forEach{Format108.clear(c,it)}
         val e=WorldFeeds103.prefs(c).edit()
-        for(id in ids)for(k in listOf("map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
+        if(kind==4)ids.forEach{WorkManager.getInstance(c).apply{cancelUniqueWork("watch115.$it");cancelUniqueWork("expire115.$it")}}
+        for(id in ids)for(k in listOf("watch","scope","map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -132,6 +135,25 @@ internal object World103 {
             WorkManager.getInstance(c).enqueueUniqueWork("world103.$id",ExistingWorkPolicy.KEEP,job)
         }
     }
+    fun watch(c:Context,id:Int,enable:Boolean){
+        val key="watch115.$id"
+        val manager=WorkManager.getInstance(c)
+        val until=if(enable)System.currentTimeMillis()+600000L else 0L
+        WorldFeeds103.prefs(c).edit().putLong("watch$id",until).apply()
+        if(!enable)manager.cancelUniqueWork(key)
+        else{
+            // Unique, finite sequence. Every step checks expiry, deletion and recording status.
+            var sequence=manager.beginUniqueWork(key,ExistingWorkPolicy.REPLACE,watchStep(id,until,0))
+            repeat(9){sequence=sequence.then(watchStep(id,until,61))}
+            manager.enqueueUniqueWork("expire115.$id",ExistingWorkPolicy.REPLACE,watchStep(id,until,601))
+            sequence.enqueue()
+        }
+        draw(c,id,4)
+    }
+    private fun watchStep(id:Int,until:Long,delay:Long)=OneTimeWorkRequest.Builder(WorldFetch103::class.java)
+        .setInitialDelay(delay,TimeUnit.SECONDS)
+        .setInputData(workDataOf("id" to id,"watch" to until,"expire" to (delay>600)))
+        .apply{if(delay<=600)setConstraints(online)}.build()
     fun draw(c:Context,id:Int,k:Int){
         if(kind(c,id)!=k)return
         val data=feeds(c,id,k).map{WorldFeeds103.read(c,it)}
@@ -164,6 +186,7 @@ internal object World103 {
         val p=WorldFeeds103.prefs(c)
         val page=p.getInt("page$id",0)
         val area=WorldFeeds103.regions.getOrElse(p.getInt("region$id",0)){"Uganda"}
+        val radar=k==4 && p.getBoolean("scope$id",true)
         val level=p.getInt("level$id",if(k==0)1 else 0)
         val now=System.currentTimeMillis()
         val updating=now-p.getLong("pending$id",0) in 0L..180000L
@@ -177,6 +200,7 @@ internal object World103 {
         val rows=data.flatMap{b->b.records.mapIndexed{index,n->Triple(n,b,index)}}
             .filter{it.first.level>=level && Instruments104.allowed(it.first.title,include,exclude)}
             .sortedWith(compareByDescending<Triple<News103,Bulletin103,Int>>{if(!newest && (k==0||k==7))it.first.level else 0}
+                .thenBy{if(radar && !newest)when(it.second.source){WorldFeeds103.AIR->0;WorldFeeds103.AIS->1;else->2} else 0}
                 .thenByDescending{if(newest || k in listOf(3,11,2))it.first.published else 0}.thenBy{it.third})
             .distinctBy{it.first.title.lowercase(Locale.ROOT)}
         val summary=k==1||k==9
@@ -296,18 +320,27 @@ internal object World103 {
             r.setViewVisibility(R.id.wm103globe,View.VISIBLE)
             r.putImage112(R.id.wm103globe,globe(rows.map{it.first},n?.lon?:ix*35.0))
         }
-        val atlas=!slim && height>=210 && k in listOf(0,2,4,5,7,8,12) && !Load104.busy()
+        val atlas=!slim && (height>=210 || radar && height>=178) && k in listOf(0,2,4,5,7,8,12) && !Load104.busy()
         val zoomed=p.getBoolean("map110$id",k==2)
         if(atlas){
             r.setViewVisibility(R.id.wm103globe,View.GONE)
             r.setViewVisibility(R.id.map110,View.VISIBLE)
+            if(radar){
+                val sea=b?.source==WorldFeeds103.AIS
+                val src=if(sea)WorldFeeds103.AIS else WorldFeeds103.AIR
+                val fixes=rows.filter{it.second.source==src}.map{it.first}
+                r.putImage112(R.id.map110,Scope115.plot(c,sea,fixes,data.find{it.source==src},n,now,sample))
+                val description=if(b?.source==src)"$src · "+n?.title+" · course "+(n?.course?.toInt()?.toString()?:"unknown")+" · "+Tracks115.clock(n,now) else "$src · ${fixes.size} fixes"
+                r.setContentDescription(R.id.map110,"$description. Tap for radar key.")
+            }else{
             r.putImage112(R.id.map110,Atlas110.chart(c,rows.map{it.first},n,region,orbit,now,zoomed))
             r.setContentDescription(R.id.map110,if(zoomed)"$area · map options" else "World map · map options")
+            }
             if(height<330){
                 r.setViewVisibility(R.id.signal_line,View.GONE)
                 r.setViewVisibility(R.id.wm104nextStory,View.GONE)
             }
-            fmt.put(r,R.id.wm103story,story+related,if(height<300)12 else 14)
+            fmt.put(r,R.id.wm103story,if(radar)story else story+related,if(height<300)12 else 14)
             if(k==12){
                 r.setTextViewText(R.id.wm103meta,if(sample)"SAMPLE DATA" else "$area  ·  $good/${data.size} feeds  ·  "+(b?.source?:"Waiting"))
                 if(height>=330 && climate!=null){
@@ -328,6 +361,13 @@ internal object World103 {
         fun button(view:Int,op:String){
             val i=Intent(c,panels[k]).setAction("du.world103.$id.$op").putExtra("widget",id).putExtra("count",count)
             r.setOnClickPendingIntent(view,PendingIntent.getBroadcast(c,id,i,flags))
+        }
+        val watching=Tracks115.isWatching(p.getLong("watch$id",0L),now)
+        if(k==4 && (sample || frame.w>=264 || watching)){
+            r.setViewVisibility(R.id.watch115,View.VISIBLE)
+            r.setTextViewText(R.id.watch115,if(watching)"Stop" else "Watch 10m")
+            r.setContentDescription(R.id.watch115,if(watching)"Stop position updates" else "Check air and sea positions for ten minutes")
+            button(R.id.watch115,if(watching)"endwatch" else "watch")
         }
         button(R.id.wm104nextStory,"next")
         button(R.id.wm103prev,"prev");button(R.id.wm103next,"next");button(R.id.wm103refresh,"refresh")
@@ -361,7 +401,10 @@ internal object World103 {
                 r.addView(R.id.wire110,wire)
             }
         }
-        val mapPage=inside.add("map","Map  ·  "+if(zoomed)area else "World",
+        val mapPage=if(radar)inside.add("map","Radar · north up",
+            "Gold highlights the selected fix. The cyan sector points along the reported course. A circle has no course.",
+            "OpenSky · East Africa. AIS · Helsinki. Positions are snapshots. Check the fix age. Use Setup to restore the world map.",
+            "Setup",setup) else inside.add("map","Map  ·  "+if(zoomed)area else "World",
             "Amber and red mark flagged events. Mint marks other positions.",
             "White ring · selected report. Blue ring · regional centre. Only geolocated records appear.",
             if(zoomed)"Show world" else "Focus on $area",Page108.key(c,id,"map"))
@@ -412,9 +455,22 @@ internal object World103 {
 class WorldFetch103(c:Context,args:WorkerParameters):Worker(c,args){
     override fun doWork():Result{
         val c=applicationContext
-        if(Load104.busy())return Result.retry()
         val p=WorldFeeds103.prefs(c)
         val target=inputData.getInt("id",-1)
+        val until=inputData.getLong("watch",0)
+        if(until>0L){
+            if(p.getLong("watch$target",0L)!=until || World103.kind(c,target)!=4)return Result.success()
+            if(!inputData.getBoolean("expire",false))synchronized(lock){
+                for(src in listOf(WorldFeeds103.AIR,WorldFeeds103.AIS)){
+                    if(isStopped || Load104.busy() || p.getLong("watch$target",0L)!=until ||
+                        !Tracks115.isWatching(until,System.currentTimeMillis()))break
+                    WorldFeeds103.acquire(c,src)
+                }
+            }
+            if(!isStopped)World103.draw(c,target,4)
+            return Result.success()
+        }
+        if(Load104.busy())return Result.retry()
         val auto=inputData.getBoolean("automatic",true)
         val active=World103.installed(c).filter{(id,_)->(target<0 || id==target) && (!auto||p.getBoolean("auto$id",true))}
         synchronized(lock){

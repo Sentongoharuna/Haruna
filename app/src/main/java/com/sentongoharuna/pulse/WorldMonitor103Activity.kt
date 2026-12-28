@@ -87,6 +87,12 @@ class WorldMonitor103Activity:Activity(){
             setTextColor(ink);isChecked=p.getBoolean("latest$id",false)
             if(filtering)box.addView(this)
         }
+        val scope=CheckBox(this).apply{
+            text="Radar display · aircraft and vessels"
+            setTextColor(ink);isChecked=p.getBoolean("scope$id",true)
+            if(k==4)box.addView(this)
+        }
+        if(k==4)line("Tap Watch 10m for up to ten position checks, about one minute apart. Android may delay updates. Gold marks the selected fix. The sector shows reported course. A circle means unknown course. Turn radar off for the world map.",true)
         line("Refresh")
         val auto=CheckBox(this).apply{
             text="Update hourly when connected";isChecked=p.getBoolean("auto$id",true);setTextColor(ink)
@@ -99,6 +105,7 @@ class WorldMonitor103Activity:Activity(){
         button("Rings & signals  ·  All widgets"){rings104{}}
         button("Save and refresh"){
             val e=p.edit()
+            if(k==4)e.putBoolean("scope$id",scope.isChecked)
             if(server!=null){
                 val value=server.text.toString().trim()
                 val url=WorldFeeds103.storyBase(value)

@@ -285,13 +285,13 @@ internal object Tiles106{
                     v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime()+left,null,!sample)
                     inside.feature("Ends · "+finish,Page108.key(c,id,"go","overview"))
                     text(R.id.tile_detail,"$finish   ·   ${p.progress(now)}% elapsed",12)
-                    if(p.dots && s.chart && (!showActions || s.height>=188))figure(Dials111.rings(listOf("Elapsed" to p.progress(now),"Remaining" to 100-p.progress(now)),accent),"${p.progress(now)} percent elapsed at refresh")
+                    if(p.dots && (s.width<295 || s.height<188) && s.chart && (!showActions || s.height>=188))figure(Dials111.rings(listOf("Elapsed" to p.progress(now),"Remaining" to 100-p.progress(now)),accent),"${p.progress(now)} percent elapsed at refresh")
                 }else{
                     v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime(),null,false)
                     val sec=(p.pause112+999)/1000
                     val timer=when{paused->"%02d:%02d".format(Locale.US,sec/60,sec%60);unset->"15:00";else->"Time reached"}
                     text(R.id.tile_value,timer,if(s.wide && (unset || paused))28 else highlight,if(unset)accent else ice76)
-                    if(p.dots && s.chart && (!showActions || s.height>=185) && (unset || paused)){
+                    if(p.dots && (s.width<295 || s.height<188) && s.chart && (!showActions || s.height>=185) && (unset || paused)){
                         figure(Timer112.scale(if(unset)15 else ((sec+59)/60).coerceAtMost(30).toInt(),accent),"Minutes · tap for timers")
                         tap(R.id.tile_figure,Page108.key(c,id,"go","time5"))
                     }
@@ -304,6 +304,17 @@ internal object Tiles106{
                     else->0xff59f5ba.toInt()
                 }
                 val presets=Page108.key(c,id,"go","time5")
+                if(p.dots && s.width>=295 && s.height>=188 && (running || unset || paused) && !Load104.busy()){
+                    val until=when{running->p.end;paused->now+p.pause112;else->now+900000L}
+                    val from=if(running && p.start in 1 until p.end)p.start else now
+                    show(R.id.vpn_power114,true)
+                    v.putImage112(R.id.vpn_power114,Meters115.timer(from,until))
+                    val endTime=SimpleDateFormat("HH:mm",Locale.US).format(Date(until))
+                    v.setContentDescription(R.id.vpn_power114,(if(running)"Ends " else "If started now, ends ")+endTime+". Timer presets")
+                    tap(R.id.vpn_power114,presets)
+                    show(R.id.tile_figure,false)
+                    if(unset || paused)text(R.id.tile_detail,(if(paused)"Resume" else "Start")+" now · until "+endTime,12)
+                }
                 when{
                     unset->actions(listOf("Presets","Start 15 min","Set date"),presets,op("start15"),edit)
                     paused->actions(listOf("Presets","▶  Resume","×  Cancel"),presets,op("resume"),op("cancel"))

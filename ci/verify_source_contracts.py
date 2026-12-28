@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29988' in gradle and 'versionName = "299.88-main105.5"' in gradle,
+need('versionCode = 29989' in gradle and 'versionName = "299.89-main105.6"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -854,6 +854,7 @@ hardware_shaders = {
     # Widget surfaces and the colour editor only. No camera pipeline changes.
     "Studio112.kt": {"LinearGradient": 1, "RadialGradient": 1},
     "Frame113.kt": {"SweepGradient": 1},  # One cached launcher bevel per design and size.
+    "Scope115.kt": {"SweepGradient": 1},  # Static course sector in launcher radar only.
     "Studio112Activity.kt": {"LinearGradient": 2},
     # Two cached axes for the interactive hue and saturation picker.
     "Personal111.kt": {"LinearGradient": 1},
@@ -945,7 +946,7 @@ need('if(large93)" of 12" else " of 8"' in read("MeetingStage79.kt") and
      'e.optBoolean("large93") && e.optBoolean("audio93"))12 else 8' in read("GroupMesh79.kt"),
      "Standard and voice-only meeting limits must match the displayed capacity")
 need('applicationIdSuffix = ".camera90"'  in gradle and
-     'DU Camera 105.5' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
+     'DU Camera 105.6' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
      "Camera 90 must install beside Camera 31")
 for anchor in (
     "      - 'codex/du29873-regression'",

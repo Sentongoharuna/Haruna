@@ -305,6 +305,7 @@ internal object Deck104 {
         }
         // Launchers can reapply the same layout. Clear the previous page, including click targets.
         v.setViewVisibility(R.id.chart111,View.GONE)
+        v.setViewVisibility(R.id.meter115,View.GONE)
         v.setViewVisibility(R.id.deck_clock,View.GONE)
         for(j in rows.indices){
             v.setViewVisibility(lines[j],View.GONE)
@@ -569,13 +570,17 @@ internal object Deck104 {
                     row(1,if(visible)store.activeShot(c) else "Current shot",planner,"Review")
                 }else{
                     val battery=c.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                    if(frame.h>=249 && !busy){
+                    if((sample || frame.h>=249) && !busy){
                         val m=ActivityManager.MemoryInfo()
                         c.getSystemService(ActivityManager::class.java).getMemoryInfo(m)
                         val disk=c.filesDir.totalSpace
-                        v.setViewVisibility(R.id.chart111,View.VISIBLE)
-                        v.putImage112(R.id.chart111,Dials111.rings(listOf("Battery" to (battery?:-1),"Storage used" to (100-100*c.filesDir.usableSpace/disk.coerceAtLeast(1)).toInt(),"RAM used" to (100-100*m.availMem/m.totalMem.coerceAtLeast(1)).toInt()),mint76))
-                        v.setContentDescription(R.id.chart111,"Battery, storage and RAM usage")
+                        val data=listOf("BAT" to (battery?:-1),
+                            "DISK" to if(disk>0)(100-100*c.filesDir.usableSpace/disk).toInt() else -1,
+                            "RAM" to if(m.totalMem>0)(100-100*m.availMem/m.totalMem).toInt() else -1)
+                        val gauge=if(sample || frame.h>=305)R.id.meter115 else R.id.chart111
+                        v.setViewVisibility(gauge,View.VISIBLE)
+                        v.putImage112(gauge,Meters115.health(data))
+                        v.setContentDescription(gauge,data.joinToString { (label,percent)->label+" "+if(percent in 0..100)"$percent%" else "unavailable" })
                     }
                     row(0,"Battery   "+(battery?.takeIf{it in 0..100}?.let{"$it%"}?:"—"),health,"Health")
                     row(1,Pulse87.route(c),health,if(busy)"REC" else "Network")

@@ -11,7 +11,7 @@ internal object Picker112 {
         Thread(r,"DU picker").apply{priority=Thread.MIN_PRIORITY}
     }
     private val ui=Handler(Looper.getMainLooper())
-    private const val revision="105.5-3"
+    private const val revision="105.6-1"
     private var scheduled=false
     fun schedule(c:Context,selected:ComponentName?=null){
         if(Build.VERSION.SDK_INT<35)return
@@ -74,7 +74,7 @@ internal object Picker112 {
                     News103("More updates from the region",level=1,lat=-1.28,lon=36.82))
                 val data=listOf(Bulletin103("Sample",rows,System.currentTimeMillis(),false),
                     Bulletin103("Second source",emptyList(),System.currentTimeMillis(),false))
-                World103.render(c,id,panel,data,true)
+                World103.render(c,id,panel,if(panel==4)Tracks115.sample(System.currentTimeMillis()) else data,true)
             }
             field==FieldWidgetKind.PHOTO -> PhotoWidget.views(c,id,false,3)
             field!=null->FieldWidgets.views(c,field,id)
@@ -90,6 +90,7 @@ internal object Picker112 {
             tile>=0->h
             k==8->416
             k==2->274
+            k==5->332
             k>=0 || panel>=0->252
             field!=null && field!=FieldWidgetKind.PHOTO->192
             else->248

@@ -12,11 +12,11 @@ import java.util.concurrent.TimeUnit
 
 /** Public read-only subset of the DUWM catalogue. No location, credentials or DU identity. */
 internal data class News103(val title:String,val url:String="",val level:Int=0,
-    val lat:Double?=null,val lon:Double?=null,val published:Long=0){
-    fun json()=JSONObject().put("t",title).put("u",url).put("s",level).put("a",lat).put("o",lon).put("p",published)
+    val lat:Double?=null,val lon:Double?=null,val published:Long=0,val course:Double?=null){
+    fun json()=JSONObject().put("t",title).put("u",url).put("s",level).put("a",lat).put("o",lon).put("p",published).put("track",course)
     companion object{
         fun from(j:JSONObject)=News103(j.optString("t"),j.optString("u"),j.optInt("s"),
-            j.optDouble("a").takeIf{it.isFinite()},j.optDouble("o").takeIf{it.isFinite()},j.optLong("p"))
+            j.optDouble("a").takeIf{it.isFinite()},j.optDouble("o").takeIf{it.isFinite()},j.optLong("p"),Tracks115.bearing(j.optDouble("track")))
     }
 }
 internal data class Bulletin103(val source:String,val records:List<News103>,val at:Long,val failed:Boolean)
@@ -190,7 +190,7 @@ internal object WorldFeeds103 {
                 val altitude=r.optDouble(13,r.optDouble(7)).takeIf{it.isFinite()}?.let{"${it.toInt()} m"}
                 val speed=r.optDouble(9).takeIf{it.isFinite()}?.let{"${(it*3.6).toInt()} km/h"}
                 News103(listOfNotNull(label,state,altitude,speed,"East Africa").joinToString(" · "),
-                    "https://opensky-network.org/",0,lat,lon,r.optLong(3,r.optLong(4))*1000)
+                    "https://opensky-network.org/",0,lat,lon,r.optLong(3,r.optLong(4))*1000,Tracks115.bearing(r.optDouble(10)))
             }
         }
         AIS->JSONObject(body).getJSONArray("features").objects().mapNotNull{f->
@@ -201,7 +201,7 @@ internal object WorldFeeds103 {
             val speed=j.optDouble("sog").takeIf{it in 0.0..102.2}?.let{"$it kn"}
             val course=j.optDouble("cog").takeIf{it>=0 && it<360}?.let{"${it.toInt()}°"}
             News103(listOfNotNull("Helsinki · MMSI "+j.optString("mmsi","—"),speed,course).joinToString(" · "),
-                "https://www.digitraffic.fi/en/marine-traffic/",0,lat,lon,j.optLong("timestampExternal"))
+                "https://www.digitraffic.fi/en/marine-traffic/",0,lat,lon,j.optLong("timestampExternal"),Tracks115.bearing(j.optDouble("cog")))
         }
         in cities.indices.map{weather(it)}->JSONObject(body).let{j->
             val w=j.getJSONObject("current")
