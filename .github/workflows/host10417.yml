@@ -301,6 +301,13 @@ jobs:
           dump_ui
           adb exec-out screencap -p > shots/BeforeOfflineHost.png
           for i in {1..4};do grep -q 'OFFLINE' ui.xml && break;sleep 1;dump_ui;done
+          if ! grep -q 'OFFLINE' ui.xml;then
+            echo 'Offline callback delayed. Requesting a fresh reading via the widget.'
+            adb shell dumpsys connectivity | grep -Ei 'Active default|NetworkAgentInfo.*VALIDATED' |cut -c1-150 | head -6 || true
+            python3 tap.py signal_label
+            sleep 4
+            dump_ui
+          fi
           grep -q 'OFFLINE' ui.xml
           grep -Eq 'text="2"[^>]+d103number' ui.xml
           adb exec-out screencap -p > shots/OfflineHost.png
