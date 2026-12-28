@@ -1,0 +1,62 @@
+name: DU 104.1 repeat recording, recovery and delivery
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/repeat1041.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  controls:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [phone, fold]
+    runs-on: ubuntu-latest
+    timeout-minutes: 49
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: af58fd59a3e69ebb509445a2551fdb7b2f94118d
+          sparse-checkout: ci
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: DU91-test-runner-52198361721
+          run-id: 52198361721
+          github-token: ${{ github.token }}
+          path: runner
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the original recording gate independently after a clean install
+        run: |
+          { head -n 15 ci/check94.sh; tail -n +49 ci/check94.sh; } > ci/repeat.sh
+          grep -F heat9713 ci/repeat.sh
+          bash -n ci/repeat.sh
+      - name: Open Cinematic, record, inspect and capture each panel
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back virtualscene
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash ci/repeat.sh ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DU-Camera-1041-${{ matrix.kind }}-${{ github.run_number }}
+          path: proof94/
+          retention-days: 14
