@@ -80,7 +80,7 @@
         <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".Action87" android:exported="false"/>
         <activity android:name=".WorldMonitor103Activity" android:label="DU World Monitor" android:exported="false" android:taskAffinity="${applicationId}.world" />
-        <activity android:name=".PhoneLauncher104Activity" android:enabled="false" android:label="DU Phone" android:icon="@android:drawable/sym_action_call" android:taskAffinity="${applicationId}.phone" android:exported="true" android:noHistory="true">
+        <activity android:name=".PhoneLauncher104Activity" android:enabled="false" android:label="DU Phone" android:icon="@drawable/du_phone104" android:taskAffinity="${applicationId}.phone" android:exported="true" android:noHistory="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
