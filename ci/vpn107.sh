@@ -9,12 +9,15 @@ test -n "$runner"
 umask 077
 wg genkey > "$RUNNER_TEMP/du107-private"
 wg pubkey < "$RUNNER_TEMP/du107-private" > "$RUNNER_TEMP/test-server.pub"
-adb push "$RUNNER_TEMP/test-server.pub" /data/local/tmp/test-server.pub
-adb shell "run-as $app sh -c 'cat > files/test-server.pub' < /data/local/tmp/test-server.pub"
+echo 'Installing temporary peer on emulator'
+adb shell -T "run-as $app sh -c 'cat > files/test-server.pub'" < "$RUNNER_TEMP/test-server.pub"
+echo 'Preparing test interface'
 sudo ip link add du107 type wireguard
 trap 'sudo ip link del du107; unlink "$RUNNER_TEMP/du107-private"' EXIT
 sudo ip addr add 192.0.2.1/32 dev du107
-sudo wg set du107 listen-port 51909 private-key "$RUNNER_TEMP/du107-private"
+echo 'Setting test peer key'
+sudo wg set du107 listen-port 51909 private-key /dev/stdin < "$RUNNER_TEMP/du107-private"
+echo 'Starting test peer'
 sudo ip link set du107 up
 sudo ip route add 192.0.2.2/32 dev du107
 python3 - <<'PY' &
@@ -34,6 +37,8 @@ for i in {1..40};do
   if adb shell run-as "$app" test -s files/test-client.pub;then break;fi
   sleep 1
 done
+if ! adb shell run-as "$app" test -s files/test-client.pub;then cat vpn-result.log; exit 1;fi
+echo "Connecting emulator peer"
 client=$(adb exec-out run-as "$app" cat files/test-client.pub)
 sudo wg set du107 peer "$client" allowed-ips 192.0.2.2/32
 wait "$test_pid"
