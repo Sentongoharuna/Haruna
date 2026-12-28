@@ -86,6 +86,8 @@ android {
 }
 
 dependencies {
+    // Official WireGuard Android userspace backend. AndroidX is supplied by DU.
+    implementation("com.wireguard.android:tunnel:1.0.20260102@aar")
     implementation("com.google.firebase:firebase-messaging:24.1.1")
     implementation("com.googlecode.libphonenumber:libphonenumber:9.0.20")
     implementation("com.google.zxing:core:3.5.3")

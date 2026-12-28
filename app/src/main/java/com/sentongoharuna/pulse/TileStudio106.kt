@@ -37,6 +37,7 @@ class TileStudio106:Activity(){
         line("Pin a widget, then tap Edit on the home screen. Hold its edge and resize to reveal more detail.")
         val manager=AppWidgetManager.getInstance(this)
         val copies=Tiles106.installed(this)
+        if(intent.getIntExtra("kind",0)==0)actions("WireGuard VPN setup" to {startActivity(Vpn107.intent(this,Vpn107.MANAGE))})
         for(i in Tiles106.providers.indices){
             if(intent.getIntExtra("kind",i)!=i)continue
             val provider=ComponentName(this,Tiles106.providers[i])
@@ -104,7 +105,10 @@ class TileStudio106:Activity(){
         }
         fun toggle(label:String,on:Boolean,fn:()->Unit){actions((label+if(on)"   ·   On" else "   ·   Off") to fn)}
         when(kind){
-            0->line("Shows the network Android reports for DU. Tap the status to open VPN settings. Other apps may use different routes.")
+            0->{
+                line("Tap the widget to connect or disconnect. The diagram shows Android’s route for DU. Other apps can have different routes.")
+                actions("WireGuard VPN setup" to {startActivity(Vpn107.intent(this,Vpn107.MANAGE))})
+            }
             1->{
                 actions(("Label   ·   "+p.caption.ifBlank{"Countdown"}) to {edit76("Countdown name",p.caption,limit=42){change(p.copy(caption=it))}})
                 actions("15 min" to {duration(15)},"1 hour" to {duration(60)},"1 day" to {duration(1440)})

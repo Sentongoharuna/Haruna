@@ -11,6 +11,7 @@ for el in tree.iter('activity'):
     label=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',re.sub(r'V?\d+', '', key.replace('DevelopUganda','').replace('Activity','')))
     pages[key]=label
 rules=[
+('Vpn107','Import your provider’s WireGuard profile once and approve the Android VPN prompt. Tap the widget to switch DU VPN on or off. Check for a recent peer handshake.'),
 ('TileStudio106','Select a pinned copy. Preview its sizes, adjust the text and surface, then choose Apply. Resize the widget on your home screen.'),
 ('Network104','The status light follows Android network checks. Compare the link estimates with current traffic across all interfaces.'),
 ('ReplyDesk104','Confirm the person and DU address before tapping Send. Messages can remain queued while offline.'),

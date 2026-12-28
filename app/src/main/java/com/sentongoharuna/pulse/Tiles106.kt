@@ -70,7 +70,7 @@ class TileTick106:BroadcastReceiver(){
 
 internal object Tiles106{
     val providers=listOf(Vpn106::class.java,Countdown106::class.java,Calendar106::class.java)
-    val titles=listOf("VPN status","Countdown","Calendar")
+    val titles=listOf("WireGuard VPN","Countdown","Calendar")
     val themes=listOf("Studio default","Midnight","Glacier","Amethyst","Sunset","Sea glass","Ink")
     val colours=intArrayOf(mint76,0xff78adff.toInt(),0xff92deff.toInt(),0xffcca2ff.toInt(),0xffffb872.toInt(),0xff70f6c8.toInt(),0xfff5f6fa.toInt())
     val bases=intArrayOf(night76,0xff0d1d39.toInt(),0xff213848.toInt(),0xff271937.toInt(),0xff342321.toInt(),0xff07272b.toInt(),0xff0d0e12.toInt())
@@ -196,22 +196,31 @@ internal object Tiles106{
             0->{
                 val link=Link104.read(c)
                 val on=link.route=="VPN"
-                val settings=Intent(Settings.ACTION_VPN_SETTINGS)
-                val panel=launch(if(settings.resolveActivity(c.packageManager)!=null)settings else Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                val state=if(sample)VpnReading107() else Vpn107.reading
+                val saved=!sample && Profile107.exists(c)
+                val manage=launch(Vpn107.intent(c,Vpn107.MANAGE))
+                val toggle=launch(Vpn107.intent(c,if(state.active)Vpn107.STOP else Vpn107.START))
+                val action=when{state.active->"Disconnect";saved->"Connect";else->"Set up"}
                 val status=when{
-                    link.status=="Offline"->"Offline"
-                    link.status=="Unknown"->"Unknown"
-                    on->"VPN active"
-                    else->"No VPN"
+                    state.active || state.title=="Failed"->state.title
+                    on->"Other VPN"
+                    !saved->"Set up VPN"
+                    else->"VPN off"
                 }
-                lamp=when{on || link.status!="Online"->link.light().second;else->0xffffc766.toInt()}
-                text(R.id.tile_label,"VPN   /   DU",11,accent)
-                text(R.id.tile_value,status,highlight)
-                text(R.id.tile_detail,link.route+"  ·  "+link.status+"  ·  "+link.billing,12)
-                tap(R.id.tile_body,panel)
-                v.setContentDescription(R.id.tile_body,"$status for DU. "+link.status+". Open network settings")
+                lamp=when{state.verified->0xff59f5ba.toInt();state.title=="Failed" || link.status=="Offline"->0xffff737e.toInt()
+                    state.active->0xffffc766.toInt();else->0xff6bc7ff.toInt()}
+                text(R.id.tile_label,if(s.wide)"DU   /   WireGuard" else "DU VPN",11,accent)
+                val value=if(!showActions && saved && status=="VPN off")"Tap to connect" else status
+                text(R.id.tile_value,value,if(value.length>10)highlight-3 else highlight)
+                text(R.id.tile_detail,when{
+                    state.active || state.title=="Failed"->state.detail
+                    !saved->"Import your provider’s .conf"
+                    else->link.route+"  ·  "+link.status+"  ·  "+link.billing
+                },12)
+                tap(R.id.tile_body,toggle)
+                v.setContentDescription(R.id.tile_body,"$status. $action DU VPN")
                 if(s.chart && p.dots && (!showActions || s.height>=202))figure(TileArt106.route(link,on,accent),"Route reported by Android for DU")
-                actions(listOf("Refresh","VPN","Traffic"),op("refresh"),panel,launch(Intent(c,Network104Activity::class.java)))
+                actions(listOf("Profile",action,"Traffic"),manage,toggle,launch(Intent(c,Network104Activity::class.java)))
             }
             1->{
                 val label=p.caption.ifBlank{"Countdown"}

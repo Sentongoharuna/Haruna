@@ -119,6 +119,13 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_today104widget"/>
         </receiver>
         <activity android:name=".Network104Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.signal" android:excludeFromRecents="true" android:label="DU Internet" android:exported="false"/>
+        <activity android:name=".Vpn107Activity" android:launchMode="singleTop" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.vpn" android:excludeFromRecents="true" android:label="DU VPN" android:exported="false"/>
+        <service android:name="com.wireguard.android.backend.GoBackend$VpnService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false"/>
+        </service>
+        <service android:name=".Tunnel107Service" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated WireGuard connection status and disconnect control"/>
+        </service>
         <activity android:name=".TileStudio106" android:label="DU Widget settings" android:exported="false"/>
         <receiver android:name=".TileTick106" android:exported="false">
             <intent-filter>
@@ -129,7 +136,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
         </receiver>
-        <receiver android:name=".Vpn106" android:label="DU · VPN status" android:exported="false">
+        <receiver android:name=".Vpn106" android:label="DU · WireGuard VPN" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_vpn106"/>
         </receiver>
