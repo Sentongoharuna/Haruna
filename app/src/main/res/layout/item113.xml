@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/item113" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="9dp">
+    <TextView android:id="@+id/index113" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#FFB700" android:fontFamily="monospace" android:textStyle="bold" android:textSize="11sp"
+        android:paddingEnd="9dp" android:importantForAccessibility="no"/>
+    <TextView android:id="@+id/news113" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:gravity="center_vertical" android:textColor="#FFFFFF" android:textSize="13sp"
+        android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false"/>
+</LinearLayout>

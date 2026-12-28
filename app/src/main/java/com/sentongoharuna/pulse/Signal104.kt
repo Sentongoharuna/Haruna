@@ -210,8 +210,9 @@ internal object Signal104{
         }
         v.setTextColor(R.id.signal_label,colour)
         val why=if(name=="ONLINE" && !sample && restored())"Internet restored · verified" else link.explain(name,mode,summary)
-        // Some launchers crossfade both labels on top of each other. Keep the lamp animated only.
-        val animate=false
+        // Slide short readings within a clipped slot. Keep warnings visible at all times.
+        val animate=!sample && style.explain && name=="ONLINE" && why.isNotBlank() &&
+            why!=info && s.blink && Ticker113.moving(c,id) && Frame108.read(c,id).h<282
         style.text(v,11,R.id.signal_static107,R.id.reason107,R.id.signal_reading)
         v.setViewVisibility(R.id.report107,if(animate)View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.signal_static107,if(animate)View.GONE else View.VISIBLE)

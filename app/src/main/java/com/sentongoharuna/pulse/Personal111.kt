@@ -111,6 +111,11 @@ internal object Personal111{
         fun cmd(name:String)=PendingIntent.getBroadcast(c,id,Intent(c,types[k]).setAction("du.personal111.$name").putExtra("id",id),Tiles106.flags)
         var buttons=listOf("‹ Prev" to cmd("prev"),"Refresh" to cmd("sync"),"Next ›" to cmd("next"))
         var body=cmd("next")
+        val feed=mutableListOf<Ticker113.Entry>()
+        val roomy=!sample && !lean && Ticker113.fits(c,v,f)
+        fun item(line:String,tap:PendingIntent=config){
+            if(roomy)feed+=Ticker113.Entry(line,tap)
+        }
         var night=false
         val r=Sky111.region(p,id)
         val data=if(sample || k!=0 && k!=4)null else runCatching{JSONObject(p.getString("sky$r","")!!)}.getOrNull()
@@ -129,6 +134,16 @@ internal object Personal111{
                 val hours=data?.optJSONObject("hourly")
                 val i=if(hours==null)-1 else Sky111.hour(hours,now)
                 fun n(key:String,units:String)=Sky111.value(hours?.optJSONArray(key)?.optDouble(i)?:Double.NaN,units)
+                if(roomy){
+                    item("$city · $weather · $tag$sampleDate",cmd("next"))
+                    if(hours!=null && i>=0)for(j in i..i+4){
+                        val at=hours.optJSONArray("time")?.optLong(j)?:0L
+                        if(at<=0L)continue
+                        fun value(key:String,units:String)=Sky111.value(hours.optJSONArray(key)?.optDouble(j)?:Double.NaN,units)
+                        item(Journal111.stamp(at*1000,"HH:mm",zone)+" · "+value("temperature_2m","°C")+
+                            " · Rain "+value("precipitation_probability","%")+" · Wind "+value("wind_speed_10m"," km/h"),cmd("next"))
+                    }else item("Open-Meteo · Tap here to refresh",cmd("sync"))
+                }
                 when(Math.floorMod(pos,3)){
                     0->{a=weather;b=if(!sample && current==null)"$city · Open-Meteo\nTap Refresh and check your connection" else "Open-Meteo · city time"
                         if(sample || i>=0)image=Sky111.timeline(hours,i,zone,!night)
@@ -148,6 +163,12 @@ internal object Personal111{
             }
             1->{
                 val list=if(sample)null else Journal111.events(c,now,Journal111.shift(now,14),visible)
+                item(Journal111.stamp(now,"EEEE, d MMMM")+" · "+(list?.let{"${it.size} appointments in 14 days"}?:"Allow calendar access"))
+                list.orEmpty().take(5).forEach{
+                    item(Journal111.stamp(it.at,if(it.allDay)"EEE d MMM · 'All day'" else "EEE d MMM · HH:mm")+
+                        (if(it.allDay)"" else " · ${(it.end-it.at)/60000} min")+(if(it.alarm)" · Reminder" else ""))
+                }
+                if(list.isNullOrEmpty())item("Google and device calendars · Check sync in Android settings")
                 if(sample){a="10:30   Studio rehearsal";b="In 45 min  ·  1 hour\nStage 2  ·  Reminder set"}
                 else if(list.isNullOrEmpty()){
                     a=if(list==null)"Calendar access" else "No upcoming events"
@@ -178,6 +199,9 @@ internal object Personal111{
                 val days=if(sample)listOf(1,0,1,1,1,1,0) else Journal111.habitDays(p,id,now)
                 a=if(sample)"Read 10 pages" else if(visible)p.getString("name$id","Daily routine").orEmpty() else "Daily routine"
                 b="${days.last()} / $goal today   ·   "+(if(sample)4 else Journal111.streak(p,id,goal,now))+" day streak"
+                item("Past week · ${days.count{it>=goal}} of 7 days on target")
+                item("Today · "+if(days.last()>=goal)"Goal complete" else "${goal-days.last()} more to reach your goal")
+                item("7 days · ${days.sum()} entries · Daily target $goal")
                 if(f.h>=238 && f.w>=265 && !Load104.busy() && !lean){
                     val recent=if(sample)List(21){if(it%5==1 || it%7==4)0 else 1}+days
                         else (27 downTo 7).map{p.getInt("h$id."+Journal111.day(Journal111.shift(now,-it)),0)}+days
@@ -191,6 +215,11 @@ internal object Personal111{
                 val list=Journal111.rows(p,id)
                 val done=Journal111.done(p,id)
                 val ix=Math.floorMod(pos,list.size.coerceAtLeast(1))
+                if(visible){
+                    item("Checklist · ${Integer.bitCount(done)} completed · ${list.size-Integer.bitCount(done)} left")
+                    item(if(audio(c,id).exists())"Voice note saved · Tap to review" else "Tap to add a voice note",edit(c,id,true))
+                }else item("Private · Tap to edit note visibility")
+                item("Notes · Pin ideas and manage your checklist")
                 val pinned=p.getBoolean("pin$id",false)
                 heading=if(sample)"Pinned note · Sample" else if(pinned)"Pinned note" else "DU Notes"
                 a=if(sample)"Prepare for filming" else if(visible)p.getString("name$id","My note").orEmpty() else "Private note"
@@ -210,6 +239,10 @@ internal object Personal111{
                 val tasks=notes.sumOf{Journal111.rows(p,it).size}
                 val completed=notes.sumOf{Integer.bitCount(Journal111.done(p,it))}
                 val goals=habits.count{Journal111.habitDays(p,it,now).last()>=p.getInt("goal$it",1)}
+                item("$city · $weather · $tag$sampleDate",cmd("next"))
+                item("Goals · $goals of ${habits.size} reached today",cmd("next"))
+                item("Checklist · $completed of $tasks complete",cmd("next"))
+                item("Timers · ${timers.size} running"+(timers.firstOrNull()?.let{" · Next "+Journal111.stamp(it.end,"EEE HH:mm")}?: ""),cmd("next"))
                 when(Math.floorMod(pos,4)){
                     0->{
                         heading=if(sample)"Today · Sample" else Journal111.stamp(now,"EEE, d MMM")+" · $tag"+sampleDate
@@ -267,6 +300,8 @@ internal object Personal111{
         Orbit107.mark(v,listOf(Mark107.SUN,Mark107.CAL,Mark107.PULSE,Mark107.FILE,Mark107.STACK)[k],rings,!mini)
         Signal104.illuminate(c,v,if(k==0 && p.getBoolean("error$r",false))warm76 else accent,false,rings,id,false)
         v.setOnClickPendingIntent(R.id.signal_lamp,cmd("sync"))
+        if(roomy)Ticker113.bind(c,v,feed,Ticker113.moving(c,id))
+        else if(!sample)v.setViewVisibility(R.id.band113,View.GONE)
         return if(lean)v else Studio112.finish(c,id,v)
     }
 }

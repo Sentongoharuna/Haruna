@@ -16,6 +16,23 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
     lateinit var holder:FrameLayout
     ui{
         holder=FrameLayout(a)
+        val items=listOf("Wind · 12 km/h","Rain · 35%","Rain · 35%").map{Ticker113.Entry(it)}
+        for(layout in listOf(R.layout.deck104,R.layout.du_world103,R.layout.tile106,R.layout.page108,R.layout.du_phone103)){
+            val v=RemoteViews(a.packageName,layout)
+            check(!Ticker113.fits(a,v,Frame108(360,94)))
+            check(Ticker113.fits(a,v,Frame108(360,800)))
+            Ticker113.bind(a,v,items,true)
+            val card=v.apply(a,holder)
+            val reel=card.findViewById<ViewFlipper>(R.id.reel113)
+            check(reel.childCount==2 && reel.inAnimation!=null && reel.outAnimation!=null)
+            reel.showNext()
+            check(reel.currentView.findViewById<TextView>(R.id.news113).text=="Rain · 35%")
+            val still=RemoteViews(a.packageName,layout)
+            Ticker113.bind(a,still,items,false)
+            still.reapply(a,card)
+            check(reel.childCount==0 && reel.visibility==View.GONE)
+            check(card.findViewById<FrameLayout>(R.id.fixed113).childCount==1)
+        }
         val flash=RemoteViews(a.packageName,R.layout.deck104)
         Alien105.animate(a,flash,-500,Rings104(),0xff00cf78.toInt(),true,activity=true)
         val lights=flash.apply(a,holder).findViewById<FrameLayout>(R.id.alienLamp105)

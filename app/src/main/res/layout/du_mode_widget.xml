@@ -5,6 +5,7 @@
     <include layout="@layout/du_mw_fact"/>
     <include layout="@layout/du_mw_jobs"/>
     <include layout="@layout/du_mw_keys"/>
+    <include layout="@layout/ticker113"/>
     <include layout="@layout/du_mw_footer"/>
 </LinearLayout>
     <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>

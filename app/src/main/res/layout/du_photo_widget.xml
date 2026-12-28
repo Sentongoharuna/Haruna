@@ -24,6 +24,7 @@
             android:layout_marginStart="5dp" android:gravity="center" android:textColor="#EFF8FF" android:maxLines="2"
             android:textSize="13sp" android:background="@drawable/du_widget_key" android:visibility="gone"/>
     </LinearLayout>
+    <include layout="@layout/ticker113"/>
     <android.widget.TextView android:id="@+id/still_widget_more" android:layout_width="match_parent" android:layout_height="48dp"
         android:layout_marginTop="6dp" android:gravity="center" android:textSize="13sp" android:textColor="#EFF8FF"
         android:background="@drawable/du_widget_key" android:visibility="gone"/>

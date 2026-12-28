@@ -40,7 +40,15 @@ internal class Page108(val c:Context,val id:Int){
             Instrument108.open(c,id,890,Studio112.intent(c,id)))
         return tap
     }
-    fun finish(main:RemoteViews)=Studio112.finish(c,id,selected(main))
+    private val featured=mutableListOf<Ticker113.Entry>()
+    fun feature(line:String,tap:PendingIntent){
+        featured+=Ticker113.Entry(line,tap)
+    }
+    fun finish(main:RemoteViews):RemoteViews{
+        val display=selected(main)
+        Ticker113.pages(c,id,display,pages,featured)
+        return Studio112.finish(c,id,display)
+    }
     private fun selected(main:RemoteViews):RemoteViews{
         if(id<=0 || pages.isEmpty())return main
         val p=Deck104.prefs(c)
@@ -55,7 +63,7 @@ internal class Page108(val c:Context,val id:Int){
         // Use the same already privacy-filtered sections for the navigation list.
         if(frame.h<236 || frame.w<180 || active.body.length+active.detail.length>frame.w/3 && frame.h<360)return r
         val siblings=pages.entries.filter{it.value.body.isNotBlank() && it.value.body!=active.body}
-            .distinctBy{it.value.body}.take(((frame.h-150)/50).coerceIn(1,6))
+            .distinctBy{it.value.body}.take(((frame.h-150-(if(Ticker113.fits(c,r,frame))46 else 0))/50).coerceIn(1,6))
         if(siblings.isEmpty())return r
         val fmt=Format108.read(c,id)
         val views=intArrayOf(R.id.more112a,R.id.more112b,R.id.more112c,R.id.more112d,R.id.more112e,R.id.more112f)

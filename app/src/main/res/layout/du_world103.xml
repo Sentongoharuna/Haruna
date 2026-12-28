@@ -23,7 +23,7 @@
             <TextView android:id="@+id/signal_label" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:letterSpacing="0.04"/>
             <TextView android:id="@+id/signal_bars" android:layout_width="34dp" android:layout_height="match_parent" android:gravity="center_vertical|start" android:layout_marginStart="7dp" android:textSize="9sp" android:maxLines="1" android:visibility="gone"/>
             <TextView android:id="@+id/signal_static107" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="end|center_vertical" android:textSize="11sp" android:fontFamily="sans-serif-medium" android:textColor="#C4DAE6" android:ellipsize="end" android:maxLines="1"/>
-            <ViewFlipper android:id="@+id/report107" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="5500" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:visibility="gone">
+            <ViewFlipper android:id="@+id/report107" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="5500" android:inAnimation="@anim/ticker_in113" android:outAnimation="@anim/ticker_out113" android:visibility="gone">
             <TextView android:id="@+id/signal_reading" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="end|center_vertical" android:textSize="11sp" android:fontFamily="sans-serif-medium" android:textColor="#C4DAE6" android:ellipsize="end" android:maxLines="1"/>
             <TextView android:id="@+id/reason107" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="end|center_vertical" android:textSize="11sp" android:fontFamily="sans-serif-medium" android:textColor="#C4DAE6" android:ellipsize="end" android:maxLines="1"/>
             </ViewFlipper>
@@ -37,7 +37,7 @@
         android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="Map and source details"/>
     <ViewFlipper android:id="@+id/wire110" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.2"
         android:visibility="gone" android:flipInterval="18000" android:autoStart="true"
-        android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out"/>
+        android:inAnimation="@anim/ticker_in113" android:outAnimation="@anim/ticker_out113"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.65" android:orientation="horizontal">
         <android.widget.ImageView android:id="@+id/wm103globe" android:layout_width="58dp" android:layout_height="match_parent" android:visibility="gone" android:contentDescription="Globe with available event positions"/>
         <TextView android:id="@+id/wm103story" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
@@ -47,6 +47,7 @@
     <TextView android:id="@+id/wm104nextStory" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.1"
         android:visibility="gone" android:layout_marginHorizontal="3dp" android:gravity="start|center_vertical" android:paddingHorizontal="4dp"
         android:textColor="#B3D9E8" android:textSize="13sp" android:maxLines="2" android:ellipsize="end"/>
+    <include layout="@layout/ticker113"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
         <TextView android:id="@+id/wm103prev" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="22sp" android:maxLines="1" android:ellipsize="end"

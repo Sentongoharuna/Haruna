@@ -316,7 +316,7 @@ internal object World103 {
                 }
             }
         }
-        val rolling=k==3 && height>=198 && count>1 && !sample && !Load104.busy() && SignalLights.motion(c) &&
+        val rolling=k==3 && height>=198 && !Ticker113.fits(c,r,Frame108.read(c,id)) && count>1 && !sample && Ticker113.moving(c,id) &&
             p.getBoolean("blink$id",true) && Alien105.motion(c,id).pattern!=4 &&
             !c.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
         if(rolling){

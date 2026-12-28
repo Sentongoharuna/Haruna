@@ -282,6 +282,8 @@ internal object Deck104 {
                 i.getStringExtra("number")?.let{DialWidget103.choose108(c,id,it)} else null
             val primary=pages108.add("row$n",titles[mode],label,detail,
                 if(load==null)"Open tool ↗" else "Load on keypad",load?:handoff)
+            if(mode in listOf(2,5,6,11))pages108.feature(
+                listOf(action,label,detail).filter{it.isNotBlank()}.distinct().joinToString("  ·  "),primary)
             v.setOnClickPendingIntent(rows[n],primary)
             if(mode !in listOf(0,9,10) || !visible108(c,s)){
                 v.setOnClickPendingIntent(photos[n],primary)

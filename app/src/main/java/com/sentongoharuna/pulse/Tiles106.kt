@@ -159,6 +159,7 @@ internal object Tiles106{
     }
     fun render(c:Context,id:Int,k:Int,p:TilePrefs106,s:TileSize106,sample:Boolean=false):RemoteViews{
         val v=RemoteViews(c.packageName,R.layout.tile106)
+        val inside=Page108(c,id)
         val now=System.currentTimeMillis()
         val today=Calendar.getInstance()
         val style=Alien105.ambient(c,Rings104.read(c))
@@ -225,6 +226,8 @@ internal object Tiles106{
                     !saved->"Set up VPN"
                     else->"VPN off"
                 }
+                inside.feature("WireGuard · "+status+" · "+link.route,Page108.key(c,id,"go","overview"))
+                if(!saved)inside.feature("Setup · Import your provider’s .conf and allow Android VPN access",Page108.key(c,id,"go","overview"))
                 lamp=when{state.verified->0xff59f5ba.toInt();state.title=="Failed" || link.status=="Offline"->0xffff737e.toInt()
                     state.active->0xffffc766.toInt();else->0xff6bc7ff.toInt()}
                 text(R.id.tile_label,if(saved && s.wide)"DU  ·  "+Servers111.name(c) else "DU VPN",11,accent)
@@ -258,6 +261,7 @@ internal object Tiles106{
                     v.setTextViewTextSize(R.id.tile_timer,TypedValue.COMPLEX_UNIT_SP,(highlight+inc+if(s.wide)3 else 0).toFloat())
                     v.setChronometerCountDown(R.id.tile_timer,true)
                     v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime()+left,null,!sample)
+                    inside.feature("Ends · "+finish,Page108.key(c,id,"go","overview"))
                     text(R.id.tile_detail,"$finish   ·   ${p.progress(now)}% elapsed",12)
                     if(p.dots && s.chart && (!showActions || s.height>=188))figure(Dials111.rings(listOf("Elapsed" to p.progress(now),"Remaining" to 100-p.progress(now)),accent),"${p.progress(now)} percent elapsed at refresh")
                 }else{
@@ -331,6 +335,12 @@ internal object Tiles106{
                     else->times
                 }
                 val dayHint="Day "+date.get(Calendar.DAY_OF_YEAR)+"  ·  Week "+date.get(Calendar.WEEK_OF_YEAR)+"  ·  "+if(Calendar112.weekend(date.get(Calendar.DAY_OF_WEEK)))"Weekend" else "Weekday"
+                inside.feature("$label · $dayHint",op("view"))
+                inside.feature(status,edit)
+                agenda.orEmpty().take(3).forEach{event->
+                    val time=if(event.allDay)"All day" else Journal111.stamp(event.at,"HH:mm")+"–"+Journal111.stamp(event.end,"HH:mm")
+                    inside.feature(Journal111.stamp(event.at,"EEE, d MMM")+" · "+time+if(event.alarm)" · Reminder" else "",op("view"))
+                }
                 text(R.id.tile_detail,if(daily && roomy)dayHint+"\n"+status else status,12)
                 if(grid)figure(TileArt106.calendar(date,today,month,p.monday,accent,inc,agenda.orEmpty()),label)
                 tap(R.id.tile_body,open)
@@ -338,7 +348,6 @@ internal object Tiles106{
                 actions(listOf("‹  Prev","Today","Next  ›"),op("prev"),op("today"),op("next"))
             }
         }
-        val inside=Page108(c,id)
         val summary108=labels108[R.id.tile_value]?:labels108[R.id.tile_detail].orEmpty()
         val extra108=labels108[R.id.tile_detail].orEmpty()
         val info=inside.add("overview",titles[k],summary108,extra108,

@@ -1,0 +1,10 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/band113" android:layout_width="match_parent" android:layout_height="46dp"
+    android:visibility="gone" android:background="@drawable/wire113">
+    <FrameLayout android:id="@+id/fixed113" android:layout_width="match_parent" android:layout_height="match_parent"/>
+    <ViewFlipper
+    android:id="@+id/reel113" android:layout_width="match_parent" android:layout_height="46dp"
+    android:autoStart="true" android:flipInterval="7800"
+    android:clipChildren="true"
+    android:inAnimation="@anim/ticker_in113" android:outAnimation="@anim/ticker_out113"/>
+</FrameLayout>

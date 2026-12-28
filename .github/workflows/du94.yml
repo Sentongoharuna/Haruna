@@ -28,8 +28,8 @@ jobs:
           python3 ci/audit953.py
           python3 ci/ui103.py
           python3 ci/check_widget_previews.py
-          grep -F 'versionCode = 29986' app/build.gradle.kts
-          grep -F 'versionName = "299.86-main105.5"' app/build.gradle.kts
+          grep -F 'versionCode = 29987' app/build.gradle.kts
+          grep -F 'versionName = "299.87-main105.5"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5

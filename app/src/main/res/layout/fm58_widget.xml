@@ -57,6 +57,7 @@
         android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" android:background="@drawable/fm58_key" android:layout_weight="1" android:paddingHorizontal="2dp" android:layout_marginStart="4dp"/>
 </LinearLayout>
+    <include layout="@layout/ticker113"/>
     <LinearLayout android:id="@+id/fm58_base" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="5dp" android:orientation="horizontal">
     <android.widget.TextView android:id="@+id/fm58_camera" android:layout_width="0dp" android:layout_height="match_parent"
         android:gravity="center_vertical|center" android:text="Camera ›" android:textColor="#F2F9FF" android:textSize="14sp"

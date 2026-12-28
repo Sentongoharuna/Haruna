@@ -60,6 +60,7 @@
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp"/>
     </LinearLayout>
+    <include layout="@layout/ticker113"/>
     <LinearLayout android:id="@+id/fm58_base" android:layout_width="match_parent" android:layout_height="48dp" android:baselineAligned="false" android:layout_marginBottom="4dp">
         <android.widget.TextView android:id="@+id/fm58_camera" android:layout_width="0dp" android:layout_height="48dp" android:gravity="center"
     android:text="Camera" android:textColor="#F1F8FF" android:textSize="13sp" android:fontFamily="sans-serif"
