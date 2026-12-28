@@ -32,7 +32,7 @@ internal data class Pulse105(val pattern:Int=0,val brightness:Int=88,val speed:I
 }
 internal object Alien105 {
     val gradients=listOf("Spectrum","Cyan","Violet","Emerald","Gold","Widget colour")
-    private val tones=intArrayOf(0xff54e5ff.toInt(),0xff54e5ff.toInt(),0xffb78aff.toInt(),0xff3df8b0.toInt(),0xffffc468.toInt())
+    private val tones=intArrayOf(0xff00bbff.toInt(),0xff00bbff.toInt(),0xff9848ff.toInt(),0xff00bc68.toInt(),0xffffb700.toInt())
     fun motion(c:Context,id:Int):Pulse105{
         val p=c.duSharedPreferences("ring104",0)
         val base=Pulse105.read(p.getString("pulse",null))

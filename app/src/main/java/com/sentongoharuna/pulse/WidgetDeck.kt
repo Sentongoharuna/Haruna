@@ -27,7 +27,7 @@ internal enum class WidgetDeck(
     REELS(ConsoleStyle.TAPE, R.layout.du_mode_tape, R.drawable.mw_tape_panel, R.drawable.mw_tape_key,
         "Director",LocalDirectorMonitor::class.java);
 
-    val accent get()=if(this==PLAN)0xff86e6ff.toInt() else style.tones[3]
+    val accent get()=if(this==PLAN)0xff00b4ff.toInt() else style.tones[3]
     val lightKeys get()=this==PADS || this==REELS
 
     // These keys are explicitly android.widget.TextView in XML so AppCompat

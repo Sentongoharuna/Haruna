@@ -28,12 +28,14 @@ internal data class Rings104(
     fun border(status:Int)=if(follow)ink(status) else fixed
 
     companion object{
-        val palette=listOf(0xff59f5ba,0xffc2a2ff,0xffffc766,0xff6bc7ff,0xffff737e,0xffc2d0db,0xffac86ff,0xffff82cd,0xff40ebff,0xffffdf52,0xfff5f9ff).map{it.toInt()}
+        private val legacy=listOf(0xff59f5ba,0xffc2a2ff,0xffffc766,0xff6bc7ff,0xffff737e,0xffc2d0db,0xffac86ff,0xffff82cd,0xff40ebff,0xffffdf52,0xfff5f9ff).map{it.toInt()}
+        val palette=listOf(0xff00cf78,0xffaf70ff,0xffffa000,0xff1c9fff,0xffff4747,0xffb8c2cf,
+            0xff977aff,0xffff3985,0xff00c2e8,0xffffb700,0xffffffff).map{it.toInt()}
         val names=listOf("Online","Metered","Attention","Active","Offline / alert","Unknown","Sync","Communication","Transfer","Attention","Information")
         fun group(c:Int)=when(c){
             0xffffb54a.toInt()->2
             0xff84c7ff.toInt()->3
-            else->palette.indexOf(c)
+            else->palette.indexOf(c).takeIf{it>=0}?:legacy.indexOf(c)
         }
         private fun prefs(c:Context)=c.duSharedPreferences("ring104",0)
         fun read(c:Context):Rings104{
@@ -170,7 +172,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
             val button=btn76("●   "+title+"    "+String.format(java.util.Locale.US,"#%06X",colour and 0xffffff)){
                 val input=EditText(this).apply{setSingleLine();setText(String.format(java.util.Locale.US,"#%06X",colour and 0xffffff));selectAll()}
                 val options=listOf("Mint","Violet","Amber","Blue","Coral","Grey","White","Gold","Pink","Custom RGB")
-                val entries=Rings104.palette.take(6)+listOf(Color.WHITE,0xffffd277.toInt(),0xffff82cd.toInt())
+                val entries=Rings104.palette.take(6)+listOf(Color.WHITE,0xffffb700.toInt(),0xffff3985.toInt())
                 fun use(rgb:Int){
                     if(index<0)s=s.copy(fixed=rgb,follow=false)
                     else{state=index;s=s.copy(colours=s.colours.mapIndexed{j,c->if(j==index)rgb else c})}

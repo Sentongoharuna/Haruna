@@ -58,7 +58,7 @@ internal object Personal111{
         val bitmap=Bitmap.createBitmap(480,154,Bitmap.Config.ARGB_8888)
         val g=Canvas(bitmap)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{textAlign=Paint.Align.CENTER;textSize=17f}
-        val tones=intArrayOf(0xff8c8bff.toInt(),0xffff775e.toInt(),0xffffba4d.toInt(),0xff43dfbc.toInt())
+        val tones=intArrayOf(0xff976cff.toInt(),0xffff4747.toInt(),0xffffb700.toInt(),0xff00cf78.toInt())
         for(i in days.indices){
             val x=97f+57*(i%7)
             val y=43f+30*(i/7)
@@ -101,7 +101,7 @@ internal object Personal111{
         val v=RemoteViews(c.packageName,R.layout.tile106)
         val pos=if(sample)0 else p.getInt("page$id",0)
         val style=if(sample)0 else p.getInt("surface$id",0)
-        val accent=if(style==1)Color.WHITE else intArrayOf(0xff8bdcff.toInt(),0xffceadff.toInt(),mint76,0xffffcc75.toInt(),0xff87e2d6.toInt(),0xffff95a4.toInt())[p.getInt("tone$id",k).coerceIn(0,5)]
+        val accent=if(style==1)Color.WHITE else intArrayOf(0xff1baaff.toInt(),0xffb672ff.toInt(),0xff00cf78.toInt(),0xffffb700.toInt(),0xff00cba5.toInt(),0xffff3786.toInt())[p.getInt("tone$id",k).coerceIn(0,5)]
         val ink=if(style==5)0xff13232f.toInt() else Color.WHITE
         val color=if(style==5)ink else accent
         val title=if(sample)labels[k]+"  ·  Sample" else labels[k]

@@ -74,7 +74,7 @@ internal object Tiles106{
     val providers=listOf(Vpn106::class.java,Countdown106::class.java,Calendar106::class.java)
     val titles=listOf("WireGuard VPN","Countdown","Calendar")
     val themes=listOf("Studio default","Midnight","Glacier","Amethyst","Sunset","Sea glass","Ink")
-    val colours=intArrayOf(mint76,0xff78adff.toInt(),0xff92deff.toInt(),0xffcca2ff.toInt(),0xffffb872.toInt(),0xff70f6c8.toInt(),0xfff5f6fa.toInt())
+    val colours=intArrayOf(0xff00cf78.toInt(),0xff289aff.toInt(),0xff00bdf5.toInt(),0xffac75ff.toInt(),0xffffb700.toInt(),0xff00cf78.toInt(),0xfff5f6fa.toInt())
     val bases=intArrayOf(night76,0xff0d1d39.toInt(),0xff213848.toInt(),0xff271937.toInt(),0xff342321.toInt(),0xff07272b.toInt(),0xff0d0e12.toInt())
     val layouts=listOf("Automatic","Compact","Standard","Expanded")
     val fonts=listOf("Studio text","Small","Regular","Large")

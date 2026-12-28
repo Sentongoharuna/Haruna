@@ -69,7 +69,7 @@ internal object Deck104 {
     val cities=listOf("Off","Kampala","Entebbe","Nairobi","London","Dubai")
     val coords=listOf("","0.35,32.58","0.06,32.46","-1.29,36.82","51.51,-0.13","25.20,55.27")
     val tones=listOf("Sea glass","Sky","Honey","Orchid","Rose","Silver")
-    val colors=intArrayOf(mint76,sky76,warm76,0xffd7abff.toInt(),0xffffa3b9.toInt(),ice76)
+    val colors=intArrayOf(0xff00cf78.toInt(),0xff179fff.toInt(),0xffffb700.toInt(),0xffaf70ff.toInt(),0xffff3985.toInt(),ice76)
     val executor=Executors.newSingleThreadExecutor{r->Thread(r,"DU widget reader").apply{priority=Thread.MIN_PRIORITY}}
     private val refreshHandler by lazy{Handler(Looper.getMainLooper())}
     private var pendingInbox:Runnable?=null
@@ -92,7 +92,11 @@ internal object Deck104 {
         val k=kind(c,id)
         if(k<0)return Skin104()
         val defaults=p.getString("skin"+(-1-k),null)
-        val initial=if(k==6 && defaults==null)Skin104(city=1) else Skin104.read(defaults).copy(names=false,snippets=false)
+        val initial=when{
+            k==6 && defaults==null->Skin104(city=1)
+            k==2 && defaults==null && java.util.TimeZone.getDefault().rawOffset==0->Skin104(zone=1)
+            else->Skin104.read(defaults).copy(names=false,snippets=false)
+        }
         p.edit().putString("skin$id",initial.save()).apply()
         return initial
     }
@@ -331,7 +335,7 @@ internal object Deck104 {
         val visible=!sample && !safe && visible108(c,s)
         val air=prefs(c).getString("air112"+s.city,"").orEmpty()
         val conditions=listOf(prefs(c).getString("conditions"+s.city,"").orEmpty(),air).filter{it.isNotBlank()}.joinToString(" · ")
-        val weather=if(s.city==0)"Weather off  ·  Tap to choose city" else if(sample)"Kampala  ·  24°C  ·  Sample" else cities[s.city]+"   "+prefs(c).getString((if(s.fahrenheit)"weatherF" else "weather")+s.city,"· refresh")
+        val weather=if(s.city==0)"Weather off · Choose city" else if(sample)"Kampala · 24°C · Demo" else cities[s.city]+"   "+prefs(c).getString((if(s.fahrenheit)"weatherF" else "weather")+s.city,"· refresh")
         val section=if(pages.size==1)page else offset
         fun pageLabel(total:Int){
             val current=Math.floorMod(section,total)
@@ -342,7 +346,8 @@ internal object Deck104 {
         val planner=Intent(c,DevelopUgandaV269SmartStoryDeskActivity::class.java)
         val sheet=Intent(c,ProductionRunSheetActivity::class.java)
         val health=Intent(c,DevelopUgandaCameraHealthActivity::class.java)
-        val zone=zones[if(Math.floorMod(section,2)==0)s.zone else s.secondZone]
+        val selectedZone=zones[if(Math.floorMod(section,2)==0)s.zone else s.secondZone]
+        val zone=if(sample && selectedZone=="UTC" && java.util.TimeZone.getDefault().rawOffset==0)"Africa/Kampala" else selectedZone
         when(mode){
             11->{
                 val monitor=Intent(c,Network104Activity::class.java)
@@ -401,9 +406,9 @@ internal object Deck104 {
                 if(!visible || hidden){
                     val access=c.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)==android.content.pm.PackageManager.PERMISSION_GRANTED
                     row(0,"Open "+titles[mode],launch,"Phone",desk("keypad"),if(mode==10 && !access)"Android call history access is off" else "Review privately in DU Phone")
-                    row(1,"SIM contacts",desk("contacts"),"Recent",desk("phone"),"Find saved numbers or check recent calls")
-                    row(2,"DU audio",desk("calls"),"Video",desk("video"),link.route+"  ·  "+link.status+"  ·  Call over the internet")
-                    row(3,if(busy)"Recording · private" else "Names hidden",edit,"Messages",desk("home"),if(hidden)"History hidden in Phone settings" else "Choose what appears on your home screen")
+                    row(1,"SIM contacts",desk("contacts"),"Recent",desk("phone"),"Search contacts")
+                    row(2,"DU audio",desk("calls"),"Video",desk("video"),link.route+"  ·  "+link.status+"  ·  Internet call")
+                    row(3,if(busy)"Recording · private" else "Names hidden",edit,"Messages",desk("home"),if(hidden)"History hidden in Phone settings" else "Review privacy")
                 }else if(mode==10){
                     val data=Data76.log(c)
                     if(data.isEmpty()){
@@ -514,7 +519,7 @@ internal object Deck104 {
                 val local=java.util.TimeZone.getDefault().id.substringAfterLast('/').replace('_',' ')
                 row(0,local+"  /  "+zone.substringAfterLast('/').replace('_',' '),edit,Clock112.labels[hourMode])
                 row(1,weather,edit,"Weather",edit,conditions)
-                row(2,Journal111.stamp(System.currentTimeMillis(),"EEE, d MMM yyyy")+" · "+conditions,calendar,"Calendar")
+                row(2,Journal111.stamp(System.currentTimeMillis(),"EEE, d MMM yyyy")+if(conditions.isBlank())"" else " · "+conditions,calendar,"Calendar")
                 row(3,if(captured==0L)Instruments104.daylight(zone)
                     else "Marked "+Journal111.stamp(captured,"HH:mm:ss.SSS · d MMM"),edit,"Mark ms")
                 footer("World clock   ·   ${Math.floorMod(section,2)+1}/2")
@@ -577,14 +582,14 @@ internal object Deck104 {
                 row(3,estimate.capacity?.let{"≈ $it min available"}?:"Set plan bitrate",sheet,"Plan")
             }
             6->{
-                val forecast=if(sample)"Cloudy · Wind 8 km/h · Humidity 73%" else conditions.ifBlank{if(s.city==0)"Kampala · Entebbe · Nairobi · London · Dubai" else "Open-Meteo · "+link.status+" · Tap refresh"}
+                val forecast=if(sample)"Cloudy · Wind 8 km/h" else conditions.ifBlank{if(s.city==0)"Kampala · Entebbe · Nairobi · London · Dubai" else "Open-Meteo · "+link.status+" · Tap refresh"}
                 row(0,weather,edit,"Calendar",calendar,forecast)
                 val feed=WorldFeeds103.read(c,Instruments104.sources[s.source])
                 val story=if(s.news)feed.records.getOrNull(slots(feed.records.size,1)) else null
                 val url=WorldFeeds103.safe(story?.url.orEmpty())
                 if(!s.news){
                     row(1,forecast.substringBefore(" · Humidity").ifBlank{"Weather source · Open-Meteo"},edit,"Units",edit,air)
-                    row(2,if(sample)"Humidity 73% · Rain 0 mm" else air.ifBlank{link.route+" · "+link.status},edit,"City",edit,"Choose a public city without location access")
+                    row(2,if(sample)"Humidity 73% · Rain 0 mm" else air.ifBlank{link.route+" · "+link.status},edit,"City",edit,"City · no GPS")
                     row(3,Journal111.stamp(System.currentTimeMillis(),"EEEE, d MMMM"),calendar,"News",edit,"Enable headlines in settings")
                 }else{
                 row(1,if(s.news)story?.title?:"Refresh headlines" else "News off · Edit",if(s.news && url.isNotEmpty())Intent(Intent.ACTION_VIEW,Uri.parse(url)) else edit,"News",edit,if(s.news)feed.source+(if(feed.failed)" · saved" else "") else "")

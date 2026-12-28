@@ -2,7 +2,7 @@ package com.sentongoharuna.pulse
 
 /** Portable designs contain visual choices only. Local photo IDs never cross the file boundary. */
 internal data class Theme112(
-    val from:Int=0x123447,val to:Int=0x081421,val edge:Int=0x64edce,val ink:Int=0xf2f7ff,
+    val from:Int=0x123447,val to:Int=0x081421,val edge:Int=0x00cbaf,val ink:Int=0xf2f7ff,
     val angle:Int=45,val opacity:Int=97,val radius:Int=20,val width:Int=10,
     val pattern:Int=1,val detail:Int=32,val scale:Int=100,val inset:Int=1,
     val lamp:Int=0,val photoMix:Int=30,val photo:String=""
@@ -21,14 +21,14 @@ internal data class Theme112(
         val names=listOf("Glacier","Graphite","Amethyst","Solar","Tide","Rose","Carbon","Jade","Spectrum","Studio amber","Paper","Signal red")
         val samples=listOf(Theme112(),
             Theme112(0x24272a,0x07080a,0xd8e3eb,pattern=0,radius=8,width=6),
-            Theme112(0x241947,0x0a162b,0xcdb0ff,angle=135,pattern=3,detail=55),
-            Theme112(0x493123,0x151118,0xffc472,pattern=4,radius=12),
-            Theme112(0x103052,0x021631,0x86daff,opacity=77,pattern=3,angle=90),
-            Theme112(0x451e34,0x180e22,0xffacc2,radius=29,pattern=1),
+            Theme112(0x241947,0x0a162b,0xb173ff,angle=135,pattern=3,detail=55),
+            Theme112(0x493123,0x151118,0xffb700,pattern=4,radius=12),
+            Theme112(0x103052,0x021631,0x00baff,opacity=77,pattern=3,angle=90),
+            Theme112(0x451e34,0x180e22,0xff3985,radius=29,pattern=1),
             Theme112(0x050506,0x111214,0xffffff,pattern=0,width=0,radius=30),
-            Theme112(0x103730,0x06181c,0x7bffc7,pattern=2,detail=54),
+            Theme112(0x103730,0x06181c,0x00cf78,pattern=2,detail=54),
             Theme112(0x08090b,0x020204,0x4be6cb,pattern=5,detail=76,width=5,radius=21),
-            Theme112(0x1c1c20,0x090a0b,0xffaf3f,pattern=6,detail=66,width=8,radius=14),
+            Theme112(0x1c1c20,0x090a0b,0xffb700,pattern=6,detail=66,width=8,radius=14),
             Theme112(0xeeeeec,0xfefefe,0x993014,ink=0x15171b,pattern=7,detail=32,width=9,radius=22),
             Theme112(0x151922,0x090a0e,0xff6140,pattern=7,detail=67,width=7,radius=18))
         private val bounds=listOf(0..0xffffff,0..0xffffff,0..0xffffff,0..0xffffff,0..360,0..100,

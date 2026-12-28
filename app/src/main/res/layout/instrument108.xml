@@ -10,7 +10,7 @@
         </LinearLayout>
         <TextView android:id="@+id/main108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.25" android:paddingHorizontal="5dp" android:gravity="center_vertical" android:textColor="#F4F9FF" android:includeFontPadding="false" android:ellipsize="end" android:maxLines="2"/>
         <LinearLayout android:id="@+id/both112" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.4" android:visibility="gone">
-            <TextClock android:id="@+id/local112" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:maxLines="1" android:textColor="#FFBE69" android:visibility="gone"/>
+            <TextClock android:id="@+id/local112" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:maxLines="1" android:textColor="#FFB700" android:visibility="gone"/>
             <TextClock android:id="@+id/clock108" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:maxLines="1" android:textColor="#F4F9FF" android:visibility="gone"/>
         </LinearLayout>
         <Chronometer android:id="@+id/time108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:fontFamily="monospace" android:textColor="#F4F9FF" android:visibility="gone"/>
