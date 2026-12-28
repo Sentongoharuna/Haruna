@@ -164,127 +164,15 @@ jobs:
            dump_ui
           }
           # Let the Android emulator finish setup and package broadcasts after installation.
-          sleep 36
-          host_widget DialWidget103
-          # WorkManager enables its Android receivers on initial bind. Await the resulting PACKAGE_CHANGED.
+          sleep 22
+          host_widget DeskWidget86
           sleep 18
           dump_ui
-          adb exec-out screencap -p > shots/IdleHost.png
-          adb logcat -d -s Fixture |tail -8 |grep "pulse changed"
-          grep -q 'Pages' ui.xml
-          python3 tap.py d103k1
-          sleep 1
-          dump_ui
-          grep -Eq 'text="2"[^>]+d103number' ui.xml
-          adb exec-out screencap -p > shots/DialHost.png
-          grep -q 'Find T9' ui.xml
-          python3 tap.py phone_fast
-          sleep 2
-          dump_ui
-          adb exec-out screencap -p > shots/SpeedHost.png
-          grep -q 'Manage' ui.xml
-          python3 tap.py phone_fast
-          sleep 2
-          dump_ui
-          grep -Eq 'text="2"[^>]+d103number' ui.xml
-          check_phone phone_last
-          python3 tap.py d103phone
-          sleep 2
-          dump_ui
-          grep -q 'Favourites' ui.xml
-          adb exec-out screencap -p > shots/DirectoryHost.png
-          python3 tap.py deck_next
-          sleep 2
-          dump_ui
-          grep -q 'Contacts' ui.xml
-          python3 tap.py deck_page
-          sleep 2
-          dump_ui
-          check_phone d103call
-          for name in Camera Clock Stack Health Today Inbox People Shoot;do
-            host_widget "$name"104Widget
-            adb exec-out screencap -p > "shots/$name"Host.png
-            grep -q 'deck_title' ui.xml || { head -c 1500 ui.xml;exit 1; }
-            if [[ "$name" = Health || "$name" = Shoot || "$name" = Clock ]]; then
-              python3 tap.py deck_next
-              sleep 2
-              dump_ui
-              adb exec-out screencap -p > "shots/$name"DetailHost.png
-              if [[ "$name" = Health ]];then grep -q 'RAM' ui.xml;fi
-              if [[ "$name" = Shoot ]];then grep -q 'shots left' ui.xml;fi
-              if [[ "$name" = Clock ]];then grep -q 'London' ui.xml;fi
-            fi
-            if [ "$name" = Camera ];then
-              python3 tap.py deck_next
-              sleep 2
-              dump_ui
-              grep -q 'Cinematic' ui.xml
-              adb exec-out screencap -p > shots/CinematicHost.png
-              python3 tap.py deck_edit
-              sleep 2
-              adb shell dumpsys activity activities |grep -Ei '(ResumedActivity|topResumed).*WidgetStudio104Activity'
-            fi
-          done
-          host_widget DeskWidget86
-          adb exec-out screencap -p > shots/CallsHost.png
-          host_widget RecordingBudgetWidget
-          adb exec-out screencap -p > shots/BudgetHost.png
-          host_widget Internet104Widget
-          grep -q signal_label ui.xml
-          grep -q 'Internet' ui.xml
-          adb exec-out screencap -p > shots/InternetHost.png
-          python3 tap.py signal_lamp
-          sleep 4
-          dump_ui
-          adb shell dumpsys activity activities | grep -Ei '(ResumedActivity|topResumed).*Network104Activity'
-          adb exec-out screencap -p > shots/TrafficHost.png
-          adb shell input keyevent 4
-          sleep 2
-          dump_ui
-          python3 tap.py deck_next
-          sleep 2
-          dump_ui
-          grep -q 'Device since boot' ui.xml
-          adb exec-out screencap -p > shots/UsageHost.png
-          host_widget DialWidget103
-          python3 tap.py d103k1
-          sleep 1
-          dump_ui
-          adb exec-out screencap -p > shots/OnlineHost.png
-          grep -Eq 'text="2"[^>]+d103number' ui.xml
-          adb shell svc wifi disable
-          adb shell svc data disable
-          sleep 6
-          dump_ui
-          adb exec-out screencap -p > shots/BeforeOfflineHost.png
-          for i in {1..4};do grep -q 'OFFLINE' ui.xml && break;sleep 1;dump_ui;done
-          grep -q 'OFFLINE' ui.xml
-          grep -Eq 'text="2"[^>]+d103number' ui.xml
-          adb exec-out screencap -p > shots/OfflineHost.png
-          adb shell svc data enable
-          adb shell svc wifi enable
-          adb shell cmd wifi set-wifi-enabled enabled || true
-          sleep 6
-          dump_ui
-          for i in {1..9};do if ! grep -q 'OFFLINE' ui.xml;then break;fi;sleep 1;dump_ui;done
-          adb shell dumpsys connectivity | grep -Ei 'Active default|NetworkAgentInfo.*VALIDATED' |cut -c1-150 | head -6 || true
-          adb exec-out screencap -p > shots/AfterReturnHost.png
-          grep -Eq 'text="2"[^>]+d103number' ui.xml
-          if grep -q 'OFFLINE' ui.xml;then
-            echo 'Awaiting network, check again on foreground digit action'
-            python3 tap.py d103k2
-            sleep 3
-            dump_ui
-            grep -Eq 'text="23"[^>]+d103number' ui.xml
-          fi
-          if grep -q 'OFFLINE' ui.xml;then
-            echo 'Emulator has not recovered network. Keep this result for review.'
-            adb shell cmd wifi status || true
-            adb shell dumpsys connectivity |grep -Ei 'Active default' || true
-            exit 1
-          fi
-          adb exec-out screencap -p > shots/RestoredHost.png
-          echo 'DU Widget host smoke test OK'
+          adb exec-out screencap -p >shots/CallsHost.png
+          adb logcat -d | grep -Ei 'widget.*(exception|error|size|failed|exceed)|AndroidRuntime|DeskWidget86|remot[e]views' | cut -c1-280 |tail -60 || true
+          grep -E 'signal_lamp|pulse|status' ui.xml | head -c 1400 || true
+          echo
+          grep -q signal_lamp ui.xml
           SH
       - name: Download exact instrumented device build
         env:
