@@ -1,0 +1,96 @@
+name: Publish DU Camera 105.4 test APK and Android screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1054.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check signed draft and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(wc -l <files/SHA256SUMS.txt)" = 4
+          grep -Fx '864b2e1fa3967b91dc5b0825f263342b2eac52b0141ac417edf7547619cd0aa5  DU-Camera-105.4-V299.84.apk' files/SHA256SUMS.txt
+          gh api repos/Sentongoharuna/Haruna/releases/500977934 >draft.json
+          jq -e '(.draft|not) and .prerelease and .tag_name=="du-105-29984" and .target_commitish=="1ea348cc21a9241376a4b36cefad56758e979f68" and (.assets|length)==5' draft.json
+          id=$(jq -er '.assets[]|select(.name=="DU-Camera-105.4-V299.84.apk")|.id' draft.json)
+          gh api -H "Accept: application/octet-stream" "repos/Sentongoharuna/Haruna/releases/assets/$id" >files/DU-Camera-105.4-V299.84.apk
+          (cd files; sha256sum -c SHA256SUMS.txt)
+          for f in files/*; do
+            jq -e --arg name "${f##*/}" --arg hash "sha256:$(sha256sum "$f"|cut -d' ' -f1)" '.assets[]|select(.name==$name and .state=="uploaded" and .digest==$hash)' draft.json >/dev/null
+          done
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs files/*.apk |grep -F b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+      - name: Collect matching Android evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..50}; do
+            gh api "repos/$GH_REPO/actions/runs/52313238711/jobs" > results.json
+            count=$(jq '[.jobs[]|select((.name=="controls (viewphone)" or .name=="controls (viewfold)") and .conclusion=="success")]|length' results.json)
+            if [[ $count == 2 ]];then break;fi
+            if jq -e '.jobs[]|select((.name=="controls (viewphone)" or .name=="controls (viewfold)") and .conclusion=="failure")' results.json >/dev/null;then exit 1;fi
+            sleep 18
+          done
+          mkdir shots
+          for kind in viewphone viewfold; do
+            run=52313238711
+            sha=1ea348cc21a9241376a4b36cefad56758e979f68
+            jq -e --arg name "controls ($kind)" --arg sha "$sha" '.jobs[]|select(.name==$name and .head_sha==$sha and .conclusion=="success")' results.json >/dev/null
+            gh run download "$run" --pattern "DU-Camera-1054-$kind-*" --dir "$kind"
+            d=$(dirname "$(find "$kind" -name '*.png' -print -quit)")
+            base=${kind#view}
+              grep -F 'OK (1 device tests)' "$d/preview.txt"
+              list="Looks14 Quick14 Compare14 Capture14 Moment14 Layout14 Coach15 Frame15 Health15 Timing16 Sync16 Quality102 Bench102 Routes102 Ready103 Density103 Dial103 World103 Deck104 Camera104 Clock104 Phone104 Speed104 Details104 Internet104 Rings105 Diagnostics105 Orbit107 Tiles106 Sizes106 Picker104_0 Picker104_1 Picker104_2 Picker104_3 Picker104_4 Picker104_5"
+            for n in $list;do cp "$d/$n.png" "shots/${base^}-$n.png";done
+          done
+          test "$(ls shots/*.png | wc -l)" = 72
+          gh api repos/$GH_REPO/actions/runs/52313312974 | jq -e '.head_sha=="99151503ed1131c4d098d70de96b9f3840112213" and .conclusion=="success"'
+          gh run download 52313312974 -n Android-widget-check -D hosts
+          cp hosts/*Host.png shots/
+          test -s shots/DialHost.png
+          for name in Forecast Details Sun Habits Notes Agenda Today Device SpeedGraph Mobile Command MapPage Region Sources PhoneMessages Confidential Family Calculator OtherCopy StripPage Offline Restored Usage Internet Traffic LiveLink Calls Budget Orbit Weather Vpn Calendar Countdown Editor Diagnostics;do test -s "shots/$name"Host.png;done
+          test -s shots/SpeedHost.png
+          test -s shots/CinematicHost.png
+          test -s shots/RestoredHost.png
+          python3 -m pip install --quiet pillow
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from PIL import Image
+          for p in Path('shots').glob('*.png'):
+              with Image.open(p) as im:
+                  im.load()
+                  assert im.width>=500 and im.height>=500 and im.convert("L").getextrema()[1]>30, str(p)
+          PYTHON
+          cd shots
+          sha256sum *.png >Screenshots-SHA256.txt
+          zip -q -0 DU-105.4-Screenshots.zip *.png Screenshots-SHA256.txt
+      - name: Publish the Android test build and verify direct downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets=(shots/*.zip shots/*Host.png shots/*-Deck104.png shots/*-Orbit107.png shots/*-World103.png shots/*-Tiles106.png shots/*-Sizes106.png shots/*-Rings105.png shots/*-Diagnostics105.png shots/*-Internet104.png shots/Phone-Picker104_*.png shots/*-Speed104.png shots/*-Details104.png shots/*-Camera104.png shots/*-Phone104.png shots/*-Clock104.png)
+          gh release upload du-105-29984 "${assets[@]}"
+          cp files/Camera105-29984.md description.md
+          echo >>description.md
+          echo 'All 39 picker images use rendered Android views. The archive includes phone and unfolded screenshots, plus a launcher test of live signals through network loss and reconnection. Test data is illustrative. Background refresh, animation and exact grid sizes depend on your launcher and Android settings.' >>description.md
+          gh api --method PATCH -F body=@description.md repos/Sentongoharuna/Haruna/releases/500977934 -f tag_name=du-105-29984 -f target_commitish=1ea348cc21a9241376a4b36cefad56758e979f68 -F draft=false -F prerelease=true --jq .html_url
+          for f in files/* "${assets[@]}";do
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-105-29984/${f##*/}" |cmp - "$f"
+            echo "Download verified $f"
+          done
