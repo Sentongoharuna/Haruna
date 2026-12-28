@@ -80,6 +80,7 @@ class IslandInCallService:InCallService(){
     }
     internal val waits76=mutableSetOf<Call>()
     override fun onCallAdded(call:Call){
+        DialWidget103.refreshCalls(this)
         android.os.Handler(mainLooper).post{DeskWidget86.refresh(this,true)}
         super.onCallAdded(call)
         val callback=object:Call.Callback(){
@@ -119,6 +120,7 @@ class IslandInCallService:InCallService(){
         }
     }
     override fun onCallRemoved(call:Call){
+        DialWidget103.refreshCalls(this)
         android.os.Handler(mainLooper).post{DeskWidget86.refresh(this,true)}
         recordEnded(call)
         IslandPhone69.clear(call)

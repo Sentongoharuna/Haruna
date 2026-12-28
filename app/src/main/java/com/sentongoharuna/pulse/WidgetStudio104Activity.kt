@@ -21,7 +21,7 @@ class WidgetStudio104Activity:Activity(){
     private var kind=3
     private var page=0
     private var skin=Skin104()
-    private val editable get()=kind<8 || kind==8 && page!=0
+    private val editable get()=kind<=8
     private fun hint(s:String){Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
     private fun pick(k:Int,id:Int=-1){
         copyId=id;kind=k;page=0
@@ -49,7 +49,7 @@ class WidgetStudio104Activity:Activity(){
         runCatching{
             val remote=when{
                 kind>8->World103.render(this,id,kind-9,World103.feeds(this,id,kind-9).map{WorldFeeds103.read(this,it)})
-                kind==8 && page==0->DialWidget103.render(this,id,"")
+                kind==8 && page==0->DialWidget103.render(this,id,"",skin=skin)
                 else->Deck104.render(this,id,kind,skin,page,sample=true)
             }
             sample.addView(remote.apply(this,sample),FrameLayout.LayoutParams(-1,-1))
@@ -122,6 +122,13 @@ class WidgetStudio104Activity:Activity(){
             buttons((if(copyId>0)"Apply" else "Save defaults") to {applySkin()},"Reset" to {change(Skin104())},"Cancel" to {finish()})
             buttons(Deck104.tones[skin.tone] to {choice("Accent",Deck104.tones){change(skin.copy(tone=it))}},
                 (if(skin.gradient)"Gradient" else "Flat") to {change(skin.copy(gradient=!skin.gradient))})
+            buttons((if(skin.icons)"Icons on" else "Icons off") to {change(skin.copy(icons=!skin.icons))},
+                (if(skin.moreInfo)"Extra details" else "Compact rows") to {change(skin.copy(moreInfo=!skin.moreInfo))})
+            if(kind in listOf(3,7)){
+                val cams=DevelopUgandaModeProfiles.all().map{it.shortName}+listOf("Workflow","Cinematic","Main photo")
+                buttons("First shortcut   ·   "+cams[skin.firstCamera] to {choice("Put first",cams){change(skin.copy(firstCamera=it))}})
+            }
+            if(kind in listOf(1,7))buttons((if(skin.unread)"Unread only" else "All direct chats") to {change(skin.copy(unread=!skin.unread))})
             if(kind==7){
                 line("Stack order   ·   "+skin.stack.map{Deck104.titles[it-'0']}.joinToString(" → "))
                 buttons("Move to front" to {choice("First page",names.take(7)){val key=it.toString();page=0;change(skin.copy(stack=key+skin.stack.replace(key,""))) }},
@@ -139,11 +146,15 @@ class WidgetStudio104Activity:Activity(){
             }
             if(kind in listOf(2,7))buttons(Deck104.zones[skin.zone] to {choice("Second time zone",Deck104.zones){change(skin.copy(zone=it))}},
                 (if(skin.analog)"Analogue" else "Digital") to {change(skin.copy(analog=!skin.analog))})
+            if(kind in listOf(2,7))buttons("Other zone   ·   "+Deck104.zones[skin.secondZone] to {choice("Alternate zone",Deck104.zones){change(skin.copy(secondZone=it))}})
             if(kind in listOf(2,6,7)){
                 line("Open-Meteo uses the selected city centre. No location permission. Refreshes pause during recording.")
                 buttons("Weather · "+Deck104.cities[skin.city] to {choice("City",Deck104.cities){change(skin.copy(city=it))}})
-                if(kind!=2)buttons((if(skin.news)"BBC World on" else "BBC World off") to {change(skin.copy(news=!skin.news))})
+                buttons((if(skin.fahrenheit)"Temperature   ·   °F" else "Temperature   ·   °C") to {change(skin.copy(fahrenheit=!skin.fahrenheit))})
+                if(kind!=2)buttons((if(skin.news)"Headlines on" else "Headlines off") to {change(skin.copy(news=!skin.news))},
+                    Instruments104.sources[skin.source] to {choice("Today news provider",Instruments104.sources){change(skin.copy(news=true,source=it))}})
             }
+            if(kind==8 && page==0)line("Keypad uses accent and type size. Change pages to preview the panel style.")
             adjust("Opacity %",10,100,skin.alpha){skin.copy(alpha=it)}
             adjust("Type size",12,19,skin.size){skin.copy(size=it)}
             adjust("Corner radius",0,60,skin.shape){skin.copy(shape=it)}

@@ -68,7 +68,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
     }
     override fun onDeleted(c:Context,ids:IntArray){
         val e=WorldFeeds103.prefs(c).edit()
-        for(id in ids)for(k in listOf("region","page","label","level","auto","pending"))e.remove(k+id)
+        for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -169,10 +169,13 @@ internal object World103 {
             if(utc)timeZone=TimeZone.getTimeZone("UTC")
         }.format(java.util.Date(t))
         val good=data.count{!it.failed&&it.at>0}
+        val include=p.getString("include$id","").orEmpty()
+        val exclude=p.getString("exclude$id","").orEmpty()
+        val newest=p.getBoolean("latest$id",false)
         val rows=data.flatMap{b->b.records.mapIndexed{index,n->Triple(n,b,index)}}
-            .filter{it.first.level>=level}
-            .sortedWith(compareByDescending<Triple<News103,Bulletin103,Int>>{if(k==0||k==7)it.first.level else 0}
-                .thenByDescending{if(k in listOf(3,11,2))it.first.published else 0}.thenBy{it.third})
+            .filter{it.first.level>=level && Instruments104.allowed(it.first.title,include,exclude)}
+            .sortedWith(compareByDescending<Triple<News103,Bulletin103,Int>>{if(!newest && (k==0||k==7))it.first.level else 0}
+                .thenByDescending{if(newest || k in listOf(3,11,2))it.first.published else 0}.thenBy{it.third})
             .distinctBy{it.first.title.lowercase(Locale.ROOT)}
         val summary=k==1||k==9
         val count=if(summary)data.size else rows.size

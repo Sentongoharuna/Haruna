@@ -32,7 +32,41 @@ class DuPhone76:Activity(){
     internal var chosen:String?=null
     internal var selected:Person76?=null
     private var region="UG"
+    internal var days104=0
+    internal var account104=""
     internal var logFilter104=0
+    internal fun redial104(){
+        if(!Data76.allow(this,android.Manifest.permission.READ_CALL_LOG)){
+            go(2);tell("Allow history to use redial");return
+        }
+        if(IslandPhone78.boolean(this,"hideHistory",false)){tell("History hidden");return}
+        val token=seq
+        worker.execute{
+            val last=runCatching{Numbers104.last(Data76.log(this))}.getOrNull()
+            runOnUiThread{
+                if(!isFinishing && !isDestroyed && token==seq && !Call76.locked(this)){
+                    if(last==null)tell("No outgoing number found") else use(Person76(-1,last.label,last.number))
+                }
+            }
+        }
+    }
+    override fun onPostResume(){
+        super.onPostResume()
+        val op=intent.getStringExtra("action104")?:return
+        intent.removeExtra("action104")
+        root.post{
+            if(!isFinishing && !isDestroyed && !Call76.locked(this))when(op){
+                "redial"->redial104()
+                "speed"->speed104()
+                in (1..9).map{"slot$it"}->speed104(op.last()-'0',raw.takeIf{Numbers104.plain(it)}.orEmpty())
+                "actions"->numberActions104()
+                "sim"->choose76()
+                "matches"->{
+                    query=raw;onlyStars=false;pref.edit().putString("phone68.search",query).apply();go(1)
+                }
+            }
+        }
+    }
     internal var search104=""
     private var aliases104=emptyMap<String,String>()
     private val rail104 by lazy { CallRail104(this) }
@@ -94,6 +128,10 @@ class DuPhone76:Activity(){
             v.setPadding(edge.left+dp(14),edge.top+dp(5),edge.right+dp(14),edge.bottom+dp(4));insets
         }
         setContentView(root)
+        account104=savedInstanceState?.getString("account104").orEmpty()
+        days104=savedInstanceState?.getInt("days104")?:0
+        logFilter104=savedInstanceState?.getInt("logFilter104")?:0
+        search104=savedInstanceState?.getString("search104").orEmpty()
         if(savedInstanceState==null)readWidget103(intent)
         raw=(savedInstanceState?.getString("raw") ?:intent.getStringExtra("number") ?:pref.getString("phone78.draft.number","")).orEmpty().take(32).filter{it in "0123456789+#*"}
         query=savedInstanceState?.getString("query") ?:pref.getString("phone68.search","").orEmpty()
@@ -116,6 +154,8 @@ class DuPhone76:Activity(){
     }
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){super.onConfigurationChanged(newConfig);root.post{render()}}
     override fun onSaveInstanceState(out:Bundle){
+        out.putString("account104",account104);out.putInt("days104",days104)
+        out.putInt("logFilter104",logFilter104);out.putString("search104",search104)
         out.putBoolean("stars103",onlyStars);out.putString("raw",raw);out.putString("query",query);out.putInt("tab",tab)
         out.putString("ext",ext);out.putString("sim",chosen);out.putBoolean("wait",waitKey)
         super.onSaveInstanceState(out)
@@ -173,7 +213,7 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("93",12,mint76,true),-2,28)
+        else logo.add76(type76("104",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
         if(Glass93.on(this)){
             logo.background=Island89.header(this)
@@ -290,12 +330,18 @@ class DuPhone76:Activity(){
                 k.add76(type76(digit.toString(),if(keyH<60)23 else 27,ice76).apply{gravity=Gravity.CENTER},-1,if(keyH<60)27 else 33)
                 if(letters.isNotEmpty())k.add76(type76(letters,10,hint76,true).apply{gravity=Gravity.CENTER;letterSpacing=.18f},-1,15)
                 k.tap76{editDigit(digit.toString())}
+                if(digit in '1'..'9')k.setOnLongClickListener{speed104(digit-'0');true}
                 if(digit=='0')k.setOnLongClickListener{editDigit("+");true}
                 line.add76(k,0,keyH-6,1f,3)
             }
             grid.add76(line)
         }
         body.add76(grid)
+        val tools=row76()
+        tools.add76(btn76("Redial"){redial104()},0,48,1f,2)
+        tools.add76(btn76("Speed dial"){speed104()},0,48,1f,2)
+        tools.add76(btn76("Actions"){numberActions104()},0,48,1f,2)
+        body.add76(tools)
         sims=type76("",14,sky76,true).apply{gravity=Gravity.CENTER;tap76{choose76()}}
         body.add76(sims,-1,45)
         val callRow=row76()
@@ -420,7 +466,7 @@ class DuPhone76:Activity(){
         box.tap76(act);return box
     }
     internal fun refreshMatches(){
-        val matches=if(tab==0 || ::matchBox.isInitialized)rank104(people,raw,aliases104) else emptyList()
+        val matches=if(tab==0 || (tab==1 && wide))rank104(people,raw,aliases104) else emptyList()
         if(::matchBox.isInitialized){
             matchBox.removeAllViews()
             val best=matches.firstOrNull()
@@ -438,7 +484,9 @@ class DuPhone76:Activity(){
         }
         if(::hits.isInitialized){
             hits.removeAllViews()
-            val found=if(tab==0)matches else people.filter{p->
+            val found=if(tab==0)matches else if(query.isNotBlank() && query.all{it.isDigit()}){
+                rank104(people,query,aliases104).filter{!onlyStars || IslandPhone67.flag(this,"pin",it.phone)}
+            }else people.filter{p->
                 (!onlyStars || IslandPhone67.flag(this,"pin",p.phone)) &&
                 (Rules76.match(p,query) || aliases104[p.key].orEmpty().contains(query,true) || listOf("site","unit","tags","company","role").any{Data76.get(this,p.phone,it).contains(query,true)})
             }

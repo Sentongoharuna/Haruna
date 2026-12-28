@@ -127,20 +127,24 @@ internal fun DuPhone76.recent76():View{
     val line=row76()
     line.add76(btn76(filters[logFilter104]){pick76("Filter history",filters){logFilter104=it;render()}},0,48,1f,3)
     if(!hide)line.add76(btn76(search104.ifEmpty{"Search"}){edit76("Name, number or T9",search104){search104=it.trim();render()}},0,48,1f,3)
-    line.add76(btn76("Reset"){search104="";logFilter104=0;render()},0,48,1f,3)
+    line.add76(btn76("Reset"){search104="";logFilter104=0;account104="";days104=0;render()},0,48,1f,3)
     col.add76(line)
     val q=if(hide)"" else search104
     fun hit(s:String)=s.contains(q,true) || Rules76.t9(s).contains(q)
     val byNumber=people.associateBy{it.key}
+    val now=System.currentTimeMillis()
     val calls=events.filter{e->
+        Numbers104.matches(e,account104,days104,now) &&
         logFilter104!=7 && (logFilter104 in listOf(0,6) || e.kind==listOf(0,1,2,3,5,6)[logFilter104]) &&
-            (hit(e.number)||hit(e.label)||hit(byNumber[IslandPhone67.number(e.number)]?.name.orEmpty()))
+            (hit(e.number)||hit(IslandPhone67.number(e.number))||hit(e.label)||hit(byNumber[IslandPhone67.number(e.number)]?.name.orEmpty()))
     }
+    historyControls104(col,calls,hide)
     col.add76(section(if(glass)"SIM and DU calls" else "Calls on this phone"))
     val history=if(glass){Cloud84.init(this);Cloud84.history()}else org.json.JSONArray()
     val entries=(0 until history.length()).mapNotNull { history.optJSONObject(it) }.filter{
         val h=it.optString("h")
-        h.isNotBlank() && logFilter104!=6 && (logFilter104 in listOf(0,7) || it.optString("what").contains(filters[logFilter104],true)) &&
+        account104.isBlank() && (days104==0 || now-it.optLong("when") in 0..days104*86400000L) &&
+            h.isNotBlank() && logFilter104!=6 && (logFilter104 in listOf(0,7) || it.optString("what").contains(filters[logFilter104],true)) &&
             (hit(h)||hit(Cloud84.saved().optString(h)))
     }
     val shown=Order09.merge(calls.map{it.at},entries.map{it.optLong("when")})
@@ -172,13 +176,13 @@ internal fun DuPhone76.recent76():View{
             continue
         }
         val e=calls[index]
-        val p=people.find{it.key==IslandPhone67.number(e.number)} ?:Person76(-1,e.label.ifBlank{e.number.ifBlank{"Private caller"}},e.number)
-        val kind=when(e.kind){1->"Incoming";2->"Outgoing";3->"Missed";5->"Declined";6->"Blocked";else->"Call"}
+        val p=byNumber[IslandPhone67.number(e.number)] ?:Person76(-1,e.label.ifBlank{e.number.ifBlank{"Private caller"}},e.number)
+        val kind=Numbers104.label(e.kind)+(if(e.seconds>0)" · "+Rules76.clock(e.seconds*1000) else "")
         val hide=IslandPhone78.boolean(this,"hideHistory",false)
         val visible=if(hide)Person76(-1,"Private caller","") else p
         col.add76(personRow(visible,(if(glass)"SIM · " else "")+kind+"  ·  "+Data76.stamp(e.at),e.kind==3){
-            if(!hide && e.number.isNotBlank())pick76("Call options",listOf("Call back","Set callback reminder","View timeline","Choose temporary block")){
-                when(it){0->use(p);1->remind76(e.number);2->profile(p);else->screenPerson76(e.number)}
+            if(!hide && e.number.isNotBlank())pick76("Call options",listOf("Call back","Set callback reminder","View timeline","Choose temporary block","Write SMS","Save speed dial")){
+                when(it){0->use(p);1->remind76(e.number);2->profile(p);3->screenPerson76(e.number);4->sms104(e.number);else->speed104(assign=e.number)}
             }
         },-1,65,0f,3)
     }

@@ -14,7 +14,10 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
         val installed=Deck104.installed(c).filter{it.second!=8}
         val skins=installed.filter{it.second in listOf(2,6,7)}.map{Deck104.style(c,it.first)}
         if(!Cloud84.privateHost(c)){
-            if(skins.any{it.news})runCatching{WorldFeeds103.acquire(c,WorldFeeds103.BBC)}
+            for(source in skins.filter{it.news}.map{Instruments104.sources[it.source]}.distinct()){
+                if(isStopped || Load104.busy())return Result.retry()
+                runCatching{WorldFeeds103.acquire(c,source)}
+            }
             for(city in skins.map{it.city}.distinct().filter{it>0}){
                 if(isStopped || Load104.busy())return Result.retry()
                 runCatching{fetch(c,city)}
@@ -32,14 +35,16 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
         if(stamp-p.getLong("attempt$city",0) in 0..300000L)return
         p.edit().putLong("attempt$city",stamp).apply()
         val (lat,lon)=Deck104.coords[city].split(',')
-        val url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m"
+        val url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,wind_speed_10m,weather_code"
         http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use{
             check(it.isSuccessful)
             val current=JSONObject(it.peekBody(32768L).string()).getJSONObject("current")
             val temperature=current.getDouble("temperature_2m")
             check(temperature in -90.0..65.0)
             val time=java.text.SimpleDateFormat("dd MMM HH:mm",java.util.Locale.getDefault()).format(java.util.Date(stamp))
-            p.edit().putString("weather$city","$temperature°C · $time").apply()
+            val fahrenheit="%.1f".format(java.util.Locale.US,temperature*1.8+32)
+            p.edit().putString("weather$city","$temperature°C · $time").putString("weatherF$city","$fahrenheit°F · $time")
+                .putString("conditions$city",Instruments104.conditions(current)).apply()
         }
     }
     companion object{

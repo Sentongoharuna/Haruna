@@ -197,6 +197,27 @@ internal object Mail86 {
             nm.notify(code,note)
         }
     }
+    fun widgetReply104(user:String,peer:String,widget:Int,value:String,done:(Boolean)->Unit){
+        async{
+            val ok=runCatching{
+                val members=listOf(user,peer)
+                val room=peerRoom86(members)
+                fun permitted()=user.isNotBlank() && user==owner && peer.isNotBlank() && peer!=user &&
+                    !Private93.hidden(app,user,room) && !Cloud84.privateHost(app) && !Safe103.confidential &&
+                    !Call76.locked(app) && Deck104.kind(app,widget) in listOf(1,7) && Deck104.style(app,widget).names
+                check(permitted() && value.isNotBlank() && value.length<=3500)
+                val row=checkNotNull(list(room,1).firstOrNull())
+                check(!row.optBoolean("deleted") && row.members86().sorted()==members.sorted() && row.str("room")==room)
+                val next=compose86(members,row.str("title"),room).put("text",value)
+                    .put("id",UUID.randomUUID().toString()).put("from",user)
+                    .put("time",System.currentTimeMillis()).put("queued",true)
+                check(permitted())
+                save(user,next)
+            }.isSuccess
+            done(ok)
+            if(ok){urgent91.incrementAndGet();work();kick()}
+        }
+    }
     fun inline93(user:String,room:String,id:String,value:String,finish:()->Unit){
         async{
             try{

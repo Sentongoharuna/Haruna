@@ -75,6 +75,7 @@ internal fun DuPhone76.profile76(p:Person76):View{
     fun duo(a:String,b:String,first:()->Unit,second:()->Unit){
         val r=row76();r.add76(btn76(a,first),0,49,1f,3);r.add76(btn76(b,second),0,49,1f,3);col.add76(r)
     }
+    if(Numbers104.plain(n))duo("Write SMS","Speed dial",{sms104(n)},{speed104(assign=n)})
     if(p.id>0 && !p.work)duo("Edit in Contacts","All numbers",{
         val uri=android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI,p.id)
         runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_EDIT,uri))}.onFailure{tell("Contact editor unavailable")}
@@ -96,14 +97,17 @@ internal fun DuPhone76.profile76(p:Person76):View{
     duo("Private note",if(IslandPhone67.flag(this,"pin",n))"Unpin" else "Pin",{edit76("Private note",IslandPhone67.get(this,"note",n),limit=2000){v->
         IslandPhone67.put(this,"note",n,v);Data76.event(this,n,if(v.isEmpty())"Note removed" else "Private note updated");render()
     }},{IslandPhone67.flag(this,"pin",n,!IslandPhone67.flag(this,"pin",n));render()})
+    if(IslandPhone78.boolean(this,"hideHistory",false))return pageScroll(col)
     col.add76(section("Relationship history"))
+    val related=events.filter{IslandPhone67.number(it.number)==p.key}
+    if(related.isNotEmpty())col.add76(type76(Numbers104.summary(related),14,mint76).apply{pad76(6);maxLines=2})
     val note=IslandPhone67.get(this,"note",n)
     if(note.isNotBlank())col.add76(type76(note,15,sky76).apply{pad76(8);maxLines=5})
     val follow=IslandPhone67.get(this,"followup",n)
     if(follow.isNotBlank())col.add76(type76("Follow-up · $follow",15,warm76).apply{pad76(8)})
     val entries=events.filter{IslandPhone67.number(it.number)==p.key}.map{
         it.at to ((when(it.kind){1->"Incoming";2->"Outgoing";3->"Missed";else->"Phone call"})+" · "+Rules76.clock(it.seconds*1000))
-    }+Data76.events(this).filter{it[1]==p.key}.map{it[0].toLong() to it[2]}
+    }+Data76.events(this).filter{it[1]==p.key}.map{(it[0].toLongOrNull()?:0L) to it[2]}
     if(entries.isEmpty())col.add76(type76("No activity on this phone",14,hint76).apply{pad76(6)})
     for((at,what)in entries.sortedByDescending{it.first}.take(60)){
         val r=row76(true).apply{pad76(12,10);background=shape76(slate76)}

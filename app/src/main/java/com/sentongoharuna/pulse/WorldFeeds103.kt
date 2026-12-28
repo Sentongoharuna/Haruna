@@ -97,7 +97,7 @@ internal object WorldFeeds103 {
         if(now-p.getLong("tried.$source",0) in 0L..59999L)return
         p.edit().putLong("tried.$source",now).apply()
         val result=runCatching{
-            val request=okhttp3.Request.Builder().url(url).header("User-Agent","DUCamera/104.1 Android widgets").build()
+            val request=okhttp3.Request.Builder().url(url).header("User-Agent","DUCamera/104.1.1 Android widgets").build()
             val body=client.newCall(request).execute().use{response->
                 check(response.isSuccessful)
                 val bytes=response.peekBody(1500001L).bytes()

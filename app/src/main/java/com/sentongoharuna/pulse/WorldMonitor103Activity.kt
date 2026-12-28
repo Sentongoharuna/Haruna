@@ -65,6 +65,16 @@ class WorldMonitor103Activity:Activity(){
             line("Use your public HTTPS Monitor API base without a token. This address is shared by all Monitor Stories widgets. Clear it to disconnect.",true)
             edit(p.getString("stories","").orEmpty(),"https://…")
         }else null
+        val filtering=k!=1 && k!=9
+        if(filtering)line("Topic watch · on this widget only")
+        if(filtering)line("Use commas for alternatives, for example Kampala, Entebbe, airport. Terms are checked against saved headlines on this device. A filter can hide alerts.",true)
+        val include=if(filtering)edit(p.getString("include$id","").orEmpty(),"Show any of these words")else null
+        val exclude=if(filtering)edit(p.getString("exclude$id","").orEmpty(),"Hide any of these words")else null
+        val latest=CheckBox(this).apply{
+            text="Newest reported first where time is available"
+            setTextColor(ink);isChecked=p.getBoolean("latest$id",false)
+            if(filtering)box.addView(this)
+        }
         line("Refresh")
         val auto=CheckBox(this).apply{
             text="Update hourly when connected";isChecked=p.getBoolean("auto$id",true);setTextColor(ink)
@@ -85,6 +95,8 @@ class WorldMonitor103Activity:Activity(){
                     for(key in listOf("feed","failed","tried"))e.remove(key+"."+WorldFeeds103.WITNESS)
                 }
             }
+            e.putString("include$id",include?.text?.toString()?.take(160).orEmpty())
+                .putString("exclude$id",exclude?.text?.toString()?.take(160).orEmpty()).putBoolean("latest$id",latest.isChecked)
             e.putBoolean("auto$id",auto.isChecked).putString("label$id",name.text.toString().trim().take(24))
                 .putInt("region$id",region?.let{selected(it)}?:0).putInt("level$id",level?.let{selected(it)}?:0)
                 .putInt("page$id",0).apply()
@@ -93,6 +105,7 @@ class WorldMonitor103Activity:Activity(){
             if(server!=null)World103.installed(this).filter{it.second==10 && it.first!=id}.forEach{World103.draw(this,it.first,10)}
             finish()
         }
+        if(filtering)button("Clear topic filters"){include?.setText("");exclude?.setText("");latest.isChecked=false}
         button("Cancel"){finish()}
         line("Current sources")
         for(source in World103.feeds(this,id,k)){

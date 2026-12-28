@@ -12,7 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.widget.RemoteViews
 
-/** The launcher never gets a contact list, a reusable CALL intent or a complete number. */
+/** Draft digits live in memory. Number actions transfer once to the private phone task. */
 class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         ids.forEach{
@@ -33,7 +33,17 @@ class DialWidget103 : AppWidgetProvider() {
         val m=AppWidgetManager.getInstance(c)
         if(m.getAppWidgetInfo(id)?.provider!=ComponentName(c,javaClass))return
         val locked=c.getSystemService(KeyguardManager::class.java)?.isDeviceLocked!=false
-        val updated=if(locked)"" else edit(current(id),i.action.orEmpty().substringAfterLast('.'))
+        val command=i.action.orEmpty().substringAfterLast('.')
+        if(command=="speed" && !locked){
+            m.updateAppWidget(id,render(c,id,current(id),speed=true))
+            return
+        }
+        val updated=when{
+            locked->""
+            command=="keys"->current(id)
+            command.startsWith("load")->Numbers104.get(c,command.drop(4).toIntOrNull()?:0)?:current(id)
+            else->edit(current(id),command)
+        }
         forget(id)
         if(updated.isNotEmpty()){
             val clear=Runnable{
@@ -68,7 +78,18 @@ class DialWidget103 : AppWidgetProvider() {
             key.length==1 && key[0] in "0123456789*#" && raw.length<32->raw+key
             else->raw
         }
-        internal fun render(c:Context,id:Int,n:String):RemoteViews{
+        internal fun refreshCalls(c:Context){
+            val app=c.applicationContext
+            timer.post{
+                runCatching{
+                    val m=AppWidgetManager.getInstance(app)
+                    m.getAppWidgetIds(ComponentName(app,DialWidget103::class.java)).forEach{id->
+                        if(Deck104.prefs(app).getInt("page$id",0)%4==0)m.updateAppWidget(id,render(app,id,current(id)))
+                    }
+                }
+            }
+        }
+        internal fun render(c:Context,id:Int,n:String,speed:Boolean=false,skin:Skin104=Deck104.style(c,id)):RemoteViews{
             val r=RemoteViews(c.packageName,R.layout.du_phone103)
             val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             fun key(view:Int,key:String){
@@ -98,6 +119,51 @@ class DialWidget103 : AppWidgetProvider() {
             open(R.id.d103pin,"contacts",true)
             open(R.id.d103log,"phone")
             open(R.id.d103tools,"settings")
+            fun action(view:Int,op:String,transfer:Boolean=true){
+                val launch=DeskWidget86.launch(c,"keypad").setAction("du.dialdesk104.$id.$view.$op")
+                    .putExtra("action104",op)
+                if(transfer)launch.putExtra("transfer103",id)
+                r.setOnClickPendingIntent(view,PendingIntent.getActivity(c,id,launch,flags))
+            }
+            val accent=Deck104.colors[skin.tone]
+            for(v in intArrayOf(R.id.d103phone,R.id.phone_options,R.id.phone_last,R.id.phone_sim,R.id.phone_fast))r.setTextColor(v,accent)
+            r.setTextColor(R.id.d103number,accent)
+            for(v in keys)r.setTextViewTextSize(v,android.util.TypedValue.COMPLEX_UNIT_SP,(skin.size+2).coerceAtMost(19).toFloat())
+            val inCall=IslandInCallService.active()!=null
+            if(inCall){
+                r.setTextViewText(R.id.phone_last,"In call")
+                open(R.id.phone_last,"active")
+            }else if(n.isEmpty()){
+                r.setTextViewText(R.id.phone_last,"Redial")
+                action(R.id.phone_last,"redial",false)
+            }else{
+                r.setTextViewText(R.id.phone_last,"Find T9")
+                action(R.id.phone_last,"matches")
+            }
+            action(R.id.phone_sim,"sim")
+            action(R.id.phone_options,"actions")
+            r.setTextViewText(R.id.phone_fast,if(speed)"Keypad" else "Speed")
+            key(R.id.phone_fast,if(speed)"keys" else "speed")
+            val labels=listOf("1","2  ABC","3  DEF","4  GHI","5  JKL","6  MNO","7  PQRS","8  TUV","9  WXYZ","✱","0","#")
+            keys.forEachIndexed{j,view->
+                val set=speed && j<9 && Numbers104.get(c,j+1)!=null
+                val label=when{
+                    !speed->labels[j]
+                    j>=9->listOf("Manage","Keypad","Edit")[j-9]
+                    set->"★   "+(j+1)
+                    else->"+   "+(j+1)
+                }
+                r.setTextViewText(view,label)
+                r.setContentDescription(view,if(speed && j<9)(if(set)"Load speed dial " else "Assign speed dial ")+(j+1) else label)
+                r.setTextColor(view,if(set)accent else ice76)
+                if(speed)when{
+                    set->key(view,"load"+(j+1))
+                    j==10->key(view,"keys")
+                    j<9->action(view,"slot"+(j+1))
+                    else->action(view,"speed")
+                }
+            }
+            if(speed)r.setTextViewText(R.id.d103number,"Speed dial · 1–9")
             return r
         }
     }

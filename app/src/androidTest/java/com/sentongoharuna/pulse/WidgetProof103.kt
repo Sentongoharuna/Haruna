@@ -35,6 +35,14 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
     try{
         Thread.sleep(500)
         shot("Dial103")
+        ui{
+            holder.removeAllViews()
+            val fast=card(DialWidget103.render(a,701,"",speed=true),420,0)
+            check(fast.findViewById<TextView>(R.id.phone_fast).text=="Keypad")
+            check(fast.findViewById<View>(R.id.phone_last).hasOnClickListeners())
+        }
+        Thread.sleep(500)
+        shot("Speed104")
         val demo=listOf(Bulletin103("Demo",listOf(
             News103("Kampala · Morning bulletin from the city desk",lat=0.32,lon=32.58),
             News103("Weather outlook · East Africa",level=1,lat=-2.0,lon=39.0)),System.currentTimeMillis(),false))
@@ -63,6 +71,19 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         }
         Thread.sleep(500)
         shot("Deck104")
+        ui{
+            holder.removeAllViews()
+            val style=Skin104(tone=3,source=3,firstCamera=6,secondZone=13,unread=true,icons=false,fahrenheit=true)
+            check(Skin104.read(style.save())==style)
+            val custom=deck(3,0,style).apply(a,holder)
+            check(custom.findViewById<TextView>(R.id.deck_row0).text.contains("Cinematic"))
+            val production=card(deck(4,1,Skin104(tone=2)),260,-136)
+            val health=card(deck(5,1,Skin104(tone=3)),260,136)
+            check(health.findViewById<TextView>(R.id.deck_row0).text.contains("RAM"))
+            check(production.findViewById<TextView>(R.id.deck_row3).text.contains("shots left"))
+        }
+        Thread.sleep(500)
+        shot("Details104")
         ui{
             holder.removeAllViews()
             val shortcuts=card(deck(3),256,-134)
