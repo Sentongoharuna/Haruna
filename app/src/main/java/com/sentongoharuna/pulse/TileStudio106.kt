@@ -80,6 +80,12 @@ class TileStudio106:Activity(){
         else if(checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==PackageManager.PERMISSION_GRANTED)change(p.copy(counts=true))
         else requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR),106)
     }
+    override fun onActivityResult(code:Int,result:Int,data:Intent?){
+        super.onActivityResult(code,result,data)
+        val uri=data?.data?:return
+        if(code==111 && result==RESULT_OK && uri.scheme=="content" && kind==1)
+            Picture111.pick(this,id,uri){if(it)change(p.copy(photo111=true)) else tip("Unable to read picture")}
+    }
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray){
         super.onRequestPermissionsResult(code,permissions,results)
         if(code==106 && kind==2){
@@ -113,10 +119,14 @@ class TileStudio106:Activity(){
                 actions(("Label   ·   "+p.caption.ifBlank{"Countdown"}) to {edit76("Countdown name",p.caption,limit=42){change(p.copy(caption=it))}})
                 actions("15 min" to {duration(15)},"1 hour" to {duration(60)},"1 day" to {duration(1440)})
                 actions("Set date and time" to {target()})
-                line("The timer counts down to your chosen time. Dots update on refresh. Restart repeats the same duration.")
+                option("Repeat",listOf("Once","Daily","Weekly","Monthly"),p.repeat111){change(p.copy(repeat111=it))}
+                actions("Background photograph" to {startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*"),111)})
+                if(Personal111.photo(this,id).isFile)toggle("Use photograph",p.photo111){change(p.copy(photo111=!p.photo111))}
+                line("The timer counts down to your chosen time. Rings update on refresh. Restart repeats the same duration.")
             }
             else->{
                 actions((if(p.monday)"Monday first" else "Sunday first") to {change(p.copy(monday=!p.monday,offset=0))})
+                option("Calendar",listOf("Automatic","Day","Week","Month"),p.view111){change(p.copy(view111=it,offset=0))}
                 line("Optional event total for the displayed week or month. Event names stay off the home screen.")
                 toggle("Show event count",p.counts){counts()}
             }
@@ -124,7 +134,7 @@ class TileStudio106:Activity(){
         option("Surface",Tiles106.themes,p.theme){change(p.copy(theme=it))}
         option("Text",Tiles106.fonts,p.scale){change(p.copy(scale=it))}
         option("Layout",Tiles106.layouts,p.layout){change(p.copy(layout=it,offset=0))}
-        if(kind!=2)toggle(if(kind==1)"Progress dots" else "Route diagram",p.dots){change(p.copy(dots=!p.dots))}
+        if(kind!=2)toggle(if(kind==1)"Progress rings" else "Power icon",p.dots){change(p.copy(dots=!p.dots))}
         toggle("Signal light",p.lights){change(p.copy(lights=!p.lights))}
         if(p.lights)toggle("Pulsing light",p.pulse){change(p.copy(pulse=!p.pulse))}
         actions("Reset" to {change(TilePrefs106())},"Cancel" to {finish()},"Apply" to {

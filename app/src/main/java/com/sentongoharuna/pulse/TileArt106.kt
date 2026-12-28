@@ -51,7 +51,7 @@ internal object TileArt106 {
             drawText(name,x,39f,p)
         }
     }
-    fun calendar(date:Calendar,today:Calendar,month:Boolean,monday:Boolean,accent:Int,inc:Int):Bitmap{
+    fun calendar(date:Calendar,today:Calendar,month:Boolean,monday:Boolean,accent:Int,inc:Int,events:List<Journal111.Entry> = emptyList()):Bitmap{
         val start=if(month)Calendar106Model.index(date,monday) else 0
         val steps=if(month)date.getActualMaximum(Calendar.DAY_OF_MONTH) else 7
         val rows=(start+steps+6)/7
@@ -76,7 +76,11 @@ internal object TileArt106 {
                 }
                 p.color=if(active)0xff0b1a21.toInt() else ice76
                 drawText(cursor.get(Calendar.DAY_OF_MONTH).toString(),x,y-(p.ascent()+p.descent())/2,p)
+                val from=cursor.timeInMillis
                 cursor.add(Calendar.DATE,1)
+                if(events.any{it.at<cursor.timeInMillis && it.end>from}){
+                    p.color=if(active)night76 else accent;drawCircle(x,y+16f,3f,p)
+                }
             }
         }
     }

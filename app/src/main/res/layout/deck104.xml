@@ -25,6 +25,7 @@
             <TextView android:id="@+id/reason107" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="end|center_vertical" android:textSize="11sp" android:fontFamily="sans-serif-medium" android:textColor="#C4DAE6" android:ellipsize="end" android:maxLines="1"/>
             </ViewFlipper>
         </LinearLayout>
+        <android.widget.ImageView android:id="@+id/chart111" android:layout_width="match_parent" android:layout_height="42dp" android:visibility="gone" android:scaleType="fitCenter"/>
         <LinearLayout android:id="@+id/deck_clock" android:orientation="horizontal" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2">
             <android.widget.AnalogClock android:id="@+id/deck_analog" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:visibility="gone"/>
             <android.widget.TextClock android:id="@+id/deck_here" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:textColor="#ffffff" android:textSize="30sp" android:format12Hour="h:mm a" android:format24Hour="HH:mm"/>

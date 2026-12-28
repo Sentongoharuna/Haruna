@@ -19,7 +19,7 @@ class Vpn107Activity:Activity(){
     private var busy=false
     private val refresh=object:Runnable{
         override fun run(){
-            if(reading!=Vpn107.reading)draw()
+            if(reading!=Vpn107.reading)draw() else tick()
             main.postDelayed(this,1000)
         }
     }
@@ -45,6 +45,38 @@ class Vpn107Activity:Activity(){
     override fun onResume(){super.onResume();main.post(refresh)}
     override fun onPause(){main.removeCallbacks(refresh);super.onPause()}
     override fun onDestroy(){io.shutdown();super.onDestroy()}
+    private var stats:TextView?=null
+    private fun tick(){
+        val r=Vpn107.reading
+        if(r.start<=0)return
+        val age=if(r.handshake>0)Readings104.age(r.handshake,System.currentTimeMillis()) else "pending"
+        stats?.text="↓ "+Link104.volume(r.rx)+"     ↑ "+Link104.volume(r.tx)+"     "+Servers111.clock(SystemClock.elapsedRealtime()-r.start)+"\nLast handshake · "+age
+    }
+    private fun inspect(external:Boolean){
+        val server=Servers111.selected(this)
+        val session=Vpn107.reading.start
+        io.execute{
+            val result=runCatching{Servers111.inspect(this,external)}.getOrDefault("Check unavailable. Verify the connection.")
+            runOnUiThread{if(!isDestroyed && !isFinishing && session==Vpn107.reading.start && server==Servers111.selected(this)){
+                note=result;draw()
+            }}
+        }
+    }
+    private fun customise(n:Int){
+        val holder=row76(true).apply{pad76(18)}
+        val title=EditText(this).apply{hint="Name";setText(Servers111.label(context,n));isSingleLine=true}
+        val country=EditText(this).apply{hint="Country or region";setText(Servers111.country(context,n));isSingleLine=true}
+        holder.add76(title);holder.add76(country)
+        val colors=Spinner(this).apply{
+            adapter=ArrayAdapter(context,android.R.layout.simple_spinner_dropdown_item,Tiles106.themes.drop(1))
+            setSelection(Servers111.tint(context,n)-1)
+        }
+        holder.add76(colors)
+        AlertDialog.Builder(this).setTitle("Server details").setView(holder)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->
+                Servers111.describe(this,n,title.text.toString(),country.text.toString(),colors.selectedItemPosition+1);draw()
+            }.show()
+    }
     private fun draw(){
         panel.removeAllViews()
         val state=Vpn107.reading
@@ -58,15 +90,52 @@ class Vpn107Activity:Activity(){
         fun info(s:String){panel.add76(type76(s,14,hint76).apply{maxLines=8;pad76(4,8)})}
         fun action(label:String,f:()->Unit){panel.add76(btn76(label,f),-1,50,0f,3)}
         panel.add76(type76(if(!ready)"Set up your VPN" else state.title,23,tint,true),-1,54)
+        val slot=Servers111.selected(this)
+        val power=ImageView(this).apply{
+            setImageBitmap(Dials111.power(tint,state.verified))
+            contentDescription=if(state.active)"Disconnect" else "Connect"
+            setOnClickListener{if(state.active)disconnect() else connect()}
+        }
+        if(ready && !busy){
+            panel.add76(power,-1,112)
+            panel.add76(type76(Servers111.name(this),17,Tiles106.colours[Servers111.tint(this)],true).apply{gravity=android.view.Gravity.CENTER},-1,34)
+            if(state.active){
+                stats=type76("",15,ice76,true).apply{gravity=android.view.Gravity.CENTER;maxLines=2}
+                panel.add76(stats!!,-1,62);tick()
+            }
+        }
         if(state.detail.isNotBlank() && ready)info(state.detail)
         if(note.isNotEmpty())info(note)
         if(state.active){
+            action("Inspect Android VPN DNS"){inspect(false)}
+            action("Check public IP…"){
+                AlertDialog.Builder(this).setTitle("Contact ipify?")
+                    .setMessage("Send one HTTPS request through Android’s current VPN network. ipify sees the public address. No result is saved.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Check"){_,_->inspect(true)}.show()
+            }
             if(state.title!="Stopping")action("Disconnect"){disconnect()}
             info("Connected means a peer recently completed a WireGuard handshake. An idle tunnel may need new traffic to refresh it. Your provider’s routes determine which traffic uses the VPN.")
         }else if(!busy){
             if(ready)action("Connect"){connect()}
             info("Choose a trusted provider’s WireGuard .conf file. Connecting sends traffic covered by the profile to that provider and can replace another active VPN. Android will ask for approval.")
-            action(if(ready)"Replace profile" else "Import WireGuard .conf"){
+            if(ready){
+                val best=Servers111.best(this)
+                info("Servers · suggested from the last day of successful handshakes. Start times include idle time and polling, not network ping. No profiles are activated for testing.")
+                for(n in Servers111.slots(this)){
+                    action((if(n==slot)"✓  " else "")+Servers111.name(this,n)+(if(n==best)"  ·  Suggested" else "")){
+                        if(!Vpn107.reading.active){Servers111.select(this,n);note="";draw()}
+                    }
+                    info(Servers111.history(this,n))
+                }
+                action("Name, country and colour"){customise(slot)}
+                action("Reconnect · "+if(Servers111.auto(this))"On" else "Off"){
+                    if(Servers111.auto(this)){Servers111.toggle(this);draw()}
+                    else AlertDialog.Builder(this).setTitle("Retry interrupted connections?")
+                        .setMessage("While connected, retry up to three times after a lost route or initial handshake timeout. During a restart traffic can leave outside the tunnel unless Android blocks it. A manual stop or revoked permission ends retries.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Enable"){_,_->Servers111.toggle(this);draw()}.show()
+                }
+            }
+            if(Servers111.slots(this).size<16)action(if(ready)"Add WireGuard .conf" else "Import WireGuard .conf"){
                 val i=Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 runCatching{startActivityForResult(i,107)}.onFailure{note="No document picker is available.";draw()}
             }
@@ -99,6 +168,7 @@ class Vpn107Activity:Activity(){
             .onSuccess{finish()}.onFailure{note="Unable to start DU VPN. Check Android settings.";draw()}
     }
     private fun disconnect(){
+        note=""
         if(Vpn107.reading.active)startService(Intent(this,Tunnel107Service::class.java).setAction(Vpn107.STOP))
         finish()
     }
@@ -124,11 +194,12 @@ class Vpn107Activity:Activity(){
                 }
                 note="";draw()
                 AlertDialog.Builder(this).setTitle("Use this WireGuard profile?")
-                    .setMessage("$route. Save only profiles from a provider you trust. This replaces any saved profile.")
+                    .setMessage("$route. Save only profiles from a provider you trust. Saved as a separate profile.")
                     .setNegativeButton("Cancel",null)
                     .setPositiveButton("Save"){_,_->
-                        runCatching{check(!Vpn107.reading.active);Profile107.save(this,raw)}
-                            .onSuccess{note=route+" · Saved on this phone";Vpn107.set(this,VpnReading107());Vpn107.redraw(this)}
+                        runCatching{check(!Vpn107.reading.active);val n=(0..15).first{!Servers111.file(this,it).exists()}
+                            Profile107.save(this,raw,n);Servers111.select(this,n)}
+                            .onSuccess{note=route+" · Saved on this phone";customise(Servers111.selected(this));Vpn107.set(this,VpnReading107());Vpn107.redraw(this)}
                             .onFailure{note="Could not save. Disconnect first and check device storage."}
                         draw()
                     }.setOnDismissListener{raw.fill(0)}.show()

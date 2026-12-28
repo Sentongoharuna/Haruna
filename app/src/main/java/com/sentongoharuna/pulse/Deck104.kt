@@ -296,6 +296,7 @@ internal object Deck104 {
             return pos*count
         }
         // Launchers can reapply the same layout. Clear the previous page, including click targets.
+        v.setViewVisibility(R.id.chart111,View.GONE)
         v.setViewVisibility(R.id.deck_clock,View.GONE)
         for(j in rows.indices){
             v.setViewVisibility(lines[j],View.GONE)
@@ -343,8 +344,30 @@ internal object Deck104 {
             11->{
                 val monitor=Intent(c,Network104Activity::class.java)
                 val settings=Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
-                pageLabel(3)
-                when(Math.floorMod(section,3)){
+                pageLabel(5)
+                when(Math.floorMod(section,5)){
+                3->{
+                    val samples=Dials111.history()
+                    if(samples.size>=2 && frame.h>=243){
+                        v.setViewVisibility(R.id.chart111,View.VISIBLE)
+                        v.setImageViewBitmap(R.id.chart111,Dials111.graph(samples))
+                        v.setContentDescription(R.id.chart111,"Mint download · blue upload")
+                    }
+                    row(0,if(LiveLink105.running)"Traffic · last 30 samples" else "Tap signal for live readings",monitor,"Live",monitor,"All device interfaces")
+                    for(j in 0..1){
+                        fun rate111(n:Long?)=n?.let{Link104.volume(it)+"/s"}?:"—"
+                        row(j+1,(if(j==0)"↓ " else "↑ ")+rate111(samples.lastOrNull()?.get(j)),monitor,if(j==0)"Down" else "Up",monitor,
+                            "Peak "+rate111(samples.maxOfOrNull{it[j]}))
+                    }
+                    row(3,"Open continuous graph",monitor,"Chart")
+                }
+                4->{
+                    val wifi=Dials111.wifi(c);val phone=Dials111.mobile(c)
+                    row(0,wifi.first,monitor,"Wi-Fi",monitor,wifi.second)
+                    row(1,phone.first,monitor,"Data SIM",monitor,phone.second)
+                    row(2,"Mobile ↓ "+Link104.volume(android.net.TrafficStats.getMobileRxBytes()),monitor,"Usage",monitor,"All SIMs since boot")
+                    row(3,"Mobile ↑ "+Link104.volume(android.net.TrafficStats.getMobileTxBytes()),monitor,"Usage",monitor,"All SIMs since boot")
+                }
                 0->{
                     row(0,link.route+"  ·  "+link.status,monitor,"Live  ›",monitor,link.policy)
                     row(1,"↓  "+link.down,monitor,"Down",monitor,"Android link estimate")
@@ -518,8 +541,8 @@ internal object Deck104 {
                         val pm=c.getSystemService(PowerManager::class.java)
                         val charging=c.getSystemService(BatteryManager::class.java).isCharging
                         row(0,"%.1f GB available RAM".format(java.util.Locale.US,mem.availMem/1e9),health,"Memory")
-                        row(1,if(charging)"Charging" else "On battery",health,if(pm.isPowerSaveMode)"Saver" else "Power")
-                        row(2,if(busy)"Recording priority" else "Preview available",health,"Workload")
+                        row(1,if(charging)"Charging" else "On battery",health,if(pm.isPowerSaveMode)"Saver" else "Power",health,Dials111.battery(c))
+                        row(2,if(busy)"Recording priority" else "Preview available",health,"Workload",health,Dials111.load())
                         row(3,"${estimate.reserve} GB reserved",sheet,"Budget",sheet,estimate.margin.orEmpty())
                     }
                     return pages108.finish(v)
@@ -529,6 +552,14 @@ internal object Deck104 {
                     row(1,if(visible)store.activeShot(c) else "Current shot",planner,"Review")
                 }else{
                     val battery=c.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    if(frame.h>=249 && !busy){
+                        val m=ActivityManager.MemoryInfo()
+                        c.getSystemService(ActivityManager::class.java).getMemoryInfo(m)
+                        val disk=c.filesDir.totalSpace
+                        v.setViewVisibility(R.id.chart111,View.VISIBLE)
+                        v.setImageViewBitmap(R.id.chart111,Dials111.rings(listOf("Battery" to (battery?:-1),"Storage used" to (100-100*c.filesDir.usableSpace/disk.coerceAtLeast(1)).toInt(),"RAM used" to (100-100*m.availMem/m.totalMem.coerceAtLeast(1)).toInt()),mint76))
+                        v.setContentDescription(R.id.chart111,"Battery, storage and RAM usage")
+                    }
                     row(0,"Battery   "+(battery?.takeIf{it in 0..100}?.let{"$it%"}?:"—"),health,"Health")
                     row(1,Pulse87.route(c),health,if(busy)"REC" else "Network")
                 }

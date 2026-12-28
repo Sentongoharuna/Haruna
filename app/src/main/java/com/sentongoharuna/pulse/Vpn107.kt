@@ -27,7 +27,7 @@ import javax.crypto.spec.GCMParameterSpec
 internal object Profile107 {
     private const val alias="du.wireguard.107"
     private const val limit=128*1024
-    private fun file(c:Context)=AtomicFile(File(c.noBackupFilesDir,"du-tunnel.bin"))
+    private fun file(c:Context)=AtomicFile(Servers111.file(c))
     fun exists(c:Context)=file(c).baseFile.isFile
     fun read(input:InputStream):ByteArray{
         val bytes=ByteArrayOutputStream()
@@ -71,13 +71,14 @@ internal object Profile107 {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply{init(spec)}.generateKey()
     }
-    @Synchronized fun save(c:Context,raw:ByteArray){
+    @Synchronized fun save(c:Context,raw:ByteArray,slot:Int=Servers111.selected(c)){
+        require(slot in 0..15 && !Vpn107.reading.active)
         parse(raw)
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key(true))
         check(cipher.iv.size==12)
         val encrypted=cipher.doFinal(raw)
-        val out=file(c)
+        val out=AtomicFile(Servers111.file(c,slot))
         val stream=out.startWrite()
         try{stream.write(cipher.iv);stream.write(encrypted);out.finishWrite(stream)}
         catch(e:Exception){out.failWrite(stream);throw e}
@@ -90,10 +91,15 @@ internal object Profile107 {
         val plain=cipher.doFinal(bytes,12,bytes.size-12)
         return try{parse(plain)}finally{plain.fill(0)}
     }
-    @Synchronized fun delete(c:Context){file(c).delete();store().deleteEntry(alias)}
+    @Synchronized fun delete(c:Context){check(!Vpn107.reading.active)
+        val n=Servers111.selected(c)
+        file(c).delete()
+        check(!file(c).baseFile.exists())
+        Servers111.forget(c,n)
+        if(Servers111.slots(c).isEmpty())store().deleteEntry(alias)}
 }
 
-internal data class VpnReading107(val active:Boolean=false,val title:String="Off",val detail:String="",val verified:Boolean=false)
+internal data class VpnReading107(val active:Boolean=false,val title:String="Off",val detail:String="",val verified:Boolean=false,val start:Long=0,val handshake:Long=0,val rx:Long=0,val tx:Long=0)
 
 internal object Vpn107 {
     const val START="du.vpn107.connect"
@@ -103,9 +109,13 @@ internal object Vpn107 {
         private set
     fun set(c:Context,next:VpnReading107){
         if(reading==next)return
+        val old=reading
         reading=next
-        redraw(c)
+        if(!next.active || next.title!=old.title || SystemClock.elapsedRealtime()-lastPaint>12000L && !Load104.busy()){
+            lastPaint=SystemClock.elapsedRealtime();redraw(c)
+        }
     }
+    private var lastPaint=0L
     fun redraw(c:Context){
         val app=c.applicationContext
         Deck104.executor.execute{Tiles106.refresh(app,true)}
@@ -131,10 +141,30 @@ class Tunnel107Service:Service(),Tunnel {
     private var started=false
     private var scope=""
     private var lastTitle=""
+    private var start=0L
+    private var attempt=0L
+    private var recorded=0L
+    private var previousRx=0L
+    private var previousTx=0L
+    private var retries=0
+    @Volatile private var resetting=false
+    private var lost=false
+    private val cm by lazy{getSystemService(android.net.ConnectivityManager::class.java)}
+    private val links=mutableSetOf<android.net.Network>()
+    @Volatile private var changed=0L
+    private val callback=object:android.net.ConnectivityManager.NetworkCallback(){
+        override fun onLost(n:android.net.Network){
+            if(links.remove(n)){lost=true;changed=System.currentTimeMillis()}
+        }
+        override fun onAvailable(n:android.net.Network){
+            if(links.isNotEmpty() || lost)changed=System.currentTimeMillis()
+            links.add(n)
+        }
+    }
     override fun getName()="DU-VPN"
     override fun onBind(i:Intent?)=null
     override fun onStateChange(state:Tunnel.State){
-        if(state==Tunnel.State.DOWN && !stopping)main.post{end("Disconnected","VPN permission or connection ended")}
+        if(state==Tunnel.State.DOWN && !resetting && !stopping)main.post{end("Disconnected","VPN permission or connection ended")}
     }
     private fun notice(label:String):Notification{
         val open=PendingIntent.getActivity(this,107,Vpn107.intent(this,Vpn107.MANAGE),PendingIntent.FLAG_IMMUTABLE)
@@ -165,8 +195,13 @@ class Tunnel107Service:Service(),Tunnel {
                     failed="Check Android VPN approval"
                     check(VpnService.prepare(this)==null)
                     failed="Check the network and provider settings"
+                    start=SystemClock.elapsedRealtime();attempt=start
                     check(backend.setState(this,Tunnel.State.UP,config)==Tunnel.State.UP)
-                    if(!stopping)worker.scheduleWithFixedDelay({checkPeer()},0,10,TimeUnit.SECONDS)
+                    if(!stopping && Servers111.auto(this))runCatching{
+                        cm.registerNetworkCallback(android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),callback)
+                    }
+                    if(!stopping)worker.scheduleWithFixedDelay({checkPeer()},0,2,TimeUnit.SECONDS)
                 }catch(_:Exception){val reason=failed;main.post{end("Failed",reason)}}
                 catch(_:LinkageError){main.post{end("Failed","WireGuard unavailable on this device")}}
             }
@@ -179,12 +214,40 @@ class Tunnel107Service:Service(),Tunnel {
             if(backend.getState(this)!=Tunnel.State.UP){main.post{end("Disconnected","Tunnel closed")};return}
             val stats=backend.getStatistics(this)
             val recent=stats.peers().maxOfOrNull{stats.peer(it)?.latestHandshakeEpochMillis()?:0L}?:0L
-            val label=Vpn107.status(recent,System.currentTimeMillis())
-            val bytes="↓ "+Link104.volume(stats.totalRx())+"   ↑ "+Link104.volume(stats.totalTx())
+            val now=System.currentTimeMillis()
+            val elapsed=SystemClock.elapsedRealtime()-attempt
+            val verified=Vpn107.status(recent,now)=="Connected"
+            if(verified && recent!=recorded){
+                Servers111.measured(this,true,if(recorded==0L)elapsed.coerceAtLeast(1) else 0)
+                recorded=recent;retries=0
+                if(recent>=changed)changed=0
+            }
+            if(recent==0L && elapsed in 45000..47500)Servers111.measured(this,false)
+            val interrupted=(!verified && (recent>0 || elapsed>45000))
+            val label=if(interrupted)"Interrupted" else Vpn107.status(recent,now)
+            // Let native roaming handle routine network changes. Retry only stale peers, never a user stop.
+            if(interrupted && Servers111.auto(this) && !stopping && !Load104.busy() &&
+                (changed>0 || recent==0L) && elapsed>60000L*(1 shl retries) && retries<3 &&
+                VpnService.prepare(this)==null && cm.activeNetwork!=null){
+                val config=Profile107.load(this)
+                resetting=true
+                try{
+                    previousRx+=stats.totalRx();previousTx+=stats.totalTx()
+                    backend.setState(this,Tunnel.State.DOWN,null)
+                    if(stopping)return
+                    retries++;attempt=SystemClock.elapsedRealtime();recorded=0
+                    main.post{if(!stopping)Vpn107.set(this,VpnReading107(true,"Reconnecting","Attempt $retries"))}
+                    check(backend.setState(this,Tunnel.State.UP,config)==Tunnel.State.UP)
+                }catch(_:Exception){main.post{end("Interrupted","Reconnect failed. Tap to retry.")}}
+                finally{resetting=false}
+                return
+            }
+            val bytes="↓ "+Link104.volume(previousRx+stats.totalRx())+"   ↑ "+Link104.volume(previousTx+stats.totalTx())
             val detail=if(recent==0L)"No handshake yet · try sending traffic" else "$scope  ·  $bytes"
             main.post{
                 if(!stopping){
-                    Vpn107.set(this,VpnReading107(true,label,detail,label=="Connected"))
+                    val next=VpnReading107(true,label,detail,verified,start,recent,previousRx+stats.totalRx(),previousTx+stats.totalTx())
+                    Vpn107.set(this,next)
                     if(label!=lastTitle){
                         lastTitle=label
                         runCatching{getSystemService(NotificationManager::class.java).notify(notification,notice(label))}
@@ -198,6 +261,7 @@ class Tunnel107Service:Service(),Tunnel {
         stopping=true
         Vpn107.set(this,VpnReading107(true,"Stopping","Closing tunnel"))
         worker.execute{
+            runCatching{cm.unregisterNetworkCallback(callback)}
             runCatching{if(started)backend.setState(this,Tunnel.State.DOWN,null)}
             runCatching{stopService(Intent(this,GoBackend.VpnService::class.java))}
             main.post{

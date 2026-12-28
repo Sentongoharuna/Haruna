@@ -11,6 +11,7 @@ for el in tree.iter('activity'):
     label=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',re.sub(r'V?\d+', '', key.replace('DevelopUganda','').replace('Activity','')))
     pages[key]=label
 rules=[
+('JournalEditor111','Set a personal widget name and appearance. Save to update that copy. Enable personal text only on a trusted screen.'),
 ('Unlock110','Use a biometric or screen lock to restore this widget. Cancelling keeps this copy hidden.'),
 ('Vpn107','Import your provider’s WireGuard profile once and approve the Android VPN prompt. Tap the widget to switch DU VPN on or off. Check for a recent peer handshake.'),
 ('TileStudio106','Select a pinned copy. Preview its sizes, adjust the text and surface, then choose Apply. Resize the widget on your home screen.'),

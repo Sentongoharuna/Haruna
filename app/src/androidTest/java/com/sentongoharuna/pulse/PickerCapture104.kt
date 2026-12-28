@@ -17,7 +17,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     check(Build.MODEL.contains("sdk",true) || Build.HARDWARE in listOf("ranchu","goldfish"))
     val manager=AppWidgetManager.getInstance(c)
     val all=manager.installedProviders.filter{it.provider.packageName==c.packageName}
-    check(all.size==34 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
+    check(all.size==39 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
     val headlines=listOf("Weather alert for the coast","Public bulletins","Local community updates",
         "World news briefing","Air travel and maritime updates","Regional weather forecast",
         "International media round-up","World news and public alerts","Satellite tracking updates",
@@ -53,7 +53,9 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         val id=-500
         val tile=Tiles106.providers.indexOfFirst{it.simpleName==name}
         val h=intArrayOf(216,204,216).getOrNull(tile)?:0
+        val personal=Personal111.types.indexOfFirst{it.simpleName==name}
         val view:RemoteViews=when{
+            personal>=0->Personal111.render(c,id,personal,true)
             tile>=0 -> {
                 val now=System.currentTimeMillis()
                 Tiles106.render(c,id,tile,TilePrefs106(caption="Countdown",start=now-7200000,end=now+3600000),TileSize106(366,h),true)
@@ -103,6 +105,6 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         }
         b.recycle()
     }
-    check(report.size==103)
+    check(report.size==118)
     File(root,"layout105.csv").writeText(report.joinToString("\n",postfix="\n"))
 }

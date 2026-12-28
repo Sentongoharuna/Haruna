@@ -14,7 +14,7 @@ internal data class TileSize106(val width:Int,val height:Int,val choice:Int=0){
 internal data class TilePrefs106(
     val theme:Int=0,val scale:Int=0,val layout:Int=0,val lights:Boolean=true,val pulse:Boolean=true,
     val caption:String="",val start:Long=0L,val end:Long=0L,val monday:Boolean=true,
-    val counts:Boolean=false,val offset:Int=0,val dots:Boolean=true
+    val counts:Boolean=false,val offset:Int=0,val dots:Boolean=true,val repeat111:Int=0,val view111:Int=0,val photo111:Boolean=false
 ){
     fun remaining(now:Long)=(end-now).coerceAtLeast(0L)
     fun progress(now:Long)=if(end<=start)0 else (((now-start).toDouble()/(end-start)).coerceIn(0.0,1.0)*100).toInt()

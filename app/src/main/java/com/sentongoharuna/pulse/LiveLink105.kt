@@ -7,13 +7,31 @@ import android.os.*
 import androidx.core.app.NotificationCompat
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Explicitly enabled for a live session. No packets inspected, no boot start, no polling loop. */
+/** Explicitly enabled for a live session. No packets inspected, no boot start, aggregate counters only on the traffic page. */
 class LiveLink105:Service(){
     companion object{
         @Volatile var running=false
             private set
         const val START="du.live105.start"
         const val END="du.live105.stop"
+    }
+    private val ui=android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick=object:Runnable{
+        override fun run(){
+            if(!running)return
+            val app=applicationContext
+            if(!Load104.busy() && app.getSystemService(android.os.PowerManager::class.java).isInteractive){
+                Deck104.executor.execute{
+                    if(!running || Load104.busy())return@execute
+                    val graphs=Deck104.installed(app).filter{(id,k)->k==9 && Math.floorMod(Deck104.prefs(app).getInt("page$id",0),5)==3}
+                    if(graphs.isNotEmpty()){
+                        Dials111.sample()
+                        graphs.forEach{if(!Load104.busy())Deck104.update(app,it.first)}
+                    }
+                }
+            }
+            ui.postDelayed(this,3500)
+        }
     }
     override fun onBind(i:Intent?)=null
     override fun onStartCommand(i:Intent?,flags:Int,id:Int):Int{
@@ -27,13 +45,13 @@ class LiveLink105:Service(){
             startForeground(10580,NotificationCompat.Builder(this,name).setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
                 .setContentTitle("DU live widget signals").setContentText("Watching Android network changes")
                 .setContentIntent(open).addAction(0,"Stop",stop).setOngoing(true).setOnlyAlertOnce(true).build())
-            running=true
+            running=true;ui.removeCallbacks(tick);ui.post(tick)
             Signal104.observe(applicationContext,Link104.read(this))
             Signal104.changed(applicationContext,true)
         }catch(_:Exception){stopSelf()}
         return START_NOT_STICKY
     }
-    override fun onDestroy(){running=false;super.onDestroy()}
+    override fun onDestroy(){running=false;ui.removeCallbacks(tick);super.onDestroy()}
 }
 
 /** A PendingIntent lets Android wake a cached process for a newly validated route. */

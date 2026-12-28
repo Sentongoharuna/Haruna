@@ -46,7 +46,7 @@ open class TileProvider106:AppWidgetProvider(){
             val op=i.action.orEmpty().substringAfterLast('.')
             val next=when{
                 k==2 && op=="today"->old.copy(offset=0)
-                k==2 && op in listOf("prev","next")->old.move(if(op=="prev")-1 else 1,s.month)
+                k==2 && op in listOf("prev","next")->old.move(if(op=="prev")-1 else 1,old.view111==3 || old.view111==0 && s.month)
                 k==1 && op=="restart" && old.end>old.start && old.start>0L->{
                     val now=System.currentTimeMillis()
                     old.copy(start=now,end=now+(old.end-old.start))
@@ -89,18 +89,20 @@ internal object Tiles106{
         return TilePrefs106(p.getInt("theme$id",0).coerceIn(themes.indices),p.getInt("scale$id",0).coerceIn(fonts.indices),
             p.getInt("layout$id",0).coerceIn(layouts.indices),p.getBoolean("light$id",true),p.getBoolean("pulse$id",true),
             p.getString("caption$id","").orEmpty(),p.getLong("start$id",0),p.getLong("end$id",0),
-            p.getBoolean("mon$id",true),p.getBoolean("counts$id",false),p.getInt("offset$id",0),p.getBoolean("dots$id",true))
+            p.getBoolean("mon$id",true),p.getBoolean("counts$id",false),p.getInt("offset$id",0),p.getBoolean("dots$id",true),p.getInt("repeat$id",0),p.getInt("view$id",0),p.getBoolean("photo$id",false))
     }
     fun store(c:Context,id:Int,p:TilePrefs106){
         prefs(c).edit().putInt("theme$id",p.theme).putInt("scale$id",p.scale).putInt("layout$id",p.layout)
             .putBoolean("light$id",p.lights).putBoolean("pulse$id",p.pulse)
             .putString("caption$id",p.caption.trim().take(42)).putLong("start$id",p.start).putLong("end$id",p.end)
-            .putBoolean("mon$id",p.monday).putBoolean("counts$id",p.counts).putInt("offset$id",p.offset).putBoolean("dots$id",p.dots).apply()
+            .putBoolean("mon$id",p.monday).putBoolean("counts$id",p.counts).putInt("offset$id",p.offset).putBoolean("dots$id",p.dots)
+            .putInt("repeat$id",p.repeat111).putInt("view$id",p.view111).putBoolean("photo$id",p.photo111).apply()
     }
     fun clear(c:Context,id:Int){
         val e=prefs(c).edit()
-        for(key in listOf("theme","scale","layout","light","pulse","caption","start","end","mon","counts","offset","months","dots"))e.remove(key+id)
+        for(key in listOf("theme","scale","layout","light","pulse","caption","start","end","mon","counts","offset","months","dots","repeat","view","photo"))e.remove(key+id)
         e.apply()
+        Personal111.photo(c,id).delete()
         alarm(c,id,0)
     }
     fun size(c:Context,id:Int,p:TilePrefs106):TileSize106{
@@ -119,17 +121,21 @@ internal object Tiles106{
     private fun updateInstalled(c:Context,id:Int){
         val k=kind(c,id)
         if(k<0)return
-        val p=read(c,id)
+        var p=read(c,id)
+        if(k==1 && p.repeat111>0){
+            val (from,to)=Journal111.next(p.start,p.end,System.currentTimeMillis(),p.repeat111)
+            if(to!=p.end){p=p.copy(start=from,end=to);store(c,id,p)}
+        }
         val s=size(c,id,p)
         val units="months$id"
         val prefs=prefs(c)
-        val reset=k==2 && prefs.getBoolean(units,s.month)!=s.month
+        val reset=k==2 && p.view111==0 && prefs.getBoolean(units,s.month)!=s.month
         if(k==2)prefs.edit().putBoolean(units,s.month).apply()
         val resolved=if(reset)p.copy(offset=0).also{store(c,id,it)} else p
         val v=render(c,id,k,resolved,s)
         if(kind(c,id)!=k)return
         AppWidgetManager.getInstance(c).updateAppWidget(id,v)
-        if(k==1)alarm(c,id,p.end)
+        if(k==1){alarm(c,id,p.end);Personal111.refreshToday(c)}
         if(k==0)Signal104.observe(c,Link104.read(c))
     }
     private fun alarm(c:Context,id:Int,end:Long){
@@ -213,7 +219,7 @@ internal object Tiles106{
                 }
                 lamp=when{state.verified->0xff59f5ba.toInt();state.title=="Failed" || link.status=="Offline"->0xffff737e.toInt()
                     state.active->0xffffc766.toInt();else->0xff6bc7ff.toInt()}
-                text(R.id.tile_label,if(s.wide)"DU   /   WireGuard" else "DU VPN",11,accent)
+                text(R.id.tile_label,if(saved && s.wide)"DU  ·  "+Servers111.name(c) else "DU VPN",11,accent)
                 val value=if(!showActions && saved && status=="VPN off")"Tap to connect" else status
                 text(R.id.tile_value,value,if(value.length>10)highlight-3 else highlight)
                 text(R.id.tile_detail,when{
@@ -223,7 +229,10 @@ internal object Tiles106{
                 },12)
                 tap(R.id.tile_body,toggle)
                 v.setContentDescription(R.id.tile_body,"$status. $action DU VPN")
-                if(s.chart && p.dots && (!showActions || s.height>=202))figure(TileArt106.route(link,on,accent),"Route reported by Android for DU")
+                if(s.chart && p.dots && (!showActions || s.height>=202)){
+                    figure(Dials111.power(if(saved && !state.active)colours[Servers111.tint(c)] else lamp,state.verified),action+" WireGuard")
+                    tap(R.id.tile_figure,toggle)
+                }
                 actions(listOf("Profile",action,"Traffic"),manage,toggle,launch(Intent(c,Network104Activity::class.java)))
             }
             1->{
@@ -240,7 +249,7 @@ internal object Tiles106{
                     v.setChronometerCountDown(R.id.tile_timer,true)
                     v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime()+left,null,!sample)
                     text(R.id.tile_detail,"$finish   ·   ${p.progress(now)}% elapsed",12)
-                    if(p.dots && s.chart && (!showActions || s.height>=188))figure(TileArt106.progress(p.progress(now),accent),"${p.progress(now)} percent elapsed at refresh")
+                    if(p.dots && s.chart && (!showActions || s.height>=188))figure(Dials111.rings(listOf("Elapsed" to p.progress(now),"Remaining" to 100-p.progress(now)),accent),"${p.progress(now)} percent elapsed at refresh")
                 }else{
                     v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime(),null,false)
                     text(R.id.tile_value,if(unset)"Set a date  ›" else "Time reached",highlight)
@@ -255,16 +264,24 @@ internal object Tiles106{
                 actions(listOf("Edit","Refresh",if(unset)"Start" else "Restart"),edit,op("refresh"),if(unset)edit else op("restart"))
             }
             else->{
-                val date=Calendar106Model.anchor(today,s.month,p.monday,p.offset)
+                val month=p.view111==3 || p.view111==0 && s.month
+                val daily=p.view111==1
+                val date=if(daily)(today.clone() as Calendar).apply{
+                    set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)
+                    add(Calendar.DATE,p.offset)
+                } else Calendar106Model.anchor(today,month,p.monday,p.offset)
+                val stop=(date.clone() as Calendar).apply{if(month)add(Calendar.MONTH,1) else add(Calendar.DATE,if(daily)1 else 7)}
+                val agenda=if(p.counts && !sample)Journal111.events(c,date.timeInMillis,stop.timeInMillis,false) else null
                 val fmt=SimpleDateFormat("MMMM yyyy",Locale.getDefault())
-                val label=if(s.month || p.offset!=0)fmt.format(date.time) else fmt.format(today.time)
-                val count=if(p.counts && !sample)events(c,date,s.month) else null
+                val label=if(daily)Journal111.stamp(date.timeInMillis,"EEEE, d MMM") else if(month || p.offset!=0)fmt.format(date.time) else fmt.format(today.time)
+                val count=agenda?.size
                 val todayText=SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(today.time)
                 val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+(if(p.offset==0)now else date.timeInMillis)))
                 val open=if(calendar.resolveActivity(c.packageManager)!=null)launch(calendar) else edit
                 text(R.id.tile_label,label,13,accent)
-                val grid=s.chart && (sample || s.width>=200 || s.height>=160)
+                val grid=!daily && s.chart && (sample || s.width>=200 || s.height>=160)
                 val value=when{
+                    daily->if(count==null)"Day view" else "$count events"
                     !grid && p.offset==0->todayText
                     !grid->SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(date.time)
                     !p.counts->todayText
@@ -273,8 +290,9 @@ internal object Tiles106{
                 }
                 show(R.id.tile_value,!grid || (s.height>=174 && p.counts))
                 text(R.id.tile_value,value,if(grid)12 else highlight)
-                show(R.id.tile_detail,false)
-                if(grid)figure(TileArt106.calendar(date,today,s.month,p.monday,accent,inc),label)
+                show(R.id.tile_detail,daily && s.detail)
+                if(daily)text(R.id.tile_detail,agenda?.take(4)?.joinToString(" · "){if(it.allDay)"All day" else Journal111.stamp(it.at,"HH:mm")}?.ifEmpty{"Free day"}?:"Enable event counts in Edit",12)
+                if(grid)figure(TileArt106.calendar(date,today,month,p.monday,accent,inc,agenda.orEmpty()),label)
                 tap(R.id.tile_body,open)
                 v.setContentDescription(R.id.tile_body,"$label. $value. Open calendar")
                 actions(listOf("‹  Prev","Today","Next  ›"),op("prev"),op("today"),op("next"))
@@ -294,6 +312,10 @@ internal object Tiles106{
         tap(R.id.tile_label,info);tap(R.id.tile_edit,config)
         if(k!=0)tap(R.id.tile_body,info)
         if(k==0){
+            val r=Vpn107.reading
+            if(!sample && r.active && r.start>0)inside.add("stats","Connection · "+Servers111.name(c),
+                "↓ "+Link104.volume(r.rx)+"     ↑ "+Link104.volume(r.tx)+"    "+Servers111.clock(android.os.SystemClock.elapsedRealtime()-r.start),
+                "Handshake · "+if(r.handshake>0)Readings104.age(r.handshake,now) else "Pending","Refresh",op("refresh"))
             tap(btn[0],info)
             tap(btn[2],inside.network(taps108[btn[2]]))
         }
@@ -325,7 +347,7 @@ internal object Tiles106{
             if(k==0)Link104.read(c).light().second else null,lamp,lamp==0xffff737e.toInt(),round=if(s.compact).45f else .15f)
         else{show(R.id.signal_lamp,false);show(R.id.alienTrack105,false)}
         tap(R.id.signal_lamp,op("refresh"));v.setContentDescription(R.id.signal_lamp,"Refresh "+titles[k])
-        v.setImageViewBitmap(R.id.tile_bg,TileArt106.background(s,theme,style.border(lamp),style))
+        v.setImageViewBitmap(R.id.tile_bg,if(k==1 && p.photo111 && !sample)Personal111.surface(c,id,accent,7,false) else TileArt106.background(s,theme,style.border(lamp),style))
         return inside.finish(v)
     }
 }
