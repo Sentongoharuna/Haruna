@@ -280,11 +280,9 @@ jobs:
           dump_ui
           adb shell dumpsys activity activities | grep -Ei '(ResumedActivity|topResumed).*Network104Activity'
           adb exec-out screencap -p > shots/TrafficHost.png
-          for n in 1 2 3;do
-            adb shell uiautomator dump /sdcard/live.xml && adb exec-out cat /sdcard/live.xml > ui.xml
-            if grep -qi 'start live signals' ui.xml; then break; fi
-          done
-          python3 tap.py 'Start live signals'
+          # The live graph updates every second, so UIAutomator cannot wait for idle.
+          # Fixed 1080x1920, density 400. Press the centre of Start live signals.
+          adb shell input tap 540 900
           sleep 3
           adb shell dumpsys activity services com.sentongoharuna.pulse.camera90 > services.txt
           grep 'LiveLink105' services.txt
