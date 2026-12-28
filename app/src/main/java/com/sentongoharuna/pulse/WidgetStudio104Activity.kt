@@ -34,6 +34,7 @@ class WidgetStudio104Activity:Activity(){
         scroll.setBackgroundColor(night76);box.pad76(16,40);scroll.addView(box);setContentView(scroll)
         val id=state?.getInt("id")?:intent.getIntExtra("widget",-1)
         val k=Deck104.kind(this,id)
+        Picker112.schedule(this)
         if(k>=0)pick(k,id) else pick(state?.getInt("kind")?.takeIf{it in names.indices}?:3)
         if(state!=null){
             skin=Skin104.read(state.getString("skin"));page=state.getInt("page");draw()
@@ -52,13 +53,13 @@ class WidgetStudio104Activity:Activity(){
                 kind==8 && page==0->DialWidget103.render(this,id,"",skin=skin)
                 else->Deck104.render(this,id,kind,skin,page,sample=true)
             }
-            sample.addView(remote.apply(this,sample),FrameLayout.LayoutParams(-1,-1))
+            sample.addView(Studio112.finish(this,copyId,remote).apply(this,sample),FrameLayout.LayoutParams(-1,-1))
             sample.addView(View(this).apply{isClickable=true;contentDescription="Example only"},FrameLayout.LayoutParams(-1,-1))
         }.onFailure{sample.addView(type76("Preview unavailable on this device"))}
     }
     private fun pin(component:ComponentName){
         if(Build.VERSION.SDK_INT>=26 && runCatching{manager.isRequestPinAppWidgetSupported &&
-            manager.requestPinAppWidget(component,null,null)}.getOrDefault(false))return
+            manager.requestPinAppWidget(component,Picker112.pin(this,component),null)}.getOrDefault(false))return
         hint("Long-press your home screen, then open Widgets and select DU.")
     }
     /** Long press opens the same renderer as a pinned copy. Keep preview controls inert. */
@@ -158,12 +159,42 @@ class WidgetStudio104Activity:Activity(){
                 val host=this@WidgetStudio104Activity
                 val cell=old as? LinearLayout ?:host.row76(true).apply{
                     add76(host.type76("",15,ice76,true),-1,40)
-                    add76(ImageView(host).apply{adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER;maxHeight=host.dp76(425)})
+                    add76(object:FrameLayout(host){
+                        override fun dispatchTouchEvent(event:android.view.MotionEvent)=false
+                    }.apply{
+                        descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                        importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    },-1,240)
                     pad76(6,8)
                 }
                 val info=getItem(i)
                 (cell.getChildAt(0) as TextView).text=labels.getValue(info)+(if(copies.getValue(info)>0)"    ×"+copies.getValue(info) else "")+"    ›"
-                (cell.getChildAt(1) as ImageView).setImageResource(info.previewImage)
+                val frame=cell.getChildAt(1) as FrameLayout
+                val owner=info.provider
+                frame.removeAllViews()
+                frame.tag=owner
+                frame.addView(host.type76("Preparing preview…",14,hint76))
+                frame.post{
+                    if(frame.tag!=owner)return@post
+                    Deck104.executor.execute{
+                        val design=Studio112.default(applicationContext,owner.className)?.copy(photo="")
+                        val demo=if(Load104.busy())null else runCatching{Picker112.sample(applicationContext,owner,design)}.getOrNull()
+                        host.runOnUiThread{
+                            if(host.isDestroyed || frame.tag!=owner || !dialog.isShowing)return@runOnUiThread
+                            frame.removeAllViews()
+                            runCatching{
+                                checkNotNull(demo)
+                                val content=demo.view.apply(host,frame)
+                                val zoom=(frame.width.toFloat()/host.dp76(366)).coerceIn(.3f,1.25f)
+                                frame.layoutParams=frame.layoutParams.apply{height=(host.dp76(demo.height)*zoom).toInt()}
+                                frame.addView(content,FrameLayout.LayoutParams(host.dp76(366),host.dp76(demo.height),android.view.Gravity.CENTER))
+                                content.scaleX=zoom;content.scaleY=zoom
+                            }.onFailure{
+                                frame.addView(ImageView(host).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setImageResource(info.previewImage)})
+                            }
+                        }
+                    }
+                }
                 return cell
             }
         }
@@ -226,6 +257,13 @@ class WidgetStudio104Activity:Activity(){
             },-1,42)
         }
         box.add76(type76("Widget Studio",26,ice76,true),-1,48)
+        buttons("Design a widget" to {
+            val copies=manager.installedProviders.filter{it.provider.packageName==packageName}.flatMap{info->
+                manager.getAppWidgetIds(info.provider).map{info.loadLabel(packageManager).toString()+"   ·   #"+it to it}
+            }.sortedBy{it.first}
+            if(copies.isEmpty()){hint("Pin a widget first");gallery()}
+            else choice("Choose a copy",copies.map{it.first}){i->startActivity(Studio112.intent(this,copies[i].second))}
+        })
         buttons("Choose widget" to {choice("DU and World Monitor",names){pick(it)}},"Installed" to {copies()})
         buttons("VPN   ·   Countdown   ·   Calendar" to {startActivity(Intent(this,TileStudio106::class.java))})
         buttons("Widget gallery" to {gallery()},"Rings & signals" to {rings104{preview()}})

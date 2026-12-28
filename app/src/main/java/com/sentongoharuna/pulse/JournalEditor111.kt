@@ -60,6 +60,7 @@ class JournalEditor111:Activity(){
         if(kind<0 || !Journal111.safe(this)){finish();return}
         setContentView(ScrollView(this).apply{setBackgroundColor(night76);addView(holder)})
         holder.add76(type76("DU   /   "+Personal111.labels[kind],21,ice76,true),-1,48)
+        button("Widget Studio"){startActivity(Studio112.intent(this,widget))}
         if(kind==0 || kind==4)choose("city","City",Sky111.cities,0)
         if(kind==1 || kind==4){
             button("Allow calendar access"){requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR),8)}

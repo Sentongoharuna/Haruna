@@ -45,7 +45,7 @@ class TileStudio106:Activity(){
             val image=manager.installedProviders.firstOrNull{it.provider==provider}?.previewImage
             if(image!=null)body.add76(ImageView(this).apply{setImageResource(image);adjustViewBounds=true;maxHeight=dp76(230)},-1,-2)
             actions("Pin "+Tiles106.titles[i] to {
-                if(android.os.Build.VERSION.SDK_INT<26 || !manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(provider,null,null))tip("Choose DU in your launcher’s Widgets menu.")
+                if(android.os.Build.VERSION.SDK_INT<26 || !manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(provider,Picker112.pin(this,provider),null))tip("Choose DU in your launcher’s Widgets menu.")
             })
             for((widget,k) in copies)if(k==i)actions("Edit copy $widget" to {edit(widget)})
         }
@@ -105,6 +105,7 @@ class TileStudio106:Activity(){
         frame.descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
         frame.addView(View(this).apply{isClickable=true},FrameLayout.LayoutParams(-1,-1))
         body.add76(frame,width,h)
+        actions("Widget Studio" to {startActivity(Studio112.intent(this,id))})
         actions("Small" to {size=0;draw()},"Wide" to {size=1;draw()},"Tall" to {size=2;draw()})
         line("Preview only. Resize on your home screen. Settings below affect this copy.")
         fun option(label:String,items:List<String>,index:Int,fn:(Int)->Unit){

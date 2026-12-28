@@ -224,6 +224,6 @@ internal object Personal111{
         Orbit107.mark(v,listOf(Mark107.SUN,Mark107.CAL,Mark107.PULSE,Mark107.FILE,Mark107.STACK)[k],rings,!mini)
         Signal104.illuminate(c,v,if(k==0 && p.getBoolean("error$r",false))warm76 else accent,false,rings,id,false)
         v.setOnClickPendingIntent(R.id.signal_lamp,cmd("sync"))
-        return v
+        return Studio112.finish(c,id,v)
     }
 }

@@ -18,10 +18,6 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     val manager=AppWidgetManager.getInstance(c)
     val all=manager.installedProviders.filter{it.provider.packageName==c.packageName}
     check(all.size==39 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
-    val headlines=listOf("Weather alert for the coast","Public bulletins","Local community updates",
-        "World news briefing","Air travel and maritime updates","Regional weather forecast",
-        "International media round-up","World news and public alerts","Satellite tracking updates",
-        "Source availability","Community reports","Local headlines","Daily briefing")
     val root=File(c.filesDir,"picker").apply{mkdirs()}
     t.runOnMainSync{
         val root=FrameLayout(c)
@@ -47,44 +43,15 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     val report=mutableListOf("provider,width_dp,targets,findings")
     for(info in all){
         val name=info.provider.shortClassName.substringAfterLast('.')
-        val k=Deck104.providers.indexOfFirst{it.simpleName==name}
-        val panel=World103.panels.indexOfFirst{it.simpleName==name}
-        val field=FieldWidgetKind.entries.firstOrNull{it.provider.simpleName==name}
-        val id=-500
-        val tile=Tiles106.providers.indexOfFirst{it.simpleName==name}
-        val h=intArrayOf(216,204,216).getOrNull(tile)?:0
-        val personal=Personal111.types.indexOfFirst{it.simpleName==name}
-        val view:RemoteViews=when{
-            personal>=0->Personal111.render(c,id,personal,true)
-            tile>=0 -> {
-                val now=System.currentTimeMillis()
-                Tiles106.render(c,id,tile,TilePrefs106(caption="Countdown",start=now-7200000,end=now+3600000),TileSize106(366,h),true)
-            }
-            k==8 -> DialWidget103.render(c,id,"",skin=Skin104())
-            k>=0 -> Deck104.render(c,id,k,Skin104(),sample=true)
-            panel>=0 -> {
-                val rows=listOf(News103(headlines[panel],level=if(panel==0)2 else 1,lat=0.32,lon=32.58),
-                    News103("More updates from the region",level=1,lat=-1.28,lon=36.82))
-                val data=listOf(Bulletin103("Sample",rows,System.currentTimeMillis(),false),
-                    Bulletin103("Second source",emptyList(),System.currentTimeMillis(),false))
-                World103.render(c,id,panel,data,true)
-            }
-            field==FieldWidgetKind.PHOTO -> PhotoWidget.views(c,id,false,3)
-            field!=null->FieldWidgets.views(c,field,id)
-            name=="ModeWidget"->ModeFaces.views(c,id,false,2)
-            name=="DeskWidget86"->DeskWidget86.render(c,2)
-            name=="MonitorWidget58"->{
-                val cam=Panel58.camera(c,id)
-                Panel58.views(c,id,cam,Panel58.page(c,id),1,Field58.read(c,cam))
-            }
-            else->error(name)
-        }
-        val height=when{
-            tile>=0->h
-            k==8->416
-            k>=0 || panel>=0->252
-            field!=null && field!=FieldWidgetKind.PHOTO->192
-            else->248
+        val sample=Picker112.sample(c,info.provider)
+        val view=sample.view
+        val height=sample.height
+        val styled=Picker112.sample(c,info.provider,Theme112.samples[2])
+        t.runOnMainSync{
+            val host=FrameLayout(c)
+            val root=styled.view.apply(c,host)
+            check(root.findViewById<FrameLayout>(R.id.slot112).childCount==1)
+            check(root.findViewById<android.widget.ImageView>(R.id.art112).drawable!=null)
         }
         fun px(dp:Int)=(dp*c.resources.displayMetrics.density).toInt()
         val b=Bitmap.createBitmap(px(366),px(height),Bitmap.Config.ARGB_8888)
@@ -104,6 +71,18 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
             check(b.compress(Bitmap.CompressFormat.PNG,100,it))
         }
         b.recycle()
+    }
+    if(Build.VERSION.SDK_INT>=35){
+        Picker112.schedule(c)
+        val end=android.os.SystemClock.elapsedRealtime()+25000L
+        var accepted=0
+        do{
+            Thread.sleep(500)
+            accepted=manager.installedProviders.count{it.provider.packageName==c.packageName && it.generatedPreviewCategories and 1 != 0}
+        }while(accepted<all.size && android.os.SystemClock.elapsedRealtime()<end)
+        android.util.Log.i("DUDesign","Android accepted $accepted of ${all.size} previews")
+        File(root,"accepted.txt").writeText("$accepted of ${all.size} previews registered")
+        check(accepted>0)
     }
     check(report.size==118)
     File(root,"layout105.csv").writeText(report.joinToString("\n",postfix="\n"))

@@ -12,6 +12,7 @@
   "Network104Activity": "Network • The status light follows Android network checks. Compare the link estimates with current traffic across all interfaces.",
   "Vpn107Activity": "Vpn • Import your provider’s WireGuard profile once and approve the Android VPN prompt. Tap the widget to switch DU VPN on or off. Check for a recent peer handshake.",
   "TileStudio106": "Tile Studio • Select a pinned copy. Preview its sizes, adjust the text and surface, then choose Apply. Resize the widget on your home screen.",
+  "Studio112Activity": "Studio • Select a look and adjust Colour, Frame, Type or Signal. Apply updates this copy. Check new copies to set the picker theme. Reset returns to original styling. Save designs in Library.",
   "JournalEditor111": "Journal Editor • Set a personal widget name and appearance. Save to update that copy. Enable personal text only on a trusted screen.",
   "IslandCentreActivity": "Island Centre • Choose your recipient and verify delivery. Coach uses status information only.",
   "IslandInboxActivity": "Island Inbox • Choose your recipient and verify delivery. Coach uses status information only.",

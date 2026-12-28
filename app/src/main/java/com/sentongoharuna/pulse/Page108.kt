@@ -36,9 +36,12 @@ internal class Page108(val c:Context,val id:Int){
         type("digits","Numerals",listOf("Standard","Monospaced")[p.mono])
         type("heading","Heading",listOf("Original","Uppercase","Strong")[p.heading])
         if(target!=null)add("advanced","Customise","Advanced options","Edit this copy in the separate settings workspace.","Settings ↗",target)
+        if(id>0)add("studio112","Widget Studio","Design this widget","Preview colours, rings and saved looks. Other copies keep their appearance.","Studio ↗",
+            Instrument108.open(c,id,890,Studio112.intent(c,id)))
         return tap
     }
-    fun finish(main:RemoteViews):RemoteViews{
+    fun finish(main:RemoteViews)=Studio112.finish(c,id,selected(main))
+    private fun selected(main:RemoteViews):RemoteViews{
         if(id<=0 || pages.isEmpty())return main
         val p=Deck104.prefs(c)
         val k=p.getString("inside$id",null)?:return main

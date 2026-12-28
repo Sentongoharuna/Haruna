@@ -26,7 +26,7 @@ class DialWidget103 : AppWidgetProvider() {
     }
 
     override fun onDisabled(c:Context){Signal104.schedule(c)}
-    override fun onDeleted(c:Context,ids:IntArray){ ids.forEach{ forget(it); Deck104.clear(c,it) } }
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids); ids.forEach{ forget(it); Deck104.clear(c,it) } }
 
     override fun onReceive(c:Context,i:Intent){
         if(i.action?.startsWith("du.deck104.")==true){
@@ -177,7 +177,7 @@ class DialWidget103 : AppWidgetProvider() {
             }
             val f=Frame108.read(c,id)
             val fmt=Format108.read(c,id)
-            val call=IslandInCallService.active()
+            val call=if(id<0)null else IslandInCallService.active()
             val pages=Page108(c,id)
             fun desk108(slot:Int,dest:String,op:String?=null)=Instrument108.open(c,id,slot,DeskWidget86.launch(c,dest).apply{
                 if(op!=null)putExtra("action104",op)

@@ -43,7 +43,7 @@ class MonitorWidget58:AppWidgetProvider(){
         }
         else super.onReceive(c,i)
     }
-    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Panel58.clear(c,it)}}
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);ids.forEach{Panel58.clear(c,it)}}
     override fun onRestored(c:Context,old:IntArray,replaced:IntArray){
         for((x,y) in old.zip(replaced)){
             Panel58.set(c,y,Panel58.camera(c,x),Panel58.page(c,x))

@@ -32,7 +32,7 @@ abstract class DeckProvider104:AppWidgetProvider(){
     override fun onReceive(c:Context,i:Intent){
         if(!Deck104.receive(this,c,i))super.onReceive(c,i)
     }
-    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Deck104.clear(c,it)}}
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);ids.forEach{Deck104.clear(c,it)}}
     override fun onDisabled(c:Context){Deck104.schedule(c)}
 }
 

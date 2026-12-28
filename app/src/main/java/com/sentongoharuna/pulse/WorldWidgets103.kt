@@ -66,7 +66,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
             World103.draw(c,id,kind)
         }
     }
-    override fun onDeleted(c:Context,ids:IntArray){
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);
         ids.forEach{Format108.clear(c,it)}
         val e=WorldFeeds103.prefs(c).edit()
         for(id in ids)for(k in listOf("map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)

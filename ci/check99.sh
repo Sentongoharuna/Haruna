@@ -18,6 +18,7 @@ if [ "$1" = phone ];then
   grep -F "OK (1 device tests)" proof94/layout-test.txt
   adb exec-out run-as "$app" cat files/picker/layout105.csv | tee proof94/layout105.csv
   test "$(wc -l <proof94/layout105.csv)" = 118
+  adb exec-out run-as "$app" cat files/picker/accepted.txt
 fi
 timeout 940s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 DU98 Film961 Recorder |tail -80

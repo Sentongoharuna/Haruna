@@ -175,6 +175,7 @@ class DevelopUgandaFivemods8Application : Application() {
         // A launcher widget can be the first entry point, before any camera or DU call.
         // Make account-scoped coach logs safe to read. init only holds the app context.
         Cloud84.init(this)
+        Picker112.schedule(this)
         DevelopUgandaFivemods8Theme.install(this)
         // Runs before any Activity reads LIVE/safety settings. The migration
         // is idempotent and repairs legacy String ON/OFF values in place.
@@ -234,7 +235,7 @@ class DevelopUgandaFivemods8Application : Application() {
                 TouchCoach994.dismiss(activity.window.decorView)
                 LensGlass16.resume(activity,false)
             }
-            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) { Picker112.schedule(activity) }
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) {
                 LensGlass16.destroying(activity)

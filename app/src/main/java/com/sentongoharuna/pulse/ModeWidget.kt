@@ -40,7 +40,7 @@ class ModeWidget:AppWidgetProvider(){
     }
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray)=dispatch(c,ids)
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,b:Bundle)=dispatch(c,intArrayOf(id))
-    override fun onDeleted(c:Context,ids:IntArray) {
+    override fun onDeleted(c:Context,ids:IntArray) {Studio112.forget(c,ids);
         val e=WorkflowSetup.prefs(c).edit()
         for(id in ids)e.remove("m4.offset.$id")
         e.apply()

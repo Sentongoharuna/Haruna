@@ -36,6 +36,7 @@ class RecordingBudgetWidget : FieldWidgetProvider(FieldWidgetKind.BUDGET)
 class NextShotWidget : FieldWidgetProvider(FieldWidgetKind.SHOT)
 
 abstract class FieldWidgetProvider(private val kind: FieldWidgetKind) : AppWidgetProvider() {
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids)}
     override fun onReceive(context:Context,intent:Intent) {
         if(kind==FieldWidgetKind.READINESS && intent.action==context.packageName+".widget.hold") {
             val id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -186,6 +187,7 @@ internal object FieldWidgets {
                 open(R.id.widget_open, "Shot planner", DevelopUgandaV269SmartStoryDeskActivity::class.java)
                 val desk = DevelopUgandaV269StoryDeskStore
                 when {
+                    id==-500 -> "Shot checklist  ·  Sample"
                     !desk.shotListEnabled(c) -> "Shot checklist is off"
                     desk.SHOTS.all { desk.isShotDone(c, it) } -> "Shot plan complete · ${desk.SHOTS.size} of ${desk.SHOTS.size}"
                     else -> desk.activeShot(c) + if (enabled("progress")) " · ${desk.progress(c)}% complete" else ""

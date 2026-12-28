@@ -9,6 +9,7 @@ import android.view.View
 
 /** Widget operations route through explicit, immutable intents. No phone numbers on the launcher. */
 class DeskWidget86:AppWidgetProvider(){
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids)}
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         Cloud84.init(c)
         ids.forEach{id->
@@ -98,8 +99,8 @@ class DeskWidget86:AppWidgetProvider(){
             type106.text(r,12,R.id.signal89)
             type106.text(r,13,R.id.w86more,R.id.w86b0,R.id.w86b1,R.id.w86b2,R.id.w86b3,R.id.w86b4,R.id.w86b5,R.id.w86b6,R.id.w86b7,R.id.w86b8,R.id.f870,R.id.f871,R.id.f872)
             type106.text(r,14,R.id.w86status)
-            val history=Cloud84.history()
-            val missed=Pulse87.unseen(c)
+            val history=if(id==-500)org.json.JSONArray() else Cloud84.history()
+            val missed=if(id==-500)0 else Pulse87.unseen(c)
             val stage=IslandAppCallState.stage
             val live=stage in listOf(IslandAppCallState.Stage.RINGING,IslandAppCallState.Stage.ACTIVE,IslandAppCallState.Stage.CONNECTING)||IslandInCallService.active()!=null
             val hue=when{
@@ -155,7 +156,7 @@ class DeskWidget86:AppWidgetProvider(){
             bind(R.id.clock89,"active")
             bind(R.id.w86head,if(live)"active" else "log");bind(R.id.w86more,"tools")
             listOf(if(live)"active" else "calls","video","home","keypad","contacts","log","phone","meetings","settings").forEachIndexed{i,s->bind(buttons[i],s)}
-            val fav=Pulse87.fav(c)
+            val fav=if(id==-500)emptyList() else Pulse87.fav(c)
             val names=Pulse87.prefs(c).getBoolean("names",false)
             r.setViewVisibility(R.id.row872,if(size>0)View.VISIBLE else View.GONE)
             r.setViewVisibility(R.id.row873,if(size>0)View.VISIBLE else View.GONE)

@@ -28,7 +28,7 @@ open class TileProvider106:AppWidgetProvider(){
         Signal104.schedule(c)
         Tiles106.enqueue(this,c){ids.forEach{Tiles106.update(c,it)}}
     }
-    override fun onDeleted(c:Context,ids:IntArray){
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);
         ids.forEach{Format108.clear(c,it);Tiles106.clear(c,it)}
         Signal104.schedule(c)
     }

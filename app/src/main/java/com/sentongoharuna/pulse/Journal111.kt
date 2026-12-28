@@ -122,7 +122,7 @@ open class Panel111:AppWidgetProvider(){
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){
         Tiles106.enqueue(this,c){Personal111.update(c,id)}
     }
-    override fun onDeleted(c:Context,ids:IntArray){
+    override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);
         for(id in ids){
             val p=Journal111.prefs(c)
             val e=p.edit()
