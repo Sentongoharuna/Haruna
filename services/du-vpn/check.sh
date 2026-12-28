@@ -4,7 +4,8 @@ set -euo pipefail
 umask 077
 test "$(id -u)" = 0
 cd "$(dirname "$0")"
-work=$(mktemp -d)
+install -d -m700 /etc/wireguard
+work=$(mktemp -d /etc/wireguard/ducheck.XXXXXXXX)
 phone=phone-$$
 gate=gateway-$$
 web=web-$$
@@ -37,7 +38,8 @@ if python3 du_vpn.py add "$dir" 2 2>/dev/null;then exit 1;fi
 ip netns exec "$gate" nft -f "$dir/du0.nft"
 iface(){
     ip -n "$1" link add du0 type wireguard
-    wg-quick strip "$2" | ip netns exec "$1" wg setconf du0 /dev/stdin
+    wg-quick strip "$2" > "$work/stripped"
+    ip netns exec "$1" wg setconf du0 "$work/stripped"
     assign "$1" du0 "$3"
 }
 iface "$gate" "$dir/du0.conf" 10.84.19.1/24
@@ -50,7 +52,8 @@ if check 169.254.169.254 || check 10.84.19.1;then exit 1;fi
 echo 'Cloud metadata and gateway-local traffic blocked'
 for n in 3 2;do
     python3 du_vpn.py revoke "$dir" "$n"
-    wg-quick strip "$dir/du0.conf" | ip netns exec "$gate" wg syncconf du0 /dev/stdin
+    wg-quick strip "$dir/du0.conf" > "$work/stripped"
+    ip netns exec "$gate" wg syncconf du0 "$work/stripped"
     if [[ "$n" == 3 ]];then check 203.0.113.2;fi
 done
 if check 203.0.113.2;then exit 1;fi
