@@ -102,6 +102,7 @@ jobs:
               print('Available',[(n.get('text'),n.get('resource-id')) for n in ET.parse('ui.xml').iter('node')][-27:])
               sys.exit(1)
           PY
+          set -x
           function dump_ui {
            adb shell uiautomator dump /sdcard/du.xml
            adb exec-out cat /sdcard/du.xml > ui.xml
@@ -126,7 +127,10 @@ jobs:
            grep -Ei '(ResumedActivity|topResumed).*org.duwidget.test' screen.txt
            dump_ui
           }
+          # Let the Android emulator finish setup and package broadcasts after installation.
+          sleep 30
           host_widget DialWidget103
+          grep -q 'Pages' ui.xml
           python3 tap.py d103k1
           sleep 1
           dump_ui
@@ -136,8 +140,8 @@ jobs:
           python3 tap.py phone_fast
           sleep 2
           dump_ui
-          grep -q 'Manage' ui.xml
           adb exec-out screencap -p > shots/SpeedHost.png
+          grep -q 'Manage' ui.xml
           python3 tap.py phone_fast
           sleep 2
           dump_ui
