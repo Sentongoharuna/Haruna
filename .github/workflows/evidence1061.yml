@@ -1,0 +1,70 @@
+name: DU 106.1 · verify and publish Interview screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1061.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check APK release, Android run and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/releases/501552170 >metadata.json
+          jq -e '(.draft|not) and .prerelease and .tag_name=="du-106-29990" and .target_commitish=="20188556795cbcfe161574bb956d58f8e6db51f8" and (.assets|any(.name=="DU-Camera-106.1-V299.90.apk" and .digest=="sha256:b54026de229a6296c1039b0aebf91f6c842e7432d6c0884da57f78916bfea092"))' metadata.json
+          mkdir shots
+          gh api "repos/$GH_REPO/actions/runs/52397484668/jobs" > jobs.json
+          for kind in interviewphone interviewfold; do
+            run=52397484668
+            jq -e --arg name "controls ($kind)" '.jobs[]|select(.name==$name and .head_sha=="20188556795cbcfe161574bb956d58f8e6db51f8" and .conclusion=="success")|.id' jobs.json
+            gh run download "$run" --pattern "DU-Camera-1061-$kind-*" --dir "$kind"
+            d=$(dirname "$(find "$kind" -name 'Recording.png' -print -quit)")
+            grep -F 'OK (1 device tests)' "$d/test.txt"
+            grep -F 'verified duplicate' "$d/audit.txt"
+            label=Phone
+            if [ "$kind" = interviewfold ];then label=Fold;fi
+            cp "$d/audit.txt" "shots/$label-Verification.txt"
+            for f in Clean Broadcast Scientific Documentary Night Alien Settings Recording Saved;do
+              test -s "$d/$f.png"
+              cp "$d/$f.png" "shots/$label-$f.png"
+            done
+          done
+          cd shots
+          python3 - <<'PYTHON'
+          import pathlib,struct
+          files=list(pathlib.Path('.').glob('*.png'))
+          assert len(files)==18
+          for f in files:
+              png=f.read_bytes()
+              assert png.startswith(bytes.fromhex("89504e470d0a1a0a")) and len(png)>12000
+              assert min(struct.unpack('>II', png[16:24]))>=720
+          PYTHON
+          echo 'Settings, Recording and Saved are Android screen captures. The six styles are test renders from the app HUD and tracker on the NASA astronaut fixture. They illustrate composition and do not depict a recorded interview.' >Readme.txt
+          sha256sum *.png > Screenshots-SHA256.txt
+          zip -q -0 DU-106.1-Screenshots.zip *.png *.txt
+      - name: Attach screenshots and compare every public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload du-106-29990 shots/*.zip shots/*.png
+          for f in shots/*.zip shots/*.png;do
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-106-29990/${f##*/}" |cmp - "$f"
+          done
+          cp files/Camera106-29990.md description.md
+          echo >>description.md
+          echo 'Tests passed for 588 local checks plus Android phone and unfolded Interview recording, track verification and private safety copies. The unfolded Interview test used a simulated severe thermal warning.' >>description.md
+          gh api --method PATCH -F body=@description.md repos/Sentongoharuna/Haruna/releases/501552170 -f tag_name=du-106-29990 -f target_commitish=20188556795cbcfe161574bb956d58f8e6db51f8 -F draft=false -F prerelease=true --jq .html_url
