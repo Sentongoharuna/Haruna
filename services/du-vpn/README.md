@@ -58,3 +58,11 @@ Revocation takes effect when the peer is removed from the running server. Verify
 ## Test scope
 
 python3 -m unittest checks settings and device isolation. On a disposable Linux runner, sudo bash check.sh creates three network namespaces for the client, gateway and destination, with ephemeral keys and no external path. It checks WireGuard transport, forwarding, source NAT, protected destinations and per-device revocation. The Android emulator test uses a separate temporary WireGuard peer. A live hosted gateway still requires an administrator and an end-to-end phone check.
+
+## Automatic installation on a new server
+
+For a fresh dedicated Ubuntu 24.04 VM, generate the self-contained installer with `python3 bootstrap.py > DU-VPN-Install.sh`. Use the entire script as first-boot shell user data, or run it once with `sudo bash DU-VPN-Install.sh`. No GitHub credentials or pre-existing VPN account are needed. This is an alternative to the manual setup above. Use an SSH key, restrict SSH to your own administrator IP, and allow UDP 51820. Keep the server address stable.
+
+The installer uses the public IPv4 assigned to the default interface. On a host behind NAT, forward UDP 51820 and run `sudo DU_PUBLIC_IPV4=YOUR_PUBLIC_IP bash DU-VPN-Install.sh` with the actual mapped IPv4. It refuses an existing DU installation, enabled forwarding, an active UFW policy or a conflicting route. It installs WireGuard and nftables, generates credentials locally, enables the service on boot and turns IPv4 forwarding on only after loading the tunnel firewall. Do not enable global forwarding separately with this method.
+
+Check `sudo systemctl is-active wg-quick@du0`. Follow **Connect DU Camera** above, using the private file on the server. Use `sudo wg show du0 latest-handshakes` to verify a phone connection. Use `sudo /usr/local/sbin/du-vpn-admin` in place of `sudo python3 du_vpn.py` for device changes. To stop and disable, run `sudo systemctl disable --now wg-quick@du0` and close UDP 51820. The keys remain on the host. A running VM can incur charges even with the tunnel off.

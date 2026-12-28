@@ -1,14 +1,14 @@
 name: DU VPN gateway and Android widget
 on:
   push:
-    branches: [codex/du-vpn-1055]
+    branches: [codex/du-vpn-1055, codex/du-vpn-deploy]
     paths: ['services/du-vpn/**', '.github/workflows/du-vpn1055.yml']
 permissions:
   contents: read
   actions: read
 jobs:
   gateway:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -22,7 +22,9 @@ jobs:
           cd services/du-vpn
           python3 -m unittest -v
           sudo bash check.sh
+          sudo bash check_install.sh
   android:
+    if: github.ref == 'refs/heads/codex/du-vpn-1055'
     runs-on: ubuntu-latest
     timeout-minutes: 28
     steps:
