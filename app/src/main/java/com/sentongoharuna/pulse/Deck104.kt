@@ -218,8 +218,9 @@ internal object Deck104 {
         }
         fun desk(dest:String)=DeskWidget86.launch(c,dest)
         val options=if(id>0 && !sample)runCatching{AppWidgetManager.getInstance(c).getAppWidgetOptions(id)}.getOrNull() else null
-        val height=options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0)?:0
-        val width=options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)?:0
+        val landscape=c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val height=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)?:0
+        val width=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)?:0
         val lines=intArrayOf(R.id.line104_0,R.id.line104_1,R.id.line104_2,R.id.line104_3)
         val rich=s.moreInfo && mode!=2 && (height==0 || height>=244) && (width==0 || width>=275)
         fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i,detail:String="",slot:Int=n){

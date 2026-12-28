@@ -17,6 +17,7 @@ jobs:
     steps:
       - name: Check out ordinary committed source
         uses: actions/checkout@v6
+        timeout-minutes: 5
 
       - name: Identify unified instrument source
         shell: bash

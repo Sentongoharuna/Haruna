@@ -99,7 +99,7 @@ internal object Tiles106{
     }
     fun clear(c:Context,id:Int){
         val e=prefs(c).edit()
-        for(key in listOf("theme","scale","layout","light","pulse","caption","start","end","mon","counts","offset","dots"))e.remove(key+id)
+        for(key in listOf("theme","scale","layout","light","pulse","caption","start","end","mon","counts","offset","months","dots"))e.remove(key+id)
         e.apply()
         alarm(c,id,0)
     }
@@ -113,11 +113,22 @@ internal object Tiles106{
         installed(c).forEach{(id,k)->if(!vpnOnly || k==0)update(c,id)}
     }
     fun update(c:Context,id:Int){
+        // A widget can disappear during binding or while a refresh waits on the executor.
+        try{updateInstalled(c,id)}catch(e:RuntimeException){
+            android.util.Log.w("DUTiles","Widget refresh failed "+e.javaClass.simpleName)
+        }
+    }
+    private fun updateInstalled(c:Context,id:Int){
         val k=kind(c,id)
         if(k<0)return
         val p=read(c,id)
         val s=size(c,id,p)
-        val v=render(c,id,k,p,s)
+        val units="months$id"
+        val prefs=prefs(c)
+        val reset=k==2 && prefs.getBoolean(units,s.month)!=s.month
+        if(k==2)prefs.edit().putBoolean(units,s.month).apply()
+        val resolved=if(reset)p.copy(offset=0).also{store(c,id,it)} else p
+        val v=render(c,id,k,resolved,s)
         if(kind(c,id)!=k)return
         AppWidgetManager.getInstance(c).updateAppWidget(id,v)
         if(k==1)alarm(c,id,p.end)

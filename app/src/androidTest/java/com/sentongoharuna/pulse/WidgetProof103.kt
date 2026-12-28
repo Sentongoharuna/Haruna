@@ -137,6 +137,13 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
             Thread.sleep(520)
             shot("Rings105")
         }finally{ui{rings.dismiss()}}
+        ui{
+            holder.removeAllViews()
+            val slim=card(World103.render(a,711,7,demo,true,130),130,0)
+            check(slim.findViewById<View>(R.id.signal_line).visibility==View.GONE)
+            check(slim.findViewById<View>(R.id.wm103globe).visibility==View.GONE)
+            check(slim.findViewById<View>(R.id.wm103next).hasOnClickListeners())
+        }
         val now=System.currentTimeMillis()
         val demoTime=TilePrefs106(caption="Studio call",start=now-7200000,end=now+3600000)
         ui{

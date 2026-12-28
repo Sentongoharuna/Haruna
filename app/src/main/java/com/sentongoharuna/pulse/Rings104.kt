@@ -166,7 +166,12 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         Deck104.executor.execute{
             if(!Load104.busy()){
                 Tiles106.refresh(app)
-                Deck104.installed(app).forEach{Deck104.update(app,it.first)}
+                for((id,kind) in Deck104.installed(app)){
+                    if(Load104.busy())break
+                    if(kind==8)android.os.Handler(android.os.Looper.getMainLooper()).post{
+                        if(Deck104.kind(app,id)==8)DialWidget103().onUpdate(app,android.appwidget.AppWidgetManager.getInstance(app),intArrayOf(id))
+                    } else Deck104.update(app,id)
+                }
                 World103.installed(app).forEach{World103.draw(app,it.first,it.second)}
                 DeskWidget86.refresh(app,true)
                 ModeFaces.refresh(app)

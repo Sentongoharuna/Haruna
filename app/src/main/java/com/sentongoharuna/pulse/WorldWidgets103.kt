@@ -159,7 +159,7 @@ internal object World103 {
         }
         return b
     }
-    internal fun render(c:Context,id:Int,k:Int,data:List<Bulletin103>,sample:Boolean=false):RemoteViews{
+    internal fun render(c:Context,id:Int,k:Int,data:List<Bulletin103>,sample:Boolean=false,previewHeight:Int=245):RemoteViews{
         val p=WorldFeeds103.prefs(c)
         val page=p.getInt("page$id",0)
         val area=WorldFeeds103.regions.getOrElse(p.getInt("region$id",0)){"Uganda"}
@@ -236,10 +236,14 @@ internal object World103 {
         val meta=if(age.isNotEmpty() && !sample && b!=null && !b.failed && b.at>0 && now-b.at in 0L..5400000L)
             (if(b.source==WorldFeeds103.WITNESS)"UNVERIFIED · " else "")+b.source+" · "+age+" · checked "+stamp(b.at).takeLast(5) else fetch
         r.setTextViewText(R.id.wm103meta,meta)
-        val height=if(sample)245 else AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+        val height=if(sample)previewHeight else AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
             .getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
                 AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)
-        val another=height>=226 && count>1 && Rings104.read(c).headlines
+        // For two-row launchers, keep attribution, status lamp, the story and all navigation.
+        val slim=height in 1..165
+        if(slim)r.setViewVisibility(R.id.signal_line,View.GONE)
+        r.setInt(R.id.wm103story,"setMaxLines",when{slim->2;height>=300->5;else->3})
+        val another=height>=226 && count>1 && type106.headlines
         val nextIndex=(ix+1)%count.coerceAtLeast(1)
         val next=if(!another)"" else if(summary){
             val feed=data[nextIndex]
@@ -261,7 +265,8 @@ internal object World103 {
         r.setTextViewText(R.id.wm103story,story)
         r.setTextViewText(R.id.wm103page,if(count>0)"${ix+1} / $count" else "—")
         r.setTextViewText(R.id.wm103refresh,if(updating)"Queued" else "Refresh")
-        if(k in listOf(7,8,12)){
+        r.setViewVisibility(R.id.wm103globe,View.GONE)
+        if(!slim && k in listOf(7,8,12)){
             r.setViewVisibility(R.id.wm103globe,View.VISIBLE)
             r.setImageViewBitmap(R.id.wm103globe,globe(rows.map{it.first},n?.lon?:ix*35.0))
         }
