@@ -1,0 +1,70 @@
+name: DU VPN gateway and Android widget
+on:
+  push:
+    branches: [codex/du-vpn-1055]
+    paths: ['services/du-vpn/**', '.github/workflows/du-vpn1055.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: services/du-vpn
+          persist-credentials: false
+      - name: Exercise an isolated three-node network
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends wireguard-tools nftables iputils-ping
+          cd services/du-vpn
+          python3 -m unittest -v
+          sudo bash check.sh
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: ci
+          persist-credentials: false
+      - name: Verify Android source and await instrumented build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source=$(git rev-parse HEAD:app)
+          run=52337034296
+          repo="$GITHUB_REPOSITORY"
+          head=$(gh api "repos/$repo/actions/runs/$run" --jq .head_sha)
+          test "$(gh api "repos/$repo/git/trees/$head" --jq '.tree[]|select(.path=="app")|.sha')" = "$source"
+          for i in {1..60};do
+            if gh api "repos/$repo/actions/runs/$run/artifacts" --jq '.artifacts[].name'|grep -Fx "DU91-test-runner-$run";then break;fi
+            sleep 15
+          done
+          gh run download "$run" -n "DU91-test-runner-$run" -D runner
+      - name: Prepare a temporary test peer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends wireguard-tools
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Exercise widget switch and VPN round trip
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back virtualscene
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash ci/test-vpn107.sh

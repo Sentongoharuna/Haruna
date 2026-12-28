@@ -1,0 +1,7 @@
+__pycache__/
+*.conf
+*.nft
+*.key
+endpoint
+lock
+server.pub
