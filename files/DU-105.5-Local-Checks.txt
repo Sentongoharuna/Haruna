@@ -1,12 +1,12 @@
-BUILD SUCCESSFUL in 4s
-app 526 passed
+BUILD SUCCESSFUL in 4m 15s
+app 532 passed
 callserver 45 passed
 PASS: committed-source contracts verified
 31 ARM64 libraries verified
 Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
-package: name='com.sentongoharuna.pulse.camera90' versionCode='29985' versionName='299.85-main105.5' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+package: name='com.sentongoharuna.pulse.camera90' versionCode='29986' versionName='299.86-main105.5' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 39 widget previews with distinct layouts and fallback images
-14300a9ea9b173e100e0c495ddd2b4e8e2945cde323205713ed37f0d96d6bdb2  /dev/shm/du1055/release/DU-Camera-105.5-V299.85.apk
-632b8b381697f46cced6347bbe695853c290b9c9
+fd42ee2e91a9e94efaf42603b331550f863b4b6ac338d52ec49afd20823731e8  /dev/shm/du1055fix/release/DU-Camera-105.5-V299.86.apk
+6316377c300860bea9ac95e2e857f38d3e73b307
 39 packaged picker images identical to emulator renders
 Android permission list unchanged

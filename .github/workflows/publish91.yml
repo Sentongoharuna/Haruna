@@ -16,12 +16,12 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /parts/camera-*
-            /.github/upgrade85.zst
+            /.github/upgrade86.zst
             /files/
       - name: Reassemble local test build and verify artifacts
         run: |
           cat parts/camera-* > base.apk
-          zstd -d --long=29 --patch-from=base.apk .github/upgrade85.zst -o files/DU-Camera-105.5-V299.85.apk
+          zstd -d --long=29 --patch-from=base.apk .github/upgrade86.zst -o files/DU-Camera-105.5-V299.86.apk
           cd files
           sha256sum -c SHA256SUMS.txt
           for apk in *.apk; do
@@ -32,5 +32,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/501062702 | jq -e '.draft and .tag_name=="du-105-29985" and .target_commitish=="632b8b381697f46cced6347bbe695853c290b9c9"'
-          gh release upload du-105-29985 files/* --repo Sentongoharuna/Haruna --clobber
+          gh api repos/Sentongoharuna/Haruna/releases/501137181 | jq -e '.draft and .tag_name=="du-105-29986" and .target_commitish=="6316377c300860bea9ac95e2e857f38d3e73b307"'
+          gh release upload du-105-29986 files/* --repo Sentongoharuna/Haruna --clobber
