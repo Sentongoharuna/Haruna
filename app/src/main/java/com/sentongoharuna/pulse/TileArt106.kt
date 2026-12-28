@@ -14,13 +14,13 @@ internal object TileArt106 {
     fun background(s:TileSize106,theme:Int,edge:Int,style:Rings104):Bitmap{
         val h=(360*s.height/s.width.coerceAtLeast(1)).coerceIn(84,350)
         return draw(360,h){p->
-            val base=Tiles106.bases[theme]
+            val base=if(!style.circuit && style.theme==0)0xff131920.toInt() else Tiles106.bases[theme]
             val accent=Tiles106.colours[theme]
             val box=RectF(4f,4f,356f,h-4f)
-            val r=if(s.compact)(h/2f-4).coerceAtMost(74f) else if(theme==6)18f else 33f
+            val r=if(s.compact)(h/2f-4).coerceAtMost(74f) else if(theme==6)18f else 23f
             p.color=base
             if(theme!=6)p.shader=LinearGradient(0f,0f,320f,h.toFloat(),intArrayOf(
-                ColorUtils.blendARGB(base,accent,.21f),base,ColorUtils.blendARGB(base,accent,.075f)),floatArrayOf(0f,.55f,1f),Shader.TileMode.CLAMP)
+                ColorUtils.blendARGB(base,accent,.07f),base,ColorUtils.blendARGB(base,accent,.075f)),floatArrayOf(0f,.55f,1f),Shader.TileMode.CLAMP)
             drawRoundRect(box,r,r,p)
             if(theme!=6)Alien105.glass(this,box,r,accent,style)
             if(style.circuit && !s.compact)Orbit107.bezel(this,360f,h.toFloat(),accent)

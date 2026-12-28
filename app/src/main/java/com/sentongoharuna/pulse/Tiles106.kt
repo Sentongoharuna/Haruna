@@ -29,7 +29,7 @@ open class TileProvider106:AppWidgetProvider(){
         Tiles106.enqueue(this,c){ids.forEach{Tiles106.update(c,it)}}
     }
     override fun onDeleted(c:Context,ids:IntArray){
-        ids.forEach{Tiles106.clear(c,it)}
+        ids.forEach{Format108.clear(c,it);Tiles106.clear(c,it)}
         Signal104.schedule(c)
     }
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){
@@ -158,22 +158,25 @@ internal object Tiles106{
         val style=Alien105.ambient(c,Rings104.read(c))
         Orbit107.mark(v,Orbit107.tiles[k],style,s.width>=188)
         val theme=p.theme.takeIf{it>0}?:style.theme.takeIf{it>0}?:intArrayOf(1,4,5)[k]
-        val accent=colours[theme]
+        val fmt=Format108.read(c,id)
+        val accent=if(fmt.tint>0)Deck104.colors[fmt.tint-1] else colours[theme]
+        val labels108=mutableMapOf<Int,String>()
+        val taps108=mutableMapOf<Int,PendingIntent>()
         val scale=if(p.scale==0)style.type else p.scale
-        val inc=intArrayOf(0,-1,0,2)[scale]
+        val inc=intArrayOf(0,-1,0,2)[scale]+fmt.size-1
         val tight=s.height<120 || s.width<185
         val small=s.width<188
         v.setViewVisibility(R.id.tile_edit,if(small)View.GONE else View.VISIBLE)
-        val showActions=s.controls && (k!=2 || s.height>=192)
+        val showActions=(s.controls || fmt.density>=3 && s.height>=150 && s.wide) && (k!=2 || s.height>=192)
         val highlight=if(s.wide)20 else 16
         fun text(key:Int,t:String,sz:Int,ink:Int=ice76){
-            v.setTextViewText(key,t)
+            labels108[key]=t;v.setTextViewText(key,fmt.styled(t,key==R.id.tile_label))
             v.setTextViewTextSize(key,TypedValue.COMPLEX_UNIT_SP,(sz+inc).coerceAtLeast(10).toFloat())
             v.setTextColor(key,ink)
         }
         fun show(key:Int,on:Boolean)=v.setViewVisibility(key,if(on)View.VISIBLE else View.GONE)
         fun launch(i:Intent)=PendingIntent.getActivity(c,id,i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
-        fun tap(key:Int,action:PendingIntent){v.setOnClickPendingIntent(key,action)}
+        fun tap(key:Int,action:PendingIntent){taps108[key]=action;v.setOnClickPendingIntent(key,action)}
         val edit=launch(Intent(c,TileStudio106::class.java).putExtra("id",id))
         fun op(name:String)=PendingIntent.getBroadcast(c,id,Intent(c,providers[k]).setAction("du.tiles106.$name").putExtra("id",id),flags)
         val btn=intArrayOf(R.id.tile_btn0,R.id.tile_btn1,R.id.tile_btn2)
@@ -278,6 +281,13 @@ internal object Tiles106{
                 v.setContentDescription(R.id.tile_body,"$label. $value. Open calendar")
                 actions(listOf("‹  Prev","Today","Next  ›"),op("prev"),op("today"),op("next"))
             }
+        }
+        if(!sample && (s.width<134 || s.height<84 || fmt.density<2)){
+            return Instrument108.draw(c,id,Frame108(s.width,s.height),fmt,Orbit107.tiles[k],Skin104(signals=p.lights,blink=p.pulse),
+                labels108[R.id.tile_label]?:titles[k],labels108[R.id.tile_value]?:labels108[R.id.tile_detail].orEmpty(),
+                labels108[R.id.tile_detail].orEmpty(),taps108.getValue(R.id.tile_body),edit,
+                labels108.getValue(btn[0]) to taps108.getValue(btn[0]),labels108.getValue(btn[2]) to taps108.getValue(btn[2]),
+                lamp,until=if(k==1)p.end else 0)
         }
         val activity=when(k){
             0->!sample && Vpn107.reading.active && !Vpn107.reading.verified

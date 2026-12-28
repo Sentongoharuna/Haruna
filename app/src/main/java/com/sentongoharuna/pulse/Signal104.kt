@@ -153,16 +153,10 @@ internal object Signal104{
         val cv=Canvas(b)
         cv.scale(size/100f,size/100f,40f,40f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=colour}
-        for(r in 37 downTo 14 step 3){
-            p.alpha=12
-            cv.drawCircle(40f,40f,r.toFloat(),p)
-        }
-        p.style=Paint.Style.STROKE;p.strokeWidth=2.6f;p.alpha=185
-        cv.drawCircle(40f,40f,26f,p)
-        p.style=Paint.Style.FILL;p.alpha=255
-        cv.drawCircle(40f,40f,14f,p)
-        p.color=0x99ffffff.toInt()
-        cv.drawCircle(36f,35f,4f,p)
+        p.alpha=38
+        cv.drawCircle(40f,40f,16f,p)
+        p.alpha=255
+        cv.drawCircle(40f,40f,10.5f,p)
         return b
     }
     fun illuminate(c:Context,v:RemoteViews,colour:Int,blink:Boolean,style:Rings104=Rings104.read(c),id:Int=-1,
@@ -198,12 +192,12 @@ internal object Signal104{
             else->"Details"
         }
         val info="${link.route}  ·  $extra"+if(style.clock)"  ·  $stamp" else ""
-        val work=name in listOf("SYNC","ALERT","TRANSFER","RINGING","DIALING","IN CALL","UNVERIFIED")
-        val warn=name in listOf("ALERT","OFFLINE","SIGN IN","PARTIAL","STALE","NO FEED","SAVED")
+        val work=name in listOf("SYNC","ALERT","TRANSFER","RINGING","DIALING")
+        val warn=name=="ALERT" || name=="SIGN IN"
         illuminate(c,v,source,s.blink,style,id,work,link.light().second,
             if(event.isNotBlank() || call.isNotBlank() || mode==12)Link104("","Online").light(call,event).second else null,
             warn,round=s.shape/(if(tall)480f else 320f))
-        v.setTextViewText(R.id.signal_label,"↻  "+name)
+        v.setTextViewText(R.id.signal_label,name)
         v.setContentDescription(R.id.signal_label,"$name. Refresh widget connection")
         val refresh=Intent(c,RefreshSignal104::class.java).setAction("du.refresh104")
         v.setOnClickPendingIntent(R.id.signal_label,PendingIntent.getBroadcast(c,0,refresh,PendingIntent.FLAG_IMMUTABLE))
@@ -216,7 +210,7 @@ internal object Signal104{
         }
         v.setTextColor(R.id.signal_label,colour)
         val why=if(name=="ONLINE" && !sample && restored())"Internet restored · verified" else link.explain(name,mode,summary)
-        val animate=Alien105.motion(c,id).pattern!=4 && style.explain && style.lamp==0 && s.blink && SignalLights.motion(c) &&
+        val animate=work && Alien105.motion(c,id).pattern!=4 && style.explain && style.lamp==0 && s.blink && SignalLights.motion(c) &&
             !Load104.busy() && !c.getSystemService(PowerManager::class.java).isPowerSaveMode
         style.text(v,11,R.id.signal_static107,R.id.reason107,R.id.signal_reading)
         v.setViewVisibility(R.id.report107,if(animate)View.VISIBLE else View.GONE)

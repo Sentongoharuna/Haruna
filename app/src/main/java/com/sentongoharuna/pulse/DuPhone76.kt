@@ -58,6 +58,10 @@ class DuPhone76:Activity(){
             if(!isFinishing && !isDestroyed && !Call76.locked(this))when(op){
                 "redial"->redial104()
                 "speed"->speed104()
+                "group"->group108()
+                "video108"->if(raw.isNotBlank())video108(raw)
+                "sms108"->sms104(raw)
+                "t9108"->if(raw.isNotEmpty())refreshMatches()
                 in (1..9).map{"slot$it"}->speed104(op.last()-'0',raw.takeIf{Numbers104.plain(it)}.orEmpty())
                 "actions"->numberActions104()
                 "sim"->choose76()
@@ -297,7 +301,7 @@ class DuPhone76:Activity(){
         },-2,39)
         body.add76(heading)
         number=EditText(this).apply{
-            tag="du76_number";hint="Enter number";textSize=if(tight)28f else 32f;setTextColor(ice76);setHintTextColor(hint76)
+            tag="du76_number";hint="Enter number";textSize=(if(tight)28f else 32f)+listOf(0,-4,4)[Phone108.option(context,"size")];setTextColor(ice76);setHintTextColor(hint76)
             gravity=Gravity.CENTER;inputType=InputType.TYPE_CLASS_PHONE;showSoftInputOnFocus=false
             background=null;setSingleLine();includeFontPadding=false;isSaveEnabled=false
             addTextChangedListener(object:TextWatcher{
@@ -318,18 +322,22 @@ class DuPhone76:Activity(){
         body.add76(matchBox,-1,if(tight)58 else 72)
         val grid=row76(true)
         val keyH=if(tight)54 else ((resources.configuration.screenHeightDp-504)/4).coerceIn(54,84)
-        for(keys in listOf("123","456","789","*0#")){
+        val tint=Phone108.colour(this)
+        val feedback=Phone108.option(this,"feedback")
+        for(keys in Phone108.digits(this).chunked(3)){
             val line=row76()
             for(digit in keys){
                 val k=row76(true).apply{
                     tag="du76_"+digit;gravity=Gravity.CENTER;background=shape76(slate76,line76,19)
-                    if(Glass93.on(context))background=Glass93.action(context)
+                    background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(
+                        if(feedback==2)0 else (tint and 0xffffff) or 0x66000000),Phone108.surface(context,tint),null)
                     contentDescription=digit.toString()
                 }
                 val letters=if(digit.isDigit())Rules76.keypad[digit-'0'] else ""
-                k.add76(type76(digit.toString(),if(keyH<60)23 else 27,ice76).apply{gravity=Gravity.CENTER},-1,if(keyH<60)27 else 33)
+                k.add76(type76(digit.toString(),(if(keyH<60)23 else 27)+listOf(0,-3,2)[Phone108.option(this,"size")],tint).apply{gravity=Gravity.CENTER},-1,if(keyH<60)27 else 33)
                 if(letters.isNotEmpty())k.add76(type76(letters,10,hint76,true).apply{gravity=Gravity.CENTER;letterSpacing=.18f},-1,15)
-                k.tap76{editDigit(digit.toString())}
+                if(feedback==0)k.tap76{editDigit(digit.toString())}
+                else k.setOnClickListener{editDigit(digit.toString())}
                 if(digit in '1'..'9')k.setOnLongClickListener{speed104(digit-'0');true}
                 if(digit=='0')k.setOnLongClickListener{editDigit("+");true}
                 line.add76(k,0,keyH-6,1f,3)
@@ -466,14 +474,14 @@ class DuPhone76:Activity(){
         box.tap76(act);return box
     }
     internal fun refreshMatches(){
-        val matches=if(tab==0 || (tab==1 && wide))rank104(people,raw,aliases104) else emptyList()
+        val matches=if((tab==0 || (tab==1 && wide)) && Phone108.option(this,"match")==0)rank104(people,raw,aliases104) else emptyList()
         if(::matchBox.isInitialized){
             matchBox.removeAllViews()
             val best=matches.firstOrNull()
             if(best!=null && raw.isNotEmpty()){
                 matchBox.add76(personRow(best,active=true){if(best.key!=IslandPhone67.number(raw))use(best) else profile(best)},0,-2,1f,2)
             }else{
-                val label=if(raw.isEmpty())"Search contacts with the keypad" else "Add to contacts"
+                val label=if(raw.isEmpty())if(Phone108.option(this,"match")==0)"Search contacts with the keypad" else "Contacts" else "Add to contacts"
                 matchBox.add76(type76(label,14,if(raw.isEmpty())hint76 else mint76).apply{gravity=Gravity.CENTER;tap76{
                     if(raw.isEmpty())go(1) else newContact76(raw)
                 }},-1,50)

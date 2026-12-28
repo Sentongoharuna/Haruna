@@ -94,7 +94,7 @@ internal object Deck104 {
         p.edit().putString("skin$id",initial.save()).apply()
         return initial
     }
-    fun clear(c:Context,id:Int){prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
+    fun clear(c:Context,id:Int){Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
     fun kind(c:Context,id:Int):Int{
         val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider ?:return -1
         return providers.indexOfFirst{owner==ComponentName(c,it)}
@@ -146,7 +146,7 @@ internal object Deck104 {
         val pg=p.getInt("page$id",0)
         val m=AppWidgetManager.getInstance(c)
         val remote=runCatching{
-            if(k==8 && Math.floorMod(pg,4)==0)DialWidget103.render(c,id,"")
+            if(k==8 && Math.floorMod(pg,4)==0)DialWidget103.live108(c,id)
             else render(c,id,k,style(c,id),pg,p.getInt("offset$id",0))
         }.getOrElse{
             android.util.Log.w("DUWidget","Widget unavailable: "+it.javaClass.simpleName)
@@ -169,11 +169,11 @@ internal object Deck104 {
             style.circuit && signature!=null && s.tone==0->signature
             else->colors[s.tone]
         }
-        val r=s.shape.toFloat()
+        val r=s.shape.toFloat()*.82f
         val rect=RectF(4f,4f,476f,h-4f)
-        val base=if(style.theme==0 && style.circuit)0xff070f22.toInt() else Tiles106.bases[style.theme]
+        val base=if(style.theme==0)0xff12171e.toInt() else Tiles106.bases[style.theme]
         pen.color=base
-        if(s.gradient && style.theme!=6)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(base,tint,.24f),base,Shader.TileMode.CLAMP)
+        if(s.gradient && style.theme!=6)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(base,tint,if(style.circuit).19f else .045f),base,Shader.TileMode.CLAMP)
         pen.alpha=s.alpha*255/100
         cv.drawRoundRect(rect,r,r,pen)
         if(s.gradient && style.theme!=6)Alien105.glass(cv,rect,r,tint,style,s.alpha*255/100)
@@ -189,7 +189,16 @@ internal object Deck104 {
         return b
     }
     private fun portrait(c:Context,p:Person76):Bitmap?=runCatching{
-        if(p.id<=0 || p.work)return null
+        if(p.id<=0 || p.work || Phone108.option(c,"portraits")==1)return null
+        val custom=Data76.get(c,p.phone,"portrait").takeIf{it.startsWith("content://")}
+        if(custom!=null){
+            val uri=android.net.Uri.parse(custom)
+            val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            c.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opt)}
+            opt.inJustDecodeBounds=false;opt.inSampleSize=1
+            while(maxOf(opt.outWidth,opt.outHeight)/opt.inSampleSize>160)opt.inSampleSize*=2
+            c.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opt)}?.let{return Bitmap.createScaledBitmap(it,64,64,true)}
+        }
         val uri=ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI,p.id)
         ContactsContract.Contacts.openContactPhotoInputStream(c.contentResolver,uri,false)?.use{
             val img=BitmapFactory.decodeStream(it)?:return null
@@ -204,6 +213,8 @@ internal object Deck104 {
         val index=Math.floorMod(page,pages.size)
         val mode=pages[index]
         val v=RemoteViews(c.packageName,R.layout.deck104)
+        val fmt=Format108.read(c,id)
+        val frame=if(sample)Frame108(0,0) else Frame108.read(c,id)
         val shared=Rings104.read(c)
         shared.text(v,9,R.id.signal_bars)
         shared.text(v,11,R.id.signal_label,R.id.signal_reading)
@@ -214,7 +225,7 @@ internal object Deck104 {
         shared.text(v,21,R.id.deck_prev,R.id.deck_next)
         val symbol=if(k==7)Mark107.STACK else Orbit107.deck[mode]
         Orbit107.mark(v,symbol,shared,s.icons)
-        val accent=if(shared.emblems && s.tone==0 && s.icons)Orbit107.tone(Orbit107.deck[mode]) else colors[s.tone]
+        val accent=if(fmt.tint>0)colors[fmt.tint-1] else if(shared.emblems && s.tone==0 && s.icons)Orbit107.tone(Orbit107.deck[mode]) else colors[s.tone]
         val edit=Intent(c,WidgetStudio104Activity::class.java).putExtra("widget",id)
         fun send(key:Int,op:String){v.setOnClickPendingIntent(key,button(c,id,k,op))}
         fun text(key:Int,msg:String){v.setTextViewText(key,msg)}
@@ -230,14 +241,17 @@ internal object Deck104 {
         val height=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)?:0
         val width=options?.getInt(if(landscape)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)?:0
         val lines=intArrayOf(R.id.line104_0,R.id.line104_1,R.id.line104_2,R.id.line104_3)
-        val rich=s.moreInfo && mode!=2 && (height==0 || height>=244) && (width==0 || width>=275)
+        val entries=mutableListOf<Triple<String,Intent,String>>()
+        val rich=(s.moreInfo || fmt.density>=3) && mode!=2 && (height==0 || height>=if(fmt.density>=3)215 else 244) && (width==0 || width>=275)
         fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i,detail:String="",slot:Int=n){
+            entries.add(Triple(label,i,detail))
             v.setViewVisibility(lines[n],View.VISIBLE)
             open(rows[n],i);text(keys[n],action);open(keys[n],target)
             v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size+shared.shift).coerceAtLeast(10).toFloat())
             val info=if(rich)detail.replace('\n',' ') else ""
-            v.setTextViewText(rows[n],Instruments104.subtitle(label,info))
-            if(info.isNotBlank())v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size.coerceAtMost(15)+shared.shift).coerceAtLeast(10).toFloat())
+            v.setTextViewText(rows[n],fmt.styled(Instruments104.subtitle(label,info)))
+            if(fmt.size!=1)v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size+shared.shift+fmt.size-1).coerceAtLeast(10).toFloat())
+            if(info.isNotBlank() && fmt.size==1)v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size.coerceAtMost(15)+shared.shift).coerceAtLeast(10).toFloat())
             v.setContentDescription(rows[n],listOf(label,detail).filter{it.isNotBlank()}.joinToString(", "))
             if(s.icons && (mode in listOf(0,1,3,4,5,9,10) || (shared.emblems && mode==6)) && (width==0 || width>=265)){
                 v.setViewVisibility(photos[n],View.VISIBLE)
@@ -284,7 +298,7 @@ internal object Deck104 {
         val link=Signal104.bind(c,v,id,s,mode,sample=sample,
             panel=symbol,summary=if(k==7)"Use arrows to switch pages" else "")
         v.setTextColor(R.id.deck_title,accent)
-        text(R.id.deck_title,(if(k==7)"${index+1}  /  " else "DU   ")+titles[mode])
+        fmt.put(v,R.id.deck_title,(if(k==7)"${index+1}  /  " else "")+titles[mode],18+shared.shift,true)
         text(R.id.deck_edit,"Edit");open(R.id.deck_edit,edit)
         text(R.id.deck_sync,"↻");send(R.id.deck_sync,"refresh")
         v.setContentDescription(R.id.deck_sync,"Refresh widgets")
@@ -377,7 +391,11 @@ internal object Deck104 {
                     data.drop(slots(data.size)).take(4).forEachIndexed{j,(h,p)->
                         if(p!=null){
                             val dial=desk("keypad").putExtra("number",p.phone)
-                            row(j,p.name,dial,"SIM",dial,"Phone  ·  •••"+p.phone.takeLast(3))
+                            val contactNumber=p.phone.filter{it.isDigit() || it=='+'}
+                            val secondary=desk("keypad").putExtra("number",contactNumber)
+                            if(s.action>0)secondary.putExtra("action104",if(s.action==1)"video108" else "sms108")
+                            row(j,p.name,dial,listOf("SIM","Video","SMS")[s.action],secondary,"Phone  ·  •••"+p.phone.takeLast(3))
+                            open(photos[j],desk("keypad").putExtra("number",contactNumber).putExtra("action104",if(s.action==1)"sms108" else "video108"))
                             portrait(c,p)?.let{v.setImageViewBitmap(photos[j],it);v.setViewVisibility(photos[j],View.VISIBLE)}
                         }else{
                             val chat=Chat86Activity.direct(c,h)
@@ -485,6 +503,17 @@ internal object Deck104 {
                 row(2,"Calls",desk("phone"),"Messages",desk("home"))
                 row(3,"Main camera",Intent(c,DevelopUgandaModeProfiles.all().first().destination),"Shots",planner)
             }
+        }
+        if(frame.known && frame.small(fmt.density) && entries.isNotEmpty()){
+            val first=entries.first()
+            val primary=Instrument108.open(c,id,31,first.second)
+            val alt=entries.getOrNull(1)
+            val extra=entries.drop(1).take(if(frame.h>=275)3 else 1).joinToString("  ·  "){it.first}
+            return Instrument108.draw(c,id,frame,fmt,symbol,s,if(mode==6)"Weather" else titles[mode],
+                first.first,first.third.ifBlank{extra},primary,Instrument108.open(c,id,32,edit),
+                "Open" to primary,if(mode==6 && alt!=null)"News" to Instrument108.open(c,id,33,alt.second)
+                    else (if(k==7 || mode==2)"Next" else "Sync") to button(c,id,k,if(k==7 || mode==2)"next" else "refresh"),
+                link.light().second,zone=if(mode==2)zone else null)
         }
         return v
     }

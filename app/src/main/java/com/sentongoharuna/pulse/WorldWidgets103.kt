@@ -67,6 +67,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
         }
     }
     override fun onDeleted(c:Context,ids:IntArray){
+        ids.forEach{Format108.clear(c,it)}
         val e=WorldFeeds103.prefs(c).edit()
         for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
         e.apply()
@@ -192,7 +193,7 @@ internal object World103 {
         type106.text(r,11,R.id.signal_label,R.id.signal_reading,R.id.wm103meta)
         type106.text(r,12,R.id.wm103set,R.id.wm103page)
         type106.text(r,13,R.id.wm104nextStory,R.id.wm103refresh)
-        type106.text(r,15,R.id.wm103title,R.id.wm103story)
+        type106.text(r,18,R.id.wm103title,R.id.wm103story)
         type106.text(r,22,R.id.wm103prev,R.id.wm103next)
         val state=when{
             sample->"DEMO"
@@ -239,7 +240,7 @@ internal object World103 {
             k==0->"${rows.size} flagged · "+n.title
             else->n.title
         }
-        r.setTextViewText(R.id.wm103title,if(where.isEmpty())"DU  $name" else "$name$where")
+        r.setTextViewText(R.id.wm103title,if(where.isEmpty())name else "$name$where")
         if(where.isNotEmpty())type106.text(r,14,R.id.wm103title)
         val age=Readings104.age(n?.published?:0L,now)
         val meta=if(age.isNotEmpty() && !sample && b!=null && !b.failed && b.at>0 && now-b.at in 0L..5400000L)
@@ -252,6 +253,8 @@ internal object World103 {
         val slim=height in 1..165
         if(slim)r.setViewVisibility(R.id.signal_line,View.GONE)
         r.setInt(R.id.wm103story,"setMaxLines",when{slim->2;height>=300->5;else->3})
+        val fmt=Format108.read(c,id)
+        val frame=if(sample)Frame108(0,0) else Frame108.read(c,id)
         val another=height>=226 && count>1 && type106.headlines
         val nextIndex=(ix+1)%count.coerceAtLeast(1)
         val next=if(!another)"" else if(summary){
@@ -271,7 +274,12 @@ internal object World103 {
         r.setViewVisibility(R.id.wm104nextStory,if(another)View.VISIBLE else View.GONE)
         r.setTextViewText(R.id.wm104nextStory,if(another)"NEXT   ›   $next" else "")
         r.setContentDescription(R.id.wm104nextStory,"Show next report. $next")
-        r.setTextViewText(R.id.wm103story,story)
+        val related=if(!summary && another && height>=290 && fmt.density>=3)
+            (2..minOf(count-1,if(fmt.density==4)5 else 3)).joinToString(""){"\n›  "+rows[(ix+it)%count].first.title} else ""
+        if(height>=290 && fmt.density>=3)r.setInt(R.id.wm103story,"setMaxLines",(height/23-6).coerceIn(5,13))
+        fmt.put(r,R.id.wm103story,story+related,15+type106.shift)
+        if(fmt.heading!=0)fmt.put(r,R.id.wm103title,name+where,15+type106.shift,true)
+        if(fmt.tint>0)r.setTextColor(R.id.wm103title,Deck104.colors[fmt.tint-1])
         r.setTextViewText(R.id.wm103page,if(count>0)"${ix+1} / $count" else "—")
         r.setTextViewText(R.id.wm103refresh,if(updating)"Queued" else "Refresh")
         r.setViewVisibility(R.id.wm103globe,View.GONE)
@@ -296,6 +304,12 @@ internal object World103 {
             Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
         r.setOnClickPendingIntent(R.id.wm103story,link)
+        if(frame.known && (frame.h<126 || frame.w<205 || fmt.density<2)){
+            fun op108(op:String)=PendingIntent.getBroadcast(c,id,Intent(c,panels[k]).setAction("du.world103.$id.$op")
+                .putExtra("widget",id).putExtra("count",count),flags)
+            return Instrument108.draw(c,id,frame,fmt,symbol,Skin104(signals=p.getBoolean("signals$id",true),blink=p.getBoolean("blink$id",true)),
+                name,story,fetch,link,setup,"Sync" to op108("refresh"),"Next" to op108("next"),Link104.read(c).light(feed=state).second)
+        }
         return r
     }
 }

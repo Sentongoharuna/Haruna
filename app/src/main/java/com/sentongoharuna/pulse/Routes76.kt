@@ -58,7 +58,7 @@ internal fun DuPhone76.choose76(group:String?=null){
     }
     val accounts=Data76.sims(this)
     if(accounts.isEmpty()){tell("No selectable voice SIM reported");return}
-    pick76(if(group==null)"Use for this call" else "$group calls",listOf("Android default")+accounts.map{it.label.toString()}){i->
+    pick76(if(group==null)"Use for this call" else "$group calls",listOf("Android default")+accounts.map{Phone108.line(this,it)}){i->
         val id=accounts.getOrNull(i-1)?.accountHandle?.id.orEmpty()
         if(group==null)chosen=id else pref.edit().putString("d76.sim.$group",id).apply()
         refreshMatches()
@@ -160,7 +160,7 @@ internal fun DuPhone76.recent76():View{
             val row=row76(true).apply{
                 background=Glass93.panel(context,18);pad76(14,8)
                 add76(type76(label,16,ice76,true))
-                add76(type76("DU · $kind · $at",13,if(kind=="Missed")warm76 else mint76))
+                add76(type76("◉  DU · $kind · $at",13,if(kind=="Missed")warm76 else mint76))
                 tap76{
                     if(hide)tell("Turn off hidden history to use this record")
                     else pick76(label,listOf("DU call","DU message","DU log")){action->
@@ -177,7 +177,7 @@ internal fun DuPhone76.recent76():View{
         }
         val e=calls[index]
         val p=byNumber[IslandPhone67.number(e.number)] ?:Person76(-1,e.label.ifBlank{e.number.ifBlank{"Private caller"}},e.number)
-        val kind=Numbers104.label(e.kind)+(if(e.seconds>0)" · "+Rules76.clock(e.seconds*1000) else "")
+        val kind=Phone108.glyph(e.kind)+"  "+Numbers104.label(e.kind)+(if(e.seconds>0)" · "+Rules76.clock(e.seconds*1000) else "")
         val hide=IslandPhone78.boolean(this,"hideHistory",false)
         val visible=if(hide)Person76(-1,"Private caller","") else p
         col.add76(personRow(visible,(if(glass)"SIM · " else "")+kind+"  ·  "+Data76.stamp(e.at),e.kind==3){
@@ -222,6 +222,8 @@ internal fun DuPhone76.options76():View{
     fun choose(key:String,name:String,items:List<String>,default:String){
         item(name,IslandPhone78.value(this,key,default)){pick76(name,items){IslandPhone78.save(this,key,items[it]);render()}}
     }
+    item("Keys & contacts","Layout, illumination, T9, portraits and speed dial"){keys108()}
+    item("SIM lines","Operator, signal and line for this call"){choose76()}
     val level=IslandPhone78.value(this,"level76","Middle")
     col.add76(section("Island   /   "+IslandPhone78.shape(this)))
     choose("level76","Control level",listOf("Beginner","Middle","Pro"),"Middle")

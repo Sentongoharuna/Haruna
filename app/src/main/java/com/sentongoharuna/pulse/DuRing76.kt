@@ -11,6 +11,7 @@ import android.view.*
 import android.widget.*
 
 internal fun Context.portrait76(p:Person76,side:Int,photo:Uri?=null):View{
+    if(Phone108.option(this,"portraits")==1)return badge76(p,true,side)
     val custom=Data76.get(this,p.phone,"portrait").takeIf{it.startsWith("content://")}?.let{Uri.parse(it)}
     val uri=custom ?:photo
     if(uri==null)return badge76(p,true,side)

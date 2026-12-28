@@ -20,7 +20,7 @@ internal object Numbers104 {
                 country+"  ·  "+lib.format(parsed,PhoneNumberUtil.PhoneNumberFormat.INTERNATIONAL)
         }.getOrDefault("Check the country code and number")
     }
-    fun get(c:Context,i:Int)=Data76.p(c).getString("speed104.$i",null)?.takeIf(::plain)
+    fun get(c:Context,i:Int)=Data76.p(c).getString(Phone108.slot(Phone108.group(c),i),null)?.takeIf(::plain)
     fun last(list:List<Event76>)=list.firstOrNull{it.kind==CallLog.Calls.OUTGOING_TYPE && plain(it.number)}
     fun label(type:Int)=when(type){1->"Incoming";2->"Outgoing";3->"Missed";4->"Voicemail";5->"Declined";6->"Blocked";7->"Answered elsewhere";else->"Call"}
     fun matches(event:Event76,sim:String,days:Int,now:Long)=
@@ -32,12 +32,14 @@ internal object Numbers104 {
 }
 
 internal fun DuPhone76.speed104(slot:Int=0,assign:String=""){
+    val page=Phone108.group(this)
     if(slot==0){
         val labels=(1..9).map{i->
             val n=Numbers104.get(this,i)
             "$i    "+(people.firstOrNull{!it.work && it.key==IslandPhone67.number(n.orEmpty())}?.name ?: n ?: "Assign number")
         }
-        pick76(if(assign.isEmpty())"Speed dial · hold 1–9 on keypad" else "Assign $assign",labels){speed104(it+1,assign)}
+        pick76(Phone108.groups[page]+if(assign.isEmpty())" · Speed dial" else " · Assign $assign",
+            listOf("Switch group  ›")+labels){if(it==0)group108(assign) else speed104(it,assign)}
         return
     }
     val old=Numbers104.get(this,slot)
@@ -45,7 +47,7 @@ internal fun DuPhone76.speed104(slot:Int=0,assign:String=""){
         if(!Numbers104.plain(value)){tell("Enter a regular telephone number first");return}
         AlertDialog.Builder(this).setTitle("Speed dial $slot").setMessage(if(old==null)"Save $value?" else "Replace $old with $value?")
             .setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->
-                pref.edit().putString("speed104.$slot",value).apply();DialWidget103.refreshCalls(this)
+                pref.edit().putString(Phone108.slot(page,slot),value).apply();DialWidget103.refreshCalls(this)
                 tell("Hold $slot to load the number")
             }.show()
     }
@@ -58,7 +60,7 @@ internal fun DuPhone76.speed104(slot:Int=0,assign:String=""){
     if(Numbers104.plain(raw))actions["Assign $raw"]={set(raw)}
     actions["Enter a number"]={edit76("Speed dial $slot",old.orEmpty(),"Include area code",25){set(it.replace(Regex("[ ()-]"),""))}}
     actions["Choose from contacts"]={go(1);tell("Open a contact and choose Speed dial")}
-    if(old!=null)actions["Remove from speed dial"]={pref.edit().remove("speed104.$slot").apply();DialWidget103.refreshCalls(this);tell("Slot cleared")}
+    if(old!=null)actions["Remove from speed dial"]={pref.edit().remove(Phone108.slot(page,slot)).apply();DialWidget103.refreshCalls(this);tell("Slot cleared")}
     pick76("Speed dial $slot",actions.keys.toList()){actions.values.elementAt(it)()}
 }
 
@@ -83,6 +85,7 @@ internal fun DuPhone76.numberActions104(){
         actions["Screen or block"]={screenPerson76(n)}
     }
     actions["Redial last outgoing number"]={redial104()}
+    actions["Keys and contacts"]={keys108()}
     actions["Manage speed dial"]={speed104()}
     actions["Paste, extension or clear"]={dialTools76()}
     actions["Widget Studio"]={startActivity(Intent(this,WidgetStudio104Activity::class.java))}

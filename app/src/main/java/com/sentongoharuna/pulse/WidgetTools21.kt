@@ -91,7 +91,7 @@ internal object WidgetTools21 {
     }
     fun draw(c:Context,lights:List<Pair<String,Int>>,bright:Boolean,brightness:Int?=null):Bitmap{
         val p=WorkflowSetup.prefs(c)
-        val style=index(p,"lamps",0,lampStyles.size)
+        val style=index(p,"lamps",1,lampStyles.size)
         val b=Bitmap.createBitmap(36*lights.size.coerceAtLeast(1),50,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(b);val pen=Paint(Paint.ANTI_ALIAS_FLAG)
         for((i,pair) in lights.withIndex()){
@@ -112,7 +112,7 @@ internal object WidgetTools21 {
                 if(style==0 && InterfaceSkin.active(c).depth>0)pen.shader=RadialGradient(x-4f,20f,17f,
                     intArrayOf(Color.WHITE,colour,0xff102331.toInt()),floatArrayOf(0f,.41f,1f),Shader.TileMode.CLAMP)
                 pen.alpha=brightness?.let{it*255/100}?:if(bright)255 else 150
-                canvas.drawCircle(x,25f,if(style==0)11.6f else 7f,pen)
+                canvas.drawCircle(x,25f,if(style==0)9f else 5f,pen)
             }
         }
         return b

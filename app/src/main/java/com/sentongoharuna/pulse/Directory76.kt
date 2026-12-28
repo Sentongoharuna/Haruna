@@ -59,6 +59,13 @@ internal fun DuPhone76.profile76(p:Person76):View{
     buttons.add76(btn76("SIM call"){use(p)},0,48,1f,3)
     if(!p.work)buttons.add76(btn76("DU call"){du(n)},0,48,1f,3)
     card.add76(buttons)
+    if(!p.work){
+        val shortcuts=row76()
+        shortcuts.add76(btn76("SMS"){sms104(n.filter{it.isDigit() || it=='+'})},0,46,1f,2)
+        shortcuts.add76(btn76("Video"){video108(n)},0,46,1f,2)
+        shortcuts.add76(btn76("Speed"){speed104(assign=n.filter{it.isDigit() || it=='+'})},0,46,1f,2)
+        card.add76(shortcuts)
+    }
     col.add76(card,-1,-2,0f,3)
     if(p.work){
         col.add76(type76("Work profile · managed by Android",14,warm76).apply{pad76(8,14)})

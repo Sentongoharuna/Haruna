@@ -1,7 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:previewImage="@drawable/preview_orbitwatch103" android:previewLayout="@layout/preview_orbitwatch103"
     android:initialLayout="@layout/du_world103"
-    android:minWidth="268dp" android:minHeight="178dp" android:minResizeWidth="205dp"
-    android:minResizeHeight="126dp" android:targetCellWidth="4" android:targetCellHeight="3"
+    android:minWidth="268dp" android:minHeight="178dp" android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp" android:targetCellWidth="4" android:targetCellHeight="3"
     android:updatePeriodMillis="0" android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"/>

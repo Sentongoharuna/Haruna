@@ -9,12 +9,12 @@ import android.view.View
 import android.widget.*
 
 internal data class Rings104(
-    val width:Int=45, val glow:Int=35, val opacity:Int=86, val lamp:Int=0, val dotSize:Int=90,
+    val width:Int=29, val glow:Int=8, val opacity:Int=46, val lamp:Int=0, val dotSize:Int=70,
     val bars:Boolean=true, val clock:Boolean=true, val headlines:Boolean=true, val details:Boolean=true,
     val automatic:Boolean=true,val follow:Boolean=true,val fixed:Int=0xff8fd9ff.toInt(),
     val colours:List<Int> = palette, val theme:Int=0, val type:Int=1,
-    val emblems:Boolean=true,val circuit:Boolean=true,val explain:Boolean=true,
-    val alien:Boolean=true,val strength:Int=70,val gradient:Int=0,val adapt:Boolean=false,
+    val emblems:Boolean=true,val circuit:Boolean=false,val explain:Boolean=true,
+    val alien:Boolean=true,val strength:Int=16,val gradient:Int=0,val adapt:Boolean=false,
     val wall:Int?=null,val light:Int=100
 ){
     fun text(v:RemoteViews,base:Int,vararg keys:Int){
@@ -38,14 +38,14 @@ internal data class Rings104(
         private fun prefs(c:Context)=c.duSharedPreferences("ring104",0)
         fun read(c:Context):Rings104{
             val p=prefs(c)
-            return Rings104(p.getInt("width",45).coerceIn(0,100),p.getInt("glow",35).coerceIn(0,100),
-                p.getInt("opacity",86).coerceIn(0,100),p.getInt("lamp",0).coerceIn(0,2),p.getInt("size",90).coerceIn(55,100),
+            return Rings104(p.getInt("width",29).coerceIn(0,100),p.getInt("glow",8).coerceIn(0,100),
+                p.getInt("opacity",46).coerceIn(0,100),p.getInt("lamp",0).coerceIn(0,2),p.getInt("size",70).coerceIn(55,100),
                 p.getBoolean("bars",true),p.getBoolean("time",true),p.getBoolean("next",true),
                 p.getBoolean("details",true),p.getBoolean("auto",true),p.getBoolean("follow",true),
                 p.getInt("fixed",0xff8fd9ff.toInt()),palette.mapIndexed{i,v->p.getInt("colour$i",v)},
                 p.getInt("theme",0).coerceIn(0,6),p.getInt("type",1).coerceIn(1,3),
-                p.getBoolean("emblems",true),p.getBoolean("circuit",true),p.getBoolean("explain",true),
-                p.getBoolean("alien",true),p.getInt("strength",70).coerceIn(0,100),p.getInt("gradient",0).coerceIn(0,5),p.getBoolean("adapt",false))
+                p.getBoolean("emblems",true),p.getBoolean("circuit",false),p.getBoolean("explain",true),
+                p.getBoolean("alien",true),p.getInt("strength",16).coerceIn(0,100),p.getInt("gradient",0).coerceIn(0,5),p.getBoolean("adapt",false))
         }
         fun save(c:Context,s:Rings104){
             val p=prefs(c).edit().putInt("width",s.width).putInt("glow",s.glow).putInt("opacity",s.opacity)
@@ -159,7 +159,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         toggle("Orbital icons",s.emblems){s=s.copy(emblems=it)}
         toggle("Circuit detail",s.circuit){s=s.copy(circuit=it)}
         toggle("Explain status",s.explain){s=s.copy(explain=it)}
-        label("The symbol identifies the widget. The ring and lamp indicate status. When motion is enabled, readings alternate with a short explanation.")
+        label("The symbol identifies the widget. The ring and lamp indicate status. Idle lights stay steady. Only a live operation or alert can pulse.")
         adjust("Ring width",0,s.width){s=s.copy(width=it)}
         adjust("Ring opacity",0,s.opacity){s=s.copy(opacity=it)}
         adjust("Edge glow",0,s.glow){s=s.copy(glow=it)}
@@ -195,7 +195,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         },-1,46)
         picker(state)
         label("Dialler, companion and World Monitor widgets. Individual widget switches can still disable lights. Field monitors keep their own lamp controls.")
-        val modes=listOf("Use widget pulse settings","Steady lights","Hide lights")
+        val modes=listOf("Pulse on events only","Steady lights","Hide lights")
         controls.add76(btn76(modes[s.lamp]+"  ›"){pick76("Signal lights",modes){s=s.copy(lamp=it);draw()}},-1,48)
         adjust("Light size",55,s.dotSize){s=s.copy(dotSize=it)}
         toggle("Wi-Fi and mobile bars",s.bars){s=s.copy(bars=it)}

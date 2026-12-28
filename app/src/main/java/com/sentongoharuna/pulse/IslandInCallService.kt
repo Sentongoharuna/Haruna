@@ -70,9 +70,14 @@ class IslandInCallService:InCallService(){
         super.onAvailableCallEndpointsChanged(availableEndpoints)
         endpoints=availableEndpoints.toList();notifyViews()
     }
-    override fun onMuteStateChanged(isMuted:Boolean){super.onMuteStateChanged(isMuted);muted=isMuted;notifyViews()}
+    @Suppress("DEPRECATION")
+    override fun onCallAudioStateChanged(state:CallAudioState){
+        super.onCallAudioStateChanged(state)
+        if(Build.VERSION.SDK_INT<34){muted=state.isMuted;notifyViews();DialWidget103.refreshCalls(this)}
+    }
+    override fun onMuteStateChanged(isMuted:Boolean){super.onMuteStateChanged(isMuted);muted=isMuted;notifyViews();DialWidget103.refreshCalls(this)}
     override fun onCallEndpointChanged(callEndpoint:CallEndpoint){
-        super.onCallEndpointChanged(callEndpoint);currentEndpoint=callEndpoint;notifyViews()
+        super.onCallEndpointChanged(callEndpoint);currentEndpoint=callEndpoint;notifyViews();DialWidget103.refreshCalls(this)
     }
     override fun onCreate(){super.onCreate();current=this
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(

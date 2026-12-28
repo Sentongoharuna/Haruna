@@ -57,29 +57,13 @@ internal object Orbit107 {
         val b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
         val cv=Canvas(b)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
-        if(frame){
-            p.color=ColorUtils.blendARGB(0xff051021.toInt(),tint,.13f)
-            p.shader=RadialGradient(35f,19f,72f,intArrayOf(ColorUtils.blendARGB(tint,Color.WHITE,.35f),ColorUtils.blendARGB(0xff101f36.toInt(),tint,.28f),0xff091123.toInt()),floatArrayOf(0f,.41f,1f),Shader.TileMode.CLAMP)
-            cv.drawCircle(48f,48f,44f,p)
-            p.shader=null
-            p.style=Paint.Style.STROKE
-            p.strokeWidth=2f;p.color=tint;p.alpha=88
-            cv.drawCircle(48f,48f,44f,p)
-            p.strokeWidth=4f;p.alpha=255
-            for(start in listOf(133f,313f))cv.drawArc(4f,4f,92f,92f,start,62f,false,p)
-            cv.translate(19.2f,19.2f);cv.scale(2.4f,2.4f)
-        }else{
-            p.color=tint;p.alpha=33;cv.drawRoundRect(2f,2f,94f,94f,26f,26f,p)
-            cv.translate(12f,12f);cv.scale(3f,3f)
+        if(!frame){
+            p.color=tint;p.alpha=22;cv.drawRoundRect(3f,3f,93f,93f,22f,22f,p)
         }
-        p.style=Paint.Style.STROKE;p.color=tint;p.strokeWidth=2.05f
+        cv.translate(12f,12f);cv.scale(3f,3f)
+        p.style=Paint.Style.STROKE;p.strokeWidth=1.75f
+        p.color=ColorUtils.blendARGB(tint,0xffdce5ed.toInt(),.26f)
         val path=PathParser.createPathFromPathData(m.line)!!
-        if(frame){
-            p.color=0xcc020716.toInt()
-            cv.save();cv.translate(0f,1f);cv.drawPath(path,p);cv.restore()
-            p.color=tint
-            p.shader=LinearGradient(0f,2f,6f,23f,intArrayOf(Color.WHITE,tint,ColorUtils.blendARGB(tint,Color.WHITE,.32f)),null,Shader.TileMode.CLAMP)
-        }
         cv.drawPath(path,p)
         return b
     }

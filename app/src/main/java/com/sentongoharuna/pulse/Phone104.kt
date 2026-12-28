@@ -92,6 +92,18 @@ internal class CallRail104(private val a:DuPhone76){
         if(start>0 && active)top.add76(Chronometer(a).apply{
             setTextColor(mint76);base=SystemClock.elapsedRealtime()-(System.currentTimeMillis()-start).coerceAtLeast(0L);start()
         },76,46)
+        val info=a.row76()
+        view.add76(info)
+        fun tag(label:String,action:()->Unit){info.add76(a.btn76(label){if(IslandInCallService.active()===call)action()},0,46,1f,2)}
+        if(call.state==Call.STATE_RINGING){
+            tag("Answer"){IslandInCallService.handle("ANSWER")}
+            tag("Decline"){IslandInCallService.handle("DECLINE")}
+            tag("Caller"){open(false)}
+        }else if(active){
+            val line=Data76.sims(a).find{it.accountHandle==call.details.accountHandle}
+            info.add76(a.type76(listOfNotNull(if(s.isMuted())"Mic off" else "Mic on",Phone108.route(s),
+                line?.let{Phone108.line(a,it)}).joinToString("  ·  "),13,mint76).apply{maxLines=2;pad76(5,3)})
+        }
         if(!active)return
         top.add76(a.btn76(if(expanded)"Less" else "Controls"){expanded=!expanded;draw()},0,46,1f,2)
         if(!expanded)return

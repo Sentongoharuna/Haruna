@@ -1,0 +1,163 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.appwidget.AppWidgetManager
+import android.content.*
+import android.graphics.Typeface
+import android.os.SystemClock
+import android.text.*
+import android.text.style.*
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+
+internal data class Frame108(val w:Int,val h:Int){
+    val mini get()=w<102
+    val strip get()=h<87
+    val wide get()=w>=430
+    val dashboard get()=w>=245 && h>=253
+    fun small(density:Int)=w<235 || h<184 || density<2
+    companion object{
+        fun read(c:Context,id:Int):Frame108{
+            if(id<=0)return Frame108(0,0)
+            val o=AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+            val land=c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            return Frame108(o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+        }
+    }
+    val known get()=w>0 && h>0
+}
+internal data class Format108(val density:Int=2,val size:Int=1,val weight:Int=0,val spacing:Int=1,
+                              val mono:Int=0,val heading:Int=0,val action:Int=0,val tint:Int=0){
+    fun encode()=listOf(density,size,weight,spacing,mono,heading,action,tint).joinToString(",")
+    fun styled(t:CharSequence,head:Boolean=false):CharSequence{
+        val s=SpannableString(if(head && heading==1)t.toString().uppercase() else t)
+        fun apply(span:Any,start:Int=0,end:Int=s.length){if(end>start)s.setSpan(span,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
+        if(weight==1 || head && heading==2)apply(StyleSpan(Typeface.BOLD))
+        if(weight==2)apply(TypefaceSpan("sans-serif-light"))
+        if(spacing!=1)apply(ScaleXSpan(if(spacing==0).93f else 1.065f))
+        if(mono==1)Regex("[0-9]+").findAll(s).forEach{apply(TypefaceSpan("monospace"),it.range.first,it.range.last+1)}
+        return s
+    }
+    fun put(r:RemoteViews,key:Int,t:CharSequence,sp:Int,head:Boolean=false){
+        r.setTextViewText(key,styled(t,head))
+        r.setTextViewTextSize(key,TypedValue.COMPLEX_UNIT_SP,(sp+size-1).coerceAtLeast(9).toFloat())
+    }
+    companion object{
+        fun decode(data:String?):Format108{
+            val v=data?.split(",")?.mapNotNull{it.toIntOrNull()}?:return Format108()
+            if(v.size!=8 || listOf(4,3,2,2,1,2,3,6).indices.any{v[it] !in 0..listOf(4,3,2,2,1,2,3,6)[it]})return Format108()
+            return Format108(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7])
+        }
+        fun read(c:Context,id:Int)=decode(Deck104.prefs(c).getString("format108.$id",null))
+        fun clear(c:Context,id:Int){Deck104.prefs(c).edit().remove("format108.$id").apply()}
+    }
+}
+internal object Instrument108{
+    fun open(c:Context,id:Int,slot:Int,i:Intent):PendingIntent{
+        val target=Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if(target.component!=null && target.action==null)target.action="du.size108.$id.$slot"
+        return PendingIntent.getActivity(c,31*id+slot,target,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    fun draw(c:Context,id:Int,f:Frame108,p:Format108,mark:Mark107,skin:Skin104,title:String,value:String,detail:String,
+             launch:PendingIntent,edit:PendingIntent,left:Pair<String,PendingIntent>,right:Pair<String,PendingIntent>,
+             status:Int,until:Long=0,zone:String?=null):RemoteViews{
+        val r=RemoteViews(c.packageName,R.layout.instrument108)
+        val style=Alien105.ambient(c,Rings104.read(c))
+        val tone=if(p.tint>0)Deck104.colors[p.tint-1] else if(skin.tone==0)Orbit107.tone(mark) else Deck104.colors[skin.tone]
+        val lamp=if(p.tint>0)tone else status
+        r.setImageViewBitmap(R.id.face108,Deck104.plate(skin,style.border(lamp),false,style,tone))
+        r.setImageViewBitmap(R.id.logo108,Orbit107.emblem(mark,tone))
+        fun show(k:Int,on:Boolean)=r.setViewVisibility(k,if(on)View.VISIBLE else View.GONE)
+        fun tap(k:Int,a:PendingIntent)=r.setOnClickPendingIntent(k,a)
+        val one=f.mini && f.h<86
+        val single=f.h<58
+        val tools=f.h>=110 && f.w>=112 && p.density>0
+        val second=!f.mini && p.density>=2 && f.h>=152 || f.h>=192 && p.density==1
+        val scale=when{f.mini->11;f.w<164->12;f.wide->18;f.dashboard->17;else->14}
+        val remaining=until>System.currentTimeMillis() && !one
+        val clock=zone!=null && !one
+        val combined=single && !one && !remaining && !clock
+        show(R.id.head108,!single || !remaining && !clock)
+        show(R.id.name108,!one)
+        show(R.id.more108,f.w>=195 && f.h>=58)
+        show(R.id.actions108,tools)
+        show(R.id.detail108,second && detail.isNotBlank())
+        show(R.id.time108,remaining)
+        show(R.id.clock108,clock)
+        show(R.id.main108,!one && !single && !remaining && !clock)
+        show(R.id.logo108,!one)
+        val inset=if(one)0 else (6*c.resources.displayMetrics.density).toInt()
+        r.setViewPadding(R.id.body108,inset,inset,inset,inset)
+        if(one){
+            
+            r.setViewVisibility(R.id.logo108,View.GONE)
+            r.setImageViewBitmap(R.id.solo108,Orbit107.emblem(mark,tone))
+        }
+        show(R.id.solo108,one)
+        p.put(r,R.id.name108,if(combined)value else title,if(combined)scale else scale-2,true)
+        r.setTextColor(R.id.name108,tone)
+        p.put(r,R.id.main108,value,scale)
+        r.setInt(R.id.main108,"setMaxLines",when{f.h<110->1;f.h>=300->4;else->2})
+        p.put(r,R.id.detail108,detail,scale-2)
+        r.setInt(R.id.detail108,"setMaxLines",if(f.h>=285)5 else 2)
+        r.setChronometerCountDown(R.id.time108,true)
+        r.setChronometer(R.id.time108,SystemClock.elapsedRealtime()+(until-System.currentTimeMillis()).coerceAtLeast(0),null,remaining)
+        if(zone!=null)r.setString(R.id.clock108,"setTimeZone",zone)
+        for(key in listOf(R.id.clock108,R.id.time108))r.setTextViewTextSize(key,TypedValue.COMPLEX_UNIT_SP,(scale+p.size+1).toFloat())
+        r.setTextViewText(R.id.more108,"⋯")
+        r.setTextColor(R.id.more108,tone)
+        r.setContentDescription(R.id.more108,"Edit $title")
+        tap(R.id.more108,edit)
+        val primary=when(p.action){1->left.second;2->right.second;3->edit;else->launch}
+        tap(R.id.body108,primary)
+        val label=when(p.action){1->left.first;2->right.first;3->"Edit";else->"Open"}
+        r.setContentDescription(R.id.body108,"$title. $value. $detail. $label")
+        listOf(left,right).forEachIndexed{i,a->
+            val key=if(i==0)R.id.left108 else R.id.right108
+            p.put(r,key,a.first,if(f.w<170)10 else 13)
+            r.setTextColor(key,if(i==0)ice76 else tone)
+            tap(key,a.second)
+        }
+        show(R.id.lamp_static,false);show(R.id.alienLamp105,false)
+        Alien105.animate(c,r,id,style,lamp,skin.blink,compact=true,lamps=skin.signals)
+        return r
+    }
+}
+
+internal fun Activity.layout108(){
+    val all=(Deck104.installed(this)+World103.installed(this)+Tiles106.installed(this)).map{it.first}.distinct()
+    if(all.isEmpty()){android.widget.Toast.makeText(this,"Add a widget to your home screen first",0).show();return}
+    val m=AppWidgetManager.getInstance(this)
+    pick76("Layout by installed copy",all.map{val f=Frame108.read(this,it)
+        m.getAppWidgetInfo(it)?.loadLabel(packageManager).orEmpty()+"  #$it  ·  "+f.w+" × "+f.h+" dp"}){ix->
+        val id=all[ix]
+        val owner=m.getAppWidgetInfo(id)?.provider?:return@pick76
+        var p=Format108.read(this,id)
+        val group=listOf("Minimal","Compact","Balanced","Detailed","Maximum")
+        fun menu(){
+            val choices=listOf(group,listOf("Small","Regular","Large","Larger"),listOf("Regular","Bold","Light"),
+                listOf("Condensed","Natural","Expanded"),listOf("Standard","Monospaced"),listOf("Original","Uppercase","Strong"),
+                listOf("Default","Left shortcut","Right shortcut","Settings"),listOf("Inherit","Mint","Sky","Gold","Violet","Rose","Ice"))
+            val labels=listOf("Density","Text size","Weight","Spacing","Digits","Heading","Compact tap","Accent")
+            val values=p.encode().split(",").map{it.toInt()}
+            pick76("Widget #$id · Layout",labels.mapIndexed{i,t->"$t   ·   "+choices[i][values[i]]}+listOf("Reset","Apply")){n->
+                when(n){
+                    8->{p=Format108();menu()}
+                    9->{
+                        if(m.getAppWidgetInfo(id)?.provider==owner){
+                            Deck104.prefs(this).edit().putString("format108.$id",p.encode()).apply()
+                            sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(owner)
+                                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,intArrayOf(id)))
+                        }
+                    }
+                    else->pick76(labels[n],choices[n]){x->
+                        val v=values.toMutableList();v[n]=x;p=Format108.decode(v.joinToString(","));menu()
+                    }
+                }
+            }
+        }
+        menu()
+    }
+}

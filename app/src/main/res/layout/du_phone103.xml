@@ -45,6 +45,10 @@
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="21sp" android:maxLines="1" android:ellipsize="end"
             android:text="⌫" android:contentDescription="Delete digit" android:background="@drawable/du_key103"/>
     </LinearLayout>
+    <LinearLayout android:id="@+id/banner108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.91" android:visibility="gone" android:gravity="center_vertical">
+        <TextView android:id="@+id/status108" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:maxLines="2" android:textSize="13sp" android:ellipsize="end" android:textColor="#DAE8FE"/>
+        <Chronometer android:id="@+id/elapsed108" android:layout_width="wrap_content" android:layout_height="match_parent" android:paddingHorizontal="8dp" android:gravity="center" android:textColor="#81FDD7" android:fontFamily="monospace" android:visibility="gone"/>
+    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.86" android:orientation="horizontal">
         <TextView android:id="@+id/phone_last" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:textColor="#8CE8D7" android:background="@drawable/du_hint103" android:gravity="center" android:textSize="13sp" android:maxLines="1" android:text="Redial"/>
         <TextView android:id="@+id/phone_fast" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:textColor="#8CE8D7" android:background="@drawable/du_hint103" android:gravity="center" android:textSize="13sp" android:maxLines="1" android:text="Speed"/>
@@ -52,48 +56,84 @@
         <TextView android:id="@+id/phone_options" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:textColor="#8CE8D7" android:background="@drawable/du_hint103" android:gravity="center" android:textSize="13sp" android:maxLines="1" android:text="Actions"/>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-        <TextView android:id="@+id/d103k0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k0" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="1" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="1" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k1" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="2  ABC" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="2  ABC" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k2" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="3  DEF" android:background="@drawable/du_key103"/>
+            android:text="3  DEF" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-        <TextView android:id="@+id/d103k3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k3" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="4  GHI" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="4  GHI" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k4" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="5  JKL" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="5  JKL" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_5" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k5" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="6  MNO" android:background="@drawable/du_key103"/>
+            android:text="6  MNO" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-        <TextView android:id="@+id/d103k6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_6" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k6" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="7  PQRS" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="7  PQRS" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_7" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k7" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="8  TUV" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="8  TUV" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_8" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k8" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="9  WXYZ" android:background="@drawable/du_key103"/>
+            android:text="9  WXYZ" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-        <TextView android:id="@+id/d103k9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_9" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k9" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="*" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="*" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_10" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k10" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="0" android:background="@drawable/du_key103"/>
-        <TextView android:id="@+id/d103k11" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="0" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_margin="2dp">
+          <android.widget.ImageView android:id="@+id/back108_11" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+          <TextView android:id="@+id/d103k11" android:layout_width="match_parent" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="17sp" android:maxLines="1" android:ellipsize="end"
-            android:text="#" android:background="@drawable/du_key103"/>
+            android:text="#" android:background="?android:attr/selectableItemBackground"/>
+        </FrameLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.05" android:orientation="horizontal">
         <TextView android:id="@+id/d103clear" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"

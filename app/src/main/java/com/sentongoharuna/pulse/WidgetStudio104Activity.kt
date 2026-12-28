@@ -229,6 +229,7 @@ class WidgetStudio104Activity:Activity(){
         buttons("Choose widget" to {choice("DU and World Monitor",names){pick(it)}},"Installed" to {copies()})
         buttons("VPN   ·   Countdown   ·   Calendar" to {startActivity(Intent(this,TileStudio106::class.java))})
         buttons("Widget gallery" to {gallery()},"Rings & signals" to {rings104{preview()}})
+        buttons("Layout by installed copy" to {layout108()})
         line("Tap the status label to refresh. Tap the light for live traffic.")
         line(names[kind]+if(copyId>0)"   /   Copy $copyId" else "   /   New widget")
         box.add76(sample,-1,if(kind==8 && page==0)390 else 252)

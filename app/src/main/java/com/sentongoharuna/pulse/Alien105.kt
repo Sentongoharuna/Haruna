@@ -11,7 +11,7 @@ import androidx.core.graphics.ColorUtils
 import java.util.Calendar
 
 /** The host flips six tiny transparent frames. No application animation timer or network polling. */
-internal data class Pulse105(val pattern:Int=0,val brightness:Int=94,val speed:Int=1,val trail:Boolean=true,val satellites:Boolean=true){
+internal data class Pulse105(val pattern:Int=0,val brightness:Int=88,val speed:Int=1,val trail:Boolean=true,val satellites:Boolean=false){
     fun serial()=listOf(pattern,brightness,speed,if(trail)1 else 0,if(satellites)1 else 0).joinToString(",")
     fun frames(urgent:Boolean)=when(if(pattern==0 && urgent)3 else pattern){
         1->listOf(100,32,100,32,32,32)
@@ -21,7 +21,7 @@ internal data class Pulse105(val pattern:Int=0,val brightness:Int=94,val speed:I
         else->listOf(100,86,57,35,57,86)
     }.map{it*brightness/100}
     companion object{
-        val labels=listOf("Breathing · adaptive","Double pulse","Heartbeat","Rapid attention","Steady")
+        val labels=listOf("Event pulse","Double pulse","Heartbeat","Rapid attention","Steady")
         val speeds=listOf("Slow","Natural","Quick")
         fun read(text:String?,fallback:Pulse105=Pulse105()):Pulse105{
             val a=text?.split(",")?.map{it.toIntOrNull()?:return fallback}?:return fallback
@@ -97,11 +97,11 @@ internal object Alien105 {
     fun animate(c:Context,v:RemoteViews,id:Int,style:Rings104,ink:Int,enabled:Boolean,activity:Boolean=false,
                 network:Int?=null,service:Int?=null,warning:Boolean=false,compact:Boolean=false,lamps:Boolean=true,round:Float=.09f){
         val cfg=motion(c,id)
-        val moving=enabled && style.lamp==0 && cfg.pattern!=4 && !Load104.busy() &&
+        val moving=(activity || warning) && enabled && style.lamp==0 && cfg.pattern!=4 && !Load104.busy() &&
             SignalLights.motion(c) && !c.getSystemService(PowerManager::class.java).isPowerSaveMode
-        val speed=if(activity && cfg.pattern==0)2 else cfg.speed
+        val speed=cfg.speed
         val timeline=intArrayOf(R.layout.phases105slow,R.layout.phases105normal,R.layout.phases105fast)[speed]
-        val levels=cfg.frames(activity)
+        val levels=if(cfg.pattern==0)listOf(100,100,100,100,100,44).map{it*cfg.brightness/100} else cfg.frames(activity)
         fun place(target:Int,frames:Boolean,draw:(Int)->Bitmap){
             v.removeAllViews(target)
             v.setViewVisibility(target,if(frames)View.VISIBLE else View.GONE)
@@ -120,7 +120,7 @@ internal object Alien105 {
                 val cv=Canvas(b)
                 val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=level*255/100}
                 cv.drawBitmap(d,0f,0f,p)
-                if(cfg.satellites){
+                if(cfg.satellites && (activity || warning)){
                     listOf(network,service,if(activity)0xffac86ff.toInt() else null,if(warning)0xffff737e.toInt() else null).forEachIndexed{i,tone->
                         if(tone!=null){
                             p.color=style.ink(tone);p.alpha=cfg.brightness*255/100
