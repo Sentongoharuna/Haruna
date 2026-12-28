@@ -353,7 +353,7 @@ jobs:
             adb shell am start -S -W -n org.duwidget.test/.Host --es widget Vpn106 --ei wd ${size%:*} --ei ht ${size#*:}
             sleep 7
             dump_ui
-            grep -q body108 ui.xml
+            if [[ "$size" = 150:148 ]];then grep -q tile_root ui.xml;grep -q "VPN" ui.xml;else grep -q body108 ui.xml;fi
             adb exec-out screencap -p > "shots/Size${size%:*}Host.png"
           done
           echo 'DU Widget host smoke test OK'
