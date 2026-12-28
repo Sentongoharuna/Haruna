@@ -181,6 +181,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_commandcentre103" />
         </receiver>
+        <receiver android:name=".RefreshSignal104" android:exported="false"/>
         <receiver android:name=".DeskWidget86" android:label="DU Phone · calls and messages" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_deskwidget86"/>

@@ -155,10 +155,10 @@ internal object Deck104 {
         if(kind(c,id)==k)runCatching{m.updateAppWidget(id,remote)}
     }
     // Keep only the most recent non-personal surface. Reuse it on repeated number taps.
-    private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean)
+    private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean,val style:Rings104)
     private var previousPlate:Pair<PlateKey,Bitmap>?=null
-    @Synchronized fun plate(s:Skin104,edge:Int?=null,tall:Boolean=false):Bitmap{
-        val key=PlateKey(s.shape,s.tone,s.alpha,s.glow,s.gradient,edge,tall)
+    @Synchronized fun plate(s:Skin104,edge:Int?=null,tall:Boolean=false,style:Rings104=Rings104()):Bitmap{
+        val key=PlateKey(s.shape,s.tone,s.alpha,s.glow,s.gradient,edge,tall,style)
         previousPlate?.takeIf{it.first==key && !it.second.isRecycled}?.let{return it.second}
         val h=if(tall)480 else 320
         val b=Bitmap.createBitmap(480,h,Bitmap.Config.ARGB_8888)
@@ -172,9 +172,10 @@ internal object Deck104 {
         pen.alpha=s.alpha*255/100
         cv.drawRoundRect(rect,r,r,pen)
         pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=edge?:tint
-        for(i in 1..4){
-            pen.strokeWidth=if(edge!=null)4f*i else i*2f
-            pen.alpha=if(i==1 && edge!=null)210 else s.glow*2/i/i
+        if(style.width>0 && style.opacity>0)for(i in 4 downTo 1){
+            pen.strokeWidth=style.stroke*i
+            pen.alpha=if(i==1) (if(edge==null)style.alpha/3 else style.alpha)
+                else (s.glow*style.glow*style.alpha/5000/i/i).coerceIn(0,255)
             cv.drawRoundRect(rect,r,r,pen)
         }
         previousPlate=key to b
@@ -286,19 +287,28 @@ internal object Deck104 {
             11->{
                 val monitor=Intent(c,Network104Activity::class.java)
                 val settings=Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
-                pageLabel(2)
-                if(Math.floorMod(section,2)==0){
+                pageLabel(3)
+                when(Math.floorMod(section,3)){
+                0->{
                     row(0,link.route+"  ·  "+link.status,monitor,"Live  ›",monitor,link.policy)
                     row(1,"↓  "+link.down,monitor,"Down",monitor,"Android link estimate")
                     row(2,"↑  "+link.up,monitor,"Up",monitor,"Android link estimate")
                     row(3,link.signal,monitor,"Settings",settings,link.billing)
-                }else{
+                }
+                1->{
                     val rx=android.net.TrafficStats.getTotalRxBytes()
                     val tx=android.net.TrafficStats.getTotalTxBytes()
                     row(0,"Device since boot",monitor,"Live  ›",monitor,"All interfaces combined")
                     row(1,"↓  "+Link104.volume(rx),monitor,"Received")
                     row(2,"↑  "+Link104.volume(tx),monitor,"Sent")
                     row(3,link.billing,monitor,"Settings",settings,link.policy)
+                }
+                else->{
+                    row(0,Readings104.advise(link),monitor,"Live  ›",monitor,link.route+"  ·  "+link.status)
+                    row(1,if(link.route=="Wi-Fi")"Wi-Fi  ·  "+Readings104.radio(link.dbm) else link.route,monitor,"Radio",monitor,link.signal)
+                    row(2,link.billing,monitor,"Data",monitor,link.policy)
+                    row(3,"Connection settings",settings,"Open",settings,"Wi-Fi, mobile data and VPN")
+                }
                 }
             }
             0,9,10->{

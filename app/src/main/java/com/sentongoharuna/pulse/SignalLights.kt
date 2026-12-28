@@ -54,7 +54,7 @@ internal object SignalLights {
         val light=sample.light(record,source)
         val enabled=p.getInt("widget21.count",0)!=2 && p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
         val pulse=enabled && p.getBoolean(k+"blink",true) && motion(c)
-        Signal104.edge(v,if(enabled)light.second else MUTED)
+        Signal104.edge(c,v,if(enabled)light.second else MUTED)
         val right=p.getBoolean(k+"right",true)
         fun show(id:Int,on:Boolean)=v.setViewVisibility(id,if(on)View.VISIBLE else View.GONE)
         val lamp=if(right)R.id.du_signal_right else R.id.du_signal_left

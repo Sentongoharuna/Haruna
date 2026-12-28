@@ -189,6 +189,7 @@ internal object World103 {
             updating->"SYNC"
             b!=null && (b.failed || b.at==0L || now-b.at>5400000L)->"SAVED"
             n!=null && n.level>=2->"ALERT"
+            good==0->"NO FEED"
             data.any{it.failed}->"PARTIAL"
             else->""
         }
@@ -224,7 +225,32 @@ internal object World103 {
             else->n.title
         }
         r.setTextViewText(R.id.wm103title,"DU  $name$where")
-        r.setTextViewText(R.id.wm103meta,fetch)
+        val age=Readings104.age(n?.published?:0L,now)
+        val meta=if(age.isNotEmpty() && !sample && b!=null && !b.failed && b.at>0 && now-b.at in 0L..5400000L)
+            (if(b.source==WorldFeeds103.WITNESS)"UNVERIFIED · " else "")+b.source+" · "+age+" · checked "+stamp(b.at).takeLast(5) else fetch
+        r.setTextViewText(R.id.wm103meta,meta)
+        val height=if(sample)245 else AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+            .getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0)
+        val another=height>=226 && count>1 && Rings104.read(c).headlines
+        val nextIndex=(ix+1)%count.coerceAtLeast(1)
+        val next=if(!another)"" else if(summary){
+            val feed=data[nextIndex]
+            feed.source+"  ·  "+when{feed.failed->"Saved";feed.at==0L->"Waiting";else->"${feed.records.size} reports"}
+        }else{
+            val entry=rows[nextIndex]
+            val source=entry.second
+            val flag=when{
+                sample->"Demo"
+                source.failed || source.at<=0 || now-source.at>5400000L->"Saved"
+                source.source==WorldFeeds103.WITNESS->"Unverified"
+                else->source.source
+            }
+            flag+"  ·  "+entry.first.title
+        }
+        r.setViewVisibility(R.id.wm104nextStory,if(another)View.VISIBLE else View.GONE)
+        r.setTextViewText(R.id.wm104nextStory,if(another)"NEXT   ›   $next" else "")
+        r.setContentDescription(R.id.wm104nextStory,"Show next report. $next")
         r.setTextViewText(R.id.wm103story,story)
         r.setTextViewText(R.id.wm103page,if(count>0)"${ix+1} / $count" else "—")
         r.setTextViewText(R.id.wm103refresh,if(updating)"Queued" else "Refresh")
@@ -237,6 +263,7 @@ internal object World103 {
             val i=Intent(c,panels[k]).setAction("du.world103.$id.$op").putExtra("widget",id).putExtra("count",count)
             r.setOnClickPendingIntent(view,PendingIntent.getBroadcast(c,id,i,flags))
         }
+        button(R.id.wm104nextStory,"next")
         button(R.id.wm103prev,"prev");button(R.id.wm103next,"next");button(R.id.wm103refresh,"refresh")
         val config=Intent(c,WorldMonitor103Activity::class.java).putExtra("widget",id)
             .setAction("du.world103.$id.setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

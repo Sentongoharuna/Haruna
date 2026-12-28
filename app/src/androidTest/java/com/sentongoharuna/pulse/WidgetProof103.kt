@@ -120,6 +120,23 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         }
         Thread.sleep(500)
         shot("Internet104")
+        ui{
+            holder.removeAllViews()
+            val diag=card(deck(9,2),260,-135)
+            check(diag.findViewById<TextView>(R.id.deck_row3).text.contains("Connection settings"))
+            check(diag.findViewById<View>(R.id.signal_label).hasOnClickListeners())
+            val monitor=card(World103.render(a,711,11,demo,true),260,135)
+            check(monitor.findViewById<View>(R.id.wm104nextStory).visibility==View.VISIBLE)
+            check(monitor.findViewById<View>(R.id.wm104nextStory).hasOnClickListeners())
+        }
+        Thread.sleep(420)
+        shot("Diagnostics105")
+        lateinit var rings:android.app.Dialog
+        ui{rings=a.rings104{error("Unexpected Apply")}}
+        try{
+            Thread.sleep(520)
+            shot("Rings105")
+        }finally{ui{rings.dismiss()}}
         val providers=android.appwidget.AppWidgetManager.getInstance(a).installedProviders
             .filter{it.provider.packageName==a.packageName}.sortedBy{it.provider.className}
         check(providers.size==31)

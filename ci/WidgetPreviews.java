@@ -60,8 +60,8 @@ class WidgetPreviews {
         tint=k==10?new Color(0xff737e):k==19?new Color(0xffbe56):mint;
         g.setPaint(new GradientPaint(0,0,new Color(0x123841),315,h,ink));g.fillRoundRect(2,2,356,h-4,42,42);
         for(int i=6;i>=1;i--){
-            g.setColor(new Color(tint.getRed(),tint.getGreen(),tint.getBlue(),i==1?226:18));
-            g.setStroke(new BasicStroke(i*1.5f));g.drawRoundRect(3,3,354,h-6,42,42);
+            g.setColor(new Color(tint.getRed(),tint.getGreen(),tint.getBlue(),i==1?218:9));
+            g.setStroke(new BasicStroke(i*.78f));g.drawRoundRect(3,3,354,h-6,42,42);
             g.fillOval(333-(5+i),24-(5+i),10+i*2,10+i*2);
         }
         label((k==9?"":"DU  ")+a[1],16,23,17,white,224,0);

@@ -63,8 +63,11 @@ class WidgetStudio104Activity:Activity(){
     }
     /** Uses the same provider metadata the Android launcher reads. Load only visible cards. */
     private fun gallery(){
-        val widgets=manager.installedProviders.filter{it.provider.packageName==packageName}.sortedBy{it.loadLabel(packageManager)}
-        if(widgets.isEmpty()){hint("Android is still loading widgets");return}
+        val all=manager.installedProviders.filter{it.provider.packageName==packageName}.sortedBy{it.loadLabel(packageManager)}
+        if(all.isEmpty()){hint("Android is still loading widgets");return}
+        val widgets=all.toMutableList()
+        val labels=all.associateWith{it.loadLabel(packageManager)}
+        val copies=all.associateWith{manager.getAppWidgetIds(it.provider).size}
         val dialog=android.app.Dialog(this)
         val column=row76(true).apply{setBackgroundColor(night76);pad76(12,8)}
         val list=ListView(this).apply{divider=null;setBackgroundColor(night76)}
@@ -72,7 +75,30 @@ class WidgetStudio104Activity:Activity(){
         top.add76(type76("Widget previews  ·  "+widgets.size,17,ice76,true),0,48,1f)
         top.add76(btn76("Close"){dialog.dismiss()},84,44)
         column.add76(top)
-        column.add76(type76("Examples only. Tap a preview to pin it.",13,hint76),-1,36)
+        val search=EditText(this).apply{
+            hint="Find a widget";setHintTextColor(hint76);setTextColor(ice76)
+            setSingleLine();textSize=15f;pad76(8,4)
+        }
+        val filter=row76()
+        var installed=false
+        lateinit var toggle:TextView
+        val count=type76("",13,hint76)
+        fun update(){
+            val q=search.text.toString().trim()
+            widgets.clear()
+            widgets.addAll(all.filter{(!installed || copies.getValue(it)>0) && labels.getValue(it).contains(q,true)})
+            count.text=if(widgets.isEmpty())"No matches. Try another name or All." else "${widgets.size} examples   ·   Tap to pin"
+            (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
+            list.setSelection(0)
+        }
+        toggle=btn76("Installed"){installed=!installed;toggle.text=if(installed)"Show all" else "Installed";update()}
+        filter.add76(search,0,48,1f);filter.add76(toggle,105,48)
+        column.add76(filter);column.add76(count,-1,34)
+        search.addTextChangedListener(object:android.text.TextWatcher{
+            override fun onTextChanged(v:CharSequence?,a:Int,b:Int,c:Int){update()}
+            override fun beforeTextChanged(v:CharSequence?,a:Int,b:Int,c:Int){}
+            override fun afterTextChanged(v:android.text.Editable?){}
+        })
         list.adapter=object:BaseAdapter(){
             override fun getCount()=widgets.size
             override fun getItem(i:Int)=widgets[i]
@@ -85,14 +111,17 @@ class WidgetStudio104Activity:Activity(){
                     pad76(6,8)
                 }
                 val info=getItem(i)
-                (cell.getChildAt(0) as TextView).text=info.loadLabel(packageManager)+"    ›"
+                (cell.getChildAt(0) as TextView).text=labels.getValue(info)+(if(copies.getValue(info)>0)"    ×"+copies.getValue(info) else "")+"    ›"
                 (cell.getChildAt(1) as ImageView).setImageResource(info.previewImage)
                 return cell
             }
         }
+        update()
         list.setOnItemClickListener{_,_,position,_->dialog.dismiss();pin(widgets[position].provider)}
         column.add76(list,-1,0,1f)
-        dialog.setContentView(column);dialog.show()
+        dialog.setContentView(column)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        dialog.show()
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels,dp76(480)),(resources.displayMetrics.heightPixels*.87).toInt())
     }
     private fun applySkin(){
@@ -141,12 +170,13 @@ class WidgetStudio104Activity:Activity(){
         }
         box.add76(type76("Widget Studio",26,ice76,true),-1,48)
         buttons("Choose widget" to {choice("DU and World Monitor",names){pick(it)}},"Installed" to {copies()})
-        buttons("Widget gallery   ·   Preview and pin" to {gallery()})
+        buttons("Widget gallery" to {gallery()},"Rings & signals" to {rings104{preview()}})
+        line("Tap the status label to refresh. Tap the light for live traffic.")
         line(names[kind]+if(copyId>0)"   /   Copy $copyId" else "   /   New widget")
         box.add76(sample,-1,if(kind==8 && page==0)390 else 252)
         preview()
         buttons("Pin new" to {pin(ComponentName(this,providers[kind]))},
-            "Next page" to {page=(page+1)%when(kind){8->4;7->skin.stack.length;else->2};draw()},
+            "Next page" to {page=(page+1)%when(kind){8->4;9->3;7->skin.stack.length;else->2};draw()},
             "All widgets" to {
                 val list=manager.installedProviders.filter{it.provider.packageName==packageName}.sortedBy{it.loadLabel(packageManager)}
                 choice("Pin a DU widget",list.map{it.loadLabel(packageManager)}){pin(list[it].provider)}

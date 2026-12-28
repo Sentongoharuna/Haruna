@@ -15,6 +15,15 @@ class Network104Activity:Activity(){
     private lateinit var rates:TextView
     private lateinit var detail:TextView
     private lateinit var chart:TrafficTrace104
+    private lateinit var stats:TextView
+    private var session=TrafficWindow104()
+    private var paused=false
+    private fun resetReadings(){
+        chart.clear()
+        session=TrafficWindow104()
+        stats.text="Collecting current session…"
+        previous=null
+    }
     private var previous:LongArray?=null
     private fun line(t:String,size:Int,color:Int)=type76(t,size,color).apply{maxLines=10;pad76(4,6)}
     override fun onCreate(b:Bundle?){
@@ -28,6 +37,20 @@ class Network104Activity:Activity(){
         chart=TrafficTrace104(this)
         col.add76(chart,h=102)
         col.add76(line("Mint ↓ received    ·    Blue ↑ sent    ·    Last 30 s",12,hint76))
+        stats=line("",13,ice76)
+        col.add76(stats)
+        stats.visibility=if(Rings104.read(this).details)View.VISIBLE else View.GONE
+        val tools=row76()
+        lateinit var pause:TextView
+        pause=btn76("Pause"){
+            paused=!paused
+            pause.text=if(paused)"Resume" else "Pause"
+            if(paused){handler.removeCallbacks(tick);rates.text="Paused   ·   Last sample held"}
+            else{resetReadings();tick.run()}
+        }
+        tools.add76(pause,0,44,1f,2)
+        tools.add76(btn76("Reset"){resetReadings();if(paused)stats.text="Reset   ·   Resume to sample"},0,44,1f,2)
+        col.add76(tools)
         detail=line("",14,ice76);col.add76(detail)
         val actions=row76()
         actions.add76(btn76("Network settings"){
@@ -47,9 +70,7 @@ class Network104Activity:Activity(){
     }
     override fun onStart(){
         super.onStart()
-        previous=null
-        chart.clear()
-        tick.run()
+        if(!paused){resetReadings();tick.run()}
         Signal104.changed(applicationContext)
     }
     override fun onStop(){
@@ -60,7 +81,8 @@ class Network104Activity:Activity(){
         override fun run(){
             if(Load104.busy()){
                 rates.text="Live readings paused for recording"
-                previous=null
+                if(previous!=null)resetReadings()
+                stats.text=""
                 handler.postDelayed(this,3000)
                 return
             }
@@ -70,7 +92,7 @@ class Network104Activity:Activity(){
             val a=previous
             val b=longArrayOf(SystemClock.elapsedRealtime(),TrafficStats.getTotalRxBytes(),TrafficStats.getTotalTxBytes(),link.handle)
             if(a==null || a[3]!=b[3]){
-                chart.clear()
+                resetReadings()
                 rates.text="Sampling device traffic…"
             }else{
                 val rx=Link104.rate(a[1],b[1],b[0]-a[0])
@@ -78,14 +100,19 @@ class Network104Activity:Activity(){
                 if(rx!=null && tx!=null){
                     rates.text="↓  "+Link104.volume(rx)+"/s      ↑  "+Link104.volume(tx)+"/s"
                     chart.push(rx,tx)
+                    session.accept(b[1]-a[1],b[2]-a[2],b[0]-a[0])
+                    fun pair(down:Long,up:Long)="↓ "+Link104.volume(down)+"/s     ↑ "+Link104.volume(up)+"/s"
+                    stats.text="Session  ·  ${session.elapsed/1000}s  ·  ${Link104.volume(session.total)} combined\n"+
+                        "Average   "+pair(session.meanIn,session.meanOut)+"\nPeak         "+pair(session.peakIn,session.peakOut)
                 }else{
-                    chart.clear()
+                    resetReadings()
+                    stats.text=""
                     rates.text="Traffic counters unavailable"
                 }
             }
             previous=b
             val stamp=java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.US).format(java.util.Date())
-            detail.text="${link.billing}   ·   ${link.policy}\n${link.signal}   ·   $stamp\n\nLink estimates\n↓  ${link.down}     ↑  ${link.up}\n\nAll interfaces since boot\n↓  ${Link104.volume(b[1])}     ↑  ${Link104.volume(b[2])}"
+            detail.text=Readings104.advise(link)+"\n${link.billing}   ·   ${link.policy}\n${link.signal}   ·   $stamp\n\nLink estimates\n↓  ${link.down}     ↑  ${link.up}\n\nAll interfaces since boot\n↓  ${Link104.volume(b[1])}     ↑  ${Link104.volume(b[2])}"
             handler.postDelayed(this,1000)
         }
     }

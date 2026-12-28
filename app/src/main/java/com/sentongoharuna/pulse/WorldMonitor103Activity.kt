@@ -96,6 +96,7 @@ class WorldMonitor103Activity:Activity(){
         fun button(label:String,click:()->Unit){
             box.addView(Button(this).apply{text=label;isAllCaps=false;setOnClickListener{click()}})
         }
+        button("Rings & signals  ·  All widgets"){rings104{}}
         button("Save and refresh"){
             val e=p.edit()
             if(server!=null){

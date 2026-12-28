@@ -1,0 +1,167 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+
+internal data class Rings104(
+    val width:Int=45, val glow:Int=35, val opacity:Int=86, val lamp:Int=0, val dotSize:Int=90,
+    val bars:Boolean=true, val clock:Boolean=true, val headlines:Boolean=true, val details:Boolean=true,
+    val automatic:Boolean=true,val follow:Boolean=true,val fixed:Int=0xff8fd9ff.toInt(),
+    val colours:List<Int> = palette
+){
+    val stroke get()=width.coerceIn(0,100)*.04f
+    val alpha get()=opacity.coerceIn(0,100)*255/100
+    fun ink(status:Int)=colours.getOrNull(group(status))?:status
+    fun border(status:Int)=if(follow)ink(status) else fixed
+
+    companion object{
+        val palette=listOf(0xff59f5ba,0xffc2a2ff,0xffffc766,0xff6bc7ff,0xffff737e,0xffc2d0db).map{it.toInt()}
+        val names=listOf("Online","Metered","Attention","Active","Offline / alert","Unknown")
+        fun group(c:Int)=when(c){
+            0xffffb54a.toInt()->2
+            0xff84c7ff.toInt()->3
+            else->palette.indexOf(c)
+        }
+        private fun prefs(c:Context)=c.duSharedPreferences("ring104",0)
+        fun read(c:Context):Rings104{
+            val p=prefs(c)
+            return Rings104(p.getInt("width",45).coerceIn(0,100),p.getInt("glow",35).coerceIn(0,100),
+                p.getInt("opacity",86).coerceIn(0,100),p.getInt("lamp",0).coerceIn(0,2),p.getInt("size",90).coerceIn(55,100),
+                p.getBoolean("bars",true),p.getBoolean("time",true),p.getBoolean("next",true),
+                p.getBoolean("details",true),p.getBoolean("auto",true),p.getBoolean("follow",true),
+                p.getInt("fixed",0xff8fd9ff.toInt()),palette.mapIndexed{i,v->p.getInt("colour$i",v)})
+        }
+        fun save(c:Context,s:Rings104){
+            val p=prefs(c).edit().putInt("width",s.width).putInt("glow",s.glow).putInt("opacity",s.opacity)
+                .putInt("lamp",s.lamp).putInt("size",s.dotSize).putBoolean("bars",s.bars)
+                .putBoolean("time",s.clock).putBoolean("next",s.headlines).putBoolean("details",s.details)
+                .putBoolean("auto",s.automatic).putBoolean("follow",s.follow).putInt("fixed",s.fixed)
+            s.colours.forEachIndexed{i,v->p.putInt("colour$i",v)}
+            p.apply()
+        }
+    }
+}
+
+/** Only Apply commits. The preview uses a synthetic state and never queries a contact or feed. */
+internal fun Activity.rings104(done:()->Unit):Dialog{
+    val dialog=Dialog(this)
+    val outer=row76(true).apply{setBackgroundColor(night76);pad76(14,10)}
+    val preview=FrameLayout(this)
+    val bg=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_XY}
+    val legend=type76("",16,ice76,true).apply{pad76(18,0)}
+    val lamp=ImageView(this)
+    preview.addView(bg,FrameLayout.LayoutParams(-1,-1))
+    preview.addView(legend,FrameLayout.LayoutParams(-1,-1))
+    preview.addView(lamp,FrameLayout.LayoutParams(dp76(36),dp76(36),Gravity.CENTER_VERTICAL or Gravity.END).apply{marginEnd=dp76(14)})
+    outer.add76(type76("Rings & signals",21,ice76,true),-1,38)
+    outer.add76(preview,-1,74)
+    val controls=row76(true)
+    outer.add76(ScrollView(this).apply{addView(controls)},-1,0,1f)
+    var s=Rings104.read(this)
+    var state=0
+    fun show(){
+        val source=Rings104.palette[state]
+        val colour=s.ink(source)
+        bg.setImageBitmap(Deck104.plate(Skin104(),s.border(source),false,s))
+        legend.text=Rings104.names[state]+"   ·   Test  ›"
+        lamp.setImageBitmap(Signal104.lamp(colour,s.dotSize))
+        lamp.visibility=if(s.lamp==2)View.GONE else View.VISIBLE
+    }
+    fun label(t:String){controls.add76(type76(t,13,hint76).apply{maxLines=6;pad76(2,8)})}
+    fun adjust(name:String,low:Int,value:Int,set:(Int)->Unit){
+        val text=type76("$name   ·   $value%",14,ice76,true)
+        controls.add76(text,-1,24)
+        controls.add76(SeekBar(this).apply{
+            max=100-low;progress=value-low;contentDescription=name
+            setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                override fun onStartTrackingTouch(b:SeekBar){}
+                override fun onStopTrackingTouch(b:SeekBar){show()}
+                override fun onProgressChanged(b:SeekBar,n:Int,user:Boolean){
+                    if(user){set(n+low);text.text="$name   ·   ${n+low}%";preview.removeCallbacks(render);preview.postDelayed(render,45)}
+                }
+                private val render=Runnable{show()}
+            })
+        },-1,42)
+    }
+    fun toggle(t:String,on:Boolean,set:(Boolean)->Unit){
+        controls.add76(Switch(this).apply{
+            text=t;setTextColor(ice76);textSize=14f;isChecked=on
+            setOnCheckedChangeListener{_,next->set(next);show()}
+        },-1,48)
+    }
+    fun draw(){
+        controls.removeAllViews();show()
+        label("Shared widget settings. Tap the sample to test each state. Set width to zero to hide the outer ring.")
+        adjust("Ring width",0,s.width){s=s.copy(width=it)}
+        adjust("Ring opacity",0,s.opacity){s=s.copy(opacity=it)}
+        adjust("Edge glow",0,s.glow){s=s.copy(glow=it)}
+        toggle("Ring follows status",s.follow){s=s.copy(follow=it)}
+        fun picker(index:Int){
+            val colour=if(index<0)s.fixed else s.colours[index]
+            val title=if(index<0)"Fixed ring" else Rings104.names[index]
+            val button=btn76("●   "+title+"    "+String.format(java.util.Locale.US,"#%06X",colour and 0xffffff)){
+                val input=EditText(this).apply{setSingleLine();setText(String.format(java.util.Locale.US,"#%06X",colour and 0xffffff));selectAll()}
+                val options=listOf("Mint","Violet","Amber","Blue","Coral","Grey","White","Gold","Pink","Custom RGB")
+                val entries=Rings104.palette+listOf(Color.WHITE,0xffffd277.toInt(),0xffff82cd.toInt())
+                fun use(rgb:Int){
+                    if(index<0)s=s.copy(fixed=rgb,follow=false)
+                    else{state=index;s=s.copy(colours=s.colours.mapIndexed{j,c->if(j==index)rgb else c})}
+                    draw()
+                }
+                pick76(title,options){i->
+                    if(i<entries.size)use(entries[i]) else android.app.AlertDialog.Builder(this)
+                        .setTitle("Colour  #RRGGBB").setView(input).setNegativeButton("Cancel",null)
+                        .setPositiveButton("Use"){_,_->
+                            val v=input.text.toString().trim().removePrefix("#")
+                            if(Regex("[0-9a-fA-F]{6}").matches(v))use(Color.parseColor("#$v"))
+                            else Toast.makeText(this,"Use six hex digits",Toast.LENGTH_SHORT).show()
+                        }.show()
+                }
+            }
+            button.setTextColor(if(Color.luminance(colour)>.18f)colour else ice76)
+            controls.add76(button,-1,46,0f,2)
+        }
+        picker(-1)
+        controls.add76(btn76("Status colours  ›"){
+            pick76("Change a signal colour",Rings104.names){i->state=i;draw()}
+        },-1,46)
+        picker(state)
+        label("Dialler, companion and World Monitor widgets. Individual widget switches can still disable lights. Field monitors keep their own lamp controls.")
+        val modes=listOf("Use widget pulse settings","Steady lights","Hide lights")
+        controls.add76(btn76(modes[s.lamp]+"  ›"){pick76("Signal lights",modes){s=s.copy(lamp=it);draw()}},-1,48)
+        adjust("Light size",55,s.dotSize){s=s.copy(dotSize=it)}
+        toggle("Wi-Fi strength bars",s.bars){s=s.copy(bars=it)}
+        toggle("Last reading time",s.clock){s=s.copy(clock=it)}
+        toggle("Refresh on reconnect",s.automatic){s=s.copy(automatic=it)}
+        toggle("Next headline on tall widgets",s.headlines){s=s.copy(headlines=it)}
+        toggle("Traffic session statistics",s.details){s=s.copy(details=it)}
+    }
+    preview.tap76{state=(state+1)%Rings104.names.size;draw()}
+    val actions=row76()
+    actions.add76(btn76("Default"){s=Rings104();state=0;draw()},0,48,1f,2)
+    actions.add76(btn76("Cancel"){dialog.dismiss()},0,48,1f,2)
+    actions.add76(btn76("Apply"){
+        Rings104.save(this,s)
+        val app=applicationContext
+        Signal104.configure(app,s.automatic)
+        Deck104.executor.execute{
+            if(!Load104.busy()){
+                Signal104.redraw(app,Link104.read(app))
+                DeskWidget86.refresh(app,true)
+                ModeFaces.refresh(app)
+                Panel58.refresh(app)
+                FieldWidgetKind.entries.forEach{FieldWidgets.refreshInstalled(app,it)}
+            }
+        }
+        dialog.dismiss();done()
+    },0,48,1f,2)
+    outer.add76(actions)
+    draw();dialog.setContentView(outer);dialog.show()
+    dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels,dp76(460)),(resources.displayMetrics.heightPixels*.89).toInt())
+    return dialog
+}

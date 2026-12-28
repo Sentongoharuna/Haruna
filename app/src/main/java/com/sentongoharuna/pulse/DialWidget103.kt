@@ -17,7 +17,7 @@ class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         Signal104.schedule(c)
         ids.forEach{
-            if(Deck104.prefs(c).getInt("page$it",0)%4==0)m.updateAppWidget(it,render(c,it,current(it)))
+            if(Deck104.prefs(c).getInt("page$it",0)%4==0)m.updateAppWidget(it,render(c,it,current(it),speed=it in speedPages))
             else Deck104.executor.execute{Deck104.update(c.applicationContext,it)}
         }
     }
@@ -37,6 +37,7 @@ class DialWidget103 : AppWidgetProvider() {
         val locked=c.getSystemService(KeyguardManager::class.java)?.isDeviceLocked!=false
         val command=i.action.orEmpty().substringAfterLast('.')
         if(command=="speed" && !locked){
+            speedPages.add(id)
             m.updateAppWidget(id,render(c,id,current(id),speed=true))
             return
         }
@@ -62,8 +63,10 @@ class DialWidget103 : AppWidgetProvider() {
     companion object {
         private data class Draft(val number:String,val until:Long,val clear:Runnable)
         private val drafts=mutableMapOf<Int,Draft>()
+        // Match the draft lifetime. A launcher update must not silently reinterpret a speed key.
+        private val speedPages=mutableSetOf<Int>()
         private val timer by lazy { Handler(Looper.getMainLooper()) }
-        private fun forget(id:Int){ drafts.remove(id)?.let{timer.removeCallbacks(it.clear)} }
+        private fun forget(id:Int){ speedPages.remove(id);drafts.remove(id)?.let{timer.removeCallbacks(it.clear)} }
         private fun current(id:Int)=drafts[id]?.takeIf{it.until>SystemClock.elapsedRealtime()}?.number.orEmpty()
         internal fun take(c:Context,id:Int):String{
             val m=AppWidgetManager.getInstance(c)
@@ -86,7 +89,7 @@ class DialWidget103 : AppWidgetProvider() {
                 runCatching{
                     val m=AppWidgetManager.getInstance(app)
                     m.getAppWidgetIds(ComponentName(app,DialWidget103::class.java)).forEach{id->
-                        if(Deck104.prefs(app).getInt("page$id",0)%4==0)m.updateAppWidget(id,render(app,id,current(id)))
+                        if(Deck104.prefs(app).getInt("page$id",0)%4==0)m.updateAppWidget(id,render(app,id,current(id),speed=id in speedPages))
                     }
                 }
             }
