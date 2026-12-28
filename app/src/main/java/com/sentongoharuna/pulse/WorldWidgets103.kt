@@ -56,7 +56,10 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
         val id=i.getIntExtra("widget",-1)
         if(World103.kind(c,id)!=kind)return
         val op=i.action.orEmpty().substringAfterLast('.')
-        if(kind==4 && (op=="watch" || op=="endwatch")){
+        if(kind==4 && (op=="expand" || op=="collapse")){
+            WorldFeeds103.prefs(c).edit().putBoolean("fullScope$id",op=="expand").apply()
+            World103.draw(c,id,kind)
+        }else if(kind==4 && (op=="watch" || op=="endwatch")){
             World103.watch(c,id,op=="watch")
         }else if(op=="refresh"){
             World103.refresh(c,id,kind,false)
@@ -72,7 +75,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
         ids.forEach{Format108.clear(c,it)}
         val e=WorldFeeds103.prefs(c).edit()
         if(kind==4)ids.forEach{WorkManager.getInstance(c).apply{cancelUniqueWork("watch115.$it");cancelUniqueWork("expire115.$it")}}
-        for(id in ids)for(k in listOf("watch","scope","map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
+        for(id in ids)for(k in listOf("fullScope","watch","scope","map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -209,6 +212,11 @@ internal object World103 {
         val n=if(summary)null else rows.getOrNull(ix)?.first
         val b=if(summary)data.getOrNull(ix)else rows.getOrNull(ix)?.second
         val r=RemoteViews(c.packageName,R.layout.du_world103)
+        r.setViewVisibility(R.id.map110,View.GONE)
+        r.setViewVisibility(R.id.scope115,View.GONE)
+        r.setViewVisibility(R.id.full115,View.GONE)
+        r.setViewVisibility(R.id.worldBody115,View.VISIBLE)
+        r.setViewVisibility(R.id.storyWrap115,View.VISIBLE)
         val type106=Rings104.read(c)
         val symbol=Orbit107.world[k]
         Orbit107.mark(r,symbol,type106)
@@ -324,15 +332,24 @@ internal object World103 {
         val zoomed=p.getBoolean("map110$id",k==2)
         if(atlas){
             r.setViewVisibility(R.id.wm103globe,View.GONE)
-            r.setViewVisibility(R.id.map110,View.VISIBLE)
             if(radar){
                 val sea=b?.source==WorldFeeds103.AIS
                 val src=if(sea)WorldFeeds103.AIS else WorldFeeds103.AIR
                 val fixes=rows.filter{it.second.source==src}.map{it.first}
-                r.putImage112(R.id.map110,Scope115.plot(c,sea,fixes,data.find{it.source==src},n,now,sample))
+                val expanded=!sample && p.getBoolean("fullScope$id",false)
+                val image=if(expanded)R.id.full115 else R.id.scope115
+                r.setViewVisibility(R.id.worldBody115,if(expanded)View.GONE else View.VISIBLE)
+                r.setViewVisibility(image,View.VISIBLE)
+                if(b?.source==src || n==null){
+                    r.setViewVisibility(R.id.storyWrap115,View.GONE)
+                    r.setViewVisibility(R.id.wm104nextStory,View.GONE)
+                    if(n==null)r.setTextViewText(R.id.wm103meta,if(updating)"Refreshing positions…" else "No matches · Refresh or check filters")
+                }
+                r.putImage112(image,Scope115.plot(c,sea,fixes,data.find{it.source==src},n,now,sample,expanded))
                 val description=if(b?.source==src)"$src · "+n?.title+" · course "+(n?.course?.toInt()?.toString()?:"unknown")+" · "+Tracks115.clock(n,now) else "$src · ${fixes.size} fixes"
-                r.setContentDescription(R.id.map110,"$description. Tap for radar key.")
+                r.setContentDescription(image,description+if(expanded)". Tap to return" else ". Tap to enlarge radar")
             }else{
+            r.setViewVisibility(R.id.map110,View.VISIBLE)
             r.putImage112(R.id.map110,Atlas110.chart(c,rows.map{it.first},n,region,orbit,now,zoomed))
             r.setContentDescription(R.id.map110,if(zoomed)"$area · map options" else "World map · map options")
             }
@@ -368,6 +385,10 @@ internal object World103 {
             r.setTextViewText(R.id.watch115,if(watching)"Stop" else "Watch 10m")
             r.setContentDescription(R.id.watch115,if(watching)"Stop position updates" else "Check air and sea positions for ten minutes")
             button(R.id.watch115,if(watching)"endwatch" else "watch")
+        }
+        if(radar){
+            button(R.id.scope115,"expand")
+            button(R.id.full115,"collapse")
         }
         button(R.id.wm104nextStory,"next")
         button(R.id.wm103prev,"prev");button(R.id.wm103next,"next");button(R.id.wm103refresh,"refresh")
@@ -409,6 +430,10 @@ internal object World103 {
             "White ring · selected report. Blue ring · regional centre. Only geolocated records appear.",
             if(zoomed)"Show world" else "Focus on $area",Page108.key(c,id,"map"))
         r.setOnClickPendingIntent(R.id.map110,mapPage)
+        if(radar){
+            r.setOnClickPendingIntent(R.id.wm103page,mapPage)
+            r.setContentDescription(R.id.wm103page,"Report ${ix+1} of $count. Radar key and setup")
+        }
         val regionPage=inside.add("region","Area",area,"Selects headlines, weather city or map focus where available. Aircraft and vessel coverage is fixed.",
             "Next region",Page108.key(c,id,"region"))
         if(k in listOf(2,5,8,11,12))r.setOnClickPendingIntent(R.id.wm103title,regionPage)
@@ -431,7 +456,7 @@ internal object World103 {
         }
         val sources=inside.add("sources","Source status","$good of ${data.size} feeds fetched without errors",
             "Use arrows for individual fetch times. Delayed readings can still be displayed.","Refresh",Page108.key(c,id,"refresh"))
-        r.setOnClickPendingIntent(R.id.wm103page,sources)
+        if(!radar)r.setOnClickPendingIntent(R.id.wm103page,sources) else r.setOnClickPendingIntent(R.id.wm103meta,sources)
         data.forEachIndexed{j,d->inside.add("feed$j",d.source,Atlas110.status(d,now)+" · "+d.records.size+" saved",
             if(d.at<=0)"No successful fetch" else "Last success "+stamp(d.at)+" · "+Readings104.age(d.at,now),
             "Refresh",Page108.key(c,id,"refresh"))}

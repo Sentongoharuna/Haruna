@@ -59,11 +59,11 @@ internal object Scope115 {
     private val ship=Path().apply{
         moveTo(0f,-14f);lineTo(7f,-3f);lineTo(6f,11f);lineTo(-6f,11f);lineTo(-7f,-3f);close()
     }
-    fun plot(c:Context,sea:Boolean,rows:List<News103>,feed:Bulletin103?,selected:News103?,now:Long,demo:Boolean):Bitmap{
+    fun plot(c:Context,sea:Boolean,rows:List<News103>,feed:Bulletin103?,selected:News103?,now:Long,demo:Boolean,expanded:Boolean):Bitmap{
         val area=if(sea)Tracks115.sea else Tracks115.air
         val targets=rows.mapNotNull{n->area.xy(n)?.takeIf{hypot(it.first,it.second)<=1}?.let{n to it}}
         val pick=selected?.takeIf{it in rows}?:targets.firstOrNull()?.first
-        val bitmap=Bitmap.createBitmap(720,352,Bitmap.Config.ARGB_8888)
+        val bitmap=Bitmap.createBitmap(720,if(expanded)720 else 352,Bitmap.Config.ARGB_8888)
         val g=Canvas(bitmap)
         val p=Paint(1)
         g.drawColor(0xff030d17.toInt())
@@ -77,7 +77,20 @@ internal object Scope115 {
             if(!mid && p.measureText(value)>700-x)p.textSize*=((700-x)/p.measureText(value))
             g.drawText(value,x,y,p)
         }
-        g.save();g.translate(184f,176f)
+        // Major divisions mark ten grid steps. Fine ticks stay inside the bitmap.
+        if(expanded){
+            repeat(4){
+                for(j in 0 until 111){
+                    pen(if(j%5==0)ice else cyan,if(j%5==0)3f else 1.5f)
+                    g.drawLine(30+j*6f,8f,30+j*6f,if(j%5==0)24f else 16f,p)
+                }
+                g.rotate(90f,360f,360f)
+            }
+        }
+        g.save()
+        if(expanded){
+            g.translate(360f,360f);g.scale(1.78f,1.78f)
+        }else g.translate(184f,176f)
         val radius=136f
         g.save()
         g.clipPath(Path().apply{addCircle(0f,0f,radius,Path.Direction.CW)})
@@ -126,17 +139,32 @@ internal object Scope115 {
         g.restore()
         val source=if(sea)"AIS" else "OPENSKY"
         val condition=when{demo->"DEMO";feed==null->"NO DATA";else->Atlas110.status(feed,now).uppercase(Locale.US)}
-        label("$source  /  $condition",376f,38f,22f,if(condition=="FETCHED")cyan else gold)
-        label(if(sea)"HELSINKI" else "EAST AFRICA",376f,74f,23f,ice)
-        pen(0x9956ccff.toInt(),1.5f);g.drawLine(376f,90f,696f,90f,p)
-        val id=pick?.title?.substringAfter("MMSI ")?.substringBefore(" · ")?.trim()
-        label(id?.take(16)?:"No fixes",376f,143f,44f,ice)
+        val id=pick?.title?.substringAfter("MMSI ")?.substringBefore(" · ")?.trim()?.take(16)
         val bearing=pick?.course?.let{String.format(Locale.US,"%03d°",it.roundToInt()%360)}?:"—"
-        label("COURSE  $bearing",376f,183f,27f,gold)
-        label("FIX AGE  "+Tracks115.clock(pick,now),376f,218f,22f,ice)
-        label("RANGE  ${area.radiusKm} km",376f,253f,22f,cyan)
-        label("IN VIEW  ${targets.size} / ${rows.size}",376f,289f,22f,cyan)
-        label(if(pick==null)"Refresh to check" else String.format(Locale.US,"%+.3f°  %+.3f°",pick.lat,pick.lon),376f,329f,22f,ice)
+        val fields=pick?.title.orEmpty().split(" · ")
+        val motion=fields.filter{it.endsWith(" m") || it.endsWith(" km/h") || it.endsWith(" kn")}.joinToString("  ")
+        if(expanded){
+            fun box(x:Float,y:Float,first:String,second:String){
+                pen(0xf4030d17.toInt());g.drawRoundRect(x,y,x+170,y+68,6f,6f,p)
+                pen(0xff27708c.toInt(),1.7f);g.drawRoundRect(x,y,x+170,y+68,6f,6f,p)
+                label(first.take(12),x+85,y+26,19f,cyan,true)
+                label(second.take(11),x+85,y+54,23f,ice,true)
+            }
+            box(37f,36f,source,condition)
+            box(513f,36f,id?:"NO FIX","TRK $bearing")
+            box(37f,597f,"FIX AGE",Tracks115.clock(pick,now))
+            box(513f,597f,"TAP TO EXIT","${area.radiusKm} km")
+            return bitmap
+        }
+        label("$source  /  $condition",376f,38f,24f,if(condition=="FETCHED")cyan else gold)
+        label(if(sea)"HELSINKI" else "EAST AFRICA",376f,72f,26f,ice)
+        pen(0x9956ccff.toInt(),1.5f);g.drawLine(376f,87f,696f,87f,p)
+        label(id?:"No fixes",376f,137f,44f,ice)
+        label(motion.ifBlank{if(pick==null)"Tap Refresh" else "Speed unavailable"},376f,176f,27f,ice)
+        label("COURSE  $bearing",376f,215f,29f,gold)
+        label("FIX AGE  "+Tracks115.clock(pick,now),376f,253f,25f,cyan)
+        label("${area.radiusKm} km   ${targets.size}/${rows.size} fixes",376f,292f,23f,cyan)
+        label("TAP TO ENLARGE",376f,331f,23f,ice)
         return bitmap
     }
 }

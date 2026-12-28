@@ -156,6 +156,28 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         shot("World103")
         ui{
             holder.removeAllViews()
+            val now=System.currentTimeMillis()
+            val feed=Tracks115.sample(now).single()
+            val radar=card(World103.render(a,706,4,listOf(feed),true),264,0)
+            for(key in listOf(R.id.scope115,R.id.watch115,R.id.wm103page)){
+                val item=radar.findViewById<View>(key)
+                check(item.visibility==View.VISIBLE && item.hasOnClickListeners())
+            }
+        }
+        Thread.sleep(500)
+        shot("Radar115")
+        ui{
+            holder.removeAllViews()
+            val now=System.currentTimeMillis()
+            val feed=Tracks115.sample(now).single()
+            val b=Scope115.plot(a,false,feed.records,feed,feed.records.first(),now,true,true)
+            val size=minOf(holder.width,holder.height,dp(515))
+            holder.addView(ImageView(a).apply{setImageBitmap(b)},FrameLayout.LayoutParams(size,size,Gravity.CENTER))
+        }
+        Thread.sleep(500)
+        shot("Scope115")
+        ui{
+            holder.removeAllViews()
             val sky=demo.map{it.copy(records=listOf(News103("Orbital tracking bulletin",level=1)))}
             val weather=demo.map{it.copy(records=listOf(News103("Weather outlook for East Africa",level=1)))}
             card(World103.render(a,708,8,sky,true),238,-128)
