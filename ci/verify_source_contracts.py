@@ -853,6 +853,7 @@ need('<android.widget.ImageView android:id="@+id/widget21_lamps"' in signal_phas
 hardware_shaders = {
     # Widget surfaces and the colour editor only. No camera pipeline changes.
     "Studio112.kt": {"LinearGradient": 1, "RadialGradient": 1},
+    "Frame113.kt": {"SweepGradient": 1},  # One cached launcher bevel per design and size.
     "Studio112Activity.kt": {"LinearGradient": 2},
     # Two cached axes for the interactive hue and saturation picker.
     "Personal111.kt": {"LinearGradient": 1},
