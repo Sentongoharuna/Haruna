@@ -14,7 +14,7 @@ internal object Meters115 {
         g.drawText(s,x,y,p)
     }
     // A 12-hour interval, not a second time source. The adjacent Chronometer ticks in the launcher.
-    fun timer(start:Long,end:Long):Bitmap{
+    fun timer(start:Long,end:Long,running:Boolean):Bitmap{
         val b=Bitmap.createBitmap(288,288,Bitmap.Config.ARGB_8888)
         val g=Canvas(b);val p=Paint(1)
         g.translate(144f,144f)
@@ -22,8 +22,8 @@ internal object Meters115 {
         p.style=Paint.Style.STROKE;p.strokeCap=Paint.Cap.ROUND;p.strokeWidth=29f
         p.color=0xff292c34.toInt();g.drawCircle(0f,0f,124f,p)
         val clock=java.util.Calendar.getInstance().apply{timeInMillis=end}
-        val stop=clock.get(java.util.Calendar.HOUR)*30+clock.get(java.util.Calendar.MINUTE)*.5f-90
-        val arc=((end-start)/120000f).coerceIn(.5f,360f)
+        val stop=if(!running) -90f+((end-start)/10000f).coerceIn(1f,360f) else clock.get(java.util.Calendar.HOUR)*30+clock.get(java.util.Calendar.MINUTE)*.5f-90
+        val arc=((end-start)/(if(running)120000f else 10000f)).coerceIn(.5f,360f)
         val step=max(1,arc.toInt())
         for(i in 0 until step){
             p.color=Color.rgb(255,143+69*i/step,0)
@@ -37,7 +37,7 @@ internal object Meters115 {
         }
         for(i in 1..12){
             val a=i*PI/6
-            text(g,p,"$i",76*sin(a).toFloat(),7-76*cos(a).toFloat(),20f,0xffd5d9df.toInt())
+            text(g,p,if(running)"$i" else "${i*5}",76*sin(a).toFloat(),7-76*cos(a).toFloat(),20f,0xffd5d9df.toInt())
         }
         val a=Math.toRadians(stop.toDouble())
         g.save();g.translate(124*cos(a).toFloat(),124*sin(a).toFloat())
@@ -45,8 +45,8 @@ internal object Meters115 {
         p.color=face;g.drawCircle(0f,0f,16.5f,p)
         p.color=gold;g.drawCircle(0f,-1f,6f,p);g.drawRect(-6f,-1f,6f,5f,p)
         g.drawRect(-8f,4f,8f,6f,p);g.drawCircle(0f,8f,1.8f,p);g.restore()
-        text(g,p,"END",0f,-10f,19f,steel)
-        text(g,p,java.text.SimpleDateFormat("HH:mm",java.util.Locale.US).format(java.util.Date(end)),0f,20f,28f,gold)
+        text(g,p,if(running)"END" else "MIN",0f,-10f,19f,steel)
+        text(g,p,if(!running)((end-start+59999L)/60000L).toString() else java.text.SimpleDateFormat("HH:mm",java.util.Locale.US).format(java.util.Date(end)),0f,20f,28f,gold)
         return b
     }
 

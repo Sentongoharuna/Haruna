@@ -94,7 +94,7 @@ internal object Scope115 {
         for(i in -7..7){val v=i*17f;g.drawLine(v,-radius,v,radius,p);g.drawLine(-radius,v,radius,v,p)}
         pick?.course?.let{angle->
             g.save();g.rotate(angle.toFloat())
-            pen(cyan);p.shader=SweepGradient(0f,0f,intArrayOf(0,0x0052eaff,0x8a52eaff,0,0),
+            pen(cyan);p.shader=SweepGradient(0f,0f,intArrayOf(0,0x0052eaff,0x8a52eaff.toInt(),0,0),
                 floatArrayOf(0f,.57f,.7499f,.75f,1f))
             g.drawCircle(0f,0f,radius,p)
             pen(cyan,1.7f);g.drawLine(0f,0f,0f,-radius,p);g.restore()

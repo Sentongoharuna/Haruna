@@ -308,12 +308,12 @@ internal object Tiles106{
                     val until=when{running->p.end;paused->now+p.pause112;else->now+900000L}
                     val from=if(running && p.start in 1 until p.end)p.start else now
                     show(R.id.vpn_power114,true)
-                    v.putImage112(R.id.vpn_power114,Meters115.timer(from,until))
+                    v.putImage112(R.id.vpn_power114,Meters115.timer(from,until,running))
                     val endTime=SimpleDateFormat("HH:mm",Locale.US).format(Date(until))
-                    v.setContentDescription(R.id.vpn_power114,(if(running)"Ends " else "If started now, ends ")+endTime+". Timer presets")
+                    v.setContentDescription(R.id.vpn_power114,if(running)"Ends $endTime. Timer presets" else "Minutes. Tap for timer presets")
                     tap(R.id.vpn_power114,presets)
                     show(R.id.tile_figure,false)
-                    if(unset || paused)text(R.id.tile_detail,(if(paused)"Resume" else "Start")+" now · until "+endTime,12)
+                    if(unset || paused)text(R.id.tile_detail,if(paused)"Paused · remaining" else "Quick timer · Tap to edit",12)
                 }
                 when{
                     unset->actions(listOf("Presets","Start 15 min","Set date"),presets,op("start15"),edit)
