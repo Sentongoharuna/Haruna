@@ -12,8 +12,13 @@ internal data class Rings104(
     val width:Int=45, val glow:Int=35, val opacity:Int=86, val lamp:Int=0, val dotSize:Int=90,
     val bars:Boolean=true, val clock:Boolean=true, val headlines:Boolean=true, val details:Boolean=true,
     val automatic:Boolean=true,val follow:Boolean=true,val fixed:Int=0xff8fd9ff.toInt(),
-    val colours:List<Int> = palette
+    val colours:List<Int> = palette, val theme:Int=0, val type:Int=1
 ){
+    fun text(v:RemoteViews,base:Int,vararg keys:Int){
+        val size=(base+shift).coerceAtLeast(10).toFloat()
+        for(key in keys)v.setTextViewTextSize(key,android.util.TypedValue.COMPLEX_UNIT_SP,size)
+    }
+    val shift get()=when(type){1->-2;3->2;else->0}
     val stroke get()=width.coerceIn(0,100)*.04f
     val alpha get()=opacity.coerceIn(0,100)*255/100
     fun ink(status:Int)=colours.getOrNull(group(status))?:status
@@ -34,13 +39,15 @@ internal data class Rings104(
                 p.getInt("opacity",86).coerceIn(0,100),p.getInt("lamp",0).coerceIn(0,2),p.getInt("size",90).coerceIn(55,100),
                 p.getBoolean("bars",true),p.getBoolean("time",true),p.getBoolean("next",true),
                 p.getBoolean("details",true),p.getBoolean("auto",true),p.getBoolean("follow",true),
-                p.getInt("fixed",0xff8fd9ff.toInt()),palette.mapIndexed{i,v->p.getInt("colour$i",v)})
+                p.getInt("fixed",0xff8fd9ff.toInt()),palette.mapIndexed{i,v->p.getInt("colour$i",v)},
+                p.getInt("theme",0).coerceIn(0,6),p.getInt("type",1).coerceIn(1,3))
         }
         fun save(c:Context,s:Rings104){
             val p=prefs(c).edit().putInt("width",s.width).putInt("glow",s.glow).putInt("opacity",s.opacity)
                 .putInt("lamp",s.lamp).putInt("size",s.dotSize).putBoolean("bars",s.bars)
                 .putBoolean("time",s.clock).putBoolean("next",s.headlines).putBoolean("details",s.details)
                 .putBoolean("auto",s.automatic).putBoolean("follow",s.follow).putInt("fixed",s.fixed)
+            p.putInt("theme",s.theme).putInt("type",s.type)
             s.colours.forEachIndexed{i,v->p.putInt("colour$i",v)}
             p.apply()
         }
@@ -68,6 +75,7 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         val source=Rings104.palette[state]
         val colour=s.ink(source)
         bg.setImageBitmap(Deck104.plate(Skin104(),s.border(source),false,s))
+        legend.textSize=(16+s.shift).toFloat()
         legend.text=Rings104.names[state]+"   ·   Test  ›"
         lamp.setImageBitmap(Signal104.lamp(colour,s.dotSize))
         lamp.visibility=if(s.lamp==2)View.GONE else View.VISIBLE
@@ -97,6 +105,12 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
     fun draw(){
         controls.removeAllViews();show()
         label("Shared widget settings. Tap the sample to test each state. Set width to zero to hide the outer ring.")
+        controls.add76(btn76("Surface   ·   "+Tiles106.themes[s.theme]){
+            pick76("Widget surfaces",Tiles106.themes){s=s.copy(theme=it);draw()}
+        },-1,48)
+        controls.add76(btn76("Text   ·   "+Tiles106.fonts[s.type]){
+            pick76("Widget text",Tiles106.fonts.drop(1)){s=s.copy(type=it+1);draw()}
+        },-1,48)
         adjust("Ring width",0,s.width){s=s.copy(width=it)}
         adjust("Ring opacity",0,s.opacity){s=s.copy(opacity=it)}
         adjust("Edge glow",0,s.glow){s=s.copy(glow=it)}
@@ -151,7 +165,9 @@ internal fun Activity.rings104(done:()->Unit):Dialog{
         Signal104.configure(app,s.automatic)
         Deck104.executor.execute{
             if(!Load104.busy()){
-                Signal104.redraw(app,Link104.read(app))
+                Tiles106.refresh(app)
+                Deck104.installed(app).forEach{Deck104.update(app,it.first)}
+                World103.installed(app).forEach{World103.draw(app,it.first,it.second)}
                 DeskWidget86.refresh(app,true)
                 ModeFaces.refresh(app)
                 Panel58.refresh(app)

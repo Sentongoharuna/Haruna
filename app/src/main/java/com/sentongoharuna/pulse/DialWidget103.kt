@@ -96,6 +96,15 @@ class DialWidget103 : AppWidgetProvider() {
         }
         internal fun render(c:Context,id:Int,n:String,speed:Boolean=false,skin:Skin104=Deck104.style(c,id)):RemoteViews{
             val r=RemoteViews(c.packageName,R.layout.du_phone103)
+            val type106=Rings104.read(c)
+            type106.text(r,9,R.id.signal_bars)
+            type106.text(r,11,R.id.signal_label,R.id.signal_reading)
+            type106.text(r,12,R.id.d103log,R.id.d103contacts,R.id.d103tools,R.id.d103pin)
+            type106.text(r,13,R.id.phone_last,R.id.phone_fast,R.id.phone_sim,R.id.phone_options,R.id.d103clear)
+            type106.text(r,16,R.id.d103phone)
+            type106.text(r,17,R.id.d103call)
+            type106.text(r,19,R.id.d103number)
+            type106.text(r,21,R.id.d103plus,R.id.d103del)
             val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             fun key(view:Int,key:String){
                 val i=Intent(c,DialWidget103::class.java).setAction("du.dial103.$id.$key").putExtra("widget",id)
@@ -133,7 +142,8 @@ class DialWidget103 : AppWidgetProvider() {
             val accent=Deck104.colors[skin.tone]
             for(v in intArrayOf(R.id.d103phone,R.id.phone_options,R.id.phone_last,R.id.phone_sim,R.id.phone_fast))r.setTextColor(v,accent)
             r.setTextColor(R.id.d103number,accent)
-            for(v in keys)r.setTextViewTextSize(v,android.util.TypedValue.COMPLEX_UNIT_SP,(skin.size+2).coerceAtMost(19).toFloat())
+            val shift=Rings104.read(c).shift
+            for(v in keys)r.setTextViewTextSize(v,android.util.TypedValue.COMPLEX_UNIT_SP,(skin.size+2+shift).coerceIn(12,21).toFloat())
             val inCall=IslandInCallService.active()!=null
             if(inCall){
                 r.setTextViewText(R.id.phone_last,"In call")

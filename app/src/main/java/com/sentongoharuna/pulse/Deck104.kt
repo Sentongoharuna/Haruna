@@ -164,11 +164,12 @@ internal object Deck104 {
         val b=Bitmap.createBitmap(480,h,Bitmap.Config.ARGB_8888)
         val pen=Paint(Paint.ANTI_ALIAS_FLAG)
         val cv=Canvas(b)
-        val tint=colors[s.tone]
+        val tint=if(style.theme==0)colors[s.tone] else Tiles106.colours[style.theme]
         val r=s.shape.toFloat()
         val rect=RectF(4f,4f,476f,h-4f)
-        pen.color=night76
-        if(s.gradient)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(night76,tint,.24f),night76,Shader.TileMode.CLAMP)
+        val base=Tiles106.bases[style.theme]
+        pen.color=base
+        if(s.gradient && style.theme!=6)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(base,tint,.24f),base,Shader.TileMode.CLAMP)
         pen.alpha=s.alpha*255/100
         cv.drawRoundRect(rect,r,r,pen)
         pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=edge?:tint
@@ -197,6 +198,14 @@ internal object Deck104 {
         val index=Math.floorMod(page,pages.size)
         val mode=pages[index]
         val v=RemoteViews(c.packageName,R.layout.deck104)
+        val shared=Rings104.read(c)
+        shared.text(v,9,R.id.signal_bars)
+        shared.text(v,11,R.id.signal_label,R.id.signal_reading)
+        shared.text(v,12,R.id.deck_edit,R.id.deck_page)
+        shared.text(v,13,R.id.deck_key0,R.id.deck_key1,R.id.deck_key2,R.id.deck_key3)
+        shared.text(v,15,R.id.deck_title)
+        shared.text(v,20,R.id.deck_sync)
+        shared.text(v,21,R.id.deck_prev,R.id.deck_next)
         val accent=colors[s.tone]
         val edit=Intent(c,WidgetStudio104Activity::class.java).putExtra("widget",id)
         fun send(key:Int,op:String){v.setOnClickPendingIntent(key,button(c,id,k,op))}
@@ -216,10 +225,10 @@ internal object Deck104 {
         fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i,detail:String="",slot:Int=n){
             v.setViewVisibility(lines[n],View.VISIBLE)
             open(rows[n],i);text(keys[n],action);open(keys[n],target)
-            v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,s.size.toFloat())
+            v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size+shared.shift).coerceAtLeast(10).toFloat())
             val info=if(rich)detail.replace('\n',' ') else ""
             v.setTextViewText(rows[n],Instruments104.subtitle(label,info))
-            if(info.isNotBlank())v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,s.size.coerceAtMost(15).toFloat())
+            if(info.isNotBlank())v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,(s.size.coerceAtMost(15)+shared.shift).coerceAtLeast(10).toFloat())
             v.setContentDescription(rows[n],listOf(label,detail).filter{it.isNotBlank()}.joinToString(", "))
             if(s.icons && mode in listOf(0,1,3,4,5,9,10) && (width==0 || width>=265)){
                 v.setViewVisibility(photos[n],View.VISIBLE)

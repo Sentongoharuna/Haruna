@@ -1,0 +1,255 @@
+package com.sentongoharuna.pulse
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.CalendarContract
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+class Vpn106:TileProvider106()
+class Countdown106:TileProvider106()
+class Calendar106:TileProvider106()
+
+open class TileProvider106:AppWidgetProvider(){
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
+        Signal104.schedule(c)
+        Tiles106.enqueue(this,c){ids.forEach{Tiles106.update(c,it)}}
+    }
+    override fun onDeleted(c:Context,ids:IntArray){
+        ids.forEach{Tiles106.clear(c,it)}
+        Signal104.schedule(c)
+    }
+    override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){
+        Tiles106.enqueue(this,c){Tiles106.update(c,id)}
+    }
+    override fun onReceive(c:Context,i:Intent){
+        if(i.action?.startsWith("du.tiles106.")!=true){super.onReceive(c,i);return}
+        val id=i.getIntExtra("id",-1)
+        val k=Tiles106.kind(c,id)
+        if(k<0 || Tiles106.providers[k]!=javaClass)return
+        Tiles106.enqueue(this,c){
+            val old=Tiles106.read(c,id)
+            val s=Tiles106.size(c,id,old)
+            val op=i.action.orEmpty().substringAfterLast('.')
+            val next=when{
+                k==2 && op=="today"->old.copy(offset=0)
+                k==2 && op in listOf("prev","next")->old.move(if(op=="prev")-1 else 1,s.month)
+                k==1 && op=="restart" && old.end>old.start && old.start>0L->{
+                    val now=System.currentTimeMillis()
+                    old.copy(start=now,end=now+(old.end-old.start))
+                }
+                else->old
+            }
+            if(next!=old)Tiles106.store(c,id,next)
+            Tiles106.update(c,id)
+        }
+    }
+}
+
+class TileTick106:BroadcastReceiver(){
+    override fun onReceive(c:Context,i:Intent){
+        Tiles106.enqueue(this,c){
+            val id=i.getIntExtra("id",-1)
+            if(id>=0)Tiles106.update(c,id) else Tiles106.refresh(c)
+        }
+    }
+}
+
+internal object Tiles106{
+    val providers=listOf(Vpn106::class.java,Countdown106::class.java,Calendar106::class.java)
+    val titles=listOf("VPN status","Countdown","Calendar")
+    val themes=listOf("Studio default","Midnight","Glacier","Amethyst","Sunset","Sea glass","Ink")
+    val colours=intArrayOf(mint76,0xff78adff.toInt(),0xff92deff.toInt(),0xffcca2ff.toInt(),0xffffb872.toInt(),0xff70f6c8.toInt(),0xfff5f6fa.toInt())
+    val bases=intArrayOf(night76,0xff0d1d39.toInt(),0xff213848.toInt(),0xff271937.toInt(),0xff342321.toInt(),0xff07272b.toInt(),0xff0d0e12.toInt())
+    val layouts=listOf("Automatic","Compact","Standard","Expanded")
+    val fonts=listOf("Studio text","Small","Regular","Large")
+    const val flags=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    private fun prefs(c:Context)=c.duSharedPreferences("tiles106",0)
+    fun kind(c:Context,id:Int)=providers.indexOfFirst{it.name==AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?.className}
+    fun installed(c:Context)=providers.flatMapIndexed{k,cl->AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,cl)).map{it to k}}
+    fun enqueue(r:BroadcastReceiver,c:Context,work:()->Unit){
+        val pending=r.goAsync()
+        Deck104.executor.execute{try{work()}finally{pending?.finish()}}
+    }
+    fun read(c:Context,id:Int):TilePrefs106{
+        val p=prefs(c)
+        return TilePrefs106(p.getInt("theme$id",0).coerceIn(themes.indices),p.getInt("scale$id",0).coerceIn(fonts.indices),
+            p.getInt("layout$id",0).coerceIn(layouts.indices),p.getBoolean("light$id",true),p.getBoolean("pulse$id",true),
+            p.getString("caption$id","").orEmpty(),p.getLong("start$id",0),p.getLong("end$id",0),
+            p.getBoolean("mon$id",true),p.getBoolean("counts$id",false),p.getInt("offset$id",0),p.getBoolean("dots$id",true))
+    }
+    fun store(c:Context,id:Int,p:TilePrefs106){
+        prefs(c).edit().putInt("theme$id",p.theme).putInt("scale$id",p.scale).putInt("layout$id",p.layout)
+            .putBoolean("light$id",p.lights).putBoolean("pulse$id",p.pulse)
+            .putString("caption$id",p.caption.trim().take(42)).putLong("start$id",p.start).putLong("end$id",p.end)
+            .putBoolean("mon$id",p.monday).putBoolean("counts$id",p.counts).putInt("offset$id",p.offset).putBoolean("dots$id",p.dots).apply()
+    }
+    fun clear(c:Context,id:Int){
+        val e=prefs(c).edit()
+        for(key in listOf("theme","scale","layout","light","pulse","caption","start","end","mon","counts","offset","dots"))e.remove(key+id)
+        e.apply()
+        alarm(c,id,0)
+    }
+    fun size(c:Context,id:Int,p:TilePrefs106):TileSize106{
+        val o=AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+        val land=c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        return TileSize106(o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,250),
+            o.getInt(if(land)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,140),p.layout)
+    }
+    fun refresh(c:Context,vpnOnly:Boolean=false){
+        installed(c).forEach{(id,k)->if(!vpnOnly || k==0)update(c,id)}
+    }
+    fun update(c:Context,id:Int){
+        val k=kind(c,id)
+        if(k<0)return
+        val p=read(c,id)
+        val s=size(c,id,p)
+        val v=render(c,id,k,p,s)
+        if(kind(c,id)!=k)return
+        AppWidgetManager.getInstance(c).updateAppWidget(id,v)
+        if(k==1)alarm(c,id,p.end)
+        if(k==0)Signal104.observe(c,Link104.read(c))
+    }
+    private fun alarm(c:Context,id:Int,end:Long){
+        val pi=PendingIntent.getBroadcast(c,id,Intent(c,TileTick106::class.java).putExtra("id",id),flags)
+        val m=c.getSystemService(AlarmManager::class.java)
+        if(end>System.currentTimeMillis())m.setAndAllowWhileIdle(AlarmManager.RTC,end,pi) else m.cancel(pi)
+    }
+    private fun events(c:Context,date:Calendar,month:Boolean):Int?{
+        if(Load104.busy() || c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return null
+        val end=date.clone() as Calendar
+        if(month)end.add(Calendar.MONTH,1) else end.add(Calendar.DATE,7)
+        val url=CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(url,date.timeInMillis);ContentUris.appendId(url,end.timeInMillis)
+        return runCatching{c.contentResolver.query(url.build(),arrayOf(CalendarContract.Instances.EVENT_ID),
+            "visible=1 AND begin < ? AND end > ?",arrayOf(end.timeInMillis.toString(),date.timeInMillis.toString()),null)?.use{it.count}}.getOrNull()
+    }
+    fun render(c:Context,id:Int,k:Int,p:TilePrefs106,s:TileSize106,sample:Boolean=false):RemoteViews{
+        val v=RemoteViews(c.packageName,R.layout.tile106)
+        val now=System.currentTimeMillis()
+        val today=Calendar.getInstance()
+        val style=Rings104.read(c)
+        val theme=p.theme.takeIf{it>0}?:style.theme.takeIf{it>0}?:intArrayOf(1,4,5)[k]
+        val accent=colours[theme]
+        val scale=if(p.scale==0)style.type else p.scale
+        val inc=intArrayOf(0,-1,0,2)[scale]
+        val tight=s.height<120 || s.width<185
+        val showActions=s.controls && (k!=2 || s.height>=192)
+        val highlight=if(s.wide)20 else 16
+        fun text(key:Int,t:String,sz:Int,ink:Int=ice76){
+            v.setTextViewText(key,t)
+            v.setTextViewTextSize(key,TypedValue.COMPLEX_UNIT_SP,(sz+inc).coerceAtLeast(10).toFloat())
+            v.setTextColor(key,ink)
+        }
+        fun show(key:Int,on:Boolean)=v.setViewVisibility(key,if(on)View.VISIBLE else View.GONE)
+        fun launch(i:Intent)=PendingIntent.getActivity(c,id,i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
+        fun tap(key:Int,action:PendingIntent){v.setOnClickPendingIntent(key,action)}
+        val edit=launch(Intent(c,TileStudio106::class.java).putExtra("id",id))
+        fun op(name:String)=PendingIntent.getBroadcast(c,id,Intent(c,providers[k]).setAction("du.tiles106.$name").putExtra("id",id),flags)
+        val btn=intArrayOf(R.id.tile_btn0,R.id.tile_btn1,R.id.tile_btn2)
+        fun actions(names:List<String>,a:PendingIntent,b:PendingIntent,d:PendingIntent){
+            listOf(a,b,d).forEachIndexed{i,pi->text(btn[i],names[i],12,if(i==1)accent else ice76);tap(btn[i],pi)}
+        }
+        fun figure(bitmap:Bitmap?,description:String){
+            show(R.id.tile_figure,bitmap!=null)
+            if(bitmap!=null){v.setImageViewBitmap(R.id.tile_figure,bitmap);v.setContentDescription(R.id.tile_figure,description)}
+        }
+        val pad=c.resources.displayMetrics.density
+        val px=(pad*(if(tight)6 else 11)).toInt()
+        val x=(pad*(if(s.wide)16 else 12)).toInt()
+        v.setViewPadding(R.id.tile_content,x,px,x,px)
+        text(R.id.tile_edit,"Edit",11,accent);tap(R.id.tile_edit,edit);tap(R.id.tile_label,edit)
+        v.setContentDescription(R.id.tile_edit,"Edit "+titles[k])
+        show(R.id.tile_actions,showActions)
+        show(R.id.tile_detail,s.detail)
+        show(R.id.tile_value,true);show(R.id.tile_timer,false);show(R.id.tile_figure,false)
+        var lamp=accent
+        when(k){
+            0->{
+                val link=Link104.read(c)
+                val on=link.route=="VPN"
+                val settings=Intent(Settings.ACTION_VPN_SETTINGS)
+                val panel=launch(if(settings.resolveActivity(c.packageManager)!=null)settings else Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                val status=when{
+                    link.status=="Offline"->"Offline"
+                    link.status=="Unknown"->"Unknown"
+                    on->"VPN active"
+                    else->"No VPN"
+                }
+                lamp=when{on || link.status!="Online"->link.light().second;else->0xffffc766.toInt()}
+                text(R.id.tile_label,"VPN   /   DU",11,accent)
+                text(R.id.tile_value,status,highlight)
+                text(R.id.tile_detail,link.route+"  ·  "+link.status+"  ·  "+link.billing,12)
+                tap(R.id.tile_body,panel)
+                v.setContentDescription(R.id.tile_body,"$status for DU. "+link.status+". Open network settings")
+                if(s.chart && p.dots && (!showActions || s.height>=202))figure(TileArt106.route(link,on,accent),"Route reported by Android for DU")
+                actions(listOf("Refresh","VPN","Traffic"),op("refresh"),panel,launch(Intent(c,Network104Activity::class.java)))
+            }
+            1->{
+                val label=p.caption.ifBlank{"Countdown"}
+                val left=p.remaining(now)
+                val running=left>0
+                val unset=p.end==0L
+                val finish=SimpleDateFormat("EEE d MMM  ·  HH:mm",Locale.getDefault()).format(Date(p.end))
+                text(R.id.tile_label,label,12,accent)
+                tap(R.id.tile_body,edit)
+                show(R.id.tile_timer,running);show(R.id.tile_value,!running)
+                if(running){
+                    v.setTextViewTextSize(R.id.tile_timer,TypedValue.COMPLEX_UNIT_SP,(highlight+inc+if(s.wide)3 else 0).toFloat())
+                    v.setChronometerCountDown(R.id.tile_timer,true)
+                    v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime()+left,null,!sample)
+                    text(R.id.tile_detail,"$finish   ·   ${p.progress(now)}% elapsed",12)
+                    if(p.dots && s.chart && (!showActions || s.height>=188))figure(TileArt106.progress(p.progress(now),accent),"${p.progress(now)} percent elapsed at refresh")
+                }else{
+                    v.setChronometer(R.id.tile_timer,SystemClock.elapsedRealtime(),null,false)
+                    text(R.id.tile_value,if(unset)"Set a date  ›" else "Time reached",highlight)
+                    text(R.id.tile_detail,if(unset)"Choose a date or duration" else finish,12)
+                }
+                lamp=if(unset)accent else if(running)0xff6bc7ff.toInt() else 0xff59f5ba.toInt()
+                actions(listOf("Edit","Refresh",if(unset)"Start" else "Restart"),edit,op("refresh"),if(unset)edit else op("restart"))
+            }
+            else->{
+                val date=Calendar106Model.anchor(today,s.month,p.monday,p.offset)
+                val fmt=SimpleDateFormat("MMMM yyyy",Locale.getDefault())
+                val label=if(s.month || p.offset!=0)fmt.format(date.time) else fmt.format(today.time)
+                val count=if(p.counts && !sample)events(c,date,s.month) else null
+                val todayText=SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(today.time)
+                val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+(if(p.offset==0)now else date.timeInMillis)))
+                val open=if(calendar.resolveActivity(c.packageManager)!=null)launch(calendar) else edit
+                text(R.id.tile_label,label,13,accent)
+                val grid=s.chart
+                val value=when{
+                    !grid && p.offset==0->todayText
+                    !grid->SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(date.time)
+                    !p.counts->todayText
+                    count==null->"Count unavailable"
+                    else->"$count "+(if(count==1)"event" else "events")
+                }
+                show(R.id.tile_value,!grid || (s.height>=174 && p.counts))
+                text(R.id.tile_value,value,if(grid)12 else highlight)
+                show(R.id.tile_detail,false)
+                if(grid)figure(TileArt106.calendar(date,today,s.month,p.monday,accent,inc),label)
+                tap(R.id.tile_body,open)
+                v.setContentDescription(R.id.tile_body,"$label. $value. Open calendar")
+                actions(listOf("‹  Prev","Today","Next  ›"),op("prev"),op("today"),op("next"))
+            }
+        }
+        if(p.lights)Signal104.illuminate(c,v,lamp,p.pulse,style) else show(R.id.signal_lamp,false)
+        tap(R.id.signal_lamp,op("refresh"));v.setContentDescription(R.id.signal_lamp,"Refresh "+titles[k])
+        v.setImageViewBitmap(R.id.tile_bg,TileArt106.background(s,theme,style.border(lamp),style))
+        return v
+    }
+}

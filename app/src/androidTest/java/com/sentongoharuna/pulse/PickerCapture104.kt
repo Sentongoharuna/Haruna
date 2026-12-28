@@ -17,7 +17,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     check(Build.MODEL.contains("sdk",true) || Build.HARDWARE in listOf("ranchu","goldfish"))
     val manager=AppWidgetManager.getInstance(c)
     val all=manager.installedProviders.filter{it.provider.packageName==c.packageName}
-    check(all.size==31 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
+    check(all.size==34 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
     val headlines=listOf("Weather alert for the coast","Public bulletins","Local community updates",
         "World news briefing","Air travel and maritime updates","Regional weather forecast",
         "International media round-up","World news and public alerts","Satellite tracking updates",
@@ -29,7 +29,13 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         val panel=World103.panels.indexOfFirst{it.simpleName==name}
         val field=FieldWidgetKind.entries.firstOrNull{it.provider.simpleName==name}
         val id=-500
+        val tile=Tiles106.providers.indexOfFirst{it.simpleName==name}
+        val h=intArrayOf(216,204,216).getOrNull(tile)?:0
         val view:RemoteViews=when{
+            tile>=0 -> {
+                val now=System.currentTimeMillis()
+                Tiles106.render(c,id,tile,TilePrefs106(caption="Countdown",start=now-7200000,end=now+3600000),TileSize106(366,h),true)
+            }
             k==8 -> DialWidget103.render(c,id,"",skin=Skin104())
             k>=0 -> Deck104.render(c,id,k,Skin104(),sample=true)
             panel>=0 -> {
@@ -50,6 +56,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
             else->error(name)
         }
         val height=when{
+            tile>=0->h
             k==8->416
             k>=0 || panel>=0->252
             field!=null && field!=FieldWidgetKind.PHOTO->192

@@ -114,6 +114,13 @@ internal object ModeFaces {
         val action=pick("one",ShootMode.PHOTO)
         val other=pick("two",ShootMode.VIDEO)
         val remote=RemoteViews(c.packageName,deck.layout)
+        val type106=Rings104.read(c)
+        type106.text(remote,10,R.id.mw_time)
+        type106.text(remote,11,R.id.mw_title,R.id.mw_fact,R.id.mw_stamp)
+        type106.text(remote,12,R.id.mw_clip,R.id.mw_job)
+        type106.text(remote,13,R.id.mw_first,R.id.mw_second,R.id.mw_modes)
+        type106.text(remote,17,R.id.mw_update)
+        type106.text(remote,21,R.id.mw_back,R.id.mw_ahead)
         deck.applyTo(remote,R.id.mw_root,R.id.mw_update,R.id.mw_back,R.id.mw_ahead,
             R.id.mw_job,R.id.mw_first,R.id.mw_second,R.id.mw_modes)
         remote.setTextColor(R.id.mw_clip,deck.accent)
@@ -193,7 +200,7 @@ internal object ModeFaces {
             tile.setTextViewText(R.id.mw_number,item.number)
             tile.setTextViewText(R.id.mw_caption,item.caption)
             tile.setTextColor(R.id.mw_number,item.accent)
-            tile.setTextViewTextSize(R.id.mw_number,TypedValue.COMPLEX_UNIT_SP,when{small && item.number.length>5->15f;small->21f;item.number.length>6->15f;large && (deck!=WidgetDeck.CHANNEL || w>=300)->26f;else->18f})
+            tile.setTextViewTextSize(R.id.mw_number,TypedValue.COMPLEX_UNIT_SP,when{small && item.number.length>5->15f;small->21f;item.number.length>6->15f;large && (deck!=WidgetDeck.CHANNEL || w>=300)->26f;else->18f}+type106.shift)
             remote.addView(R.id.mw_flip,tile)
         }
         visible(R.id.mw_fact,!small && (large || h>=140 || preview>0))

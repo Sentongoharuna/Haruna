@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29977' in gradle and 'versionName = "299.77-main104.1.5"' in gradle,
+need('versionCode = 29978' in gradle and 'versionName = "299.78-main104.1.6"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -868,6 +868,7 @@ hardware_shaders = {
     "PictureDial23.kt": {"LinearGradient": 1, "RadialGradient": 1, "SweepGradient": 1},
     "WidgetTools21.kt": {"RadialGradient": 1},
     "Deck104.kt": {"LinearGradient": 1},  # Home screen bitmap only.
+    "TileArt106.kt": {"LinearGradient": 1},  # Home screen bitmap only.
 }
 for src in PACKAGE.rglob("*.kt"):
     body = src.read_text(encoding="utf-8")
@@ -876,7 +877,7 @@ for src in PACKAGE.rglob("*.kt"):
         need(body.count(effect) == allowed, f"unexpected {effect} use in {src.name}")
 # Custom glow is limited to dock icons and the launcher widget designer. Keep the original instrument check everywhere else.
 for path in PACKAGE.rglob("*.kt"):
-    if path.name not in {"IconDock973.kt","IconLook973.kt","IconStudio973.kt","Deck104.kt","WidgetStudio104Activity.kt","Rings104.kt","Signal104.kt"}:
+    if path.name not in {"IconDock973.kt","IconLook973.kt","IconStudio973.kt","Deck104.kt","WidgetStudio104Activity.kt","Rings104.kt","Signal104.kt","TileArt106.kt"}:
         need("glow" not in path.read_text(encoding="utf-8").lower(), f"unexpected glow outside dock in {path.name}")
 need(re.search(r"\belevation\s*=\s*(?:dp\(|if\s*\(|[1-9]\d*(?:\.\d+)?f)", instrument_source) is None,
      "positive view elevation returned")
@@ -937,7 +938,7 @@ need('if(large93)" of 12" else " of 8"' in read("MeetingStage79.kt") and
      'e.optBoolean("large93") && e.optBoolean("audio93"))12 else 8' in read("GroupMesh79.kt"),
      "Standard and voice-only meeting limits must match the displayed capacity")
 need('applicationIdSuffix = ".camera90"'  in gradle and
-     'DU Camera 104.1.5' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
+     'DU Camera 104.1.6' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
      "Camera 90 must install beside Camera 31")
 for anchor in (
     "      - 'codex/du29873-regression'",

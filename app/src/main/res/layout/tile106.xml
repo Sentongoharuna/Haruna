@@ -1,0 +1,27 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/tile_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <android.widget.ImageView android:id="@+id/tile_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:id="@+id/tile_content" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="26dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/tile_label" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="12sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:layout_weight="1" android:gravity="center_vertical" android:textStyle="bold"/>
+            <TextView android:id="@+id/tile_edit" android:layout_width="42dp" android:layout_height="match_parent" android:textSize="11sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:text="Edit"/>
+            <FrameLayout android:id="@+id/signal_lamp" android:layout_width="25dp" android:layout_height="match_parent" android:visibility="gone">
+                <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:visibility="gone" android:flipInterval="1100" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants">
+                    <android.widget.ImageView android:id="@+id/lamp_on" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+                    <android.widget.ImageView android:id="@+id/lamp_rest" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.38" android:scaleType="fitCenter"/>
+                </ViewFlipper>
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/tile_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
+            <TextView android:id="@+id/tile_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="19sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+            <Chronometer android:id="@+id/tile_timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="22sp" android:textColor="#FAFBFF" android:fontFamily="monospace" android:visibility="gone"/>
+            <TextView android:id="@+id/tile_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#C5D5EB" android:maxLines="1" android:ellipsize="end" />
+            <android.widget.ImageView android:id="@+id/tile_figure" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:visibility="gone"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/tile_actions" android:layout_width="match_parent" android:layout_height="38dp">
+            <TextView android:id="@+id/tile_btn0" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="12sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:background="@drawable/du_key103"/>
+<TextView android:id="@+id/tile_btn1" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="12sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:background="@drawable/du_key103"/>
+<TextView android:id="@+id/tile_btn2" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="12sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:layout_weight="1" android:layout_marginHorizontal="2dp" android:gravity="center" android:background="@drawable/du_key103"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

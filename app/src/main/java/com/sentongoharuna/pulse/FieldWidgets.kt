@@ -79,6 +79,9 @@ internal object FieldWidgets {
     fun views(c: Context, kind: FieldWidgetKind, id: Int, hold:String?=null): RemoteViews {
         if(kind==FieldWidgetKind.PHOTO)return PhotoWidget.views(c,id)
         val remote = RemoteViews(c.packageName, R.layout.du_field_widget)
+        val type106=Rings104.read(c)
+        type106.text(remote,13,R.id.field_widget_detail,R.id.mode_main,R.id.mode_live,R.id.mode_tiktok,R.id.mode_status,R.id.mode_interview,R.id.widget_photo_still,R.id.widget_open,R.id.widget_refresh,R.id.widget21_first,R.id.widget21_second,R.id.widget21_third)
+        type106.text(remote,16,R.id.field_widget_title)
         SignalLights.render(c,remote,id==AppWidgetManager.INVALID_APPWIDGET_ID)
         val camera = kind == FieldWidgetKind.CAMERA
         val deck=WidgetDeck.current(c,id==AppWidgetManager.INVALID_APPWIDGET_ID)

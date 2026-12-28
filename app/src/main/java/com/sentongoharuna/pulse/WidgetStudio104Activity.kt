@@ -65,6 +65,11 @@ class WidgetStudio104Activity:Activity(){
     private fun inspect(info:android.appwidget.AppWidgetProviderInfo){
         val provider=providers.indexOfFirst{it.name==info.provider.className}
         val ids=manager.getAppWidgetIds(info.provider)
+        val tile=Tiles106.providers.indexOfFirst{it.name==info.provider.className}
+        if(tile>=0){
+            startActivity(Intent(this,TileStudio106::class.java).putExtra("kind",tile))
+            return
+        }
         fun show(id:Int){
             val dialog=android.app.Dialog(this)
             val column=row76(true).apply{setBackgroundColor(night76);pad76(12,8)}
@@ -184,8 +189,13 @@ class WidgetStudio104Activity:Activity(){
     }
     private fun copies(){
         val list=Deck104.installed(this)+World103.installed(this).map{it.first to it.second+10}
-        if(list.isEmpty()){hint("Pin a widget first");return}
-        pick76("Installed copies",list.map{(id,k)->names[k]+"  ·  "+id}){n->
+        val tiles=Tiles106.installed(this)
+        if(list.isEmpty() && tiles.isEmpty()){hint("Pin a widget first");return}
+        pick76("Installed copies",list.map{(id,k)->names[k]+"  ·  "+id}+tiles.map{(id,k)->Tiles106.titles[k]+"  ·  "+id}){n->
+            if(n>=list.size){
+                startActivity(Intent(this,TileStudio106::class.java).putExtra("id",tiles[n-list.size].first))
+                return@pick76
+            }
             val (id,k)=list[n]
             if(k>9)startActivity(Intent(this,WorldMonitor103Activity::class.java).putExtra("widget",id)) else pick(k,id)
         }
@@ -217,6 +227,7 @@ class WidgetStudio104Activity:Activity(){
         }
         box.add76(type76("Widget Studio",26,ice76,true),-1,48)
         buttons("Choose widget" to {choice("DU and World Monitor",names){pick(it)}},"Installed" to {copies()})
+        buttons("VPN   ·   Countdown   ·   Calendar" to {startActivity(Intent(this,TileStudio106::class.java))})
         buttons("Widget gallery" to {gallery()},"Rings & signals" to {rings104{preview()}})
         line("Tap the status label to refresh. Tap the light for live traffic.")
         line(names[kind]+if(copyId>0)"   /   Copy $copyId" else "   /   New widget")

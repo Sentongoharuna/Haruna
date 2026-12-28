@@ -92,6 +92,10 @@ class DeskWidget86:AppWidgetProvider(){
                 if(compact==0) R.layout.du_desk93 else R.layout.du_compact93
             }else if(compact==0) R.layout.du_desk86 else R.layout.du_compact90
             val r=RemoteViews(c.packageName,layout)
+            val type106=Rings104.read(c)
+            type106.text(r,12,R.id.signal89)
+            type106.text(r,13,R.id.w86more,R.id.w86b0,R.id.w86b1,R.id.w86b2,R.id.w86b3,R.id.w86b4,R.id.w86b5,R.id.w86b6,R.id.w86b7,R.id.w86b8,R.id.f870,R.id.f871,R.id.f872)
+            type106.text(r,14,R.id.w86status)
             val history=Cloud84.history()
             val missed=Pulse87.unseen(c)
             val stage=IslandAppCallState.stage

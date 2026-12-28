@@ -184,6 +184,13 @@ internal object World103 {
         val n=if(summary)null else rows.getOrNull(ix)?.first
         val b=if(summary)data.getOrNull(ix)else rows.getOrNull(ix)?.second
         val r=RemoteViews(c.packageName,R.layout.du_world103)
+        val type106=Rings104.read(c)
+        type106.text(r,9,R.id.signal_bars)
+        type106.text(r,11,R.id.signal_label,R.id.signal_reading,R.id.wm103meta)
+        type106.text(r,12,R.id.wm103set,R.id.wm103page)
+        type106.text(r,13,R.id.wm104nextStory,R.id.wm103refresh)
+        type106.text(r,15,R.id.wm103title,R.id.wm103story)
+        type106.text(r,22,R.id.wm103prev,R.id.wm103next)
         val state=when{
             sample->"DEMO"
             updating->"SYNC"

@@ -183,6 +183,10 @@ internal object Signal104{
         return link
     }
 
+    fun observe(c:Context,link:Link104){
+        if(callback==null)watch(c.applicationContext)
+        if(link.status=="Offline" && Rings104.read(c).automatic)waitForInternet(c.applicationContext)
+    }
     private const val RETURN_JOB="du.signal104.connected"
     fun configure(c:Context,on:Boolean){
         if(!on)WorkManager.getInstance(c).cancelUniqueWork(RETURN_JOB)
@@ -229,7 +233,7 @@ internal object Signal104{
     fun schedule(c:Context){
         val app=c.applicationContext
         Deck104.executor.execute{
-            val any=Deck104.installed(app).isNotEmpty() || World103.installed(app).isNotEmpty()
+            val any=Tiles106.installed(app).any{it.second==0} || Deck104.installed(app).isNotEmpty() || World103.installed(app).isNotEmpty()
             val work=WorkManager.getInstance(app)
             if(!any){
                 work.cancelUniqueWork("du.signal104")
@@ -249,6 +253,7 @@ internal object Signal104{
         val m=AppWidgetManager.getInstance(c)
         if(Load104.busy())return
         if(link.status=="Offline" && Rings104.read(c).automatic)waitForInternet(c.applicationContext)
+        Tiles106.refresh(c,true)
         for((id,k) in Deck104.installed(c)){
             if(Load104.busy())return
             val skin=Deck104.style(c,id)
