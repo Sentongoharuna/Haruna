@@ -77,14 +77,14 @@ internal object SignalLights {
                     val item=if(source==0)null else lights.getOrNull(i)
                     dots.setViewVisibility(dot,if(item!=null)View.VISIBLE else View.GONE)
                     if(item!=null) {
-                        val color=androidx.core.graphics.ColorUtils.setAlphaComponent(item.second,level*255/100)
+                        val color=androidx.core.graphics.ColorUtils.setAlphaComponent(if(pulse)Alien105.pulseRed else item.second,level*255/100)
                         dots.setTextColor(dot,color)
                         dots.setContentDescription(dot,item.first)
                     }
                 }
                 if(source==0){
                     dots.setViewVisibility(R.id.widget21_lamps,View.VISIBLE)
-                    dots.putImage112(R.id.widget21_lamps,WidgetTools21.draw(c,lights,bright,level))
+                    dots.putImage112(R.id.widget21_lamps,WidgetTools21.draw(c,if(pulse)lights.map{it.first to Alien105.pulseRed} else lights,bright,level))
                 }
                 v.addView(lamp,dots)
             }

@@ -16,6 +16,20 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
     lateinit var holder:FrameLayout
     ui{
         holder=FrameLayout(a)
+        val flash=RemoteViews(a.packageName,R.layout.deck104)
+        Alien105.animate(a,flash,-500,Rings104(),0xff00cf78.toInt(),true,activity=true)
+        val lights=flash.apply(a,holder).findViewById<FrameLayout>(R.id.alienLamp105)
+        if(lights.visibility==View.VISIBLE){
+            val phases=lights.getChildAt(0) as ViewFlipper
+            check(phases.childCount==6)
+            for(i in 0 until phases.childCount){
+                val lamp=(phases.getChildAt(i) as ImageView).drawable as android.graphics.drawable.BitmapDrawable
+                val b=lamp.bitmap
+                val pixel=b.getPixel(b.width/2,b.height/2)
+                check(android.graphics.Color.red(pixel) in 160..190 &&
+                    android.graphics.Color.green(pixel)<10 && android.graphics.Color.blue(pixel)<35)
+            }
+        }
         val edge=MusicEdge63(a)
         val image=android.graphics.Bitmap.createBitmap(1153,64,android.graphics.Bitmap.Config.ARGB_8888)
         try{

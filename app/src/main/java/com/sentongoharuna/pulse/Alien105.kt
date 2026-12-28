@@ -31,6 +31,7 @@ internal data class Pulse105(val pattern:Int=0,val brightness:Int=88,val speed:I
     }
 }
 internal object Alien105 {
+    const val pulseRed=0xffb00018.toInt()
     val gradients=listOf("Spectrum","Cyan","Violet","Emerald","Gold","Widget colour")
     private val tones=intArrayOf(0xff00bbff.toInt(),0xff00bbff.toInt(),0xff9848ff.toInt(),0xff00bc68.toInt(),0xffffb700.toInt())
     fun motion(c:Context,id:Int):Pulse105{
@@ -114,8 +115,8 @@ internal object Alien105 {
         if(lamps){
             v.setViewVisibility(R.id.lamp_pulse,View.GONE)
             v.setViewVisibility(R.id.lamp_static,if(moving)View.GONE else View.VISIBLE)
-            fun dot(level:Int):Bitmap{
-                val d=Signal104.lamp(colour,style.dotSize)
+            fun dot(level:Int,colourForFrame:Int=colour):Bitmap{
+                val d=Signal104.lamp(colourForFrame,style.dotSize)
                 val b=Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888)
                 val cv=Canvas(b)
                 val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=level*255/100}
@@ -131,7 +132,7 @@ internal object Alien105 {
                 return b
             }
             v.putImage112(R.id.lamp_static,dot(cfg.brightness))
-            place(R.id.alienLamp105,moving){dot(levels[it])}
+            place(R.id.alienLamp105,moving){dot(levels[it],pulseRed)}
         }
         place(R.id.alienTrack105,moving && activity && cfg.trail && style.width>0 && style.opacity>0){
             val w=if(compact)92 else 168

@@ -51,7 +51,7 @@ internal object Signal63{
         v.removeAllViews(R.id.fm61_lamp)
         for(i in 0 until (if(blink)2 else 1)){
             val frame=RemoteViews(c.packageName,R.layout.fm61_bulb)
-            frame.setImageViewBitmap(R.id.fm61_bulb,render(lamp.ink,palette,dots,i))
+            frame.setImageViewBitmap(R.id.fm61_bulb,render(if(blink)Alien105.pulseRed else lamp.ink,palette,dots,i))
             frame.setContentDescription(R.id.fm61_bulb,lamp.label)
             v.addView(R.id.fm61_lamp,frame)
         }
