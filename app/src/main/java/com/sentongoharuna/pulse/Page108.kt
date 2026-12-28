@@ -132,7 +132,7 @@ class PageReceiver108:BroadcastReceiver(){
                 else if(Data76.sims(c).any{it.accountHandle.id==page})edit.putString("sim108.$id",page)
             }
             "dial"->if(dial){
-                reset();edit.putInt("page$id",page.toIntOrNull()?.coerceIn(0,3)?:0).remove("offset$id")
+                reset();edit.putInt("page$id",page.toIntOrNull()?.coerceIn(0,4)?:0).remove("offset$id")
             }
             "group"->if(dial){
                 edit.putInt("speed109.$id",(Phone108.group(c,id)+1)%Phone108.groups.size)
@@ -170,6 +170,22 @@ class PageReceiver108:BroadcastReceiver(){
                 val skin=if(op=="city")old.copy(city=(old.city+1)%Deck104.cities.size) else old.copy(fahrenheit=!old.fahrenheit)
                 edit.putString("skin$id",skin.save())
             }
+            "seal"->if(Deck104.kind(c,id) in listOf(0,1,7,8)){
+                if(android.os.Build.VERSION.SDK_INT<30 || !c.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure){
+                    android.widget.Toast.makeText(c,"Set a device lock on Android 11 or newer first",0).show()
+                    return
+                }
+                edit.putBoolean("guard110.$id",true)
+                reset()
+            }
+            "retry"->if(Deck104.kind(c,id) in listOf(1,7,8) && Contact110.allowed(c,id)){
+                Mail86.init(c);Mail86.retry110(Cloud84.me,id,page)
+            }
+            "map"->if(world>=0){
+                val q=WorldFeeds103.prefs(c)
+                q.edit().putBoolean("map110$id",!q.getBoolean("map110$id",world==2)).apply()
+                reset()
+            }
             "region"->if(world>=0){
                 val q=WorldFeeds103.prefs(c)
                 q.edit().putInt("region$id",(q.getInt("region$id",0)+1)%WorldFeeds103.regions.size).putInt("page$id",0).apply()
@@ -198,7 +214,10 @@ class PageReceiver108:BroadcastReceiver(){
         if(world>=0){
             if(reload)World103.refresh(c,id,world,false) else World103.draw(c,id,world)
         }else{
-            if(reload && Deck104.kind(c,id)>=0 && !Load104.busy())Deck104.request(c)
+            if(reload && Deck104.kind(c,id)>=0 && !Load104.busy()){
+                if(Deck104.kind(c,id) in listOf(1,7,8) && Contact110.allowed(c,id))Mail86.ready(c)
+                Deck104.request(c)
+            }
             c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(owner)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,intArrayOf(id)))
         }

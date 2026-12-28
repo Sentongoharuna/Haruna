@@ -146,6 +146,14 @@
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
             android:text="★ Pinned" android:background="@drawable/du_hint103"/>
     </LinearLayout>
+    <LinearLayout android:id="@+id/footer110" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.93" android:gravity="center">
+        <TextView android:id="@+id/messages110" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="Messages" android:textColor="#B5D7EA" android:textSize="12sp" android:gravity="center" android:background="@drawable/du_key103" android:maxLines="1" android:ellipsize="end"/>
+        <TextView android:id="@+id/du110" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="DU Call" android:textColor="#B5D7EA" android:textSize="12sp" android:gravity="center" android:background="@drawable/du_key103" android:maxLines="1" android:ellipsize="end"/>
+        <TextView android:id="@+id/fav110" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
+            android:text="Favourites" android:textColor="#B5D7EA" android:textSize="12sp" android:gravity="center" android:background="@drawable/du_key103" android:maxLines="1" android:ellipsize="end"/>
+    </LinearLayout>
 </LinearLayout>
 
 </FrameLayout>

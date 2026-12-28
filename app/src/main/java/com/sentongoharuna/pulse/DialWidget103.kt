@@ -20,7 +20,7 @@ class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         Signal104.schedule(c)
         ids.forEach{
-            if(Deck104.prefs(c).getInt("page$it",0)%4==0)m.updateAppWidget(it,render(c,it,current(it),speed=it in speedPages))
+            if(Deck104.prefs(c).getInt("page$it",0)%5==0)m.updateAppWidget(it,render(c,it,current(it),speed=it in speedPages))
             else Deck104.executor.execute{Deck104.update(c.applicationContext,it)}
         }
     }
@@ -37,6 +37,7 @@ class DialWidget103 : AppWidgetProvider() {
         val id=i.getIntExtra("widget",-1)
         val m=AppWidgetManager.getInstance(c)
         if(m.getAppWidgetInfo(id)?.provider!=ComponentName(c,javaClass))return
+        if(Contact110.sealed(c,id))return
         val locked=c.getSystemService(KeyguardManager::class.java)?.isDeviceLocked!=false
         val command=i.action.orEmpty().substringAfterLast('.')
         if(command.substringBefore(':') in setOf("answer","reject","mute","unmute","hold","resume")){
@@ -69,7 +70,7 @@ class DialWidget103 : AppWidgetProvider() {
         if(updated.isNotEmpty()){
             val clear=Runnable{
                 forget(id)
-                if(m.getAppWidgetInfo(id)?.provider==ComponentName(c,javaClass) && Deck104.prefs(c).getInt("page$id",0)%4==0)
+                if(m.getAppWidgetInfo(id)?.provider==ComponentName(c,javaClass) && Deck104.prefs(c).getInt("page$id",0)%5==0)
                     m.updateAppWidget(id,render(c,id,""))
             }
             drafts[id]=Draft(updated,SystemClock.elapsedRealtime()+60000,clear)
@@ -90,7 +91,7 @@ class DialWidget103 : AppWidgetProvider() {
                     if(matches.isNotEmpty())timer.post{
                         if(drafts[id]===target && id !in speedPages && eligible(app,id) && Deck104.kind(app,id)==8){
                             suggestions[id]=matches
-                            if(Deck104.prefs(app).getInt("page$id",0)%4!=0)return@post
+                            if(Deck104.prefs(app).getInt("page$id",0)%5!=0)return@post
                             m.updateAppWidget(id,live108(app,id))
                         }
                     }
@@ -100,6 +101,17 @@ class DialWidget103 : AppWidgetProvider() {
     }
 
     companion object {
+        // Cache voice accounts briefly so keypad taps do not repeatedly call Telecom.
+        private var simAt=0L
+        private var simCache=emptyList<android.telecom.PhoneAccount>()
+        @Synchronized private fun lines(c:Context,fresh:Boolean):List<android.telecom.PhoneAccount>{
+            if(!Phone108.personal(c))return emptyList()
+            val now=SystemClock.elapsedRealtime()
+            if(fresh || simAt==0L || now-simAt>30000){
+                simCache=Data76.sims(c);simAt=now
+            }
+            return simCache
+        }
         private data class Draft(val number:String,val until:Long,val clear:Runnable)
         private data class Choice(val value:String,val until:Long)
         private val choices=java.util.concurrent.ConcurrentHashMap<String,Choice>()
@@ -153,12 +165,16 @@ class DialWidget103 : AppWidgetProvider() {
                         if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING && Phone108.personal(app)){
                             Deck104.prefs(app).edit().remove("inside$id").remove("turn$id").putInt("page$id",0).apply()
                         }
-                        if(Deck104.prefs(app).getInt("page$id",0)%4==0)m.updateAppWidget(id,render(app,id,current(id),speed=id in speedPages))
+                        if(Deck104.prefs(app).getInt("page$id",0)%5==0)m.updateAppWidget(id,render(app,id,current(id),speed=id in speedPages))
                     }
                 }
             }
         }
         internal fun render(c:Context,id:Int,n:String,speed:Boolean=false,skin:Skin104=Deck104.style(c,id),pressed:String=""):RemoteViews{
+            if(Contact110.sealed(c,id)){
+                forget(id)
+                return Contact110.lockView(c,id)
+            }
             val f=Frame108.read(c,id)
             val fmt=Format108.read(c,id)
             val call=IslandInCallService.active()
@@ -170,7 +186,9 @@ class DialWidget103 : AppWidgetProvider() {
             val groupPage=Phone108.group(c,id)
             val group=pages.add("group","Speed dial",Phone108.groups[groupPage],"Nine slots per group","Next group",Page108.key(c,id,"group"))
             val menu=pages.add("phone","DU Phone","Dialler and contacts","Open the keypad, go to recent calls or check your SIM lines.","Keypad ↗",desk108(61,"keypad"))
-            val account=if(Deck104.prefs(c).contains("inside$id") && !Call76.locked(c))Data76.sims(c) else emptyList()
+            val inspecting=Deck104.prefs(c).contains("inside$id")
+            val lineList=if(f.known)lines(c,inspecting) else emptyList()
+            val account=if(inspecting)lineList else emptyList()
             val sim=pages.add("sim","SIM lines",account.joinToString("\n"){Phone108.line(c,it)}.ifBlank{"No lines reported"},
                 "Choose an available line for this call.","Choose SIM ↗",desk108(62,"keypad","sim"))
             val preferred=Deck104.prefs(c).getString("sim108.$id",null)
@@ -184,6 +202,7 @@ class DialWidget103 : AppWidgetProvider() {
             pages.add("tools","Phone settings","Keys & contacts","Configure number size, key shape, feedback, portraits and T9.",
                 "Phone settings ↗",desk108(64,"settings"))
             val localKeys=Phone108.settings(c,id,pages)
+            Contact110.guard(c,id,pages)
             val config=pages.settings(Instrument108.open(c,id,65,Intent(c,WidgetStudio104Activity::class.java).putExtra("widget",id)))
             fun dial(page:Int)=Page108.key(c,id,"dial",page.toString())
             if(call!=null || !skin.names) suggestions.remove(id)
@@ -302,7 +321,7 @@ class DialWidget103 : AppWidgetProvider() {
                 }
                 call!=null && svc!=null->IslandPhone78.state(call)+" · "+(if(svc.isMuted())"Mic off" else "Mic on")+" · "+Phone108.route(svc)
                 suggestion!=null->"T9   ›   "+suggestion.first.take(36)+"  ·  •••"+suggestion.second.takeLast(3)
-                f.h>=400 && fmt.density>=3->"SIM   /   "+Link104.read(c).signal
+                f.h>=410 && lineList.isNotEmpty()->lineList.take(2).mapIndexed{i,l->"SIM ${i+1} · "+l.label.toString().take(15)}.joinToString("     ")
                 else->""
             }
             fun visible(view:Int,b:Boolean)=r.setViewVisibility(view,if(b)android.view.View.VISIBLE else android.view.View.GONE)
@@ -332,7 +351,24 @@ class DialWidget103 : AppWidgetProvider() {
             r.setOnClickPendingIntent(R.id.phone_sim,sim)
             r.setOnClickPendingIntent(R.id.signal_lamp,net)
             r.setOnClickPendingIntent(R.id.signal_line,net)
+            val showFooter=(!f.known || f.h>=358) && call==null
+            visible(R.id.footer110,showFooter)
+            r.setOnClickPendingIntent(R.id.messages110,dial(4))
+            r.setOnClickPendingIntent(R.id.fav110,dial(1))
+            r.setOnClickPendingIntent(R.id.du110,pages.add("calls","DU calls","Voice and video","Choose a contact in the DU calling workspace.",
+                "DU calls ↗",Instrument108.open(c,id,730,DeskWidget86.launch(c,"calls"))))
+            if(showFooter && lineList.size>=2){
+                for((i,view) in listOf(R.id.d103clear,R.id.d103pin).withIndex()){
+                    val line=lineList[i]
+                    r.setTextViewText(view,"SIM ${i+1}"+if(preferred==line.accountHandle.id)" ✓" else "")
+                    r.setTextColor(view,if(preferred==line.accountHandle.id)accent else ice76)
+                    r.setOnClickPendingIntent(view,Page108.key(c,id,"go","line$i"))
+                }
+                r.setTextViewText(R.id.fav110,"Clear")
+                key(R.id.fav110,"clear")
+            }
             if(speed)r.setOnClickPendingIntent(keys[11],group)
+            if(call==null && suggestion==null)r.setOnClickPendingIntent(R.id.status108,sim)
             if(active && call!=null && svc!=null && Phone108.personal(c)){
                 val idCall=Phone108.token(call)
                 val held=call.state==android.telecom.Call.STATE_HOLDING

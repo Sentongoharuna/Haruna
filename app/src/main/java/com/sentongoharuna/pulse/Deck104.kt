@@ -77,7 +77,7 @@ internal object Deck104 {
         pendingInbox?.let{refreshHandler.removeCallbacks(it)}
         val refresh=Runnable{
             executor.execute{
-                runCatching{installed(app).filter{it.second==1 || it.second==7}.forEach{update(app,it.first)}}
+                runCatching{installed(app).filter{it.second==1 || it.second==7 || it.second==8 && Math.floorMod(prefs(app).getInt("page${it.first}",0),5)==4}.forEach{update(app,it.first)}}
             }
         }
         pendingInbox=refresh
@@ -94,7 +94,7 @@ internal object Deck104 {
         p.edit().putString("skin$id",initial.save()).apply()
         return initial
     }
-    fun clear(c:Context,id:Int){Phone108.clearCopy(c,id);prefs(c).edit().remove("sim108.$id").remove("inside$id").remove("turn$id").apply();Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
+    fun clear(c:Context,id:Int){Phone108.clearCopy(c,id);prefs(c).edit().remove("guard110.$id").remove("sim108.$id").remove("inside$id").remove("turn$id").apply();Format108.clear(c,id);prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
     fun kind(c:Context,id:Int):Int{
         val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider ?:return -1
         return providers.indexOfFirst{owner==ComponentName(c,it)}
@@ -146,7 +146,7 @@ internal object Deck104 {
         val pg=p.getInt("page$id",0)
         val m=AppWidgetManager.getInstance(c)
         val remote=runCatching{
-            if(k==8 && Math.floorMod(pg,4)==0)DialWidget103.live108(c,id)
+            if(k==8 && Math.floorMod(pg,5)==0)DialWidget103.live108(c,id)
             else render(c,id,k,style(c,id),pg,p.getInt("offset$id",0))
         }.getOrElse{
             android.util.Log.w("DUWidget","Widget unavailable: "+it.javaClass.simpleName)
@@ -210,7 +210,8 @@ internal object Deck104 {
     private val photos=intArrayOf(R.id.avatar0,R.id.avatar1,R.id.avatar2,R.id.avatar3)
     private fun visible108(c:Context,s:Skin104)=s.names && Phone108.personal(c)
     fun render(c:Context,id:Int,k:Int,s:Skin104,page:Int=0,offset:Int=0,safe:Boolean=false,sample:Boolean=false):RemoteViews{
-        val pages=when(k){7->s.stack.map{it-'0'};8->listOf(8,0,9,10);9->listOf(11);else->listOf(k)}
+        if(!sample && Contact110.sealed(c,id))return Contact110.lockView(c,id)
+        val pages=when(k){7->s.stack.map{it-'0'};8->listOf(8,0,9,10,1);9->listOf(11);else->listOf(k)}
         val index=Math.floorMod(page,pages.size)
         val mode=pages[index]
         val v=RemoteViews(c.packageName,R.layout.deck104)
@@ -324,7 +325,7 @@ internal object Deck104 {
         }
         if(safe){row(0,"Data unavailable",edit,"Edit");return v}
         val busy=Load104.busy()
-        val visible=s.names && !Cloud84.privateHost(c) && !busy && !Safe103.confidential && !sample && c.getSystemService(KeyguardManager::class.java)?.isDeviceLocked==false
+        val visible=!sample && !safe && visible108(c,s)
         val conditions=prefs(c).getString("conditions"+s.city,"").orEmpty()
         val weather=if(s.city==0)"Set weather city" else cities[s.city]+"   "+prefs(c).getString((if(s.fahrenheit)"weatherF" else "weather")+s.city,"· refresh")
         val section=if(pages.size==1)page else offset
@@ -392,6 +393,7 @@ internal object Deck104 {
                 }else{
                     val book=Data76.contacts(c).filter{!it.work && (mode==9 || IslandPhone67.flag(c,"pin",it.phone))}
                     val du=if(mode==0)Pulse87.fav(c).filter{!Private93.hidden(c,Cloud84.me,peerRoom86(listOf(Cloud84.me,it)))} else emptyList()
+                    val linked=if(du.isNotEmpty() && s.icons)Contact110.linked(c) else emptyMap()
                     val data=du.map{it to null}+book.map{"" to it}
                     if(data.isEmpty()){
                         row(0,"Choose people in Phone",launch,"Open")
@@ -408,10 +410,22 @@ internal object Deck104 {
                             row(j,p.name,dial,listOf("SIM","Video","SMS")[s.action],secondary,"Phone  ·  •••"+p.phone.takeLast(3))
                             open(photos[j],desk("keypad").putExtra("number",contactNumber).putExtra("action104",if(s.action==1)"sms108" else "video108"))
                             portrait(c,p)?.let{v.setImageViewBitmap(photos[j],it);v.setViewVisibility(photos[j],View.VISIBLE)}
+                            listOf("Review call","Message","Video").forEachIndexed{op,label->
+                                val target110=Intent(dial)
+                                if(op!=0)target110.putExtra("action104",if(op==1)"sms108" else "video108")
+                                pages108.add("person$j-$op",p.name,"Phone · •••"+p.phone.takeLast(3),
+                                    "Opening the tool never sends a message automatically.",label+" ↗",Instrument108.open(c,id,600+j*3+op,target110))
+                            }
                         }else{
                             val chat=Chat86Activity.direct(c,h)
                             val target=if(s.action==2)chat else address86(c,h,s.action==1).putExtra("widgetVideo90",s.action==1)
-                            row(j,h.duName86(),chat,listOf("Audio","Video","Chat")[s.action],target,"DU  ·  Tap name for chat")
+                            val name=h.duName86()
+                            val state=Contact110.status(h)
+                            row(j,name,chat,listOf("Audio","Video","Chat")[s.action],target,"DU  ·  "+state)
+                            if(s.icons)v.setImageViewBitmap(photos[j],Contact110.badge(linked[h]?.let{portrait(c,it)},name,0,state))
+                            listOf("Message" to chat,"DU voice" to address86(c,h,false),"DU video" to address86(c,h,true)).forEachIndexed{op,pair->
+                                pages108.add("du$j-$op",name,pair.first,state,pair.first+" ↗",Instrument108.open(c,id,640+j*3+op,pair.second))
+                            }
                         }
                     }
                 }
@@ -437,11 +451,27 @@ internal object Deck104 {
                         row(2,"Files and transfers",desk("files"),"Files")
                         row(3,"Message filters",edit,"Edit")
                     }
+                    val linked=if(chats.isNotEmpty() && s.icons)Contact110.linked(c) else emptyMap()
                     chats.drop(slots(chats.size)).take(4).forEachIndexed{j,(msg,h)->
                         val count=Mail86.unread90(user,h)
-                        val preview=if(s.snippets && msg.str("kind")=="text")"  "+msg.str("text").take(50) else ""
-                        row(j,h.duName86()+(if(rich)"" else preview),Chat86Activity.direct(c,h),if(count>0)"$count · Reply" else "Reply",
-                            ReplyDesk104Activity.launch(c,id,user,h),preview.ifBlank{if(count==0)"Read" else "$count unread"})
+                        val name=h.duName86()
+                        val state=Contact110.status(h)
+                        val brief=if(s.snippets)msg.str("text").take(50) else ""
+                        val mark=Contact110.delivery(msg,user,h)
+                        val stamp=Data76.stamp(msg.optLong("time"))
+                        val reply=ReplyDesk104Activity.launch(c,id,user,h)
+                        val detail=listOf(mark,stamp,brief).filter{it.isNotBlank()}.joinToString(" · ")
+                        row(j,name+if(rich)"" else "  ·  $mark",Chat86Activity.direct(c,h),if(count>0)"$count · Reply" else "Reply",reply,detail)
+                        v.setOnClickPendingIntent(keys[j],Instrument108.open(c,id,680+j,reply))
+                        if(s.icons){
+                            v.setImageViewBitmap(photos[j],Contact110.badge(linked[h]?.let{portrait(c,it)},name,count,state))
+                            v.setContentDescription(photos[j],"$name · $state · $count unread")
+                        }
+                        val detailPage=pages108.add("thread$j",name,brief.ifBlank{mark},"$detail · $count unread · $state",
+                            "Reply or record ↗",Instrument108.open(c,id,690+j,reply))
+                        v.setOnClickPendingIntent(rows[j],detailPage)
+                        v.setOnClickPendingIntent(photos[j],pages108.add("read$j",name,"Open conversation",stamp,"Read chat ↗",
+                            Instrument108.open(c,id,700+j,Chat86Activity.direct(c,h))))
                     }
                 }
             }
@@ -520,6 +550,9 @@ internal object Deck104 {
                 "Next city",Page108.key(c,id,"city"))
             pages108.add("units","Temperature",weather,"Weather from Open-Meteo","Switch °C / °F",Page108.key(c,id,"units"))
         }
+        val shield=if(k in listOf(0,1,7,8))Contact110.guard(c,id,pages108) else null
+        val activity=if(mode==1 && visible && Cloud84.me.isNotBlank() && !Private93.hidden(c,Cloud84.me,""))
+            Contact110.pages(c,id,pages108,Cloud84.me,s) else null
         val setup108=pages108.settings(Instrument108.open(c,id,3020,edit))
         val net108=pages108.network(Instrument108.open(c,id,3021,Intent(c,Network104Activity::class.java)))
         v.setOnClickPendingIntent(R.id.deck_edit,setup108)
@@ -531,12 +564,18 @@ internal object Deck104 {
             text(R.id.deck_page,"‹ Keypad")
             v.setOnClickPendingIntent(R.id.deck_page,Page108.key(c,id,"dial","0"))
         }
-        v.setOnClickPendingIntent(R.id.deck_title,Page108.key(c,id,"go","row0"))
+        v.setOnClickPendingIntent(R.id.deck_title,activity?:Page108.key(c,id,"go","row0"))
+        if(activity!=null){
+            text(R.id.deck_title,"Messages  ·  Activity")
+            v.setContentDescription(R.id.deck_title,"Daily communication and missed activity")
+        }else if(mode==1 && shield!=null && !sample){
+            v.setOnClickPendingIntent(R.id.deck_title,shield)
+        }
         v.setOnClickPendingIntent(R.id.signal_lamp,net108)
         v.setOnClickPendingIntent(R.id.signal_line,net108)
         if(frame.known && frame.small(fmt.density) && entries.isNotEmpty()){
             val first=entries.first()
-            val primary=Page108.key(c,id,"go","row0")
+            val primary=activity?:Page108.key(c,id,"go","row0")
             val alt=entries.getOrNull(1)
             val extra=entries.drop(1).take(if(frame.h>=275)3 else 1).joinToString("  ·  "){it.first}
             return pages108.finish(Instrument108.draw(c,id,frame,fmt,symbol,s,if(mode==6)"Weather" else titles[mode],

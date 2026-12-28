@@ -35,7 +35,13 @@ internal object WorldFeeds103 {
     const val CAM="NPS cameras"
     const val WITNESS="Monitor Stories"
     const val ISS="ISS position"
-    val regions=listOf("Uganda","East Africa","Africa","World")
+    const val AIS="Fintraffic AIS"
+    val regions=listOf("Uganda","East Africa","Africa","World","Kenya","Tanzania","United Kingdom","India","United States")
+    val cities=listOf("Kampala","Nairobi","Addis Ababa","London","Nairobi","Dar es Salaam","London","Delhi","New York")
+    val centres=listOf(0.347 to 32.58,-1.286 to 36.82,9.03 to 38.74,51.51 to -0.13,-1.286 to 36.82,
+        -6.79 to 39.21,51.51 to -0.13,28.61 to 77.21,40.71 to -74.01)
+    fun weather(region:Int)="Open-Meteo · "+cities.getOrElse(region){cities.first()}
+
     val urls=linkedMapOf(
         BBC to "https://feeds.bbci.co.uk/news/world/rss.xml",
         AJ to "https://www.aljazeera.com/xml/rss/all.xml",
@@ -51,8 +57,15 @@ internal object WorldFeeds103 {
         RADIO to "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/UG?hidebroken=true&limit=30",
         TV to "https://iptv-org.github.io/iptv/countries/ug.m3u",
         CAM to "https://www.nps.gov/subjects/watchingwildlife/webcams.htm",
-        ISS to "https://api.wheretheiss.at/v1/satellites/25544"
-    )
+        ISS to "https://api.wheretheiss.at/v1/satellites/25544",
+        AIS to "https://meri.digitraffic.fi/api/ais/v1/locations?latitude=60.1&longitude=24.95&radius=30"
+    ).apply{
+        regions.forEachIndexed{i,region->
+            val (lat,lon)=centres[i]
+            put(weather(i),"https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,precipitation,wind_speed_10m")
+            if(i>=4)put(region,"https://news.google.com/rss/search?q="+region.replace(" ","%20")+"&hl=en-UG&gl=UG&ceid=UG:en")
+        }
+    }
     fun prefs(c:Context)=c.duSharedPreferences("du.world103",Context.MODE_PRIVATE)
     fun safe(value:String):String{
         val u=value.trim().takeIf{it.length<=2048}?.toHttpUrlOrNull()?:return ""
@@ -66,18 +79,19 @@ internal object WorldFeeds103 {
     }
     fun sources(kind:Int,region:Int):List<String>{
         val wire=listOf(BBC,AJ)
-        val local=when(region){1->listOf("East Africa");2->listOf("Africa");3->wire;else->listOf(UG,LOCAL)}
+        val local=when(region){1->listOf("East Africa");2->listOf("Africa");3->wire;in 4..regions.lastIndex->listOf(regions[region]);else->listOf(UG,LOCAL)}
         val environment=listOf(QUAKE,WEATHER)
         return when(kind){
             0,7->environment+wire
-            2,11->local
+            2->local+weather(region)
+            11->local
             3->wire
-            4->listOf(AIR,SEA)
-            5->environment
+            4->listOf(AIR,AIS,SEA)
+            5->environment+weather(region)
             6->listOf(RADIO,TV,CAM)
             8->listOf(ISS,ORBIT)
             10->listOf(WITNESS)
-            else->(local+wire+environment+listOf(AIR,SEA,ORBIT,RADIO,TV,ISS)).distinct()
+            else->(local+wire+environment+listOf(AIR,AIS,SEA,ORBIT,RADIO,TV,ISS,weather(region))).distinct()
         }
     }
     fun read(c:Context,source:String):Bulletin103{
@@ -97,7 +111,8 @@ internal object WorldFeeds103 {
         if(now-p.getLong("tried.$source",0) in 0L..59999L)return
         p.edit().putLong("tried.$source",now).apply()
         val result=runCatching{
-            val request=okhttp3.Request.Builder().url(url).header("User-Agent","DUCamera/105.2.1 Android widgets").build()
+            val request=okhttp3.Request.Builder().url(url).header("User-Agent","DUCamera/105.3 Android widgets")
+                .apply{if(source==AIS)header("Digitraffic-User","DUCamera/widget-1053")}.build()
             val body=client.newCall(request).execute().use{response->
                 check(response.isSuccessful)
                 val bytes=response.peekBody(1500001L).bytes()
@@ -105,8 +120,12 @@ internal object WorldFeeds103 {
                 String(bytes,Charsets.UTF_8)
             }
             val rows=parse(source,body)
-            check(rows.isNotEmpty() || source in listOf(AIR,WEATHER,QUAKE,WITNESS))
+            check(rows.isNotEmpty() || source in listOf(AIR,WEATHER,QUAKE,WITNESS,AIS))
             val items=JSONArray()
+            if(source==ORBIT){
+                val orbit=JSONArray(body).objects().firstOrNull{it.optInt("NORAD_CAT_ID")==25544}
+                if(orbit!=null)p.edit().putString("issElements110",orbit.toString()).apply()
+            }
             rows.distinctBy{it.title.lowercase(Locale.ROOT)}.take(40).forEach{
                 items.put(it.copy(title=it.title.take(200),url=safe(it.url)).json())
             }
@@ -154,7 +173,9 @@ internal object WorldFeeds103 {
             val g=f.getJSONArray("geometry")
             val coords=g.optJSONObject(g.length()-1)?.optJSONArray("coordinates")
             News103(f.getString("title"),f.optJSONArray("sources")?.optJSONObject(0)?.optString("url").orEmpty(),
-                1,coords?.optDouble(1)?.takeIf{it.isFinite()},coords?.optDouble(0)?.takeIf{it.isFinite()})
+                if(warning.containsMatchIn(f.optString("title")))2 else 1,
+                coords?.optDouble(1)?.takeIf{it.isFinite()},coords?.optDouble(0)?.takeIf{it.isFinite()},
+                runCatching{Atlas110.utc(g.getJSONObject(g.length()-1).getString("date"))}.getOrDefault(0L))
         }
         AIR->{
             val root=JSONObject(body)
@@ -163,17 +184,38 @@ internal object WorldFeeds103 {
             (0 until minOf(50,a.length())).mapNotNull{j->
                 val r=a.optJSONArray(j)?:return@mapNotNull null
                 val lon=r.optDouble(5);val lat=r.optDouble(6)
-                if(!lon.isFinite()||!lat.isFinite())return@mapNotNull null
+                if(lat !in -90.0..90.0 || lon !in -180.0..180.0)return@mapNotNull null
                 val label=r.optString(1).trim().takeUnless{it.isBlank()||it=="null"}?:r.optString(0)
-                News103("$label · East Africa · "+if(r.optBoolean(8))"on ground" else "airborne",
-                    "https://opensky-network.org/",0,lat,lon,r.optLong(4)*1000)
+                val state=if(r.optBoolean(8))"On ground" else "Airborne"
+                val altitude=r.optDouble(13,r.optDouble(7)).takeIf{it.isFinite()}?.let{"${it.toInt()} m"}
+                val speed=r.optDouble(9).takeIf{it.isFinite()}?.let{"${(it*3.6).toInt()} km/h"}
+                News103(listOfNotNull(label,state,altitude,speed,"East Africa").joinToString(" · "),
+                    "https://opensky-network.org/",0,lat,lon,r.optLong(3,r.optLong(4))*1000)
             }
+        }
+        AIS->JSONObject(body).getJSONArray("features").objects().mapNotNull{f->
+            val pos=f.optJSONObject("geometry")?.optJSONArray("coordinates")?:return@mapNotNull null
+            val j=f.getJSONObject("properties")
+            val lat=pos.optDouble(1);val lon=pos.optDouble(0)
+            if(lat !in -90.0..90.0 || lon !in -180.0..180.0)return@mapNotNull null
+            val speed=j.optDouble("sog").takeIf{it in 0.0..102.2}?.let{"$it kn"}
+            val course=j.optDouble("cog").takeIf{it>=0 && it<360}?.let{"${it.toInt()}°"}
+            News103(listOfNotNull("Helsinki · MMSI "+j.optString("mmsi","—"),speed,course).joinToString(" · "),
+                "https://www.digitraffic.fi/en/marine-traffic/",0,lat,lon,j.optLong("timestampExternal"))
+        }
+        in cities.indices.map{weather(it)}->JSONObject(body).let{j->
+            val w=j.getJSONObject("current")
+            val date=Atlas110.utc(w.getString("time"))
+            listOf(News103(source.substringAfter("· ")+" · "+w.getDouble("temperature_2m")+" °C · "+
+                w.getDouble("precipitation")+" mm · Wind "+w.getDouble("wind_speed_10m")+" km/h",
+                "https://open-meteo.com/",0,j.getDouble("latitude"),j.getDouble("longitude"),date))
         }
         ORBIT->JSONArray(body).objects().map{News103(it.getString("OBJECT_NAME")+" · epoch "+it.optString("EPOCH").take(16),
             "https://celestrak.org/NORAD/elements/")}
         ISS->JSONObject(body).let{j->
             val lat=j.getDouble("latitude");val lon=j.getDouble("longitude")
-            listOf(News103(String.format(Locale.US,"ISS · %.2f°, %.2f° · %.0f km",lat,lon,j.getDouble("altitude")),
+            listOf(News103(String.format(Locale.US,"ISS · %.2f°, %.2f° · %.0f km",lat,lon,j.getDouble("altitude"))+
+                (j.optDouble("velocity").takeIf{it.isFinite()}?.let{String.format(Locale.US," · %.2f km/s",it/3600)}?:""),
                 "https://wheretheiss.at/",0,lat,lon,j.optLong("timestamp")*1000))
         }
         RADIO->JSONArray(body).objects().map{News103(it.getString("name")+" · radio directory",it.optString("homepage"))}

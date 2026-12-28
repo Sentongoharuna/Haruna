@@ -69,7 +69,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
     override fun onDeleted(c:Context,ids:IntArray){
         ids.forEach{Format108.clear(c,it)}
         val e=WorldFeeds103.prefs(c).edit()
-        for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
+        for(id in ids)for(k in listOf("map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -198,7 +198,7 @@ internal object World103 {
         val state=when{
             sample->"DEMO"
             updating->"SYNC"
-            b!=null && (b.failed || b.at==0L || now-b.at>5400000L)->"SAVED"
+            b!=null && (Atlas110.status(b,now)!="Fetched")->"SAVED"
             n!=null && n.level>=2->"ALERT"
             good==0->"NO FEED"
             data.any{it.failed}->"PARTIAL"
@@ -219,13 +219,24 @@ internal object World103 {
             b.at==0L->b.source+" · unavailable"
             else->{
                 val state=when{
-                    b.failed || now-b.at>5400000L->"SAVED"
+                    Atlas110.status(b,now)!="Fetched"->"SAVED"
                     b.source==WorldFeeds103.WITNESS->"UNVERIFIED"
                     else->"REPORTED"
                 }
                 "$state · ${b.source} · "+stamp(b.at)
             }
         }
+        val region=p.getInt("region$id",0).coerceIn(WorldFeeds103.regions.indices)
+        val orbit=if(!sample && (k==8 || k==12) && !Load104.busy())runCatching{
+            Atlas110.Orbit(org.json.JSONObject(p.getString("issElements110","{}")!!)).takeIf{abs(now-it.epoch)<86400000L}
+        }.getOrNull() else null
+        fun reading(source:String):String{
+            val feed=data.firstOrNull{it.source==source}?:return "—"
+            if(feed.at==0L)return "—"
+            return feed.records.size.toString()+(if(Atlas110.status(feed,now)=="Fetched")"" else "*")
+        }
+        val stats="Air "+reading(WorldFeeds103.AIR)+"   ·   AIS "+reading(WorldFeeds103.AIS)+"   ·   Orbit "+reading(WorldFeeds103.ORBIT)+"   ·   Quakes "+reading(WorldFeeds103.QUAKE)
+        val climate=data.find{it.source.startsWith("Open-Meteo")}?.records?.firstOrNull()?.title
         val story=when{
             k==10 && p.getString("stories","").isNullOrBlank()->"Set your Monitor server in Setup to read public reports"
             summary && b!=null->{
@@ -236,14 +247,14 @@ internal object World103 {
             n==null && updating->"Waiting for a public feed…"
             n==null && good==0->"No data available · Refresh to try again"
             n==null->"No matching reports · Check filters in Setup"
-            k==12->stamp(now).takeLast(5)+" local · "+stamp(now,true).takeLast(5)+" UTC · $good/${data.size} feeds\n"+n.title
+            k==12->stats+"\n"+n.title
             k==0->"${rows.size} flagged · "+n.title
             else->n.title
         }
         r.setTextViewText(R.id.wm103title,if(where.isEmpty())name else "$name$where")
         if(where.isNotEmpty())type106.text(r,14,R.id.wm103title)
         val age=Readings104.age(n?.published?:0L,now)
-        val meta=if(age.isNotEmpty() && !sample && b!=null && !b.failed && b.at>0 && now-b.at in 0L..5400000L)
+        val meta=if(age.isNotEmpty() && !sample && b!=null && Atlas110.status(b,now)=="Fetched")
             (if(b.source==WorldFeeds103.WITNESS)"UNVERIFIED · " else "")+b.source+" · "+age+" · checked "+stamp(b.at).takeLast(5) else fetch
         r.setTextViewText(R.id.wm103meta,meta)
         val frame=if(sample)Frame108(0,0) else Frame108.read(c,id)
@@ -285,6 +296,34 @@ internal object World103 {
             r.setViewVisibility(R.id.wm103globe,View.VISIBLE)
             r.setImageViewBitmap(R.id.wm103globe,globe(rows.map{it.first},n?.lon?:ix*35.0))
         }
+        val atlas=!slim && height>=210 && k in listOf(0,2,4,5,7,8,12) && !Load104.busy()
+        val zoomed=p.getBoolean("map110$id",k==2)
+        if(atlas){
+            r.setViewVisibility(R.id.wm103globe,View.GONE)
+            r.setViewVisibility(R.id.map110,View.VISIBLE)
+            r.setImageViewBitmap(R.id.map110,Atlas110.chart(c,rows.map{it.first},n,region,orbit,now,zoomed))
+            r.setContentDescription(R.id.map110,if(zoomed)"$area · map options" else "World map · map options")
+            if(height<330){
+                r.setViewVisibility(R.id.signal_line,View.GONE)
+                r.setViewVisibility(R.id.wm104nextStory,View.GONE)
+            }
+            fmt.put(r,R.id.wm103story,story+related,if(height<300)12 else 14)
+            if(k==12){
+                r.setTextViewText(R.id.wm103meta,if(sample)"SAMPLE DATA" else "$area  ·  $good/${data.size} feeds  ·  "+(b?.source?:"Waiting"))
+                if(height>=330 && climate!=null){
+                    r.setViewVisibility(R.id.wm104nextStory,View.VISIBLE)
+                    r.setTextViewText(R.id.wm104nextStory,climate)
+                }
+            }
+        }
+        val rolling=k==3 && height>=198 && count>1 && !sample && !Load104.busy() && SignalLights.motion(c) &&
+            p.getBoolean("blink$id",true) && Alien105.motion(c,id).pattern!=4 &&
+            !c.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
+        if(rolling){
+            r.setViewVisibility(R.id.wm104nextStory,View.GONE)
+            r.setViewVisibility(R.id.wire110,View.VISIBLE)
+            r.removeAllViews(R.id.wire110)
+        }
         val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         fun button(view:Int,op:String){
             val i=Intent(c,panels[k]).setAction("du.world103.$id.$op").putExtra("widget",id).putExtra("count",count)
@@ -302,22 +341,61 @@ internal object World103 {
             Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
         val inside=Page108(c,id)
-        val place=listOfNotNull(n?.lat,n?.lon).joinToString("°, ")
+        val place=if(n?.lat!=null && n.lon!=null)String.format(Locale.US,"%.3f°, %.3f°",n.lat,n.lon) else ""
         val report=inside.add("report",name,story,listOf(fetch,age,place).filter{it.isNotBlank()}.joinToString("  ·  "),
             if(url.isNotBlank())"Source ↗" else "",link.takeIf{url.isNotBlank()})
+        if(n!=null && b!=null){
+            inside.add("summary","Report check",Atlas110.category(n)+" · "+Atlas110.summary(n,b,data),
+                b.source+" · "+if(n.published>0)stamp(n.published) else "No publication time supplied")
+        }
         rows.drop(ix+1).plus(rows.take(ix)).take(8).forEachIndexed{j,(article,feed,_)->
             val source=WorldFeeds103.safe(article.url)
-            inside.add("article$j",feed.source,article.title,Readings104.age(article.published,now),"Source ↗",
+            val articlePage=inside.add("article$j",feed.source,article.title,Readings104.age(article.published,now),"Source ↗",
                 source.takeIf{it.isNotBlank()}?.let{Instrument108.open(c,id,500+j,Intent(Intent.ACTION_VIEW,Uri.parse(it)))})
+            if(rolling && j<5){
+                val wire=RemoteViews(c.packageName,R.layout.ticker110)
+                val tag=if(article.level>0)"Alert words" else Atlas110.category(article)
+                val at=if(article.published>0)stamp(article.published) else "Undated"
+                wire.setTextViewText(R.id.headline110,"$tag  ·  "+feed.source+"  ·  "+at+"\n"+article.title)
+                wire.setOnClickPendingIntent(R.id.headline110,articlePage)
+                r.addView(R.id.wire110,wire)
+            }
         }
-        data.forEachIndexed{j,d->inside.add("feed$j","Feed status",d.source,
-            if(d.at<=0)"Waiting for reports" else Readings104.age(d.at,now)+" · "+d.records.size+" reports"+if(d.failed)" · Saved" else "",
+        val mapPage=inside.add("map","Map  ·  "+if(zoomed)area else "World",
+            "Amber and red mark flagged events. Mint marks other positions.",
+            "White ring · selected report. Blue ring · regional centre. Only geolocated records appear.",
+            if(zoomed)"Show world" else "Focus on $area",Page108.key(c,id,"map"))
+        r.setOnClickPendingIntent(R.id.map110,mapPage)
+        val regionPage=inside.add("region","Area",area,"Selects headlines, weather city or map focus where available. Aircraft and vessel coverage is fixed.",
+            "Next region",Page108.key(c,id,"region"))
+        if(k in listOf(2,5,8,11,12))r.setOnClickPendingIntent(R.id.wm103title,regionPage)
+        if(k==8)r.setOnClickPendingIntent(R.id.wm103title,Page108.key(c,id,"go","pass"))
+        if(k in listOf(4,12)){
+            val vessels=data.find{it.source==WorldFeeds103.AIS}
+            val moving=vessels?.records?.count{n->Regex("""([0-9.]+) kn""").find(n.title)?.groupValues?.get(1)?.toDoubleOrNull()?.let{it>=1}==true}
+            inside.add("port","Helsinki approaches","AIS records · "+reading(WorldFeeds103.AIS),
+                if(vessels==null || vessels.at<=0)"No positions yet" else "$moving reporting ≥ 1 kn · "+stamp(vessels.at)+" · Sample only")
+            inside.add("coverage","Coverage","OpenSky · East Africa. AIS · Helsinki only. Maritime news is separate.",
+                "Sample counts, up to 40 records per feed. * indicates cached or delayed data.")
+            inside.add("licence","Fintraffic / digitraffic.fi","AIS · CC BY 4.0","Positions filtered and movement summarised by DU",
+                "View licence ↗",Instrument108.open(c,id,480,Intent(Intent.ACTION_VIEW,Uri.parse("https://creativecommons.org/licenses/by/4.0/"))))
+        }
+        if(k==8 || k==12){
+            val pass=orbit?.pass(now,WorldFeeds103.centres[region])
+            inside.add("pass","ISS · "+WorldFeeds103.cities[region],
+                when{orbit==null->"Recent CelesTrak elements needed";pass==null->"No pass above 15° estimated in 12 hours";else->"Approx. "+stamp(pass,true)+" UTC · above 15°"},
+                "Purple · estimated orbit. Geometry only. Sunlight, clouds and actual visibility are unknown.")
+        }
+        val sources=inside.add("sources","Source status","$good of ${data.size} feeds fetched without errors",
+            "Use arrows for individual fetch times. Delayed readings can still be displayed.","Refresh",Page108.key(c,id,"refresh"))
+        r.setOnClickPendingIntent(R.id.wm103page,sources)
+        data.forEachIndexed{j,d->inside.add("feed$j",d.source,Atlas110.status(d,now)+" · "+d.records.size+" saved",
+            if(d.at<=0)"No successful fetch" else "Last success "+stamp(d.at)+" · "+Readings104.age(d.at,now),
             "Refresh",Page108.key(c,id,"refresh"))}
-        if(k in listOf(2,11))inside.add("region","Area",area,"Choose a different local feed","Next region",Page108.key(c,id,"region"))
         val configure=inside.settings(setup)
         val net=inside.network(Instrument108.open(c,id,495,Intent(c,Network104Activity::class.java)))
         r.setOnClickPendingIntent(R.id.wm103story,report)
-        r.setOnClickPendingIntent(R.id.wm103title,report)
+        if(k !in listOf(2,5,8,11,12))r.setOnClickPendingIntent(R.id.wm103title,report)
         r.setOnClickPendingIntent(R.id.wm103set,configure)
         r.setOnClickPendingIntent(R.id.signal_lamp,net)
         r.setOnClickPendingIntent(R.id.signal_line,net)

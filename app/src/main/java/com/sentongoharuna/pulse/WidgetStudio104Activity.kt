@@ -77,7 +77,7 @@ class WidgetStudio104Activity:Activity(){
             column.add76(type76(heading,18,ice76,true),-1,46)
             val frame=FrameLayout(this)
             val page=if(id>0)Deck104.prefs(this).getInt("page$id",0) else 0
-            val keypad=provider==8 && Math.floorMod(page,4)==0
+            val keypad=provider==8 && Math.floorMod(page,5)==0
             val instance=if(id>0)id else -1400-provider
             val rendered=if(provider<0 || Load104.busy())false else runCatching{
                 val remote=if(provider<10){

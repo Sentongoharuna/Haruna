@@ -31,6 +31,7 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         val panel=card(DialWidget103.render(a,701,"+256000"),410,0)
         check(panel.findViewById<TextView>(R.id.d103number).text.toString()=="••••000")
         check(panel.findViewById<View>(R.id.d103call).hasOnClickListeners())
+        for(key in listOf(R.id.messages110,R.id.fav110,R.id.du110)) check(panel.findViewById<View>(key).hasOnClickListeners())
     }
     try{
         Thread.sleep(500)

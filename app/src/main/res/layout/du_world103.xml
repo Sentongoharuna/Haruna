@@ -33,6 +33,11 @@
             android:gravity="start|center_vertical" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#7DE4D2" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"
             android:text="Source  ·  Last update"/>
     </LinearLayout>
+    <android.widget.ImageView android:id="@+id/map110" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.9"
+        android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="Map and source details"/>
+    <ViewFlipper android:id="@+id/wire110" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.2"
+        android:visibility="gone" android:flipInterval="18000" android:autoStart="true"
+        android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.65" android:orientation="horizontal">
         <android.widget.ImageView android:id="@+id/wm103globe" android:layout_width="58dp" android:layout_height="match_parent" android:visibility="gone" android:contentDescription="Globe with available event positions"/>
         <TextView android:id="@+id/wm103story" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"

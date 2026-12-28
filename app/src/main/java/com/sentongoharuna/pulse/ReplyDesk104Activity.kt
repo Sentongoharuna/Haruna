@@ -15,8 +15,25 @@ class ReplyDesk104Activity:Activity(){
     private val widget by lazy{intent.getIntExtra("widget",-1)}
     private fun allowed()=account.isNotBlank() && peer.isNotBlank() && peer!=account && Cloud84.me==account &&
         !Call76.locked(this) && !Cloud84.privateHost(this) && !Safe103.confidential &&
-        !Private93.hidden(this,account,room) && Deck104.kind(this,widget) in listOf(1,7) && Deck104.style(this,widget).names
+        !Private93.hidden(this,account,room) && Deck104.kind(this,widget) in listOf(1,7,8) && Contact110.allowed(this,widget)
 
+    private val voice by lazy{
+        Share86(this,{if(allowed())room else ""}){j,file->
+            if(!allowed()){
+                file.delete()
+                finish()
+            }else{
+                Mail86.init(applicationContext)
+                Mail86.send(compose86(listOf(account,peer),room=room,kind="file").put("text",j.str("text")).put("mime",j.str("mime")),file)
+                Toast.makeText(this,"Saving voice note to outbox",0).show()
+                finish()
+            }
+        }
+    }
+    override fun onRequestPermissionsResult(code:Int,names:Array<out String>,results:IntArray){
+        super.onRequestPermissionsResult(code,names,results)
+        if(code==8603 && allowed())voice.permission(code,results.firstOrNull()==0)
+    }
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -37,6 +54,9 @@ class ReplyDesk104Activity:Activity(){
             quick.add76(btn76(s){input.text.insert(input.selectionEnd.coerceAtLeast(0),s)},0,53,1f,2)
         }
         body.add76(quick)
+        body.add76(btn76("Voice note   ·   Record and review"){
+            if(allowed())voice.record() else finish()
+        },-1,44)
         val row=row76()
         val status=type76("Check the recipient before sending",12,hint76).apply{maxLines=2}
         body.add76(status,-1,42)
@@ -64,7 +84,7 @@ class ReplyDesk104Activity:Activity(){
         window.setLayout(minOf(resources.displayMetrics.widthPixels-dp76(16),dp76(440)),WindowManager.LayoutParams.WRAP_CONTENT)
     }
     override fun onResume(){super.onResume();if(!allowed())finish()}
-    override fun onStop(){super.onStop();if(!isChangingConfigurations)finish()}
+    override fun onStop(){voice.stop();super.onStop();if(!isChangingConfigurations)finish()}
     companion object{
         internal fun launch(c:Context,id:Int,user:String,h:String)=Intent(c,ReplyDesk104Activity::class.java)
             .putExtra("user",user).putExtra("peer",h).putExtra("widget",id)

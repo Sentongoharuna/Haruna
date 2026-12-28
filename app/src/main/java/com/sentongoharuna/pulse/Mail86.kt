@@ -162,6 +162,32 @@ internal object Mail86 {
         val messages=read(user,"room=? AND visible=1 ORDER BY stamp DESC LIMIT 100",peerRoom86(listOf(user,h)))
         return messages.count{it.str("from")==h && !it.optBoolean("deleted") && !it.optBoolean("seen")}
     }
+    private val attempts110=ConcurrentHashMap<String,Boolean>()
+    private fun record110(user:String,j:JSONObject,state:Boolean?){
+        val key=user+"/"+j.str("id")
+        if(state==null)attempts110.remove(key) else{
+            if(attempts110.size>512)attempts110.clear()
+            attempts110[key]=state
+        }
+        if(::app.isInitialized)Deck104.mailChanged(app)
+    }
+    fun failed110(row:JSONObject)=attempts110[owner+"/"+row.str("id")]==false
+    fun sending110(row:JSONObject)=attempts110[owner+"/"+row.str("id")]==true
+    fun recent110(user:String):List<JSONObject>{
+        if(owner!=user || user.isEmpty() || Private93.hidden(app,user,""))return emptyList()
+        return read(user,"visible=1 ORDER BY stamp DESC LIMIT 500").filter{
+            !it.optBoolean("deleted") && !Private93.hidden(app,user,it.str("room"))
+        }
+    }
+    fun retry110(user:String,widget:Int,id:String){
+        async{
+            if(owner!=user || user.isBlank() || !Contact110.allowed(app,widget) || !uuid.matches(id))return@async
+            val row=one(user,id)?:return@async
+            if(row.str("kind")!="file" || row.optBoolean("deleted") || Private93.hidden(app,user,row.str("room")))return@async
+            if(!failed110(row) && !paused87(row) && !row.optBoolean("queued"))return@async
+            if(user==owner && Contact110.allowed(app,widget))transfer87(row,"")
+        }
+    }
     fun files()=read(owner,"visible=1 ORDER BY stamp DESC").filter{it.str("kind")=="file"&&!it.optBoolean("deleted")}
     fun folder(user:String=owner)=File(app.filesDir,"transfer86/"+user).apply{mkdirs()}
     fun local(j:JSONObject,user:String=owner):File{
@@ -204,7 +230,7 @@ internal object Mail86 {
                 val room=peerRoom86(members)
                 fun permitted()=user.isNotBlank() && user==owner && peer.isNotBlank() && peer!=user &&
                     !Private93.hidden(app,user,room) && !Cloud84.privateHost(app) && !Safe103.confidential &&
-                    !Call76.locked(app) && Deck104.kind(app,widget) in listOf(1,7) && Deck104.style(app,widget).names
+                    !Call76.locked(app) && Deck104.kind(app,widget) in listOf(1,7,8) && Contact110.allowed(app,widget)
                 check(permitted() && value.isNotBlank() && value.length<=3500)
                 val row=checkNotNull(list(room,1).firstOrNull())
                 check(!row.optBoolean("deleted") && row.members86().sorted()==members.sorted() && row.str("room")==room)
@@ -326,8 +352,13 @@ internal object Mail86 {
         set(v){prefs.edit().putBoolean(key87,v).apply();kick()}
     private data class Sample87(val start:Long,val base:Long,val now:Long,val bytes:Long)
     private val samples87=ConcurrentHashMap<String,Sample87>()
+    @Volatile private var lastDraw110=0L
     private fun progress87(id:String,bytes:Long){
         val now=android.os.SystemClock.elapsedRealtime()
+        if(now-lastDraw110>=5500 && !Load104.busy()){
+            lastDraw110=now
+            Deck104.mailChanged(app)
+        }
         val old=samples87[id]
         samples87[id]=if(old==null||old.bytes>bytes||now-old.now>25000)Sample87(now,bytes,now,bytes)else old.copy(now=now,bytes=bytes)
     }
@@ -592,9 +623,12 @@ internal object Mail86 {
             if(wait&&ready.any{it.str("kind")=="file"})workWifi88()
             val pending=ready.filterNot{wait&&it.str("kind")=="file"}.sortedBy{if(it.str("kind")!="file")0 else if(priority89(it))1 else 2}.take(48)
             for(j in pending){
-                try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){if(j.str("kind")=="file")transferFault951(t,user);err=error(t);if(t is IOException)break}
+                try{
+                    if(j.str("kind")=="file")allow87(j)
+                    record110(user,j,true);post(user,j);record110(user,j,null)
+                }catch(stop:Stopped87){record110(user,j,null)}catch(t:Exception){record110(user,j,false);if(j.str("kind")=="file")transferFault951(t,user);err=error(t);if(t is IOException)break}
             }
-            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){transferFault951(e,user);err=error(e)}finally{downloads.remove(v.str("file"))}}
+            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")}.sortedByDescending{priority89(it)})if(!paused87(v)&&downloads.add(v.str("file"))){try{record110(user,v,true);download(user,v);record110(user,v,null)}catch(stop:Stopped87){record110(user,v,null)}catch(e:Exception){record110(user,v,false);transferFault951(e,user);err=error(e)}finally{downloads.remove(v.str("file"))}}
             state=err.ifBlank{"Connected"}
             val more=rows.length()==24||pending.size>=48
             if(more&&err.isBlank())main.postDelayed({kick()},500)
@@ -617,7 +651,7 @@ internal object Mail86 {
             db.execSQL("INSERT OR IGNORE INTO wanted86 VALUES(?,?)",arrayOf<Any>(user,j.str("id")))
             work()
             net.execute{
-                try{download(user,j);ui{if(user==owner)done(f)}}catch(e:Exception){transferFault951(e,user);state=error(e);work()}finally{downloads.remove(id)}
+                try{record110(user,j,true);download(user,j);record110(user,j,null);ui{if(user==owner)done(f)}}catch(e:Exception){record110(user,j,if(e is Stopped87)null else false);transferFault951(e,user);state=error(e);work()}finally{downloads.remove(id)}
             }
         }
     }

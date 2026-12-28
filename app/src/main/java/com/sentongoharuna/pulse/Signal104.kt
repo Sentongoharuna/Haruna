@@ -331,17 +331,17 @@ internal object Signal104{
             if(Load104.busy())return
             val skin=Deck104.style(c,id)
             val frame=Frame108.read(c,id)
-            if(k==9 || Deck104.prefs(c).contains("inside$id") ||
+            if(k==9 || Contact110.sealed(c,id) || Deck104.prefs(c).contains("inside$id") ||
                 frame.known && (frame.small(Format108.read(c,id).density) || k==8 && (frame.w<244 || frame.h<275))){
                 Deck104.update(c,id)
                 continue
             }
 
-            val keys=k==8 && Math.floorMod(Deck104.prefs(c).getInt("page$id",0),4)==0
+            val keys=k==8 && Math.floorMod(Deck104.prefs(c).getInt("page$id",0),5)==0
             // Do not replace keypad state, typed numbers, private rows or click actions.
             val v=RemoteViews(c.packageName,if(keys)R.layout.du_phone103 else R.layout.deck104)
             val page=Deck104.prefs(c).getInt("page$id",0)
-            val mode=if(k==8)listOf(8,0,9,10)[Math.floorMod(page,4)] else k
+            val mode=if(k==8)listOf(8,0,9,10,1)[Math.floorMod(page,5)] else k
             bind(c,v,id,skin,mode,tall=keys,link=link)
             runCatching{m.partiallyUpdateAppWidget(id,v)}
         }

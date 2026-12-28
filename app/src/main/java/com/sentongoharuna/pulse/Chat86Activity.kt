@@ -98,6 +98,7 @@ class Chat86Activity:Activity(){
             Cloud84.find(h,{v->
                 if(!isDestroyed && account==owner){
                     presence92[h]=v.optString("presence92","Hidden")
+                    Contact110.observed(account,h,presence92.getValue(h))
                     if(page=="home"&&active&&!locked92)refresh()
                 }
             },{presence92.remove(h)})

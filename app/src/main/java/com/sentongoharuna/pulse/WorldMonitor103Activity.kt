@@ -50,7 +50,7 @@ class WorldMonitor103Activity:Activity(){
         line("DU  /  "+World103.labels[k])
         line("Tap a headline to visit its publisher. Arrows browse saved items. Times show when DU retrieved them. These feeds can be delayed and do not replace emergency alerts.",true)
         val name=edit(p.getString("label$id","").orEmpty(),"Widget title")
-        val region=if(k in listOf(1,2,9,11,12)){
+        val region=if(k in listOf(0,1,2,4,5,7,8,9,11,12)){
             line("News area")
             choice(WorldFeeds103.regions,p.getInt("region$id",0))
         }else null
