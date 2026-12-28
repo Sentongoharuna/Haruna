@@ -1,0 +1,48 @@
+name: Interview 106.1 unfolded capture retry
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/fold1061.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  interviewfold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 20188556795cbcfe161574bb956d58f8e6db51f8
+          sparse-checkout: ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52397484668
+          name: DU91-test-runner-52397484668
+          path: runner
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Record Interview during severe warning and verify the safety copy
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back virtualscene
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash ci/interview116.sh fold
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DU-Camera-1061-interviewfold-${{ github.run_id }}
+          path: proof94/
+          if-no-files-found: error
