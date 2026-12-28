@@ -16,6 +16,12 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
     lateinit var holder:FrameLayout
     ui{
         holder=FrameLayout(a)
+        val flat=Theme112(pattern=9,line=3,interval=4)
+        val raised=Studio112.art(a,flat.copy(relief=1),320,180)
+        val inset=Studio112.art(a,flat.copy(relief=2),320,180)
+        check(!raised.sameAs(inset))
+        check(!raised.sameAs(Studio112.art(a,flat.copy(relief=1,light=135),320,180)))
+        check(Studio112.art(a,flat,320,180).sameAs(Studio112.art(a,flat.copy(relief=1,depth=0),320,180)))
         val items=listOf("Wind · 12 km/h","Rain · 35%","Rain · 35%").map{Ticker113.Entry(it)}
         for(layout in listOf(R.layout.deck104,R.layout.du_world103,R.layout.tile106,R.layout.page108,R.layout.du_phone103)){
             val v=RemoteViews(a.packageName,layout)

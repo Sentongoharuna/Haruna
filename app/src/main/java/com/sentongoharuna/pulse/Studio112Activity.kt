@@ -237,11 +237,21 @@ class Studio112Activity:Activity(){
                 slider("Surface opacity",0,100,t.opacity,"%"){t.copy(opacity=it)}
             }
             2->{
-                val patterns=listOf("Plain","Glass","Dot grid","Waves","Orbit","Spectrum dots","Instrument ticks","Hatching")
+                val patterns=listOf("Plain","Glass","Dot grid","Waves","Orbit","Spectrum dots","Instrument ticks","Hatching","Ruled lines","Isometric grid")
+                row(("Line · "+Theme112.lines[t.line]) to {pick76("Outline style",Theme112.lines){set(t.copy(line=it))}},
+                    ("3D · "+Theme112.surfaces[t.relief]) to {pick76("Surface shape",Theme112.surfaces){set(t.copy(relief=it))}})
+                row("Fine dots" to {set(t.copy(line=2,width=16,interval=4))},
+                    "3D gold" to {set(t.copy(line=3,width=14,edge=0xffb700,interval=5,relief=3,depth=85,light=315,pattern=9,detail=38))},
+                    "Flat" to {set(t.copy(relief=0))})
+                slider("Edge in tenths of a dp",0,35,t.width){t.copy(width=it)}
+                slider("Line spacing",2,16,t.interval," dp"){t.copy(interval=it)}
+                if(t.relief!=0){
+                    slider("3D depth",0,100,t.depth,"%"){t.copy(depth=it)}
+                    slider("Light direction",0,360,t.light,"°"){t.copy(light=it)}
+                }
                 row(("Texture  ·  "+patterns[t.pattern]) to {pick76("Surface",patterns){set(t.copy(pattern=it))}})
                 slider("Detail",0,100,t.detail,"%"){t.copy(detail=it)}
                 slider("Corners",0,42,t.radius," dp"){t.copy(radius=it)}
-                slider("Edge in tenths of a dp",0,35,t.width){t.copy(width=it)}
                 slider("Inset",0,8,t.inset," dp"){t.copy(inset=it)}
                 row("Choose photo" to {choose(21,"image/*")},"Clear photo" to {set(t.copy(photo=""))})
                 slider("Photo strength",0,95,t.photoMix,"%"){t.copy(photoMix=it)}
@@ -257,7 +267,7 @@ class Studio112Activity:Activity(){
                 listOf("Inherit activity signals","Steady light","Hide status light").forEachIndexed{i,s->
                     panel.add76(key(s,t.lamp==i){set(t.copy(lamp=i))},-1,48,0f,3)
                 }
-                line("Use the original signal to follow live events. Steady and hidden suppress decorative pulse effects. Call and recording status text stays visible.")
+                line("Inherit follows live events. Steady and hidden pause the ticker and decorative pulses. Call and recording status text stays visible.")
             }
             else->library()
         }

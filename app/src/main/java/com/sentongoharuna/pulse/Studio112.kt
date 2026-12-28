@@ -140,6 +140,19 @@ internal object Studio112 {
                 p.color=alpha(t.edge,light)
                 for(u in listOf(12f,a-12f))for(v in listOf(12f,b-12f))cv.drawCircle(u,v,2.3f,p)
             }
+            8,9->{
+                val step=t.interval*2f
+                p.strokeWidth=(stroke*.55f).coerceIn(.5f,1.5f)
+                var pos=-b.toFloat()
+                while(pos<a+b){
+                    if(t.pattern==8)cv.drawLine(0f,pos,a.toFloat(),pos,p)
+                    else{
+                        cv.drawLine(pos,0f,pos+b*.58f,b.toFloat(),p)
+                        cv.drawLine(pos,0f,pos-b*.58f,b.toFloat(),p)
+                    }
+                    pos+=step
+                }
+            }
             7->{
                 p.strokeWidth=1.25f
                 for(i in 1..min(29,a/6)){
@@ -149,10 +162,7 @@ internal object Studio112 {
             }
         }
         cv.restore()
-        if(stroke>0){
-            p.color=rgb(t.edge);p.style=Paint.Style.STROKE;p.strokeWidth=stroke
-            cv.drawPath(path,p)
-        }
+        Frame113.draw(cv,t,box,path,radius)
         layers.put(key,img)
         return img
     }
