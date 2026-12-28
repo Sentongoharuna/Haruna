@@ -377,6 +377,29 @@ jobs:
           adb exec-out screencap -p > shots/TodayHost.png
           in_widget tile_btn2 tile_detail
           grep -q 'Priorities' ui.xml
+          function custom_size {
+            adb shell am start -S -W -n org.duwidget.test/.Host --es widget "$1" --ei wd "$2" --ei ht "$3"
+            sleep 7
+            dump_ui
+          }
+          custom_size Clock104Widget 364 94
+          grep -q local112 ui.xml
+          adb exec-out screencap -p > shots/SmallClockHost.png
+          in_widget clock108 detail108
+          grep -q Marked ui.xml
+          custom_size Today104Widget 364 94
+          grep -q main108 ui.xml
+          adb exec-out screencap -p > shots/SmallWeatherHost.png
+          custom_size Inbox104Widget 368 500
+          in_widget deck_row1 more112a
+          adb exec-out screencap -p > shots/MessagePageHost.png
+          in_widget more112a title108
+          in_widget back108 deck_row1
+          custom_size Calendar106 368 348
+          grep -q tile_figure ui.xml
+          adb exec-out screencap -p > shots/MonthHost.png
+          in_widget tile_label tile_detail
+          grep -q 'Day' ui.xml
           host_widget Vpn106
           grep -q tile_edit ui.xml
           grep -q 'VPN' ui.xml
@@ -391,12 +414,18 @@ jobs:
           grep -q tile_figure ui.xml
           python3 tap.py tile_btn1
           host_widget Countdown106
-          grep -q "Set a date" ui.xml
+          grep -q "Start 15 min" ui.xml
           adb exec-out screencap -p > shots/CountdownHost.png
           in_widget tile_btn0 title108
           adb exec-out screencap -p > shots/EditorHost.png
           in_widget do108 tile_timer
           adb exec-out screencap -p > shots/RunningHost.png
+          in_widget tile_btn1 tile_value
+          grep -q Resume ui.xml
+          adb exec-out screencap -p > shots/PausedHost.png
+          in_widget tile_btn1 tile_timer
+          in_widget tile_btn2 tile_value
+          grep -q 'Start 15 min' ui.xml
           host_widget Internet104Widget
           grep -q signal_label ui.xml
           grep -q 'Internet' ui.xml
@@ -490,12 +519,12 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in {1..50}; do
-            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52324920826/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="632b8b381697f46cced6347bbe695853c290b9c9")|.conclusion')
+            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52332096031/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="a1c3f4d0a5863e11f42494fad8e28a4de538d8ca")|.conclusion')
             if [ "$status" = success ]; then break;fi
             if [ "$status" = failure ]; then exit 1;fi
             sleep 18
           done
-          gh run download 52324920826 -R Sentongoharuna/Haruna -n DU91-test-runner-52324920826 -D runner
+          gh run download 52332096031 -R Sentongoharuna/Haruna -n DU91-test-runner-52332096031 -D runner
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
