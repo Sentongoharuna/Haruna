@@ -114,7 +114,7 @@ class DeskWidget86:AppWidgetProvider(){
                 stage==IslandAppCallState.Stage.ACTIVE->"DU call   ·   "+IslandAppCallState.quality90.ifBlank{"Controls"}
                 live->"Call in progress  ›  Controls"
                 missed>0->"$missed missed   ·   "+history.length()+" in DU log"
-                Cloud84.me.isBlank()->"Open DU to get a number"
+                Cloud84.me.isBlank()->"Get a DU number"
                 else->"DU log   ·   "+history.length()+" calls"
             }
             if(compact!=0){

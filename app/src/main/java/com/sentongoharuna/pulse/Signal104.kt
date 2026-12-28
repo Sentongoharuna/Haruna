@@ -221,7 +221,7 @@ internal object Signal104{
         style.text(v,11,R.id.signal_static107,R.id.reason107,R.id.signal_reading)
         v.setViewVisibility(R.id.report107,if(animate)View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.signal_static107,if(animate)View.GONE else View.VISIBLE)
-        v.setTextViewText(R.id.signal_static107,if(style.explain && name !in listOf("ONLINE","DEMO"))why else info)
+        v.setTextViewText(R.id.signal_static107,if(style.explain && (name !in listOf("ONLINE","DEMO") || (name=="ONLINE" && restored())))why else info)
         v.setTextViewText(R.id.reason107,why)
         v.setTextColor(R.id.reason107,colour)
         v.setTextViewText(R.id.signal_reading,info)

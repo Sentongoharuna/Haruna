@@ -137,7 +137,10 @@ internal object Tiles106{
     private fun alarm(c:Context,id:Int,end:Long){
         val pi=PendingIntent.getBroadcast(c,id,Intent(c,TileTick106::class.java).putExtra("id",id),flags)
         val m=c.getSystemService(AlarmManager::class.java)
-        if(end>System.currentTimeMillis())m.setAndAllowWhileIdle(AlarmManager.RTC,end,pi) else m.cancel(pi)
+        val now=System.currentTimeMillis()
+        val phase=PendingIntent.getBroadcast(c,id,Intent(c,TileTick106::class.java).setAction("du.countdown.finalhour").putExtra("id",id),flags)
+        if(end-now>3600000L)m.set(AlarmManager.RTC,end-3600000L,phase) else m.cancel(phase)
+        if(end>now)m.setAndAllowWhileIdle(AlarmManager.RTC,end,pi) else m.cancel(pi)
     }
     private fun events(c:Context,date:Calendar,month:Boolean):Int?{
         if(Load104.busy() || c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return null
@@ -242,7 +245,12 @@ internal object Tiles106{
                     text(R.id.tile_value,if(unset)"Set a date  ›" else "Time reached",highlight)
                     text(R.id.tile_detail,if(unset)"Choose a date or duration" else finish,12)
                 }
-                lamp=if(unset)accent else if(running)0xff6bc7ff.toInt() else 0xff59f5ba.toInt()
+                lamp=when{
+                    unset->accent
+                    left in 1..3600000L->0xffffdf52.toInt()
+                    running->0xff6bc7ff.toInt()
+                    else->0xff59f5ba.toInt()
+                }
                 actions(listOf("Edit","Refresh",if(unset)"Start" else "Restart"),edit,op("refresh"),if(unset)edit else op("restart"))
             }
             else->{

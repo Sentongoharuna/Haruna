@@ -4,17 +4,17 @@
 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="10dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.88" android:orientation="horizontal">
         <android.widget.ImageView android:id="@+id/mark107" android:layout_width="29dp" android:layout_height="29dp" android:layout_gravity="center_vertical" android:layout_marginEnd="4dp" android:scaleType="fitCenter" android:visibility="gone"/>
-        <TextView android:id="@+id/d103phone" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.4" android:layout_margin="2dp"
-            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#7DE4D2" android:textSize="16sp" android:maxLines="1" android:ellipsize="end"
+        <TextView android:id="@+id/d103phone" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.16" android:layout_margin="1dp"
+            android:gravity="center" android:paddingHorizontal="1dp" android:fontFamily="sans-serif-medium" android:textColor="#7DE4D2" android:textSize="16sp" android:maxLines="1" android:ellipsize="end"
             android:text="DU Phone"/>
-        <TextView android:id="@+id/d103log" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp"
-            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+        <TextView android:id="@+id/d103log" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.14" android:layout_margin="1dp"
+            android:gravity="center" android:paddingHorizontal="1dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
             android:text="Recents" android:background="@drawable/du_hint103"/>
-        <TextView android:id="@+id/d103contacts" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.1" android:layout_margin="2dp"
-            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+        <TextView android:id="@+id/d103contacts" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.2" android:layout_margin="1dp"
+            android:gravity="center" android:paddingHorizontal="1dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
             android:text="Contacts" android:background="@drawable/du_hint103"/>
-        <TextView android:id="@+id/d103tools" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.8" android:layout_margin="2dp"
-            android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+        <TextView android:id="@+id/d103tools" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.8" android:layout_margin="1dp"
+            android:gravity="center" android:paddingHorizontal="1dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
             android:text="Tools" android:background="@drawable/du_hint103"/>
         <FrameLayout android:id="@+id/signal_lamp" android:layout_width="32dp" android:layout_height="match_parent" android:visibility="gone">
                 <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>

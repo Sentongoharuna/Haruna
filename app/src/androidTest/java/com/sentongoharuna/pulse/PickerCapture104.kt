@@ -23,6 +23,27 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         "International media round-up","World news and public alerts","Satellite tracking updates",
         "Source availability","Community reports","Local headlines","Daily briefing")
     val root=File(c.filesDir,"picker").apply{mkdirs()}
+    t.runOnMainSync{
+        val root=FrameLayout(c)
+        fun example():View{
+            val v=RemoteViews(c.packageName,R.layout.deck104)
+            Signal104.bind(c,v,-500,Skin104(),1,sample=true,feed="TRANSFER",link=Link104("Wi-Fi","Online"))
+            return v.apply(c,root)
+        }
+        val proof=example()
+        check(proof.findViewById<android.widget.TextView>(R.id.signal_label).text.contains("TRANSFER"))
+        if(SignalLights.motion(c) && !c.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode){
+            val host=proof.findViewById<FrameLayout>(R.id.alienTrack105)
+            check((host.getChildAt(0) as android.widget.ViewFlipper).childCount==6)
+        }
+        val fake=Any()
+        Load104.cinema(fake,true)
+        try{
+            val quiet=example()
+            check(quiet.findViewById<View>(R.id.alienTrack105).visibility==View.GONE)
+            check(quiet.findViewById<View>(R.id.lamp_static).visibility==View.VISIBLE)
+        }finally{Load104.cinema(fake,false)}
+    }
     val report=mutableListOf("provider,width_dp,targets,findings")
     for(info in all){
         val name=info.provider.shortClassName.substringAfterLast('.')
@@ -46,7 +67,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
                     Bulletin103("Second source",emptyList(),System.currentTimeMillis(),false))
                 World103.render(c,id,panel,data,true)
             }
-            field==FieldWidgetKind.PHOTO -> PhotoWidget.views(c,id,false,2)
+            field==FieldWidgetKind.PHOTO -> PhotoWidget.views(c,id,false,3)
             field!=null->FieldWidgets.views(c,field,id)
             name=="ModeWidget"->ModeFaces.views(c,id,false,2)
             name=="DeskWidget86"->DeskWidget86.render(c,2)
@@ -83,5 +104,5 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         b.recycle()
     }
     check(report.size==103)
-    File(root,"layout105.csv").writeText(report.joinToString("\n"))
+    File(root,"layout105.csv").writeText(report.joinToString("\n",postfix="\n"))
 }

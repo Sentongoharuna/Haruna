@@ -89,7 +89,7 @@ internal object WidgetTools21 {
             label to if(tint==0 || color in listOf(muted,SignalLights.GOLD,SignalLights.RED))color else tint
         }
     }
-    fun draw(c:Context,lights:List<Pair<String,Int>>,bright:Boolean):Bitmap{
+    fun draw(c:Context,lights:List<Pair<String,Int>>,bright:Boolean,brightness:Int?=null):Bitmap{
         val p=WorkflowSetup.prefs(c)
         val style=index(p,"lamps",0,lampStyles.size)
         val b=Bitmap.createBitmap(36*lights.size.coerceAtLeast(1),50,Bitmap.Config.ARGB_8888)
@@ -103,7 +103,7 @@ internal object WidgetTools21 {
                 pen.color=0xff536477.toInt();pen.style=Paint.Style.STROKE;pen.strokeWidth=1.5f
                 canvas.drawRoundRect(x-13f,5f,x+13f,46f,5f,5f,pen)
                 pen.style=Paint.Style.FILL
-                pen.color=colour;pen.alpha=if(bright)255 else 120
+                pen.color=colour;pen.alpha=brightness?.let{it*255/100}?:if(bright)255 else 120
                 for(j in 0..4)canvas.drawRoundRect(x-8f,36f-j*6f,x+8f,40f-j*6f,1f,1f,pen)
             }else{
                 pen.color=0xff74899b.toInt();canvas.drawCircle(x,26f,15f,pen)
@@ -111,7 +111,7 @@ internal object WidgetTools21 {
                 pen.color=colour
                 if(style==0 && InterfaceSkin.active(c).depth>0)pen.shader=RadialGradient(x-4f,20f,17f,
                     intArrayOf(Color.WHITE,colour,0xff102331.toInt()),floatArrayOf(0f,.41f,1f),Shader.TileMode.CLAMP)
-                pen.alpha=if(bright)255 else 150
+                pen.alpha=brightness?.let{it*255/100}?:if(bright)255 else 150
                 canvas.drawCircle(x,25f,if(style==0)11.6f else 7f,pen)
             }
         }

@@ -239,7 +239,8 @@ internal object World103 {
             k==0->"${rows.size} flagged · "+n.title
             else->n.title
         }
-        r.setTextViewText(R.id.wm103title,"DU  $name$where")
+        r.setTextViewText(R.id.wm103title,if(where.isEmpty())"DU  $name" else "$name$where")
+        if(where.isNotEmpty())type106.text(r,14,R.id.wm103title)
         val age=Readings104.age(n?.published?:0L,now)
         val meta=if(age.isNotEmpty() && !sample && b!=null && !b.failed && b.at>0 && now-b.at in 0L..5400000L)
             (if(b.source==WorldFeeds103.WITNESS)"UNVERIFIED · " else "")+b.source+" · "+age+" · checked "+stamp(b.at).takeLast(5) else fetch

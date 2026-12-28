@@ -102,7 +102,7 @@ class DialWidget103 : AppWidgetProvider() {
             type106.text(r,11,R.id.signal_label,R.id.signal_reading)
             type106.text(r,12,R.id.d103log,R.id.d103contacts,R.id.d103tools,R.id.d103pin)
             type106.text(r,13,R.id.phone_last,R.id.phone_fast,R.id.phone_sim,R.id.phone_options,R.id.d103clear)
-            type106.text(r,16,R.id.d103phone)
+            type106.text(r,14,R.id.d103phone)
             type106.text(r,17,R.id.d103call)
             type106.text(r,19,R.id.d103number)
             type106.text(r,21,R.id.d103plus,R.id.d103del)

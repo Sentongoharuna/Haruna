@@ -181,7 +181,7 @@ internal object Panel58{
                 listOfNotNull(d.space.takeIf{display("space")},d.hw.thermal.takeIf{display("thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"},
                 if(display("time"))"Budget   ${d.time}" else "Open run sheet")
         }
-        set(R.id.fm58_title,(if(size==0)"63  ·  " else "DU 63   /   ")+name.uppercase(Locale.ROOT))
+        set(R.id.fm58_title,"DU  /  "+name.uppercase(Locale.ROOT))
         val timer=rolling && display("clock60")
         visible(R.id.fm60_clock,timer)
         visible(R.id.fm58_stamp,!timer)

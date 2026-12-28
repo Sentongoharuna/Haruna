@@ -7,6 +7,7 @@ test -z "$(adb shell pm list packages "$app")"
 adb shell wm size 1080x1920
 adb shell wm density 400
 adb shell wm dismiss-keyguard
+adb shell settings put global animator_duration_scale 1
 sleep 12
 adb install runner/device.apk
 adb install runner/test.apk

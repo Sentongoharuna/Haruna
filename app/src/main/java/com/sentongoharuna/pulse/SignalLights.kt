@@ -84,7 +84,7 @@ internal object SignalLights {
                 }
                 if(source==0){
                     dots.setViewVisibility(R.id.widget21_lamps,View.VISIBLE)
-                    dots.setImageViewBitmap(R.id.widget21_lamps,WidgetTools21.draw(c,lights,bright))
+                    dots.setImageViewBitmap(R.id.widget21_lamps,WidgetTools21.draw(c,lights,bright,level))
                 }
                 v.addView(lamp,dots)
             }
