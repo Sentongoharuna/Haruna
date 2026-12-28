@@ -34,6 +34,6 @@ class Signal104Test{
         assertEquals("0 B",Link104.volume(0L))
         assertEquals("24.0 Mbps",Link104.speed(24000))
         assertEquals("1.20 Gbps",Link104.speed(1200000))
-        assertEquals("1.5 GB",Link104.volume(1500000000))
+        assertEquals("1.50 GB",Link104.volume(1500000000))
     }
 }
