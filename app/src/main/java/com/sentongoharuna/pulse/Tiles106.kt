@@ -147,6 +147,8 @@ internal object Tiles106{
         val scale=if(p.scale==0)style.type else p.scale
         val inc=intArrayOf(0,-1,0,2)[scale]
         val tight=s.height<120 || s.width<185
+        val small=s.width<188
+        v.setViewVisibility(R.id.tile_edit,if(small)View.GONE else View.VISIBLE)
         val showActions=s.controls && (k!=2 || s.height>=192)
         val highlight=if(s.wide)20 else 16
         fun text(key:Int,t:String,sz:Int,ink:Int=ice76){
@@ -172,6 +174,7 @@ internal object Tiles106{
         val x=(pad*(if(s.wide)16 else 12)).toInt()
         v.setViewPadding(R.id.tile_content,x,px,x,px)
         text(R.id.tile_edit,"Edit",11,accent);tap(R.id.tile_edit,edit);tap(R.id.tile_label,edit)
+        if(small)v.setContentDescription(R.id.tile_label,titles[k]+". Edit widget")
         v.setContentDescription(R.id.tile_edit,"Edit "+titles[k])
         show(R.id.tile_actions,showActions)
         show(R.id.tile_detail,s.detail)

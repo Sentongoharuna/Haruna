@@ -5,9 +5,9 @@ import java.util.Calendar
 internal data class TileSize106(val width:Int,val height:Int,val choice:Int=0){
     val wide=width>=226
     val detail=height>=106 && choice!=1
-    val controls=wide && height>=156 && choice!=1
-    val month=wide && height>=274 && choice in listOf(0,3)
-    val chart=wide && height>=120 && choice!=1
+    val controls=wide && height>=(if(choice==3)144 else 156) && choice!=1
+    val month=wide && height>=(if(choice==3)246 else 274) && (choice==0 || choice==3)
+    val chart=wide && height>=(if(choice==3)110 else 120) && choice!=1
     val compact=height<106 || choice==1
 }
 
