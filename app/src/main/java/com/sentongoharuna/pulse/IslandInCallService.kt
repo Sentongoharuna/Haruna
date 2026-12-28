@@ -62,7 +62,7 @@ class IslandInCallService:InCallService(){
                     })
             }
         }else @Suppress("DEPRECATION") setAudioRoute(if(type==CallEndpoint.TYPE_SPEAKER)
-            CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
+            CallAudioState.ROUTE_SPEAKER else if(type==CallEndpoint.TYPE_BLUETOOTH)CallAudioState.ROUTE_BLUETOOTH else CallAudioState.ROUTE_EARPIECE)
     }
     var endpoints:List<CallEndpoint> = emptyList()
         private set

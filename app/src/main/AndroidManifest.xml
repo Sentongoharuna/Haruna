@@ -80,6 +80,45 @@
         <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".Action87" android:exported="false"/>
         <activity android:name=".WorldMonitor103Activity" android:label="DU World Monitor" android:exported="false" android:taskAffinity="${applicationId}.world" />
+        <activity android:name=".PhoneLauncher104Activity" android:enabled="false" android:label="DU Phone" android:icon="@android:drawable/sym_action_call" android:taskAffinity="${applicationId}.phone" android:exported="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".WidgetStudio104Activity" android:label="DU Widget Studio" android:exported="false"/>
+        <receiver android:name=".People104Widget" android:label="DU · Favourite people" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Inbox104Widget" android:label="DU · Messages" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Clock104Widget" android:label="DU · World clock" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Camera104Widget" android:label="DU · Camera shortcuts" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Shoot104Widget" android:label="DU · Production" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Health104Widget" android:label="DU · Device health" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Today104Widget" android:label="DU · Today" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
+        <receiver android:name=".Stack104Widget" android:label="DU · Smart stack" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+        </receiver>
         <receiver android:name=".DialWidget103" android:label="DU Phone · full dialler" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_phone103" />

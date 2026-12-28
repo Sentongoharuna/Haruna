@@ -88,7 +88,7 @@ internal object World103 {
         "Monitor Stories",
         "Local News",
         "Command Centre")
-    private val panels=listOf(AlertBeacon103::class.java,
+    val panels=listOf(AlertBeacon103::class.java,
         LiveCounters103::class.java,
         LocalWatch103::class.java,
         BreakingWire103::class.java,
@@ -242,6 +242,7 @@ internal object World103 {
 class WorldFetch103(c:Context,args:WorkerParameters):Worker(c,args){
     override fun doWork():Result{
         val c=applicationContext
+        if(Load104.busy())return Result.retry()
         val p=WorldFeeds103.prefs(c)
         val target=inputData.getInt("id",-1)
         val auto=inputData.getBoolean("automatic",true)
@@ -250,6 +251,7 @@ class WorldFetch103(c:Context,args:WorkerParameters):Worker(c,args){
             val needed=active.flatMap{(id,k)->World103.feeds(c,id,k)}.distinct()
             for(source in needed){
                 if(isStopped)return Result.success()
+                if(Load104.busy())return Result.retry()
                 WorldFeeds103.acquire(c,source)
             }
         }

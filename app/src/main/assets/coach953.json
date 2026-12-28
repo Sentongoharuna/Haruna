@@ -4,6 +4,9 @@
   "Studio943": "Studio • Confirm the source colour profile. Compare a small adjustment with bypass and save a separate copy.",
   "GlassStudio93": "Glass Studio • Change one setting, check its effect and use Apply to keep it. Review any restart prompt.",
   "Chat86Activity": "Chat • Choose your recipient and verify delivery. Coach uses status information only.",
+  "WorldMonitor103Activity": "World Monitor • Choose an area and update schedule. Tap a headline for the source. Saved reports may be out of date.",
+  "PhoneLauncher104Activity": "Phone Launcher • Check voice or video, microphone route and notification access. Test both directions on a locked phone.",
+  "WidgetStudio104Activity": "Widget Studio • Choose a widget to preview. Pin a copy, then tap Edit on the installed widget to personalise it.",
   "IslandCentreActivity": "Island Centre • Choose your recipient and verify delivery. Coach uses status information only.",
   "IslandInboxActivity": "Island Inbox • Choose your recipient and verify delivery. Coach uses status information only.",
   "IslandVoiceNotes68Activity": "Island Voice Notes • Choose your recipient and verify delivery. Coach uses status information only.",
@@ -76,6 +79,5 @@
   "DevelopUgandaColorStudioActivity": "Color Studio • Confirm the source colour profile. Compare a small adjustment with bypass and save a separate copy.",
   "DevelopUgandaCameraActivity": "Camera • Choose the lens and verify focus, exposure and sound before recording a short test.",
   "DevelopUgandaNewsroomActivity": "Newsroom • Verify attribution, usage rights and destination before sharing the finished story.",
-  "DevelopUgandaGeneralHubActivity": "General Hub • Start in Prepare. Keep a project under Tasks to resume from the next unfinished step.",
-  "WorldMonitor103Activity": "World Monitor • Choose an area and update schedule. Tap a headline for the source. Saved reports may be out of date."
+  "DevelopUgandaGeneralHubActivity": "General Hub • Start in Prepare. Keep a project under Tasks to resume from the next unfinished step."
 }

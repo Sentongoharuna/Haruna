@@ -7,6 +7,7 @@ import java.util.Locale
 internal data class Person76(val id:Long,val name:String,val phone:String,val org:String="",val work:Boolean=false){
     val key=IslandPhone67.number(phone)
     val digits=Rules76.t9(name)
+    val words104=name.split(' ').map{Rules76.t9(it)}
     val initials=name.trim().split(Regex("\\s+")).take(2).joinToString(""){it.take(1)}.uppercase(Locale.ROOT)
 }
 internal data class Event76(val number:String,val at:Long,val seconds:Long,val kind:Int,val sim:String,val label:String)

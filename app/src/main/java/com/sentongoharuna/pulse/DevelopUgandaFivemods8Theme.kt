@@ -180,8 +180,15 @@ class DevelopUgandaFivemods8Application : Application() {
         // is idempotent and repairs legacy String ON/OFF values in place.
         runOptionalStartupStep("RUNTIME DIAGNOSTICS") { DevelopUgandaV28012RuntimeGuard.install(this) }
         runOptionalStartupStep("PREFERENCE MIGRATION") { DevelopUgandaPreferenceMigration.run(this) }
-        runOptionalStartupStep("Camera install defaults") { BestPicture994.startup(this) }
+        var defaultsPending=android.os.Build.VERSION.SDK_INT>=29
+        if(!defaultsPending)runOptionalStartupStep("Camera install defaults") { BestPicture994.startup(this) }
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+                if(defaultsPending && !Load104.independent(activity)){
+                    defaultsPending=false
+                    runOptionalStartupStep("Camera install defaults"){BestPicture994.startup(activity.application)}
+                }
+            }
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
                 runOptionalStartupStep("WINDOW INSETS") {
                     DevelopUgandaFivemods12StatusInsets.apply(activity)
@@ -189,6 +196,7 @@ class DevelopUgandaFivemods8Application : Application() {
             }
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
+                if(activity is WidgetStudio104Activity || activity is PhoneLauncher104Activity)return
                 if(activity is Private103Activity)return // Own offline hints. Never send vault labels to general coaching.
                 LensGlass16.resume(activity,true)
                 LensGlass16.restored(activity)

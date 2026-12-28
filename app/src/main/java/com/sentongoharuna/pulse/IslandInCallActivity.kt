@@ -143,6 +143,16 @@ class IslandInCallActivity:Activity(){
             key(actions,"Decline"){if(call.state==Call.STATE_RINGING)call.reject(false,null)}
             key(actions,"Answer",true){Call76.answer(this){if(call.state==Call.STATE_RINGING)call.answer(0)}}
             val other=row()
+            if(!privateName && !Call76.locked(this)){
+                val replies=call.cannedTextResponses.orEmpty()
+                if(replies.isNotEmpty())key(other,"Reply"){
+                    pick76("Decline and send SMS",replies){index->
+                        android.app.AlertDialog.Builder(this).setMessage(replies[index]).setNegativeButton("Cancel",null)
+                            .setPositiveButton("Decline & send"){_,_->if(call.state==Call.STATE_RINGING && !Call76.locked(this))call.reject(true,replies[index])}.show()
+                    }
+                }
+                if(Data76.settings(this,"risk104"))root.addView(text(risk104(this,call,identity.number)))
+            }
             key(other,"Silence"){IslandInCallService.current?.silenceCallRinger()}
             if(Build.VERSION.SDK_INT>=28 && !privateName && call.details.can(Call.Details.CAPABILITY_SUPPORT_DEFLECT))
                 key(other,"Redirect"){route76(call,true)}
@@ -165,7 +175,7 @@ class IslandInCallActivity:Activity(){
                 runCatching{startActivity(Intent(Intent.ACTION_VIEW,uri))}
             }
         }
-        if(Build.VERSION.SDK_INT>=30 && !privateName)
+        if(Build.VERSION.SDK_INT>=30 && !privateName && state!=Call.STATE_RINGING)
             root.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus)+
                 " · network number check, not personal identity"))
         if(!privateName){

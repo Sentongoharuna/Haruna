@@ -39,7 +39,8 @@ internal class CineRig94(val a:ComponentActivity,val view:PreviewView,val update
     private var video:VideoCapture<Recorder>?=null
     private var active:Recording?=null
     @Volatile private var generation=0
-    @Volatile var rolling=false;private set
+    @Volatile var rolling=false
+        private set(v){field=v;Load104.cinema(this,v)}
     var stopping=false
     var started=0L
     var encodedMs104=0L;private set

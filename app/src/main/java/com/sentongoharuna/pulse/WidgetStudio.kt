@@ -24,6 +24,7 @@ internal object WidgetStudio {
         val root=WorkflowSetup.column(a)
         val tabs=StudioTileGrid(a,81,3)
         val page=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }
+        root.addView(a.btn76("Widget Studio  ·  Preview and pin"){a.startActivity(android.content.Intent(a,WidgetStudio104Activity::class.java))})
         root.addView(tabs)
         root.addView(page)
         fun note(s:String)=WorkflowSetup.title(a,s).apply {

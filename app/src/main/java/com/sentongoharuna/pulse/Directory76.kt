@@ -75,6 +75,21 @@ internal fun DuPhone76.profile76(p:Person76):View{
     fun duo(a:String,b:String,first:()->Unit,second:()->Unit){
         val r=row76();r.add76(btn76(a,first),0,49,1f,3);r.add76(btn76(b,second),0,49,1f,3);col.add76(r)
     }
+    if(p.id>0 && !p.work)duo("Edit in Contacts","All numbers",{
+        val uri=android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI,p.id)
+        runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_EDIT,uri))}.onFailure{tell("Contact editor unavailable")}
+    },{
+        val list=people.filter{it.id==p.id && !it.work}.ifEmpty{listOf(p)}
+        pick76(p.name,list.map{it.phone}){use(list[it])}
+    })
+    if(n.isNotBlank())duo("T9 nickname","Preferred SIM",{
+        edit76("Local nickname",Data76.get(this,n,"alias104"),limit=50){Data76.put(this,n,"alias104",it.trim());reload()}
+    },{
+        val sims=Data76.sims(this)
+        pick76("Route calls to this number",listOf("Inherit group or Android")+sims.map{it.label.toString()}){i->
+            IslandPhone67.put(this,"sim",n,sims.getOrNull(i-1)?.accountHandle?.id.orEmpty());render()
+        }
+    })
     duo("Edit details","Calling card",{editProfile76(p)},{card76(p)})
     duo("Group","Screening",{pick76("Group",IslandPhone67.groups+listOf("None")){i->IslandPhone67.put(this,"group",n,IslandPhone67.groups.getOrNull(i).orEmpty());render()}},{screenPerson76(n)})
     duo("Callback","Contact QR",{remind76(n)},{qr76(p)})

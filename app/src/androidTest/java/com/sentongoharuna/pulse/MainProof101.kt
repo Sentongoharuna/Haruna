@@ -212,4 +212,17 @@ internal fun mainProof101(t:Instrumentation,app:Context,ui:(()->Unit)->Unit,wait
         check(image.getPixel(13,60)==0xff886644.toInt());image.recycle()
         widgetProof103(a,ui,shot)
     }finally{ui{a.finish()}}
+    val phone=t.startActivitySync(DeskWidget86.launch(app,"keypad")) as DuPhone76
+    try{
+        for(n in listOf(1,2,3,0)){
+            ui{phone.go(n)}
+            t.waitForIdleSync()
+            check(!phone.isFinishing)
+        }
+    }finally{ui{phone.finish()}}
+    val studio=t.startActivitySync(Intent(app,WidgetStudio104Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    try{
+        t.waitForIdleSync()
+        check(studio.window.decorView.findViewById<View>(R.id.deck_title)!=null)
+    }finally{ui{studio.finish()}}
 }

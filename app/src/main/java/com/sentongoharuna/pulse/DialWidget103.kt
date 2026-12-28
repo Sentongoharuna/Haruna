@@ -15,12 +15,19 @@ import android.widget.RemoteViews
 /** The launcher never gets a contact list, a reusable CALL intent or a complete number. */
 class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
-        ids.forEach{ m.updateAppWidget(it,render(c,it,current(it))) }
+        ids.forEach{
+            if(Deck104.prefs(c).getInt("page$it",0)%4==0)m.updateAppWidget(it,render(c,it,current(it)))
+            else Deck104.executor.execute{Deck104.update(c.applicationContext,it)}
+        }
     }
 
-    override fun onDeleted(c:Context,ids:IntArray){ ids.forEach{ forget(it) } }
+    override fun onDeleted(c:Context,ids:IntArray){ ids.forEach{ forget(it); Deck104.clear(c,it) } }
 
     override fun onReceive(c:Context,i:Intent){
+        if(i.action?.startsWith("du.deck104.")==true){
+            forget(i.getIntExtra("widget",-1))
+            if(Deck104.receive(this,c,i))return
+        }
         if(i.action?.startsWith("du.dial103.")!=true){super.onReceive(c,i);return}
         val id=i.getIntExtra("widget",-1)
         val m=AppWidgetManager.getInstance(c)
@@ -85,7 +92,8 @@ class DialWidget103 : AppWidgetProvider() {
             r.setTextViewText(R.id.d103call,if(n.isBlank())"Dial  ›" else "Review & call")
             open(R.id.d103call,"keypad",transfer=true)
             open(R.id.d103number,"keypad",transfer=true)
-            open(R.id.d103phone,"keypad")
+            r.setTextViewText(R.id.d103phone,"Pages  ›")
+            r.setOnClickPendingIntent(R.id.d103phone,Deck104.button(c,id,8,"next"))
             open(R.id.d103contacts,"contacts")
             open(R.id.d103pin,"contacts",true)
             open(R.id.d103log,"phone")

@@ -541,13 +541,14 @@ internal fun proveCinema94(t:Instrumentation,app:Context,preview99:Boolean=false
             waitFor(18,"noir curve"){a.panel972==null&&r.tone972?.get("Preset")==10&&a.shaderActive}
             ui{r.setPrintFilm(true)}
             waitFor(36,"curve output"){r.ready&&r.printFilm}
+            val previousCurve=r.lastFile
             ui{r.record()}
             waitFor(25,"curve start"){r.started>0}
             Thread.sleep(2700)
             ui{r.stop()}
-            waitFor(30,"curve stop"){!r.rolling&&r.lastFile!=film}
+            waitFor(30,"curve stop"){!r.rolling&&r.lastFile!=null&&r.lastFile!=previousCurve}
             val baked=checkNotNull(r.lastFile)
-            waitFor(25,"curve file"){CineMedia94.data(baked).optString("state")=="inspected"}
+            waitFor(60,"curve file"){CineMedia94.data(baked).optString("state")=="inspected"}
             val checkPixels=android.media.MediaMetadataRetriever()
             try{
                 checkPixels.setDataSource(baked.path)

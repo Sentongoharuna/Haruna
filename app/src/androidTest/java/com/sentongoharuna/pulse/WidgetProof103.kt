@@ -49,5 +49,42 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         }
         Thread.sleep(500)
         shot("World103")
+        fun deck(kind:Int,page:Int=0,skin:Skin104=Skin104())=Deck104.render(a,900+kind,kind,skin,page,sample=true)
+        ui{
+            holder.removeAllViews()
+            for(kind in 0..8){
+                val view=deck(kind,if(kind==8)1 else 0).apply(a,holder)
+                check(view.findViewById<View>(R.id.deck_edit).hasOnClickListeners())
+                check(view.findViewById<View>(R.id.deck_next).hasOnClickListeners())
+            }
+            check(Skin104.read(Skin104(2,85,16).save())==Skin104(2,85,16))
+            card(deck(4),258,-136)
+            card(deck(5,0,Skin104(tone=1)),258,136)
+        }
+        Thread.sleep(500)
+        shot("Deck104")
+        ui{
+            holder.removeAllViews()
+            val shortcuts=card(deck(3),256,-134)
+            val extras=card(deck(3,1,Skin104(tone=2)),256,134)
+            check(shortcuts.findViewById<TextView>(R.id.deck_row0).text.toString().contains("Main",true))
+            check(extras.findViewById<TextView>(R.id.deck_row2).text.toString().contains("Cinematic"))
+        }
+        Thread.sleep(500)
+        shot("Camera104")
+        ui{
+            holder.removeAllViews()
+            card(deck(2,0,Skin104(zone=1)),270,-140)
+            card(deck(2,0,Skin104(tone=3,zone=3,analog=true)),270,140)
+        }
+        Thread.sleep(500)
+        shot("Clock104")
+        ui{
+            holder.removeAllViews()
+            card(deck(8,1,Skin104(tone=2)),260,-136)
+            card(deck(1),260,136)
+        }
+        Thread.sleep(500)
+        shot("Phone104")
     }finally{ui{(holder.parent as? android.view.ViewGroup)?.removeView(holder)}}
 }

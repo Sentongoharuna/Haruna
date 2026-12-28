@@ -1,0 +1,344 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.appwidget.*
+import android.content.*
+import android.graphics.*
+import android.net.Uri
+import android.os.*
+import android.provider.*
+import android.view.View
+import android.widget.RemoteViews
+import androidx.work.*
+import java.util.concurrent.*
+import org.json.JSONObject
+
+class People104Widget:DeckProvider104()
+class Inbox104Widget:DeckProvider104()
+class Clock104Widget:DeckProvider104()
+class Camera104Widget:DeckProvider104()
+class Shoot104Widget:DeckProvider104()
+class Health104Widget:DeckProvider104()
+class Today104Widget:DeckProvider104()
+class Stack104Widget:DeckProvider104()
+
+abstract class DeckProvider104:AppWidgetProvider(){
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
+        Deck104.schedule(c)
+        Deck104.dispatch(this,c,ids)
+    }
+    override fun onReceive(c:Context,i:Intent){
+        if(!Deck104.receive(this,c,i))super.onReceive(c,i)
+    }
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Deck104.clear(c,it)}}
+    override fun onDisabled(c:Context){Deck104.schedule(c)}
+}
+
+internal data class Skin104(val tone:Int=0,val alpha:Int=95,val size:Int=15,val shape:Int=28,val glow:Int=35,
+    val gradient:Boolean=true,val names:Boolean=false,val snippets:Boolean=false,val zone:Int=0,val analog:Boolean=false,
+    val city:Int=0,val stack:String="6253041",val action:Int=0,val news:Boolean=false){
+    fun save()=JSONObject().put("t",tone).put("a",alpha).put("s",size).put("r",shape).put("g",glow)
+        .put("gradient",gradient).put("names",names).put("text",snippets).put("zone",zone).put("analog",analog)
+        .put("city",city).put("order",stack).put("action",action).put("news",news).toString()
+    companion object{
+        fun read(v:String?):Skin104{
+            val j=runCatching{JSONObject(v?:"{}")}.getOrElse{return Skin104()}
+            return Skin104(j.optInt("t").coerceIn(0,5),j.optInt("a",95).coerceIn(10,100),j.optInt("s",15).coerceIn(12,19),
+                j.optInt("r",28).coerceIn(0,60),j.optInt("g",35).coerceIn(0,100),j.optBoolean("gradient",true),
+                j.optBoolean("names"),j.optBoolean("text"),j.optInt("zone").coerceIn(0,5),j.optBoolean("analog"),
+                j.optInt("city").coerceIn(0,5),j.optString("order").filter{it in '0'..'6'}.toList().distinct().joinToString("").ifEmpty{"6253041"},
+                j.optInt("action").coerceIn(0,2),j.optBoolean("news"))
+        }
+    }
+}
+
+internal object Deck104 {
+    val providers=listOf(People104Widget::class.java,Inbox104Widget::class.java,Clock104Widget::class.java,
+        Camera104Widget::class.java,Shoot104Widget::class.java,Health104Widget::class.java,Today104Widget::class.java,
+        Stack104Widget::class.java,DialWidget103::class.java)
+    val titles=listOf("Favourites","Messages","World clock","Camera","Production","Device health","Today","Smart stack","DU Phone","Contacts","Recent calls")
+    val zones=listOf("UTC","Africa/Kampala","Europe/London","America/New_York","Asia/Dubai","Asia/Tokyo")
+    val cities=listOf("Off","Kampala","Entebbe","Nairobi","London","Dubai")
+    val coords=listOf("","0.35,32.58","0.06,32.46","-1.29,36.82","51.51,-0.13","25.20,55.27")
+    val tones=listOf("Sea glass","Sky","Honey","Orchid","Rose","Silver")
+    val colors=intArrayOf(mint76,sky76,warm76,0xffd7abff.toInt(),0xffffa3b9.toInt(),ice76)
+    val executor=Executors.newSingleThreadExecutor{r->Thread(r,"DU widget reader").apply{priority=Thread.MIN_PRIORITY}}
+    private val refreshHandler by lazy{Handler(Looper.getMainLooper())}
+    private var pendingInbox:Runnable?=null
+    @Synchronized fun mailChanged(c:Context){
+        val app=c.applicationContext
+        pendingInbox?.let{refreshHandler.removeCallbacks(it)}
+        val refresh=Runnable{
+            executor.execute{
+                runCatching{installed(app).filter{it.second==1 || it.second==7}.forEach{update(app,it.first)}}
+            }
+        }
+        pendingInbox=refresh
+        refreshHandler.postDelayed(refresh,1200)
+    }
+    fun prefs(c:Context)=c.duSharedPreferences("widget104",0)
+    fun style(c:Context,id:Int):Skin104{
+        val p=prefs(c)
+        val raw=p.getString("skin$id",null)
+        if(raw!=null || id<=0)return Skin104.read(raw)
+        val k=kind(c,id)
+        if(k<0)return Skin104()
+        val initial=Skin104.read(p.getString("skin"+(-1-k),null)).copy(names=false,snippets=false)
+        p.edit().putString("skin$id",initial.save()).apply()
+        return initial
+    }
+    fun clear(c:Context,id:Int){prefs(c).edit().remove("skin$id").remove("page$id").remove("offset$id").apply()}
+    fun kind(c:Context,id:Int):Int{
+        val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider ?:return -1
+        return providers.indexOfFirst{owner==ComponentName(c,it)}
+    }
+    fun installed(c:Context):List<Pair<Int,Int>>{
+        val m=AppWidgetManager.getInstance(c)
+        return providers.flatMapIndexed{k,cls->m.getAppWidgetIds(ComponentName(c,cls)).map{it to k}}
+    }
+    fun schedule(c:Context){
+        val w=WorkManager.getInstance(c)
+        if(installed(c).none{it.second!=8}){w.cancelUniqueWork("deck104");return}
+        val work=PeriodicWorkRequest.Builder(DeckWork104::class.java,30,TimeUnit.MINUTES).build()
+        w.enqueueUniquePeriodicWork("deck104",ExistingPeriodicWorkPolicy.KEEP,work)
+    }
+    fun request(c:Context){
+        WorkManager.getInstance(c).enqueueUniqueWork("deck104.sync",ExistingWorkPolicy.KEEP,OneTimeWorkRequest.Builder(DeckWork104::class.java).build())
+    }
+    fun button(c:Context,id:Int,k:Int,op:String):PendingIntent{
+        val i=Intent(c,providers[k]).setAction("du.deck104.$id.$op").putExtra("widget",id)
+        return PendingIntent.getBroadcast(c,id,i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+    fun receive(receiver:AppWidgetProvider,c:Context,i:Intent):Boolean{
+        val id=i.getIntExtra("widget",-1)
+        if(i.action?.startsWith("du.deck104.$id.")!=true)return false
+        val k=kind(c,id)
+        if(k<0 || providers[k]!=receiver.javaClass)return true
+        val op=i.action.orEmpty().substringAfterLast('.')
+        val p=prefs(c)
+        val field=if(op=="more")"offset$id" else "page$id"
+        val value=p.getInt(field,0)
+        if(op=="refresh")request(c)
+        else p.edit().apply{
+            putInt(field,when(op){"home"->0;"prev"->value-1;"more","next"->value+1;else->value})
+            if(op!="more")remove("offset$id")
+        }.apply()
+        dispatch(receiver,c,intArrayOf(id))
+        return true
+    }
+    fun dispatch(receiver:AppWidgetProvider,c:Context,ids:IntArray){
+        val result=receiver.goAsync()
+        val app=c.applicationContext
+        executor.execute{try{ids.forEach{update(app,it)}}finally{result?.finish()}}
+    }
+    fun update(c:Context,id:Int){
+        val k=kind(c,id)
+        if(k<0)return
+        val p=prefs(c)
+        val pg=p.getInt("page$id",0)
+        val m=AppWidgetManager.getInstance(c)
+        val remote=runCatching{
+            if(k==8 && Math.floorMod(pg,4)==0)DialWidget103.render(c,id,"")
+            else render(c,id,k,style(c,id),pg,p.getInt("offset$id",0))
+        }.getOrElse{
+            android.util.Log.w("DUWidget","Widget unavailable: "+it.javaClass.simpleName)
+            render(c,id,k,Skin104(),pg,0,safe=true)
+        }
+        if(kind(c,id)==k)runCatching{m.updateAppWidget(id,remote)}
+    }
+    private fun plate(s:Skin104):Bitmap{
+        val b=Bitmap.createBitmap(480,320,Bitmap.Config.ARGB_8888)
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG)
+        val cv=Canvas(b)
+        val tint=colors[s.tone]
+        val r=s.shape.toFloat()
+        val rect=RectF(3f,3f,477f,317f)
+        pen.color=night76
+        if(s.gradient)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(night76,tint,.24f),night76,Shader.TileMode.CLAMP)
+        pen.alpha=s.alpha*255/100
+        cv.drawRoundRect(rect,r,r,pen)
+        pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=tint
+        for(i in 1..4){
+            pen.strokeWidth=i*2f;pen.alpha=s.glow*2/i/i
+            cv.drawRoundRect(rect,r,r,pen)
+        }
+        return b
+    }
+    private fun portrait(c:Context,p:Person76):Bitmap?=runCatching{
+        if(p.id<=0 || p.work)return null
+        val uri=ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI,p.id)
+        ContactsContract.Contacts.openContactPhotoInputStream(c.contentResolver,uri,false)?.use{
+            val img=BitmapFactory.decodeStream(it)?:return null
+            Bitmap.createScaledBitmap(img,64,64,true)
+        }
+    }.getOrNull()
+    private val rows=intArrayOf(R.id.deck_row0,R.id.deck_row1,R.id.deck_row2,R.id.deck_row3)
+    private val keys=intArrayOf(R.id.deck_key0,R.id.deck_key1,R.id.deck_key2,R.id.deck_key3)
+    private val photos=intArrayOf(R.id.avatar0,R.id.avatar1,R.id.avatar2,R.id.avatar3)
+    fun render(c:Context,id:Int,k:Int,s:Skin104,page:Int=0,offset:Int=0,safe:Boolean=false,sample:Boolean=false):RemoteViews{
+        val pages=when(k){7->s.stack.map{it-'0'};8->listOf(8,0,9,10);else->listOf(k)}
+        val index=Math.floorMod(page,pages.size)
+        val mode=pages[index]
+        val v=RemoteViews(c.packageName,R.layout.deck104)
+        val accent=colors[s.tone]
+        val edit=Intent(c,WidgetStudio104Activity::class.java).putExtra("widget",id)
+        fun send(key:Int,op:String){v.setOnClickPendingIntent(key,button(c,id,k,op))}
+        fun text(key:Int,msg:String){v.setTextViewText(key,msg)}
+        fun open(key:Int,i:Intent){
+            val target=Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if(target.component!=null)target.action="du.widget104.$id.$key"
+            val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            v.setOnClickPendingIntent(key,PendingIntent.getActivity(c,31*id+key,target,flags))
+        }
+        fun desk(dest:String)=DeskWidget86.launch(c,dest)
+        fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i){
+            text(rows[n],label);open(rows[n],i);text(keys[n],action);open(keys[n],target)
+            v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,s.size.toFloat())
+            v.setTextColor(keys[n],accent)
+        }
+        fun footer(label:String){
+            text(R.id.deck_page,label);send(R.id.deck_page,if(k==8)"home" else "more")
+        }
+        fun slots(total:Int,count:Int=4):Int{
+            val countPages=maxOf(1,(total+count-1)/count)
+            val pos=Math.floorMod(if(pages.size==1)page else offset,countPages)
+            if(countPages>1){
+                text(R.id.deck_page,"More  ·  ${pos+1} / $countPages")
+                send(R.id.deck_page,if(pages.size==1)"next" else "more")
+            }
+            return pos*count
+        }
+        // Launchers can reapply the same layout. Clear the previous page, including click targets.
+        v.setViewVisibility(R.id.deck_clock,View.GONE)
+        for(j in rows.indices){
+            text(rows[j],"");text(keys[j],"")
+            v.setViewVisibility(photos[j],View.GONE)
+            v.setImageViewBitmap(photos[j],null)
+            v.setOnClickPendingIntent(rows[j],null)
+            v.setOnClickPendingIntent(keys[j],null)
+        }
+        v.setImageViewBitmap(R.id.deck_bg,plate(s))
+        v.setTextColor(R.id.deck_title,accent)
+        text(R.id.deck_title,(if(k==7)"${index+1}  /  " else "DU   ")+titles[mode])
+        text(R.id.deck_edit,"Edit");open(R.id.deck_edit,edit)
+        text(R.id.deck_sync,"↻");send(R.id.deck_sync,"refresh")
+        v.setContentDescription(R.id.deck_sync,"Refresh widgets")
+        text(R.id.deck_prev,"‹");text(R.id.deck_next,"›")
+        send(R.id.deck_prev,"prev");send(R.id.deck_next,"next")
+        v.setContentDescription(R.id.deck_prev,"Previous page");v.setContentDescription(R.id.deck_next,"Next page")
+        open(R.id.deck_title,edit)
+        footer(if(k==8)"Back to keypad" else if(k==7)"Smart stack  ·  ${pages.size} pages" else "Updated  ·  "+android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date()))
+        if(pages.size==1 && mode in listOf(2,4,5,6)){
+            text(R.id.deck_prev,"");text(R.id.deck_next,"")
+            v.setViewVisibility(R.id.deck_prev,View.GONE);v.setViewVisibility(R.id.deck_next,View.GONE)
+        }
+        if(safe){row(0,"Data unavailable",edit,"Edit");return v}
+        val busy=Load104.busy()
+        val visible=s.names && !Cloud84.privateHost(c) && !busy && !Safe103.confidential && !sample && c.getSystemService(KeyguardManager::class.java)?.isDeviceLocked==false
+        val weather=if(s.city==0)"Set weather city" else cities[s.city]+"   "+prefs(c).getString("weather"+s.city,"· refresh")
+        val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+System.currentTimeMillis()))
+        val planner=Intent(c,DevelopUgandaV269SmartStoryDeskActivity::class.java)
+        val sheet=Intent(c,ProductionRunSheetActivity::class.java)
+        val health=Intent(c,DevelopUgandaCameraHealthActivity::class.java)
+        val zone=zones[s.zone]
+        when(mode){
+            0,9,10->{
+                val dest=if(mode==10)"phone" else "contacts"
+                val launch=desk(dest).putExtra("stars103",mode==0)
+                open(R.id.deck_title,launch)
+                val hidden=mode==10 && IslandPhone78.boolean(c,"hideHistory",false)
+                if(!visible || hidden){
+                    row(0,"Open "+titles[mode],launch,"Phone",desk("keypad"))
+                    row(1,"SIM contacts",desk("contacts"),"Recent",desk("phone"))
+                    row(2,"DU audio",desk("calls"),"Video",desk("video"))
+                    row(3,if(busy)"Recording · private" else "Names hidden",edit,"Messages",desk("home"))
+                }else if(mode==10){
+                    val data=Data76.log(c)
+                    if(data.isEmpty())row(0,"Check history access",launch,"Open")
+                    data.drop(slots(data.size)).take(4).forEachIndexed{j,e->
+                        row(j,e.label.ifBlank{"Caller"}+"  ·  "+Data76.stamp(e.at),launch,if(e.number.isBlank())"Log" else "Review",
+                            if(e.number.isBlank())launch else desk("keypad").putExtra("number",e.number))
+                    }
+                }else{
+                    val book=Data76.contacts(c).filter{!it.work && (mode==9 || IslandPhone67.flag(c,"pin",it.phone))}
+                    val du=if(mode==0)Pulse87.fav(c).filter{!Private93.hidden(c,Cloud84.me,peerRoom86(listOf(Cloud84.me,it)))} else emptyList()
+                    val data=du.map{it to null}+book.map{"" to it}
+                    if(data.isEmpty())row(0,"Choose people in Phone",launch,"Open")
+                    data.drop(slots(data.size)).take(4).forEachIndexed{j,(h,p)->
+                        if(p!=null){
+                            val dial=desk("keypad").putExtra("number",p.phone)
+                            row(j,p.name,dial,"SIM",dial)
+                            portrait(c,p)?.let{v.setImageViewBitmap(photos[j],it);v.setViewVisibility(photos[j],View.VISIBLE)}
+                        }else{
+                            val chat=Chat86Activity.direct(c,h)
+                            val target=if(s.action==2)chat else address86(c,h,s.action==1).putExtra("widgetVideo90",s.action==1)
+                            row(j,h.duName86(),chat,listOf("Audio","Video","Chat")[s.action],target)
+                        }
+                    }
+                }
+            }
+            1->{
+                val home=desk("home")
+                open(R.id.deck_title,home)
+                if(!visible || Cloud84.me.isEmpty() || Private93.hidden(c,Cloud84.me,"")){
+                    row(0,"Open messages",home,"New",home)
+                    row(1,"Files and transfers",desk("files"),"Calls",desk("calls"))
+                    row(2,"Private previews",edit,"Edit")
+                }else{
+                    Mail86.init(c)
+                    val user=Cloud84.me
+                    val chats=Mail86.list().filter{!it.optBoolean("deleted") && !Private93.hidden(c,user,it.str("room")) &&
+                        it.optJSONArray("members")?.length()==2 && it.members86().contains(user)}
+                    if(chats.isEmpty())row(0,"No visible conversations",home,"Open")
+                    chats.drop(slots(chats.size)).take(4).forEachIndexed{j,msg->
+                        val h=msg.members86().first{it!=user}
+                        val count=Mail86.unread90(user,h)
+                        val preview=if(s.snippets && msg.str("kind")=="text")"  "+msg.str("text").take(50) else ""
+                        row(j,h.duName86()+preview,Chat86Activity.direct(c,h),if(count>0)"$count · Reply" else "Reply")
+                    }
+                }
+            }
+            2->{
+                v.setViewVisibility(R.id.deck_clock,View.VISIBLE)
+                v.setViewVisibility(R.id.deck_analog,if(s.analog)View.VISIBLE else View.GONE)
+                v.setViewVisibility(R.id.deck_here,if(s.analog)View.GONE else View.VISIBLE)
+                v.setString(R.id.deck_there,"setTimeZone",zone)
+                row(0,"Local    /    "+zone.substringAfterLast('/').replace('_',' '),edit,"Zones")
+                row(1,weather,edit,"Weather")
+                row(2,java.text.DateFormat.getDateInstance().format(java.util.Date()),calendar,"Calendar")
+            }
+            3->{
+                val all=DevelopUgandaModeProfiles.all().map{it.shortName to Intent(c,it.destination)}+
+                    listOf("Workflow" to Intent(c,DevelopUgandaGeneralHubActivity::class.java),"Cinematic" to Intent(c,Cinema94::class.java),
+                        "Main photo" to Intent(c,DevelopUgandaAllProCameraActivity::class.java).putExtra(PhotoLab.EXTRA,DevelopUgandaCameraPage.MAIN.name))
+                val start=slots(all.size)
+                all.drop(start).take(4).forEachIndexed{j,(name,launch)->row(j,"0${start+j+1}    $name",launch,"Open  ›")}
+            }
+            4,5->{
+                val free=StatFs(c.filesDir.absolutePath).availableBytes/1e9
+                val estimate=ProductionRunSheet.estimate(c,DevelopUgandaModeProfiles.selected(c).page)
+                if(mode==4){
+                    val store=DevelopUgandaV269StoryDeskStore
+                    row(0,"Shot list  ·  ${store.progress(c)}%",planner,"Planner")
+                    row(1,if(visible)store.activeShot(c) else "Current shot",planner,"Review")
+                }else{
+                    val battery=c.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    row(0,"Battery   "+(battery?.takeIf{it in 0..100}?.let{"$it%"}?:"—"),health,"Health")
+                    row(1,Pulse87.route(c),health,if(busy)"REC" else "Network")
+                }
+                row(2,"%.1f GB free".format(java.util.Locale.US,free),sheet,"Storage")
+                row(3,estimate.capacity?.let{"≈ $it min available"}?:"Set plan bitrate",sheet,"Plan")
+            }
+            6->{
+                row(0,weather,edit,"Calendar",calendar)
+                val feed=WorldFeeds103.read(c,WorldFeeds103.BBC)
+                val story=feed.records.firstOrNull()
+                val url=WorldFeeds103.safe(story?.url.orEmpty())
+                row(1,if(s.news)story?.title?:"Refresh BBC headlines" else "News off · Edit",if(s.news && url.isNotEmpty())Intent(Intent.ACTION_VIEW,Uri.parse(url)) else edit,"News",edit)
+                row(2,"Calls",desk("phone"),"Messages",desk("home"))
+                row(3,"Main camera",Intent(c,DevelopUgandaModeProfiles.all().first().destination),"Shots",planner)
+            }
+        }
+        return v
+    }
+}

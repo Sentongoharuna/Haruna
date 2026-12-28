@@ -1,0 +1,154 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
+import android.widget.*
+
+class WidgetStudio104Activity:Activity(){
+    private val manager by lazy{AppWidgetManager.getInstance(this)}
+    private val providers by lazy{Deck104.providers+World103.panels}
+    private val names by lazy{Deck104.titles.take(9)+World103.labels}
+    private val box by lazy{row76(true)}
+    private val scroll by lazy{ScrollView(this)}
+    private val sample by lazy{FrameLayout(this)}
+    private var copyId=-1
+    private var kind=3
+    private var page=0
+    private var skin=Skin104()
+    private val editable get()=kind<8 || kind==8 && page!=0
+    private fun hint(s:String){Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
+    private fun pick(k:Int,id:Int=-1){
+        copyId=id;kind=k;page=0
+        skin=Deck104.style(this,if(id>0)id else -1-k)
+        draw()
+    }
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        scroll.setBackgroundColor(night76);box.pad76(16,40);scroll.addView(box);setContentView(scroll)
+        val id=state?.getInt("id")?:intent.getIntExtra("widget",-1)
+        val k=Deck104.kind(this,id)
+        if(k>=0)pick(k,id) else pick(state?.getInt("kind")?.takeIf{it in names.indices}?:3)
+        if(state!=null){
+            skin=Skin104.read(state.getString("skin"));page=state.getInt("page");draw()
+        }
+    }
+    override fun onSaveInstanceState(out:Bundle){
+        super.onSaveInstanceState(out)
+        out.putString("skin",skin.save());out.putInt("id",copyId);out.putInt("page",page);out.putInt("kind",kind)
+    }
+    private fun preview(){
+        sample.removeAllViews()
+        val id=-1100-kind
+        runCatching{
+            val remote=when{
+                kind>8->World103.render(this,id,kind-9,World103.feeds(this,id,kind-9).map{WorldFeeds103.read(this,it)})
+                kind==8 && page==0->DialWidget103.render(this,id,"")
+                else->Deck104.render(this,id,kind,skin,page,sample=true)
+            }
+            sample.addView(remote.apply(this,sample),FrameLayout.LayoutParams(-1,-1))
+            sample.addView(View(this).apply{isClickable=true;contentDescription="Example only"},FrameLayout.LayoutParams(-1,-1))
+        }.onFailure{sample.addView(type76("Preview unavailable on this device"))}
+    }
+    private fun pin(component:ComponentName){
+        if(Build.VERSION.SDK_INT>=26 && runCatching{manager.isRequestPinAppWidgetSupported &&
+            manager.requestPinAppWidget(component,null,null)}.getOrDefault(false))return
+        hint("Long-press your home screen, then open Widgets and select DU.")
+    }
+    private fun applySkin(){
+        if(copyId>0 && Deck104.kind(this,copyId)!=kind){hint("This copy was removed");pick(kind);return}
+        val id=if(copyId>0)copyId else -1-kind
+        val app=applicationContext
+        Deck104.prefs(this).edit().putString("skin$id",skin.save()).remove("page$id").remove("offset$id").apply()
+        if(id>0){
+            Deck104.executor.execute{Deck104.update(app,id)}
+            if(skin.city!=0 || skin.news)Deck104.request(app)
+            hint("Applied to this widget")
+        }else hint("Default saved for new copies")
+    }
+    private fun copies(){
+        val list=Deck104.installed(this)+World103.installed(this).map{it.first to it.second+9}
+        if(list.isEmpty()){hint("Pin a widget first");return}
+        pick76("Installed copies",list.map{(id,k)->names[k]+"  ·  "+id}){n->
+            val (id,k)=list[n]
+            if(k>8)startActivity(Intent(this,WorldMonitor103Activity::class.java).putExtra("widget",id)) else pick(k,id)
+        }
+    }
+    private fun draw(){
+        val y=scroll.scrollY
+        box.removeAllViews()
+        fun line(s:String){box.add76(type76(s,14,hint76).apply{maxLines=6;pad76(4,7)})}
+        fun buttons(vararg items:Pair<String,()->Unit>){
+            val strip=row76()
+            items.forEach{(name,click)->strip.add76(btn76(name,click),0,54,1f,3)}
+            box.add76(strip)
+        }
+        fun change(next:Skin104){skin=next;draw()}
+        fun choice(name:String,values:List<String>,act:(Int)->Unit){pick76(name,values,act)}
+        fun adjust(label:String,start:Int,end:Int,current:Int,update:(Int)->Skin104){
+            val t=type76("$label   ·   $current",14,ice76,true)
+            box.add76(t,-1,30)
+            box.add76(SeekBar(this).apply{
+                max=end-start;progress=current-start
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onStartTrackingTouch(v:SeekBar){}
+                    override fun onStopTrackingTouch(v:SeekBar){preview()}
+                    override fun onProgressChanged(v:SeekBar,n:Int,user:Boolean){
+                        if(user){skin=update(start+n);t.text="$label   ·   ${start+n}"}
+                    }
+                })
+            },-1,42)
+        }
+        box.add76(type76("Widget Studio",26,ice76,true),-1,48)
+        buttons("Choose widget" to {choice("DU and World Monitor",names){pick(it)}},"Installed" to {copies()})
+        line(names[kind]+if(copyId>0)"   /   Copy $copyId" else "   /   New widget")
+        box.add76(sample,-1,if(kind==8 && page==0)390 else 252)
+        preview()
+        buttons("Pin new" to {pin(ComponentName(this,providers[kind]))},
+            "Next page" to {page=(page+1)%when(kind){8->4;7->skin.stack.length;else->2};draw()},
+            "All widgets" to {
+                val list=manager.installedProviders.filter{it.provider.packageName==packageName}.sortedBy{it.loadLabel(packageManager)}
+                choice("Pin a DU widget",list.map{it.loadLabel(packageManager)}){pin(list[it].provider)}
+            })
+        if(copyId<0 && kind in listOf(0,1,4,7,8))line("Pin first, then tap Edit on your copy to enable personal details.")
+        if(editable){
+            line(if(copyId>0)"Changes affect only this copy. Previews hide private information." else "Save defaults before pinning. Edit an installed copy from its header.")
+            buttons((if(copyId>0)"Apply" else "Save defaults") to {applySkin()},"Reset" to {change(Skin104())},"Cancel" to {finish()})
+            buttons(Deck104.tones[skin.tone] to {choice("Accent",Deck104.tones){change(skin.copy(tone=it))}},
+                (if(skin.gradient)"Gradient" else "Flat") to {change(skin.copy(gradient=!skin.gradient))})
+            if(kind==7){
+                line("Stack order   ·   "+skin.stack.map{Deck104.titles[it-'0']}.joinToString(" → "))
+                buttons("Move to front" to {choice("First page",names.take(7)){val key=it.toString();page=0;change(skin.copy(stack=key+skin.stack.replace(key,""))) }},
+                    "Show / hide" to {choice("Toggle page",names.take(7)){val key=it.toString()
+                        val next=if(key in skin.stack)skin.stack.replace(key,"") else skin.stack+key
+                        if(next.isNotEmpty()){page=0;change(skin.copy(stack=next))}
+                    }})
+            }
+            if(copyId>0 && kind in listOf(0,1,4,7,8)){
+                line("The launcher can retain names, photos or previews after locking. Enable only on a trusted home screen. Private chats stay excluded.")
+                buttons((if(skin.names)"Details visible" else "Details hidden") to {change(skin.copy(names=!skin.names,snippets=false))})
+                if(skin.names && kind in listOf(1,7))buttons((if(skin.snippets)"Text preview on" else "Text preview off") to {change(skin.copy(snippets=!skin.snippets))})
+                if(kind in listOf(0,7,8))buttons("Favourite action · "+listOf("Audio","Video","Chat")[skin.action] to {
+                    choice("DU contact action",listOf("Audio","Video","Chat")){change(skin.copy(action=it))}})
+            }
+            if(kind in listOf(2,7))buttons(Deck104.zones[skin.zone] to {choice("Second time zone",Deck104.zones){change(skin.copy(zone=it))}},
+                (if(skin.analog)"Analogue" else "Digital") to {change(skin.copy(analog=!skin.analog))})
+            if(kind in listOf(2,6,7)){
+                line("Open-Meteo uses the selected city centre. No location permission. Refreshes pause during recording.")
+                buttons("Weather · "+Deck104.cities[skin.city] to {choice("City",Deck104.cities){change(skin.copy(city=it))}})
+                if(kind!=2)buttons((if(skin.news)"BBC World on" else "BBC World off") to {change(skin.copy(news=!skin.news))})
+            }
+            adjust("Opacity %",10,100,skin.alpha){skin.copy(alpha=it)}
+            adjust("Type size",12,19,skin.size){skin.copy(size=it)}
+            adjust("Corner radius",0,60,skin.shape){skin.copy(shape=it)}
+            adjust("Edge glow",0,100,skin.glow){skin.copy(glow=it)}
+        }else line(if(kind==8)"Tap Next page to personalise the directory. The numeric keypad retains its own controls." else "Tap the installed World Monitor title to configure sources and location.")
+        scroll.post{scroll.scrollTo(0,y)}
+    }
+}

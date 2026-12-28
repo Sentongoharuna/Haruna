@@ -32,12 +32,16 @@ class DuPhone76:Activity(){
     internal var chosen:String?=null
     internal var selected:Person76?=null
     private var region="UG"
+    internal var logFilter104=0
+    internal var search104=""
+    private var aliases104=emptyMap<String,String>()
+    private val rail104 by lazy { CallRail104(this) }
     private var query=""
     private var onlyStars=false
     private var hinge:FoldingFeature?=null
     private val tasks=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val worker=Executors.newSingleThreadExecutor()
-    private var seq=0
+    @Volatile private var seq=0
     private var fixture=false
     private var pos=0
     private val root by lazy{row76(true)}
@@ -117,37 +121,44 @@ class DuPhone76:Activity(){
         super.onSaveInstanceState(out)
     }
     override fun onResume(){
-        super.onResume()
+        super.onResume();rail104.attach()
         if(!fixture){
             val q=pref.getString("phone68.search","").orEmpty()
             if(tab==1 && q!=query && selected==null){query=q;render()}
             reload()
         }
     }
-    override fun onPause(){super.onPause();pref.edit().putString("phone78.draft.number",raw).putString("phone68.search",query).apply()}
+    override fun onPause(){rail104.detach();super.onPause();pref.edit().putString("phone78.draft.number",raw).putString("phone68.search",query).apply()}
     override fun onDestroy(){tasks.cancel();worker.shutdownNow();super.onDestroy()}
     override fun onBackPressed(){when{selected!=null->{selected=null;render()};tab!=0->go(0);else->super.onBackPressed()}}
     internal fun reload(){
         if(fixture)return
         val ticket=++seq
+        if(tab==3)return
+        val includeHistory=tab==2 || selected!=null
         val search=if(tab==1)query else ""
         worker.execute{
+            if(ticket!=seq)return@execute
             val book=runCatching{Data76.contacts(this,search)}.getOrDefault(emptyList())
-            val log=runCatching{Data76.log(this)}.getOrDefault(emptyList())
+            val log=if(includeHistory)runCatching{Data76.log(this)}.getOrDefault(emptyList()) else emptyList()
+            val aliases=book.associate{it.key to Data76.get(this,it.phone,"alias104")}
             runOnUiThread{
                 if(!isDestroyed && !isFinishing && ticket==seq && !fixture){
-                    people=book;events=log
-                    if(tab==2)render() else refreshMatches()
+                    people=book;aliases104=aliases
+                    if(includeHistory)events=log
+                    selected?.let{p->selected=book.find{it.id==p.id && it.key==p.key}?:p}
+
+                    if(tab==2 || selected!=null)render() else refreshMatches()
                 }
             }
         }
     }
-    internal fun go(page:Int){selected=null;tab=page;limit=60;render();if(page<=2)reload()}
+    internal fun go(page:Int){selected=null;tab=page;limit=60;render();reload()}
     internal fun use(person:Person76){
         selected=null;raw=person.phone.filter{it in "0123456789+*#"};pos=raw.length;chosen=null
         ext=Data76.get(this,raw,"ext");waitKey=Data76.get(this,raw,"wait")!="pause";go(0)
     }
-    internal fun profile(person:Person76){selected=person;tab=1;render()}
+    internal fun profile(person:Person76){selected=person;tab=1;render();reload()}
     internal fun icon(id:String,name:String,fn:()->Unit)=Icon76(this,id,ice76).apply{contentDescription=name;tap76(fn)}
     internal fun section(name:String)=type76(name.uppercase(Locale.ROOT),11,hint76,true).apply{
         letterSpacing=.12f;pad76(6,10);minHeight=dp(38)
@@ -198,6 +209,7 @@ class DuPhone76:Activity(){
         wide=!horizontal && (cfg.screenWidthDp>=630 || hinge!=null)
         tight=cfg.screenHeightDp<695 || horizontal
         root.add76(header(),-1,49)
+        root.add76(rail104.view)
         val stage=row76(horizontal)
         root.add76(stage,-1,0,1f)
         val person=selected
@@ -408,7 +420,7 @@ class DuPhone76:Activity(){
         box.tap76(act);return box
     }
     internal fun refreshMatches(){
-        val matches=if(tab==0 || ::matchBox.isInitialized)people.filter{Rules76.match(it,raw)} else emptyList()
+        val matches=if(tab==0 || ::matchBox.isInitialized)rank104(people,raw,aliases104) else emptyList()
         if(::matchBox.isInitialized){
             matchBox.removeAllViews()
             val best=matches.firstOrNull()
@@ -428,7 +440,7 @@ class DuPhone76:Activity(){
             hits.removeAllViews()
             val found=if(tab==0)matches else people.filter{p->
                 (!onlyStars || IslandPhone67.flag(this,"pin",p.phone)) &&
-                (Rules76.match(p,query) || listOf("site","unit","tags","company","role").any{Data76.get(this,p.phone,it).contains(query,true)})
+                (Rules76.match(p,query) || aliases104[p.key].orEmpty().contains(query,true) || listOf("site","unit","tags","company","role").any{Data76.get(this,p.phone,it).contains(query,true)})
             }
             if(!fixture && !Data76.allow(this,Manifest.permission.READ_CONTACTS))hits.add76(btn76("Allow contact search"){requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS),760)})
             else if(found.isEmpty())hits.add76(type76("No matches",15,hint76).apply{gravity=Gravity.CENTER},-1,62)

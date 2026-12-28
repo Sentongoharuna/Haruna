@@ -121,12 +121,29 @@ internal fun DuPhone76.recent76():View{
     val head=row76();head.add76(title("Recent"),0,54,1f)
     head.add76(btn76("SIM usage"){usage76()},110,44);col.add76(head)
     if(!Data76.allow(this,Manifest.permission.READ_CALL_LOG))col.add76(btn76("Allow call history"){requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG),763)})
-    val glass=Glass93.on(this)
+    val glass=true
+    val hide=IslandPhone78.boolean(this,"hideHistory",false)
+    val filters=listOf("All","Incoming","Outgoing","Missed","Declined","Blocked","SIM only","DU only")
+    val line=row76()
+    line.add76(btn76(filters[logFilter104]){pick76("Filter history",filters){logFilter104=it;render()}},0,48,1f,3)
+    if(!hide)line.add76(btn76(search104.ifEmpty{"Search"}){edit76("Name, number or T9",search104){search104=it.trim();render()}},0,48,1f,3)
+    line.add76(btn76("Reset"){search104="";logFilter104=0;render()},0,48,1f,3)
+    col.add76(line)
+    val q=if(hide)"" else search104
+    fun hit(s:String)=s.contains(q,true) || Rules76.t9(s).contains(q)
+    val byNumber=people.associateBy{it.key}
+    val calls=events.filter{e->
+        logFilter104!=7 && (logFilter104 in listOf(0,6) || e.kind==listOf(0,1,2,3,5,6)[logFilter104]) &&
+            (hit(e.number)||hit(e.label)||hit(byNumber[IslandPhone67.number(e.number)]?.name.orEmpty()))
+    }
     col.add76(section(if(glass)"SIM and DU calls" else "Calls on this phone"))
     val history=if(glass){Cloud84.init(this);Cloud84.history()}else org.json.JSONArray()
-    val entries=(0 until history.length()).mapNotNull { history.optJSONObject(it) }.filter{it.optString("h").isNotBlank()}
-    val hide=IslandPhone78.boolean(this,"hideHistory",false)
-    val shown=Order09.merge(events.map{it.at},entries.map{it.optLong("when")})
+    val entries=(0 until history.length()).mapNotNull { history.optJSONObject(it) }.filter{
+        val h=it.optString("h")
+        h.isNotBlank() && logFilter104!=6 && (logFilter104 in listOf(0,7) || it.optString("what").contains(filters[logFilter104],true)) &&
+            (hit(h)||hit(Cloud84.saved().optString(h)))
+    }
+    val shown=Order09.merge(calls.map{it.at},entries.map{it.optLong("when")})
 
     if(shown.isEmpty())col.add76(type76("Your recent calls will appear here.",15,hint76).apply{pad76(6,15)})
     for((internet,index) in shown){
@@ -154,13 +171,13 @@ internal fun DuPhone76.recent76():View{
             col.add76(row,-1,-2,0f,3)
             continue
         }
-        val e=events[index]
+        val e=calls[index]
         val p=people.find{it.key==IslandPhone67.number(e.number)} ?:Person76(-1,e.label.ifBlank{e.number.ifBlank{"Private caller"}},e.number)
         val kind=when(e.kind){1->"Incoming";2->"Outgoing";3->"Missed";5->"Declined";6->"Blocked";else->"Call"}
         val hide=IslandPhone78.boolean(this,"hideHistory",false)
         val visible=if(hide)Person76(-1,"Private caller","") else p
         col.add76(personRow(visible,(if(glass)"SIM · " else "")+kind+"  ·  "+Data76.stamp(e.at),e.kind==3){
-            if(e.number.isNotBlank())pick76("Call options",listOf("Call back","Set callback reminder","View timeline","Choose temporary block")){
+            if(!hide && e.number.isNotBlank())pick76("Call options",listOf("Call back","Set callback reminder","View timeline","Choose temporary block")){
                 when(it){0->use(p);1->remind76(e.number);2->profile(p);else->screenPerson76(e.number)}
             }
         },-1,65,0f,3)
@@ -229,11 +246,16 @@ internal fun DuPhone76.options76():View{
     if(level=="Pro"){
         item("Interruption markers","Review camera timestamps"){markers76()}
         item("Telephone menus","Saved non-sensitive sequences"){menu76(null)}
-        item("SIM activity and contacts"){usage76()}
+        item("SIM activity and contacts","Open Recent, then tap SIM usage"){go(2)}
         item("Clear local screening and activity log"){AlertDialog.Builder(this).setTitle("Clear local decisions and markers?")
             .setNegativeButton("Keep",null).setPositiveButton("Clear"){_,_->pref.edit().remove("d76.events").apply()}.show()}
     }
     col.add76(section("Phone and network"))
+    item("DU Phone launcher","Show or hide the separate Phone icon"){togglePhone104()}
+    item("Widget Studio","Preview, pin and edit home screens"){startActivity(Intent(this,WidgetStudio104Activity::class.java))}
+    item("System call controls","Permissions, sound, vibration, ringing and blocked numbers"){system104()}
+    toggle("risk104","Caller verification and repeat alerts")
+
     item("Preview a call","Explore controls without dialling"){open(DuRing76::class.java)}
     item("DU call setup","Connect a device or check audio"){du()}
     item("Default Phone and permissions"){classic()}

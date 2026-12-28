@@ -135,6 +135,7 @@ internal object Mail86 {
             arrayOf<Any>(user,rid,j.str("room"),j.getLong("time"),encrypted,if(j.optBoolean("queued"))1 else 0,
                 if(j.str("kind") in listOf("text","file"))1 else 0))
         revision.incrementAndGet()
+        if(j.str("kind") in listOf("text","file"))Deck104.mailChanged(app)
     }
     private fun read(user:String,where:String,vararg args:String):List<JSONObject>{
         val out=mutableListOf<JSONObject>()
