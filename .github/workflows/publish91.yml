@@ -1,4 +1,4 @@
-name: Publish signed DU 105.3 test assets
+name: Publish signed DU 105.4 test assets
 on:
   push:
     branches: [codex/du91-test-assets]
@@ -16,12 +16,12 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /parts/camera-*
-            /.github/upgrade83.zst
+            /.github/upgrade84.zst
             /files/
       - name: Reassemble local test build and verify artifacts
         run: |
           cat parts/camera-* > base.apk
-          zstd -d --long=29 --patch-from=base.apk .github/upgrade83.zst -o files/DU-Camera-105.3-V299.83.apk
+          zstd -d --long=29 --patch-from=base.apk .github/upgrade84.zst -o files/DU-Camera-105.4-V299.84.apk
           cd files
           sha256sum -c SHA256SUMS.txt
           for apk in *.apk; do
@@ -32,5 +32,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/500885332 | jq -e '.draft and .tag_name=="du-105-29983" and .target_commitish=="1ad8764e64689ac0479b155b62e652246e96969d"'
-          gh release upload du-105-29983 files/* --repo Sentongoharuna/Haruna --clobber
+          gh api repos/Sentongoharuna/Haruna/releases/500977934 | jq -e '.draft and .tag_name=="du-105-29984" and .target_commitish=="1ea348cc21a9241376a4b36cefad56758e979f68"'
+          gh release upload du-105-29984 files/* --repo Sentongoharuna/Haruna --clobber
