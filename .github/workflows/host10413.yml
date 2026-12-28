@@ -23,7 +23,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.duwidget.test">
           <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
           <queries><package android:name="com.sentongoharuna.pulse.camera90"/></queries>
-          <application android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".Host" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application>
+          <application android:debuggable="true" android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".Host" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application>
           </manifest>
           XML
           cat >Host.java <<'JAVA'
@@ -66,6 +66,41 @@ jobs:
               float d=getResources().getDisplayMetrics().density;
               frame.addView(widget,new FrameLayout.LayoutParams((int)(398*d),(int)((info.provider.getClassName().contains("DialWidget")?448:272)*d),Gravity.CENTER));
               setContentView(frame);
+              widget.post(new Runnable(){public void run(){
+                if(isDestroyed())return;
+                try {
+                  java.io.StringWriter out=new java.io.StringWriter();
+                  org.xmlpull.v1.XmlSerializer xml=android.util.Xml.newSerializer();
+                  xml.setOutput(out);
+                  xml.startTag(null,"hierarchy");
+                  inspect(widget,xml);
+                  xml.endTag(null,"hierarchy");xml.flush();
+                  try(java.io.FileOutputStream f=openFileOutput("now.tmp",MODE_PRIVATE)){f.write(out.toString().getBytes("UTF-8"));}
+                  getFileStreamPath("now.tmp").renameTo(getFileStreamPath("now.xml"));
+                }catch(Exception e){android.util.Log.e("Fixture","Cannot inspect host",e);}
+                widget.postDelayed(this,350);
+              }});
+            }
+            int phase=-1;
+            void inspect(View v, org.xmlpull.v1.XmlSerializer x) throws Exception {
+              if(!v.isShown())return;
+              int[] pt=new int[2];v.getLocationOnScreen(pt);
+              String name="";
+              try{if(v.getId()>0)name=v.getResources().getResourceName(v.getId());}catch(Exception ignored){}
+              if(v instanceof ViewFlipper && name.endsWith("/lamp_pulse")){
+                int n=((ViewFlipper)v).getDisplayedChild();
+                if(phase>=0 && n!=phase)android.util.Log.i("Fixture","pulse changed "+phase+" to "+n);
+                phase=n;
+              }
+              x.startTag(null,"node");
+              x.attribute(null,"text",v instanceof TextView?((TextView)v).getText().toString():"");
+              x.attribute(null,"resource-id",name);
+              x.attribute(null,"bounds","["+pt[0]+","+pt[1]+"]["+(pt[0]+v.getWidth())+","+(pt[1]+v.getHeight())+"]");
+              x.endTag(null,"node");
+              if(v instanceof ViewGroup){
+                ViewGroup group=(ViewGroup)v;
+                for(int j=0;j<group.getChildCount();j++)inspect(group.getChildAt(j),x);
+              }
             }
             public void onDestroy(){host.stopListening();super.onDestroy();}
           }
@@ -104,12 +139,13 @@ jobs:
           PY
           set -x
           function dump_ui {
-           adb shell uiautomator dump /sdcard/du.xml
-           adb exec-out cat /sdcard/du.xml > ui.xml
+           sleep 1
+           adb exec-out run-as org.duwidget.test cat files/now.xml > ui.xml
+           head -c 250 ui.xml;echo
           }
           function host_widget {
            adb shell am start -S -W -n org.duwidget.test/.Host --es widget "$1"
-           sleep 8
+           sleep 6
            dump_ui
            for i in {1..6};do if grep -Eq 'd103|deck_|w86|field_widget|bind_widget|Allow' ui.xml;then break;fi;sleep 4;dump_ui;done
            if grep -qi 'text="Allow"\|bind_widget' ui.xml; then python3 tap.py 'Allow|Create|Add';sleep 3;dump_ui;fi
@@ -128,8 +164,10 @@ jobs:
            dump_ui
           }
           # Let the Android emulator finish setup and package broadcasts after installation.
-          sleep 30
+          sleep 25
           host_widget DialWidget103
+          adb exec-out screencap -p > shots/IdleHost.png
+          adb logcat -d -s Fixture |tail -8
           grep -q 'Pages' ui.xml
           python3 tap.py d103k1
           sleep 1
@@ -195,7 +233,7 @@ jobs:
           python3 tap.py signal_lamp
           sleep 4
           dump_ui
-          grep -q 'DU    /    INTERNET' ui.xml || grep -q 'Network settings' ui.xml
+          adb shell dumpsys activity activities | grep -Ei '(ResumedActivity|topResumed).*Network104Activity'
           adb exec-out screencap -p > shots/TrafficHost.png
           adb shell input keyevent 4
           sleep 2
