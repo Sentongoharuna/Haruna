@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/still_widget_card"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
     android:background="@drawable/mw_surface" android:padding="7dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
     <ViewFlipper android:id="@+id/du_signal_left" android:layout_width="wrap_content" android:layout_height="22dp" android:autoStart="true" android:flipInterval="1280" android:visibility="gone"/>
@@ -27,3 +27,5 @@
         android:layout_marginTop="6dp" android:gravity="center" android:textSize="13sp" android:textColor="#EFF8FF"
         android:background="@drawable/du_widget_key" android:visibility="gone"/>
 </LinearLayout>
+    <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+</FrameLayout>

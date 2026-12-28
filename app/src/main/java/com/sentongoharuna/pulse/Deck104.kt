@@ -39,12 +39,12 @@ abstract class DeckProvider104:AppWidgetProvider(){
 internal data class Skin104(val tone:Int=0,val alpha:Int=95,val size:Int=15,val shape:Int=28,val glow:Int=35,
     val gradient:Boolean=true,val names:Boolean=false,val snippets:Boolean=false,val zone:Int=0,val analog:Boolean=false,
     val city:Int=0,val stack:String="6253041",val action:Int=0,val news:Boolean=false,val source:Int=0,val unread:Boolean=false,val icons:Boolean=true,
-    val firstCamera:Int=0,val secondZone:Int=2,val fahrenheit:Boolean=false,val moreInfo:Boolean=true,val signals:Boolean=true){
+    val firstCamera:Int=0,val secondZone:Int=2,val fahrenheit:Boolean=false,val moreInfo:Boolean=true,val signals:Boolean=true,val blink:Boolean=true){
     fun save()=JSONObject().put("t",tone).put("a",alpha).put("s",size).put("r",shape).put("g",glow)
         .put("gradient",gradient).put("names",names).put("text",snippets).put("zone",zone).put("analog",analog)
         .put("city",city).put("order",stack).put("action",action).put("news",news).put("source",source)
         .put("unread",unread).put("icons",icons).put("firstCamera",firstCamera).put("second",secondZone)
-        .put("fahrenheit",fahrenheit).put("moreInfo",moreInfo).put("signals",signals).toString()
+        .put("fahrenheit",fahrenheit).put("moreInfo",moreInfo).put("signals",signals).put("blink",blink).toString()
     companion object{
         fun read(v:String?):Skin104{
             val j=runCatching{JSONObject(v?:"{}")}.getOrElse{return Skin104()}
@@ -54,7 +54,7 @@ internal data class Skin104(val tone:Int=0,val alpha:Int=95,val size:Int=15,val 
                 j.optInt("city").coerceIn(0,5),j.optString("order").filter{it in '0'..'6'}.toList().distinct().joinToString("").ifEmpty{"6253041"},
                 j.optInt("action").coerceIn(0,2),j.optBoolean("news"),j.optInt("source").coerceIn(Instruments104.sources.indices),
                 j.optBoolean("unread"),j.optBoolean("icons",true),j.optInt("firstCamera").coerceIn(0,7),
-                j.optInt("second",2).coerceIn(Instruments104.places.indices),j.optBoolean("fahrenheit"),j.optBoolean("moreInfo",true),j.optBoolean("signals",true))
+                j.optInt("second",2).coerceIn(Instruments104.places.indices),j.optBoolean("fahrenheit"),j.optBoolean("moreInfo",true),j.optBoolean("signals",true),j.optBoolean("blink",true))
         }
     }
 }
@@ -166,14 +166,14 @@ internal object Deck104 {
         val cv=Canvas(b)
         val tint=colors[s.tone]
         val r=s.shape.toFloat()
-        val rect=RectF(3f,3f,477f,h-3f)
+        val rect=RectF(4f,4f,476f,h-4f)
         pen.color=night76
         if(s.gradient)pen.shader=LinearGradient(0f,0f,480f,300f,androidx.core.graphics.ColorUtils.blendARGB(night76,tint,.24f),night76,Shader.TileMode.CLAMP)
         pen.alpha=s.alpha*255/100
         cv.drawRoundRect(rect,r,r,pen)
         pen.shader=null;pen.style=Paint.Style.STROKE;pen.color=edge?:tint
         for(i in 1..4){
-            pen.strokeWidth=if(edge!=null)3.2f*i else i*2f
+            pen.strokeWidth=if(edge!=null)4f*i else i*2f
             pen.alpha=if(i==1 && edge!=null)210 else s.glow*2/i/i
             cv.drawRoundRect(rect,r,r,pen)
         }
@@ -210,8 +210,10 @@ internal object Deck104 {
         val options=if(id>0 && !sample)runCatching{AppWidgetManager.getInstance(c).getAppWidgetOptions(id)}.getOrNull() else null
         val height=options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0)?:0
         val width=options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)?:0
+        val lines=intArrayOf(R.id.line104_0,R.id.line104_1,R.id.line104_2,R.id.line104_3)
         val rich=s.moreInfo && mode!=2 && (height==0 || height>=244) && (width==0 || width>=275)
         fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i,detail:String="",slot:Int=n){
+            v.setViewVisibility(lines[n],View.VISIBLE)
             open(rows[n],i);text(keys[n],action);open(keys[n],target)
             v.setTextViewTextSize(rows[n],android.util.TypedValue.COMPLEX_UNIT_SP,s.size.toFloat())
             val info=if(rich)detail.replace('\n',' ') else ""
@@ -240,6 +242,7 @@ internal object Deck104 {
         // Launchers can reapply the same layout. Clear the previous page, including click targets.
         v.setViewVisibility(R.id.deck_clock,View.GONE)
         for(j in rows.indices){
+            v.setViewVisibility(lines[j],View.GONE)
             text(rows[j],"");text(keys[j],"")
             v.setViewVisibility(photos[j],View.GONE)
             v.setImageViewBitmap(photos[j],null)
@@ -310,7 +313,12 @@ internal object Deck104 {
                     row(3,if(busy)"Recording · private" else "Names hidden",edit,"Messages",desk("home"))
                 }else if(mode==10){
                     val data=Data76.log(c)
-                    if(data.isEmpty())row(0,"Check history access",launch,"Open")
+                    if(data.isEmpty()){
+                        row(0,"Check history access",launch,"Open")
+                        row(1,"Phone keypad",desk("keypad"),"Dial")
+                        row(2,"Contacts",desk("contacts"),"Find")
+                        row(3,"Phone settings",desk("settings"),"Tools")
+                    }
                     data.drop(slots(data.size)).take(4).forEachIndexed{j,e->
                         row(j,e.label.ifBlank{"Caller"}+"  ·  "+Data76.stamp(e.at),launch,if(e.number.isBlank())"Log" else "Review",
                             if(e.number.isBlank())launch else desk("keypad").putExtra("number",e.number),
@@ -320,7 +328,12 @@ internal object Deck104 {
                     val book=Data76.contacts(c).filter{!it.work && (mode==9 || IslandPhone67.flag(c,"pin",it.phone))}
                     val du=if(mode==0)Pulse87.fav(c).filter{!Private93.hidden(c,Cloud84.me,peerRoom86(listOf(Cloud84.me,it)))} else emptyList()
                     val data=du.map{it to null}+book.map{"" to it}
-                    if(data.isEmpty())row(0,"Choose people in Phone",launch,"Open")
+                    if(data.isEmpty()){
+                        row(0,"Choose people in Phone",launch,"Open")
+                        row(1,"Dial a number",desk("keypad"),"Dial")
+                        row(2,"Recent calls",desk("phone"),"History")
+                        row(3,"Manage privacy",edit,"Edit")
+                    }
                     data.drop(slots(data.size)).take(4).forEachIndexed{j,(h,p)->
                         if(p!=null){
                             val dial=desk("keypad").putExtra("number",p.phone)
@@ -341,6 +354,7 @@ internal object Deck104 {
                     row(0,"Open messages",home,"New",home)
                     row(1,"Files and transfers",desk("files"),"Calls",desk("calls"))
                     row(2,"Private previews",edit,"Edit")
+                    row(3,"Find a contact",desk("contacts"),"People")
                 }else{
                     Mail86.init(c)
                     val user=Cloud84.me
@@ -348,7 +362,12 @@ internal object Deck104 {
                         it.optJSONArray("members")?.length()==2 && it.members86().contains(user) && it.members86().distinct().size==2}
                         .map{msg->msg to msg.members86().first{it!=user}}
                         .filter{(_,h)->!s.unread || Mail86.unread90(user,h)>0}.toList()
-                    if(chats.isEmpty())row(0,if(s.unread)"No unread conversations" else "No visible conversations",home,"Open")
+                    if(chats.isEmpty()){
+                        row(0,if(s.unread)"No unread conversations" else "No visible conversations",home,"Open")
+                        row(1,"Choose a contact",desk("contacts"),"People")
+                        row(2,"Files and transfers",desk("files"),"Files")
+                        row(3,"Message filters",edit,"Edit")
+                    }
                     chats.drop(slots(chats.size)).take(4).forEachIndexed{j,(msg,h)->
                         val count=Mail86.unread90(user,h)
                         val preview=if(s.snippets && msg.str("kind")=="text")"  "+msg.str("text").take(50) else ""
@@ -365,7 +384,8 @@ internal object Deck104 {
                 row(0,"Local    /    "+zone.substringAfterLast('/').replace('_',' '),edit,"Zones")
                 row(1,weather,edit,"Weather",edit,conditions)
                 row(2,conditions.ifBlank{java.text.DateFormat.getDateInstance().format(java.util.Date())},calendar,"Calendar")
-                footer(Instruments104.daylight(zone)+"   ·   ${Math.floorMod(section,2)+1}/2")
+                row(3,Instruments104.daylight(zone),edit,"Zones")
+                footer("World clock   ·   ${Math.floorMod(section,2)+1}/2")
                 send(R.id.deck_page,if(pages.size==1)"next" else "more")
             }
             3->{

@@ -71,6 +71,12 @@ class WorldMonitor103Activity:Activity(){
             setTextColor(ice76)
         }
         box.addView(signals)
+        val blink=CheckBox(this).apply{
+            text="Pulse the light when motion is allowed"
+            isChecked=p.getBoolean("blink$id",true)
+            setTextColor(ice76)
+        }
+        box.addView(blink)
         val filtering=k!=1 && k!=9
         if(filtering)line("Topic watch · on this widget only")
         if(filtering)line("Use commas for alternatives, for example Kampala, Entebbe, airport. Terms are checked against saved headlines on this device. A filter can hide alerts.",true)
@@ -103,7 +109,7 @@ class WorldMonitor103Activity:Activity(){
             }
             e.putString("include$id",include?.text?.toString()?.take(160).orEmpty())
                 .putString("exclude$id",exclude?.text?.toString()?.take(160).orEmpty()).putBoolean("latest$id",latest.isChecked)
-            e.putBoolean("signals$id",signals.isChecked).putBoolean("auto$id",auto.isChecked).putString("label$id",name.text.toString().trim().take(24))
+            e.putBoolean("blink$id",blink.isChecked).putBoolean("signals$id",signals.isChecked).putBoolean("auto$id",auto.isChecked).putString("label$id",name.text.toString().trim().take(24))
                 .putInt("region$id",region?.let{selected(it)}?:0).putInt("level$id",level?.let{selected(it)}?:0)
                 .putInt("page$id",0).apply()
             World103.schedule(this)

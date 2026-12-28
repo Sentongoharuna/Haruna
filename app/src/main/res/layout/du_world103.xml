@@ -8,7 +8,13 @@
         <TextView android:id="@+id/wm103set" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.35" android:layout_margin="2dp"
             android:gravity="center" android:paddingHorizontal="4dp" android:fontFamily="sans-serif-medium" android:textColor="#F4F9FF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
             android:text="Setup" android:background="@drawable/du_hint103"/>
-        <android.widget.ImageView android:id="@+id/signal_lamp" android:layout_width="32dp" android:layout_height="match_parent" android:padding="2dp" android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="Internet status"/>
+        <FrameLayout android:id="@+id/signal_lamp" android:layout_width="32dp" android:layout_height="match_parent" android:visibility="gone">
+                <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:visibility="gone" android:flipInterval="1100" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants">
+                    <android.widget.ImageView android:id="@+id/lamp_on" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+                    <android.widget.ImageView android:id="@+id/lamp_rest" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.38" android:scaleType="fitCenter"/>
+                </ViewFlipper>
+            </FrameLayout>
         </LinearLayout>
         <LinearLayout android:id="@+id/signal_line" android:layout_width="match_parent" android:layout_height="24dp" android:layout_marginHorizontal="3dp" android:layout_marginBottom="2dp" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
             <TextView android:id="@+id/signal_label" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:letterSpacing="0.04"/>

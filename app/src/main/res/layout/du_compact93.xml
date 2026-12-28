@@ -1,3 +1,4 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
 <LinearLayout android:id="@+id/glass93_root" xmlns:android="http://schemas.android.com/apk/res/android"
 android:layout_width="match_parent" android:layout_height="match_parent" android:padding="3dp"
 android:orientation="vertical" android:background="@drawable/du_glass93">
@@ -10,3 +11,12 @@ android:orientation="vertical" android:background="@drawable/du_glass93">
 <TextView android:id="@+id/w86more" android:background="@drawable/du_glass93_key" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:gravity="center" android:padding="1dp" android:maxLines="2" android:ellipsize="end" android:text="Phone log" android:textColor="#F3F6FF" android:textSize="13sp" android:fontFamily="sans-serif-medium"/>
 </LinearLayout>
 </LinearLayout>
+<FrameLayout android:id="@+id/signal_lamp" android:layout_width="15dp" android:layout_height="15dp" android:layout_gravity="top|end" android:layout_margin="2dp" android:visibility="gone">
+                <android.widget.ImageView android:id="@+id/lamp_static" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                <ViewFlipper android:id="@+id/lamp_pulse" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:visibility="gone" android:flipInterval="1100" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants">
+                    <android.widget.ImageView android:id="@+id/lamp_on" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"/>
+                    <android.widget.ImageView android:id="@+id/lamp_rest" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.38" android:scaleType="fitCenter"/>
+                </ViewFlipper>
+            </FrameLayout>
+    <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+</FrameLayout>

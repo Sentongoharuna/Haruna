@@ -90,100 +90,100 @@
         <activity android:name=".WidgetStudio104Activity" android:label="DU Widget Studio" android:exported="false"/>
         <receiver android:name=".People104Widget" android:label="DU · Favourite people" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_people104widget"/>
         </receiver>
         <receiver android:name=".Inbox104Widget" android:label="DU · Messages" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_inbox104widget"/>
         </receiver>
         <receiver android:name=".Clock104Widget" android:label="DU · World clock" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_clock104widget"/>
         </receiver>
         <receiver android:name=".Camera104Widget" android:label="DU · Camera shortcuts" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_camera104widget"/>
         </receiver>
         <receiver android:name=".Shoot104Widget" android:label="DU · Production" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_shoot104widget"/>
         </receiver>
         <receiver android:name=".Health104Widget" android:label="DU · Device health" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_health104widget"/>
         </receiver>
         <receiver android:name=".Today104Widget" android:label="DU · Today" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_today104widget"/>
         </receiver>
         <activity android:name=".Network104Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.signal" android:excludeFromRecents="true" android:label="DU Internet" android:exported="false"/>
         <receiver android:name=".Internet104Widget" android:label="DU · Internet monitor" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_internet104widget"/>
         </receiver>
         <receiver android:name=".Stack104Widget" android:label="DU · Smart stack" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck104"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_stack104widget"/>
         </receiver>
         <receiver android:name=".DialWidget103" android:label="DU Phone · full dialler" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_phone103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_dialwidget103" />
         </receiver>
         <receiver android:name=".AlertBeacon103" android:label="DU Alert Beacon" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_alertbeacon103" />
         </receiver>
         <receiver android:name=".LiveCounters103" android:label="DU Live Counters" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_livecounters103" />
         </receiver>
         <receiver android:name=".LocalWatch103" android:label="DU Local Watch" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_localwatch103" />
         </receiver>
         <receiver android:name=".BreakingWire103" android:label="DU Breaking Wire" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_breakingwire103" />
         </receiver>
         <receiver android:name=".AirSeaTracker103" android:label="DU Air &amp; Sea Tracker" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_airseatracker103" />
         </receiver>
         <receiver android:name=".HazardsWeather103" android:label="DU Hazards &amp; Weather" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_hazardsweather103" />
         </receiver>
         <receiver android:name=".MediaWatch103" android:label="DU Media Watch" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_mediawatch103" />
         </receiver>
         <receiver android:name=".WorldPulse103" android:label="DU World Pulse" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_worldpulse103" />
         </receiver>
         <receiver android:name=".OrbitWatch103" android:label="DU Orbit Watch" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_orbitwatch103" />
         </receiver>
         <receiver android:name=".SourceMatrix103" android:label="DU Source Matrix" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_sourcematrix103" />
         </receiver>
         <receiver android:name=".MonitorStories103" android:label="DU Monitor Stories" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_monitorstories103" />
         </receiver>
         <receiver android:name=".LocalNews103" android:label="DU Local News" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_localnews103" />
         </receiver>
         <receiver android:name=".CommandCentre103" android:label="DU Command Centre" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_world103" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_commandcentre103" />
         </receiver>
         <receiver android:name=".DeskWidget86" android:label="DU Phone · calls and messages" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_desk86"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_deskwidget86"/>
         </receiver>
         <activity android:name=".IslandCentreActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".IslandInboxActivity" android:exported="false"/>
@@ -289,36 +289,36 @@
         <activity android:name=".FieldMonitor58Activity" android:exported="false" />
         <receiver android:name=".MonitorWidget58" android:exported="false" android:label="@string/fm58_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/fm58_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_monitorwidget58" />
         </receiver>
         <receiver android:name=".ModeWidget" android:exported="false" android:label="DU Mode Monitor">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_modes" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_modewidget" />
         </receiver>
         <receiver android:name=".PhotoDeskWidget" android:exported="false" android:label="@string/field_photo_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_photo" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_photodeskwidget" />
         </receiver>
 
         <receiver android:name=".CameraShortcutsWidget" android:exported="false" android:label="@string/field_camera_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_camera" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_camerashortcutswidget" />
         </receiver>
 
         <receiver android:name=".RecordingBudgetWidget" android:exported="false" android:label="@string/field_budget_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_budget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_recordingbudgetwidget" />
         </receiver>
         <activity android:name=".ProductionRunSheetActivity" android:exported="false" />
 
         <receiver android:name=".ShootReadinessWidget" android:exported="false" android:label="@string/field_readiness_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_readiness" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_shootreadinesswidget" />
         </receiver>
 
         <receiver android:name=".NextShotWidget" android:exported="false" android:label="@string/field_shot_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_shot" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/preview_nextshotwidget" />
         </receiver>
 
         <service

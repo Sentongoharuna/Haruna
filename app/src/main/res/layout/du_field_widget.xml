@@ -1,4 +1,5 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp" android:background="@drawable/mw_surface" android:id="@+id/field_widget_card">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp" android:background="@drawable/mw_surface" android:id="@+id/field_widget_card">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
     <ViewFlipper android:id="@+id/du_signal_left" android:layout_width="wrap_content" android:layout_height="22dp" android:autoStart="true" android:flipInterval="1280" android:visibility="gone"/>
     <android.widget.TextView android:id="@+id/field_widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/field_camera_widget" android:textStyle="bold" android:textColor="#F1F5FA" android:textSize="16sp"/>
@@ -26,3 +27,5 @@
         <android.widget.TextView android:id="@+id/widget21_third" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:layout_margin="2dp" android:textSize="13sp"/>
     </LinearLayout>
 </LinearLayout>
+    <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+</FrameLayout>

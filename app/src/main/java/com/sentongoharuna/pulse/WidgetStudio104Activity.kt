@@ -61,6 +61,40 @@ class WidgetStudio104Activity:Activity(){
             manager.requestPinAppWidget(component,null,null)}.getOrDefault(false))return
         hint("Long-press your home screen, then open Widgets and select DU.")
     }
+    /** Uses the same provider metadata the Android launcher reads. Load only visible cards. */
+    private fun gallery(){
+        val widgets=manager.installedProviders.filter{it.provider.packageName==packageName}.sortedBy{it.loadLabel(packageManager)}
+        if(widgets.isEmpty()){hint("Android is still loading widgets");return}
+        val dialog=android.app.Dialog(this)
+        val column=row76(true).apply{setBackgroundColor(night76);pad76(12,8)}
+        val list=ListView(this).apply{divider=null;setBackgroundColor(night76)}
+        val top=row76()
+        top.add76(type76("Widget previews  ·  "+widgets.size,17,ice76,true),0,48,1f)
+        top.add76(btn76("Close"){dialog.dismiss()},84,44)
+        column.add76(top)
+        column.add76(type76("Examples only. Tap a preview to pin it.",13,hint76),-1,36)
+        list.adapter=object:BaseAdapter(){
+            override fun getCount()=widgets.size
+            override fun getItem(i:Int)=widgets[i]
+            override fun getItemId(i:Int)=i.toLong()
+            override fun getView(i:Int,old:View?,parent:android.view.ViewGroup):View{
+                val host=this@WidgetStudio104Activity
+                val cell=old as? LinearLayout ?:host.row76(true).apply{
+                    add76(host.type76("",15,ice76,true),-1,40)
+                    add76(ImageView(host).apply{adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER;maxHeight=host.dp76(425)})
+                    pad76(6,8)
+                }
+                val info=getItem(i)
+                (cell.getChildAt(0) as TextView).text=info.loadLabel(packageManager)+"    ›"
+                (cell.getChildAt(1) as ImageView).setImageResource(info.previewImage)
+                return cell
+            }
+        }
+        list.setOnItemClickListener{_,_,position,_->dialog.dismiss();pin(widgets[position].provider)}
+        column.add76(list,-1,0,1f)
+        dialog.setContentView(column);dialog.show()
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels,dp76(480)),(resources.displayMetrics.heightPixels*.87).toInt())
+    }
     private fun applySkin(){
         if(copyId>0 && Deck104.kind(this,copyId)!=kind){hint("This copy was removed");pick(kind);return}
         val id=if(copyId>0)copyId else -1-kind
@@ -107,6 +141,7 @@ class WidgetStudio104Activity:Activity(){
         }
         box.add76(type76("Widget Studio",26,ice76,true),-1,48)
         buttons("Choose widget" to {choice("DU and World Monitor",names){pick(it)}},"Installed" to {copies()})
+        buttons("Widget gallery   ·   Preview and pin" to {gallery()})
         line(names[kind]+if(copyId>0)"   /   Copy $copyId" else "   /   New widget")
         box.add76(sample,-1,if(kind==8 && page==0)390 else 252)
         preview()
@@ -123,6 +158,7 @@ class WidgetStudio104Activity:Activity(){
             buttons((if(skin.signals)"Signal light and ring on" else "Signal light and ring off") to {change(skin.copy(signals=!skin.signals))},
                 "Live traffic" to {startActivity(Intent(this,Network104Activity::class.java))})
             line("Tap the signal strip for live device traffic. Link estimates come from Android. The time shows the last network check.")
+            if(skin.signals)buttons((if(skin.blink)"Pulsing light" else "Steady light") to {change(skin.copy(blink=!skin.blink))})
             buttons(Deck104.tones[skin.tone] to {choice("Accent",Deck104.tones){change(skin.copy(tone=it))}},
                 (if(skin.gradient)"Gradient" else "Flat") to {change(skin.copy(gradient=!skin.gradient))})
             buttons((if(skin.icons)"Icons on" else "Icons off") to {change(skin.copy(icons=!skin.icons))},

@@ -120,5 +120,30 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         }
         Thread.sleep(500)
         shot("Internet104")
+        val providers=android.appwidget.AppWidgetManager.getInstance(a).installedProviders
+            .filter{it.provider.packageName==a.packageName}.sortedBy{it.provider.className}
+        check(providers.size==31)
+        check(providers.map{it.previewImage}.distinct().size==31)
+        check(providers.map{it.previewLayout}.distinct().size==31)
+        for((ix,items) in providers.chunked(6).withIndex()){
+            ui{
+                holder.removeAllViews()
+                val w=(holder.width/2-dp(8)).coerceAtLeast(dp(100))
+                val h=(holder.height/3-dp(12)).coerceAtLeast(dp(88))
+                items.forEachIndexed{n,info->
+                    check(info.previewImage!=0 && info.previewLayout!=0)
+                    val preview=RemoteViews(a.packageName,info.previewLayout).apply(a,holder)
+                    val view=(preview as FrameLayout).getChildAt(0) as ImageView
+                    val drawable=view.drawable
+                    check(drawable!=null && drawable.intrinsicWidth>0 && drawable.intrinsicHeight>0)
+                    val ratio=minOf(w.toFloat()/drawable.intrinsicWidth,h.toFloat()/drawable.intrinsicHeight)
+                    holder.addView(preview,FrameLayout.LayoutParams((drawable.intrinsicWidth*ratio).toInt(),(drawable.intrinsicHeight*ratio).toInt(),Gravity.CENTER))
+                    preview.translationX=(if(n%2==0)-1f else 1f)*holder.width/4
+                    preview.translationY=(n/2-1f)*holder.height/3
+                }
+            }
+            Thread.sleep(380)
+            shot("Picker104_"+ix)
+        }
     }finally{ui{(holder.parent as? android.view.ViewGroup)?.removeView(holder)}}
 }

@@ -84,6 +84,18 @@ internal object Signal104{
     private var last:Link104?=null
     private var task:Runnable?=null
 
+    /** Transparent outline only. Legacy field panels keep their own data, colours and lamps. */
+    fun edge(v:RemoteViews,ink:Int){
+        val b=Bitmap.createBitmap(300,184,Bitmap.Config.ARGB_8888)
+        val cv=Canvas(b)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;color=ink}
+        for(i in 3 downTo 1){
+            p.strokeWidth=2.7f*i;p.alpha=if(i==1)222 else 36
+            cv.drawRoundRect(3f,3f,297f,181f,20f,20f,p)
+        }
+        v.setImageViewBitmap(R.id.signal_edge,b)
+    }
+
     private fun lamp(colour:Int):Bitmap{
         val b=Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888)
         val cv=Canvas(b)
@@ -99,6 +111,17 @@ internal object Signal104{
         p.color=0x99ffffff.toInt()
         cv.drawCircle(36f,35f,4f,p)
         return b
+    }
+    fun illuminate(c:Context,v:RemoteViews,colour:Int,blink:Boolean){
+        v.setViewVisibility(R.id.signal_lamp,View.VISIBLE)
+        val dot=lamp(colour)
+        val animated=blink && SignalLights.motion(c) && !Load104.busy() &&
+            !c.getSystemService(PowerManager::class.java).isPowerSaveMode
+        v.setViewVisibility(R.id.lamp_static,if(animated)View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.lamp_pulse,if(animated)View.VISIBLE else View.GONE)
+        v.setImageViewBitmap(R.id.lamp_static,dot)
+        v.setImageViewBitmap(R.id.lamp_on,dot)
+        v.setImageViewBitmap(R.id.lamp_rest,dot)
     }
     fun bind(c:Context,v:RemoteViews,id:Int,s:Skin104,mode:Int,tall:Boolean=false,sample:Boolean=false,
              feed:String="",link:Link104=Link104.read(c)):Link104{
@@ -124,7 +147,7 @@ internal object Signal104{
             else->"Details"
         }
         val info="${link.route}   ·   $extra   ·   $stamp"
-        v.setImageViewBitmap(R.id.signal_lamp,lamp(colour))
+        illuminate(c,v,colour,s.blink)
         v.setTextViewText(R.id.signal_label,name)
         v.setTextColor(R.id.signal_label,colour)
         v.setTextViewText(R.id.signal_reading,info)

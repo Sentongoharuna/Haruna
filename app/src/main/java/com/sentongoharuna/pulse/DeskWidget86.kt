@@ -88,6 +88,14 @@ class DeskWidget86:AppWidgetProvider(){
             val missed=Pulse87.unseen(c)
             val stage=IslandAppCallState.stage
             val live=stage in listOf(IslandAppCallState.Stage.RINGING,IslandAppCallState.Stage.ACTIVE,IslandAppCallState.Stage.CONNECTING)||IslandInCallService.active()!=null
+            val hue=when{
+                live->sky76
+                missed>0->warm76
+                else->Link104.read(c).light().second
+            }
+            Signal104.edge(r,hue)
+            if(Island89.prefs(c).getBoolean("widget89",true))Signal104.illuminate(c,r,hue,true)
+            else r.setViewVisibility(R.id.signal_lamp,View.GONE)
             val status=when{
                 stage==IslandAppCallState.Stage.ACTIVE->"DU call   ·   "+IslandAppCallState.quality90.ifBlank{"Controls"}
                 live->"Call in progress  ›  Controls"

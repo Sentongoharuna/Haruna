@@ -1,3 +1,4 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fm58_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:background="@drawable/fm58_panel">
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
@@ -70,3 +71,5 @@
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" android:background="@drawable/fm58_key" android:layout_weight="1" android:paddingHorizontal="2dp" android:layout_marginStart="4dp"/>
 </LinearLayout>
 </LinearLayout>
+    <android.widget.ImageView android:id="@+id/signal_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" android:clickable="false"/>
+</FrameLayout>

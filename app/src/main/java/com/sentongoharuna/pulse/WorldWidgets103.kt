@@ -68,7 +68,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
     }
     override fun onDeleted(c:Context,ids:IntArray){
         val e=WorldFeeds103.prefs(c).edit()
-        for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest","signals"))e.remove(k+id)
+        for(id in ids)for(k in listOf("region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -192,7 +192,7 @@ internal object World103 {
             data.any{it.failed}->"PARTIAL"
             else->""
         }
-        Signal104.bind(c,r,id,Skin104(signals=p.getBoolean("signals$id",true)),12,sample=sample,feed=state)
+        Signal104.bind(c,r,id,Skin104(signals=p.getBoolean("signals$id",true),blink=p.getBoolean("blink$id",true)),12,sample=sample,feed=state)
         val name=p.getString("label$id","").orEmpty().ifBlank{labels[k]}
         val where=if(k in listOf(2,11))" · $area" else ""
         val fetch=when{
