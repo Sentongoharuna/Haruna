@@ -132,7 +132,7 @@ internal object SignalPanel61{
         v.addView(R.id.fm62_lines,reelView)
         v.setContentDescription(R.id.fm58_body,join(listOf(header,detail)+reel)+". Open "+stage)
         show(R.id.fm60_track,medium && on("track60"))
-        if(medium && on("track60"))v.setImageViewBitmap(R.id.fm60_track,Widget60.track(n,accent))
+        if(medium && on("track60"))v.putImage112(R.id.fm60_track,Widget60.track(n,accent))
         show(R.id.fm58_quick,size==4 && on("quick") && !board)
         show(R.id.fm58_base,!slim && !board)
         put(R.id.fm58_camera,if(size==0)"Cam" else "Camera",Field58.white)

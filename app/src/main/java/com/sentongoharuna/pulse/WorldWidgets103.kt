@@ -135,7 +135,7 @@ internal object World103 {
     fun draw(c:Context,id:Int,k:Int){
         if(kind(c,id)!=k)return
         val data=feeds(c,id,k).map{WorldFeeds103.read(c,it)}
-        AppWidgetManager.getInstance(c).updateAppWidget(id,render(c,id,k,data))
+        AppWidgetManager.getInstance(c).post112(id){render(c,id,k,data)}
     }
     private fun globe(points:List<News103>,centre:Double):Bitmap{
         val b=Bitmap.createBitmap(152,152,Bitmap.Config.ARGB_8888)
@@ -245,7 +245,7 @@ internal object World103 {
                 else "$good/${data.size} feeds OK · ${b.source} · "+when{b.failed->"last refresh failed";b.at==0L->"waiting";else->"${b.records.size} items received"}
             }
             n==null && updating->"Waiting for a public feed…"
-            n==null && good==0->"No data available · Refresh to try again"
+            n==null && good==0->"No current reports · Tap refresh\n"+data.take(2).joinToString(" · "){it.source+" "+if(it.failed)"offline" else "pending"}
             n==null->"No matching reports · Check filters in Setup"
             k==12->stats+"\n"+n.title
             k==0->"${rows.size} flagged · "+n.title
@@ -283,9 +283,9 @@ internal object World103 {
         r.setViewVisibility(R.id.wm104nextStory,if(another)View.VISIBLE else View.GONE)
         r.setTextViewText(R.id.wm104nextStory,if(another)"NEXT   ›   $next" else "")
         r.setContentDescription(R.id.wm104nextStory,"Show next report. $next")
-        val related=if(!summary && another && height>=290 && fmt.density>=3)
-            (2..minOf(count-1,if(fmt.density==4)5 else 3)).joinToString(""){"\n›  "+rows[(ix+it)%count].first.title} else ""
-        if(height>=290 && fmt.density>=3)r.setInt(R.id.wm103story,"setMaxLines",(height/23-6).coerceIn(5,13))
+        val related=if(!summary && another && height>=245 && fmt.density>=2)
+            (2..minOf(count-1,if(fmt.density==4)5 else if(height<330)2 else 3)).joinToString(""){"\n›  "+rows[(ix+it)%count].first.title} else ""
+        if(height>=245 && fmt.density>=2)r.setInt(R.id.wm103story,"setMaxLines",(height/23-6).coerceIn(5,13))
         fmt.put(r,R.id.wm103story,story+related,15+type106.shift)
         if(fmt.heading!=0)fmt.put(r,R.id.wm103title,name+where,15+type106.shift,true)
         if(fmt.tint>0)r.setTextColor(R.id.wm103title,Deck104.colors[fmt.tint-1])
@@ -294,14 +294,14 @@ internal object World103 {
         r.setViewVisibility(R.id.wm103globe,View.GONE)
         if(!slim && k in listOf(7,8,12)){
             r.setViewVisibility(R.id.wm103globe,View.VISIBLE)
-            r.setImageViewBitmap(R.id.wm103globe,globe(rows.map{it.first},n?.lon?:ix*35.0))
+            r.putImage112(R.id.wm103globe,globe(rows.map{it.first},n?.lon?:ix*35.0))
         }
         val atlas=!slim && height>=210 && k in listOf(0,2,4,5,7,8,12) && !Load104.busy()
         val zoomed=p.getBoolean("map110$id",k==2)
         if(atlas){
             r.setViewVisibility(R.id.wm103globe,View.GONE)
             r.setViewVisibility(R.id.map110,View.VISIBLE)
-            r.setImageViewBitmap(R.id.map110,Atlas110.chart(c,rows.map{it.first},n,region,orbit,now,zoomed))
+            r.putImage112(R.id.map110,Atlas110.chart(c,rows.map{it.first},n,region,orbit,now,zoomed))
             r.setContentDescription(R.id.map110,if(zoomed)"$area · map options" else "World map · map options")
             if(height<330){
                 r.setViewVisibility(R.id.signal_line,View.GONE)

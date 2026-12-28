@@ -65,7 +65,8 @@ internal object Studio112 {
         val b=h.coerceIn(60,550)
         val key=t.encode()+"/$a/$b"
         layers.get(key)?.let{return it}
-        val density=min(1.65f,640f/max(a,b))
+        // Android charges every bitmap, including hidden views and size variants, to one budget.
+        val density=minOf(1.45f,400f/max(a,b),sqrt(78000f/(a*b)))
         val img=Bitmap.createBitmap((a*density).roundToInt(),(b*density).roundToInt(),Bitmap.Config.ARGB_8888)
         val cv=Canvas(img)
         cv.scale(density,density)
@@ -117,6 +118,35 @@ internal object Studio112 {
                 p.style=Paint.Style.STROKE;p.strokeWidth=.65f
                 for(i in 0..9)cv.drawCircle(a*.91f,b*.24f,24+i*9f,p)
             }
+            5->{
+                val palette=intArrayOf(0x22d1ae,0xffb64b,0xfc3560,0x736df7,0xe1e9ed)
+                for(i in 0..a/9)for(j in 0..b/9){
+                    val seed=(i*47+j*71+i*j*11)%97
+                    if(seed>94-i*54/max(1,a/9) && (j<3 || j>=b/9-2 || i>a/9-5)){
+                        p.color=alpha(palette[seed%5],if(i>a/9-3)light else light/3)
+                        cv.drawCircle(a-6f-(a/9-i)*9f,6+j*9f,if(seed%4==0)2.25f else 1.45f,p)
+                    }
+                }
+            }
+            6->{
+                p.strokeWidth=1.3f
+                for(i in 0..40){
+                    val pos=radius+i*(a-2*radius)/40f
+                    val len=if(i%5==0)6f else 3f
+                    p.color=alpha(t.edge,if(i%5==0)light else light/2)
+                    cv.drawLine(pos,4f,pos,4+len,p)
+                    cv.drawLine(pos,b-4f,pos,b-4-len,p)
+                }
+                p.color=alpha(t.edge,light)
+                for(u in listOf(12f,a-12f))for(v in listOf(12f,b-12f))cv.drawCircle(u,v,2.3f,p)
+            }
+            7->{
+                p.strokeWidth=1.25f
+                for(i in 1..min(29,a/6)){
+                    val end=i*4f
+                    cv.drawLine(a-end,b.toFloat(),a.toFloat(),b-end,p)
+                }
+            }
         }
         cv.restore()
         if(stroke>0){
@@ -161,7 +191,7 @@ internal object Studio112 {
     fun decorate(c:Context,r:RemoteViews,t:Theme112,w:Int,h:Int):RemoteViews{
         // A separate outer layout forces the launcher to restore native styling on Reset.
         val outer=RemoteViews(c.packageName,R.layout.studio112_surface)
-        outer.setImageViewBitmap(R.id.art112,art(c,t,w,h))
+        outer.putImage112(R.id.art112,art(c,t,w,h))
         val pad=c.dp76(if(w<140 || h<100)min(t.inset,2) else t.inset)
         outer.setViewPadding(R.id.slot112,pad,pad,pad,pad)
         val root=when(r.layoutId){
@@ -197,5 +227,25 @@ internal object Studio112 {
         outer.removeAllViews(R.id.slot112)
         outer.addView(R.id.slot112,r)
         return outer
+    }
+}
+
+// Android's bitmap allowance varies by launcher. Rebuild with smaller artwork
+// on rejection, preserving live text, timers, layout and PendingIntents.
+private val lean112=ThreadLocal<Boolean>()
+internal fun RemoteViews.putImage112(view:Int,bitmap:Bitmap?){
+    if(lean112.get()!=true || bitmap==null || bitmap.byteCount<4096){
+        setImageViewBitmap(view,bitmap)
+    }else{
+        setImageViewBitmap(view,Bitmap.createScaledBitmap(bitmap,max(1,bitmap.width/3),max(1,bitmap.height/3),true))
+    }
+}
+internal fun AppWidgetManager.post112(id:Int,make:()->RemoteViews){
+    val full=make()
+    try{updateAppWidget(id,full)}
+    catch(e:IllegalArgumentException){
+        if(e.message?.contains("bitmap",true)!=true)throw e
+        lean112.set(true)
+        try{updateAppWidget(id,make())}finally{lean112.remove()}
     }
 }

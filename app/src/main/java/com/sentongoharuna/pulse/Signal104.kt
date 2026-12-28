@@ -139,13 +139,13 @@ internal object Signal104{
         }
         Alien105.glass(cv,RectF(3f,3f,297f,181f),20f,tint,style,125)
         if(style.circuit)Orbit107.bezel(cv,300f,184f,tint)
-        if(!outline){v.setImageViewBitmap(R.id.signal_edge,b);return}
+        if(!outline){v.putImage112(R.id.signal_edge,b);return}
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.style=Paint.Style.STROKE;color=style.border(ink)}
         for(i in 3 downTo 1){
             p.strokeWidth=style.stroke*.675f*i;p.alpha=if(i==1)style.alpha else style.glow*style.alpha/(100*i)
             cv.drawRoundRect(3f,3f,297f,181f,20f,20f,p)
         }
-        v.setImageViewBitmap(R.id.signal_edge,b)
+        v.putImage112(R.id.signal_edge,b)
     }
 
     fun lamp(colour:Int,size:Int):Bitmap{
@@ -180,7 +180,7 @@ internal object Signal104{
         val shown=if(s.signals)View.VISIBLE else View.GONE
         v.setViewVisibility(R.id.signal_line,shown)
         v.setViewVisibility(R.id.signal_lamp,shown)
-        v.setImageViewBitmap(R.id.deck_bg,Deck104.plate(s,style.border(source).takeIf{s.signals},tall,style,panel?.let{Orbit107.tone(it)}))
+        if(Studio112.saved(c,id)==null)v.putImage112(R.id.deck_bg,Deck104.plate(s,style.border(source).takeIf{s.signals},tall,style,panel?.let{Orbit107.tone(it)}))
         if(!s.signals)return link
         val stamp=java.text.SimpleDateFormat("HH:mm",Locale.US).format(java.util.Date())
         val extra=when{
@@ -210,8 +210,8 @@ internal object Signal104{
         }
         v.setTextColor(R.id.signal_label,colour)
         val why=if(name=="ONLINE" && !sample && restored())"Internet restored · verified" else link.explain(name,mode,summary)
-        val animate=work && Alien105.motion(c,id).pattern!=4 && style.explain && style.lamp==0 && s.blink && SignalLights.motion(c) &&
-            !Load104.busy() && !c.getSystemService(PowerManager::class.java).isPowerSaveMode
+        // Some launchers crossfade both labels on top of each other. Keep the lamp animated only.
+        val animate=false
         style.text(v,11,R.id.signal_static107,R.id.reason107,R.id.signal_reading)
         v.setViewVisibility(R.id.report107,if(animate)View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.signal_static107,if(animate)View.GONE else View.VISIBLE)

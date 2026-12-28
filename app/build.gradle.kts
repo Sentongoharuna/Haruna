@@ -39,8 +39,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29985
-        versionName = "299.85-main105.5"
+        versionCode = 29986
+        versionName = "299.86-main105.5"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

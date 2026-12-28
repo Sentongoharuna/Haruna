@@ -98,7 +98,7 @@ class Studio112Activity:Activity(){
         val body=row76(!short)
         val left=row76(true)
         left.add76(type76(info.loadLabel(packageManager)+"   ·   #"+id+"   /   Preview",13,hint76),-1,27)
-        left.add76(preview,-1,if(short)0 else (resources.configuration.screenHeightDp*.30f).toInt().coerceIn(128,285),if(short)1f else 0f)
+        left.add76(preview,-1,if(short)0 else (resources.configuration.screenHeightDp*.27f).toInt().coerceIn(128,285),if(short)1f else 0f)
         left.add76(note,-1,25)
         val right=row76(true)
         val nav=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;addView(tabs)}
@@ -162,8 +162,12 @@ class Studio112Activity:Activity(){
                     layer.addView(demo.view.apply(this,layer),FrameLayout.LayoutParams(-1,-1))
                     layer.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     preview.addView(layer,FrameLayout.LayoutParams(dp76(366),dp76(demo.height),Gravity.CENTER))
-                    val zoom=min(preview.width.toFloat()/dp76(366),preview.height.toFloat()/dp76(demo.height)).coerceIn(.2f,1.3f)
-                    layer.scaleX=zoom;layer.scaleY=zoom
+                    fun fit(){
+                        val zoom=min(preview.width.toFloat()/dp76(366),preview.height.toFloat()/dp76(demo.height)).coerceIn(.2f,1.3f)
+                        layer.scaleX=zoom;layer.scaleY=zoom
+                    }
+                    layer.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->fit()}
+                    if(preview.width>0)fit()
                     preview.addView(View(this).apply{isClickable=true;contentDescription="Sample widget"},FrameLayout.LayoutParams(-1,-1))
                 }.onFailure{note.text="Preview unavailable for this layout"}
             }
@@ -173,11 +177,11 @@ class Studio112Activity:Activity(){
         val y=scroll.scrollY
         tabs.removeAllViews();panel.removeAllViews()
         pages.forEachIndexed{i,s->
-            tabs.add76(key(s,i==page){page=i;scroll.scrollTo(0,0);draw()},if(i==1 || i==5)79 else 70,44,0f,2)
+            tabs.add76(key(s,i==page){page=i;scroll.scrollTo(0,0);draw()},if(i==1 || i==5)69 else 58,44,0f,2)
         }
         when(page){
             0->{
-                line("Select a starting look, then adjust its colours and controls.")
+                line("Choose a look to customise.")
                 Theme112.samples.indices.chunked(2).forEach{items->
                     val row=row76()
                     for(i in items){
@@ -190,7 +194,7 @@ class Studio112Activity:Activity(){
                             }
                             isSelected=draft==style
                             isFocusable=true;setOnClickListener{set(style)}
-                        },0,60,1f,4)
+                        },0,49,1f,3)
                     }
                     panel.add76(row)
                 }
@@ -233,7 +237,7 @@ class Studio112Activity:Activity(){
                 slider("Surface opacity",0,100,t.opacity,"%"){t.copy(opacity=it)}
             }
             2->{
-                val patterns=listOf("Plain","Glass","Dot grid","Waves","Orbit")
+                val patterns=listOf("Plain","Glass","Dot grid","Waves","Orbit","Spectrum dots","Instrument ticks","Hatching")
                 row(("Texture  ·  "+patterns[t.pattern]) to {pick76("Surface",patterns){set(t.copy(pattern=it))}})
                 slider("Detail",0,100,t.detail,"%"){t.copy(detail=it)}
                 slider("Corners",0,42,t.radius," dp"){t.copy(radius=it)}

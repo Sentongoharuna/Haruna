@@ -96,13 +96,18 @@ internal object Panel58{
     fun update(c:Context,m:AppWidgetManager,id:Int){
         val cam=camera(c,id);val n=page(c,id);val data=Field58.read(c,cam)
         fun card(s:Int)=views(c,id,cam,n,s,data)
-        val remote=if(Build.VERSION.SDK_INT>=31){
+        val remote=if(Build.VERSION.SDK_INT>=31 && Studio112.saved(c,id)==null){
             RemoteViews(mapOf(SizeF(224f,108f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2),SizeF(350f,335f) to card(4)))
         }else{
             val opts=m.getAppWidgetOptions(id)
             card(size(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))
         }
-        m.updateAppWidget(id,remote)
+        try{m.updateAppWidget(id,remote)}catch(e:IllegalArgumentException){
+            if(e.message?.contains("bitmap",true)==true){
+                val frame=Frame108.read(c,id)
+                m.post112(id){card(size(frame.w,frame.h))}
+            }
+        }
     }
     fun views(c:Context,id:Int,cam:Cam19,n:Int,size:Int,d:Field58.Data):RemoteViews{
         val signals=n>=6 || size>=3 || Field58.on(c,cam,"signals61")
@@ -190,14 +195,14 @@ internal object Panel58{
         v.setChronometer(R.id.fm60_clock,session?.since ?: android.os.SystemClock.elapsedRealtime(),"● %s",timer)
         v.setContentDescription(R.id.fm60_clock,"Recording elapsed time")
         visible(R.id.fm60_track,size>0 && display("track60"))
-        v.setImageViewBitmap(R.id.fm60_track,Widget60.track(n,colour))
+        v.putImage112(R.id.fm60_track,Widget60.track(n,colour))
         set(R.id.fm58_stamp,if(rolling)"● REC" else d.stamp)
         v.setTextColor(R.id.fm58_stamp,if(rolling)SignalLights.RED else Field58.muted)
         v.setContentDescription(R.id.fm58_stamp,if(rolling)"Recording at refresh" else "Updated "+d.stamp)
         v.setTextColor(R.id.fm58_title,tint);v.setTextColor(R.id.fm58_refresh,tint)
         v.setTextColor(R.id.fm58_kicker,colour)
         v.setContentDescription(R.id.fm58_refresh,"Refresh readings")
-        v.setImageViewBitmap(R.id.fm58_dial,Widget60.gauge(value,kind,colour,Field58.index(c,cam,"gauge60",3),secondary,secondTitle))
+        v.putImage112(R.id.fm58_dial,Widget60.gauge(value,kind,colour,Field58.index(c,cam,"gauge60",3),secondary,secondTitle))
         v.setContentDescription(R.id.fm58_dial,kind+" "+(if(n==2 && !display("exports"))"Off" else value?.let{"$it percent"} ?: "Unavailable"))
         if(Build.VERSION.SDK_INT>=31)v.setViewLayoutWidth(R.id.fm58_dial,floatArrayOf(51f,88f,100f)[size],android.util.TypedValue.COMPLEX_UNIT_DIP)
         visible(R.id.fm58_kicker,size>0)

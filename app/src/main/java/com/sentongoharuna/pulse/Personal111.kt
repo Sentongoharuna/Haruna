@@ -25,10 +25,17 @@ internal object Personal111{
         val k=kind(c,id)
         if(k<0)return
         val v=render(c,id,k)
-        if(kind(c,id)==k)AppWidgetManager.getInstance(c).updateAppWidget(id,v)
+        if(kind(c,id)==k){
+            val m=AppWidgetManager.getInstance(c)
+            try{m.updateAppWidget(id,v)}catch(ex:IllegalArgumentException){
+                if(ex.message?.contains("bitmap",true)!=true)return
+                // Keep the actual labels and buttons, even on a low-memory widget host.
+                m.post112(id){render(c,id,k,lean=true)}
+            }
+        }
     }
     fun surface(c:Context,id:Int,tone:Int,style:Int,night:Boolean):Bitmap{
-        val b=Bitmap.createBitmap(540,365,Bitmap.Config.ARGB_8888);val g=Canvas(b)
+        val b=Bitmap.createBitmap(378,256,Bitmap.Config.ARGB_8888);val g=Canvas(b);g.scale(b.width/540f,b.height/365f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG);val rr=if(style==3)152f else 40f
         val box=RectF(2f,2f,538f,363f)
         val sky=if(night)0xff242446.toInt() else 0xff1f4058.toInt()
@@ -38,14 +45,38 @@ internal object Personal111{
         g.drawRoundRect(box,rr,rr,p);p.shader=null
         if(style==7 && Journal111.safe(c) && photo(c,id).isFile)BitmapFactory.decodeFile(photo(c,id).path)?.let{
             g.save();g.clipPath(Path().apply{addRoundRect(box,rr,rr,Path.Direction.CW)})
-            val factor=maxOf(b.width.toFloat()/it.width,b.height.toFloat()/it.height)
-            val x=(b.width-factor*it.width)/2;val y=(b.height-factor*it.height)/2
-            p.isFilterBitmap=true;g.drawBitmap(it,null,RectF(x,y,b.width-x,b.height-y),p)
+            val factor=maxOf(540f/it.width,365f/it.height)
+            val x=(540-factor*it.width)/2;val y=(365-factor*it.height)/2
+            p.isFilterBitmap=true;g.drawBitmap(it,null,RectF(x,y,540-x,365-y),p)
             g.drawColor(0x9503111e.toInt());g.restore();it.recycle()
         }
         p.style=Paint.Style.STROKE;p.strokeWidth=if(style==6)3f else 1.5f;p.color=tone;p.alpha=165
         g.drawRoundRect(box,rr,rr,p)
         return b
+    }
+    private fun matrix(now:Long,days:List<Int>,goal:Int):Bitmap{
+        val bitmap=Bitmap.createBitmap(480,154,Bitmap.Config.ARGB_8888)
+        val g=Canvas(bitmap)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{textAlign=Paint.Align.CENTER;textSize=17f}
+        val tones=intArrayOf(0xff8c8bff.toInt(),0xffff775e.toInt(),0xffffba4d.toInt(),0xff43dfbc.toInt())
+        for(i in days.indices){
+            val x=97f+57*(i%7)
+            val y=43f+30*(i/7)
+            val dt=Journal111.shift(now,i-27)
+            p.style=Paint.Style.FILL
+            p.color=0xffacbdcd.toInt()
+            if(i<7)g.drawText(Journal111.stamp(dt,"EEE"),x,17f,p)
+            if(i%7==0)g.drawText(Journal111.stamp(dt,"d MMM"),35f,y+6f,p)
+            p.color=0x55798ba1
+            g.drawCircle(x,y,9f,p)
+            p.color=tones[i/7]
+            if(days[i]>0)g.drawArc(x-9,y-9,x+9,y+9,-90f,360f*minOf(days[i],goal)/goal,true,p)
+            if(i==27){
+                p.style=Paint.Style.STROKE;p.strokeWidth=2f
+                g.drawCircle(x,y,13f,p)
+            }
+        }
+        return bitmap
     }
     fun week(now:Long,counts:List<Int>,goal:Int,color:Int):Bitmap{
         val b=Bitmap.createBitmap(630,104,Bitmap.Config.ARGB_8888);val g=Canvas(b)
@@ -61,7 +92,7 @@ internal object Personal111{
         }
         return b
     }
-    fun render(c:Context,id:Int,k:Int,sample:Boolean=false):RemoteViews{
+    fun render(c:Context,id:Int,k:Int,sample:Boolean=false,lean:Boolean=false):RemoteViews{
         val p=Journal111.prefs(c);val now=System.currentTimeMillis()
         val f=if(sample)Frame108(366,244) else Frame108.read(c,id)
         val small=f.known && (f.h<150 || f.w<200)
@@ -99,7 +130,7 @@ internal object Personal111{
                 val i=if(hours==null)-1 else Sky111.hour(hours,now)
                 fun n(key:String,units:String)=Sky111.value(hours?.optJSONArray(key)?.optDouble(i)?:Double.NaN,units)
                 when(Math.floorMod(pos,3)){
-                    0->{a=weather;b="Open-Meteo · city time"
+                    0->{a=weather;b=if(!sample && current==null)"$city · Open-Meteo\nTap Refresh and check your connection" else "Open-Meteo · city time"
                         if(sample || i>=0)image=Sky111.timeline(hours,i,zone,!night)
                     }
                     1->{a="Humidity "+n("relative_humidity_2m","%")
@@ -120,7 +151,10 @@ internal object Personal111{
                 if(sample){a="10:30   Studio rehearsal";b="In 45 min  ·  1 hour\nStage 2  ·  Reminder set"}
                 else if(list.isNullOrEmpty()){
                     a=if(list==null)"Calendar access" else "No upcoming events"
-                    b=if(list==null)"Edit to enable your agenda" else "Next 14 days"
+                    b=if(list==null)"Edit to allow calendar access\nGoogle and device calendars · next 14 days" else "Next 14 days · "+Journal111.stamp(now,"d MMM")+" – "+Journal111.stamp(Journal111.shift(now,14),"d MMM")+"\nCheck visible calendars and account sync"
+                    val date=Calendar.getInstance()
+                    val start=Calendar106Model.anchor(date,false,true,0)
+                    image=TileArt106.calendar(start,date,false,true,accent,0)
                     body=config
                 }else{
                     val index=Math.floorMod(pos,list.size)
@@ -144,7 +178,12 @@ internal object Personal111{
                 val days=if(sample)listOf(1,0,1,1,1,1,0) else Journal111.habitDays(p,id,now)
                 a=if(sample)"Read 10 pages" else if(visible)p.getString("name$id","Daily routine").orEmpty() else "Daily routine"
                 b="${days.last()} / $goal today   ·   "+(if(sample)4 else Journal111.streak(p,id,goal,now))+" day streak"
-                image=week(now,days,goal,if(style==5)night76 else accent)
+                if(f.h>=238 && f.w>=265 && !Load104.busy() && !lean){
+                    val recent=if(sample)List(21){if(it%5==1 || it%7==4)0 else 1}+days
+                        else (27 downTo 7).map{p.getInt("h$id."+Journal111.day(Journal111.shift(now,-it)),0)}+days
+                    b+="   ·   ${recent.count{it>=goal}} / 28 days"
+                    image=matrix(now,recent,goal)
+                }else image=week(now,days,goal,if(style==5)night76 else accent)
                 buttons=listOf("Undo" to cmd("undo"),"+ Log" to cmd("add"),"Goal" to config)
                 body=cmd("add")
             }
@@ -155,9 +194,10 @@ internal object Personal111{
                 val pinned=p.getBoolean("pin$id",false)
                 heading=if(sample)"Pinned note · Sample" else if(pinned)"Pinned note" else "DU Notes"
                 a=if(sample)"Prepare for filming" else if(visible)p.getString("name$id","My note").orEmpty() else "Private note"
-                b=when{sample->"○   Pack microphone\n1 / 3 complete";!visible->"Edit to manage preview access"
+                b=when{sample->"○   Pack microphone\n1 / 3 complete";!visible->"Contents hidden · Edit for preview access\nAdd a checklist or use Voice to record"
                     list.isEmpty()->"Add a line or record a note"
                     else->(if(done and (1 shl ix)!=0)"✓  " else "○  ")+list[ix]+"\n"+Integer.bitCount(done)+" / "+list.size+" complete"}
+                if(visible && list.isNotEmpty())image=TileArt106.progress(Integer.bitCount(done)*100/list.size,accent)
                 if(visible && list.isNotEmpty())buttons=listOf("Voice" to edit(c,id,true),"Check" to cmd("check"),"Next ›" to cmd("next"))
                 else{buttons=listOf("Voice" to edit(c,id,true),"Edit" to config,"Refresh" to cmd("sync"));body=config}
             }
@@ -200,13 +240,16 @@ internal object Personal111{
         }
         val pad=c.dp76(if(mini)3 else if(style==3)22 else 13)
         v.setViewPadding(R.id.tile_content,pad,c.dp76(7),pad,c.dp76(7))
-        v.setImageViewBitmap(R.id.tile_bg,surface(c,id,accent,style,night))
+        if(lean){
+            image=null
+            v.setInt(R.id.tile_root,"setBackgroundColor",night76)
+        }else if(Studio112.saved(c,id)==null)v.putImage112(R.id.tile_bg,surface(c,id,accent,style,night))
         v.setViewVisibility(R.id.tile_actions,if(small)View.GONE else View.VISIBLE)
         if(mini){a=when(k){0->weather.substringBefore(" ·");1->"Agenda";2->"Log +";3->"Notes";else->"Today"};body=if(k==2)cmd("add") else config}
         v.setViewVisibility(R.id.tile_detail,if(mini)View.GONE else View.VISIBLE)
         v.setViewVisibility(R.id.tile_edit,if(mini)View.GONE else View.VISIBLE)
         v.setViewVisibility(R.id.tile_figure,if(!small && image!=null && (!f.known || f.h>=187))View.VISIBLE else View.GONE)
-        v.setImageViewBitmap(R.id.tile_figure,image)
+        v.putImage112(R.id.tile_figure,image)
         v.setContentDescription(R.id.tile_figure,if(k==0)"Hourly temperature, rain chance and wind" else b)
         fun text(key:Int,s:String,size:Int,c:Int=ink){
             v.setTextViewText(key,s);v.setTextColor(key,c);v.setTextViewTextSize(key,android.util.TypedValue.COMPLEX_UNIT_SP,size.toFloat())
@@ -224,6 +267,6 @@ internal object Personal111{
         Orbit107.mark(v,listOf(Mark107.SUN,Mark107.CAL,Mark107.PULSE,Mark107.FILE,Mark107.STACK)[k],rings,!mini)
         Signal104.illuminate(c,v,if(k==0 && p.getBoolean("error$r",false))warm76 else accent,false,rings,id,false)
         v.setOnClickPendingIntent(R.id.signal_lamp,cmd("sync"))
-        return Studio112.finish(c,id,v)
+        return if(lean)v else Studio112.finish(c,id,v)
     }
 }

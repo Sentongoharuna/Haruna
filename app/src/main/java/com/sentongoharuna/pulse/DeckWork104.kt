@@ -35,7 +35,7 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
         if(stamp-p.getLong("attempt$city",0) in 0..300000L)return
         p.edit().putLong("attempt$city",stamp).apply()
         val (lat,lon)=Deck104.coords[city].split(',')
-        val url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,wind_speed_10m,weather_code"
+        val url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,wind_speed_10m,weather_code,relative_humidity_2m,precipitation"
         http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use{
             check(it.isSuccessful)
             val current=JSONObject(it.peekBody(32768L).string()).getJSONObject("current")
@@ -44,6 +44,10 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
             val time=java.text.SimpleDateFormat("dd MMM HH:mm",java.util.Locale.getDefault()).format(java.util.Date(stamp))
             val fahrenheit="%.1f".format(java.util.Locale.US,temperature*1.8+32)
             p.edit().putString("weather$city","$temperature°C · $time").putString("weatherF$city","$fahrenheit°F · $time")
+                .putString("air112$city",listOfNotNull(
+                    current.optInt("relative_humidity_2m",-1).takeIf{it in 0..100}?.let{"Humidity $it%"},
+                    current.optDouble("precipitation").takeIf{it in 0.0..999.0}?.let{"Rain $it mm"}
+                ).joinToString(" · "))
                 .putString("conditions$city",Instruments104.conditions(current)).apply()
         }
     }

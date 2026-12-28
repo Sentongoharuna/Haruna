@@ -42,7 +42,7 @@ internal enum class WidgetDeck(
 
     fun meter(tile:RemoteViews,ratio:Float?,color:Int,compact:Boolean){
         val id=if(compact || this==LENS || this==GAUGE || this==REELS)R.id.mw_glyph_start else R.id.mw_glyph_end
-        tile.setImageViewBitmap(id,draw(ratio,color,compact))
+        tile.putImage112(id,draw(ratio,color,compact))
         tile.setViewVisibility(id,View.VISIBLE)
     }
 

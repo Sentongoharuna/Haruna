@@ -72,7 +72,7 @@ internal object Orbit107 {
         v.setViewVisibility(R.id.mark107,if(show)View.VISIBLE else View.GONE)
         if(show){
             v.setContentDescription(R.id.mark107,m.label)
-            v.setImageViewBitmap(R.id.mark107,emblem(m))
+            v.putImage112(R.id.mark107,emblem(m))
         }
     }
     // A decorative circuit along the bezel. No invented measurements or signal history.

@@ -129,7 +129,25 @@ class TileStudio106:Activity(){
             else->{
                 actions((if(p.monday)"Monday first" else "Sunday first") to {change(p.copy(monday=!p.monday,offset=0))})
                 option("Calendar",listOf("Automatic","Day","Week","Month"),p.view111){change(p.copy(view111=it,offset=0))}
-                line("Optional event total for the displayed week or month. Event names stay off the home screen.")
+                line("Tap the widget heading to switch day, week and month. Amber columns mark weekends. Dots mark events on visible Android calendars.")
+                actions("Go to date" to {
+                    val d=Calendar.getInstance()
+                    val wheel=DatePickerDialog(this,android.R.style.Theme_Holo_Dialog,{_,year,month,day->
+                        val target=Calendar.getInstance().apply{set(year,month,day)}
+                        change(p.copy(view111=1,offset=Calendar112.offset(d,target)))
+                    },d.get(Calendar.YEAR),d.get(Calendar.MONTH),d.get(Calendar.DATE))
+                    wheel.datePicker.minDate=Journal111.shift(d.timeInMillis,-520)
+                    wheel.datePicker.maxDate=Journal111.shift(d.timeInMillis,520)
+                    wheel.show()
+                },"New event" to {
+                    val begin=if(p.view111==1)Journal111.shift(System.currentTimeMillis(),p.offset) else System.currentTimeMillis()
+                    val event=Intent(Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
+                        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,begin)
+                        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,begin+3600000L)
+                    runCatching{startActivity(event)}.onFailure{tip("Install or enable an Android calendar app")}
+                })
+                line("Google Calendar · Enable calendar sync for your Google account and show that calendar in Android. DU reads the synced calendar on your phone. Event titles stay private.")
+                actions("Sync settings" to {runCatching{startActivity(Intent(android.provider.Settings.ACTION_SYNC_SETTINGS))}.onFailure{tip("Open account sync in Android settings")}})
                 toggle("Show event count",p.counts){counts()}
             }
         }

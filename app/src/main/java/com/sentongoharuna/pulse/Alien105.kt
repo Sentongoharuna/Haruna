@@ -107,7 +107,7 @@ internal object Alien105 {
             v.setViewVisibility(target,if(frames)View.VISIBLE else View.GONE)
             if(!frames)return
             val f=RemoteViews(c.packageName,timeline)
-            slots.forEachIndexed{i,key->f.setImageViewBitmap(key,draw(i))}
+            slots.forEachIndexed{i,key->f.putImage112(key,draw(i))}
             v.addView(target,f)
         }
         val colour=style.ink(ink)
@@ -130,7 +130,7 @@ internal object Alien105 {
                 }
                 return b
             }
-            v.setImageViewBitmap(R.id.lamp_static,dot(cfg.brightness))
+            v.putImage112(R.id.lamp_static,dot(cfg.brightness))
             place(R.id.alienLamp105,moving){dot(levels[it])}
         }
         place(R.id.alienTrack105,moving && activity && cfg.trail && style.width>0 && style.opacity>0){

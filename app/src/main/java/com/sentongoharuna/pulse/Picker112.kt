@@ -11,7 +11,7 @@ internal object Picker112 {
         Thread(r,"DU picker").apply{priority=Thread.MIN_PRIORITY}
     }
     private val ui=Handler(Looper.getMainLooper())
-    private const val revision="105.5-1"
+    private const val revision="105.5-2"
     private var scheduled=false
     fun schedule(c:Context,selected:ComponentName?=null){
         if(Build.VERSION.SDK_INT<35)return
@@ -65,11 +65,10 @@ internal object Picker112 {
         val view:RemoteViews=when{
             personal>=0->Personal111.render(c,id,personal,true)
             tile>=0 -> {
-                val now=System.currentTimeMillis()
-                Tiles106.render(c,id,tile,TilePrefs106(caption="Countdown",start=now-7200000,end=now+3600000),TileSize106(366,h),true)
+                Tiles106.render(c,id,tile,TilePrefs106(),TileSize106(366,h),true)
             }
             k==8 -> DialWidget103.render(c,id,"",skin=Skin104())
-            k>=0 -> Deck104.render(c,id,k,Skin104(),sample=true)
+            k>=0 -> Deck104.render(c,id,k,Skin104(city=if(k==6)1 else 0),sample=true)
             panel>=0 -> {
                 val rows=listOf(News103(headlines[panel],level=if(panel==0)2 else 1,lat=0.32,lon=32.58),
                     News103("More updates from the region",level=1,lat=-1.28,lon=36.82))

@@ -7,7 +7,7 @@ class Theme112Test {
     private val photo="0123456789abcdef0123456789abcdef"
     @Test fun roundTripsEveryDesign(){
         for(t in Theme112.samples)assertEquals(t,Theme112.read(t.encode()))
-        assertEquals(8,Theme112.samples.distinct().size)
+        assertEquals(12,Theme112.samples.distinct().size)
     }
     @Test fun photoStaysLocal(){
         val theme=Theme112(photo=photo)
@@ -28,7 +28,7 @@ class Theme112Test {
     @Test fun rejectInvalidRanges(){
         val t=Theme112()
         for(bad in listOf(t.copy(angle=361),t.copy(scale=0),t.copy(opacity=101),t.copy(edge=-1),
-                t.copy(width=36),t.copy(pattern=5),t.copy(lamp=9),t.copy(photoMix=-1),t.copy(radius=92)))
+                t.copy(width=36),t.copy(pattern=8),t.copy(lamp=9),t.copy(photoMix=-1),t.copy(radius=92)))
             assertNull(Theme112.read(bad.encode()))
     }
     @Test fun copyEditsAreIndependent(){

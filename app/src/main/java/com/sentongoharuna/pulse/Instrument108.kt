@@ -75,54 +75,68 @@ internal object Instrument108{
     fun draw(c:Context,id:Int,f:Frame108,p:Format108,mark:Mark107,skin:Skin104,title:String,value:String,detail:String,
              launch:PendingIntent,edit:PendingIntent,left:Pair<String,PendingIntent>,right:Pair<String,PendingIntent>,
              status:Int,until:Long=0,zone:String?=null):RemoteViews{
-        val r=RemoteViews(c.packageName,if(f.rail)R.layout.strip109 else R.layout.instrument108)
+        val rail=f.rail && f.h<74
+        val r=RemoteViews(c.packageName,if(rail)R.layout.strip109 else R.layout.instrument108)
         val style=Alien105.ambient(c,Rings104.read(c))
         val tone=if(p.tint>0)Deck104.colors[p.tint-1] else if(skin.tone==0)Orbit107.tone(mark) else Deck104.colors[skin.tone]
         val lamp=status
-        r.setImageViewBitmap(R.id.face108,Deck104.plate(skin,style.border(lamp),false,style,tone))
-        r.setImageViewBitmap(R.id.logo108,Orbit107.emblem(mark,tone))
+        if(Studio112.saved(c,id)==null)r.putImage112(R.id.face108,Deck104.plate(skin,style.border(lamp),false,style,tone))
+        r.putImage112(R.id.logo108,Orbit107.emblem(mark,tone))
         fun show(k:Int,on:Boolean)=r.setViewVisibility(k,if(on)View.VISIBLE else View.GONE)
         fun tap(k:Int,a:PendingIntent)=r.setOnClickPendingIntent(k,a)
         val one=f.mini && f.h<86
-        val single=f.h<58 && !f.rail
-        val tools=(f.rail || f.h>=110 && f.w>=112) && p.density>0
-        val second=!f.mini && p.density>=2 && f.h>=152 || f.h>=192 && p.density==1
+        val single=f.h<58 && !rail
+        val tools=(rail || f.h>=110 && f.w>=112) && p.density>0
+        val second=!f.mini && p.density>=2 && (f.h>=118 || f.w>=200 && f.h>=74) || f.h>=192 && p.density==1
         val scale=when{f.mini->11;f.w<164->12;f.wide->18;f.dashboard->17;else->14}
         val remaining=until>System.currentTimeMillis() && !one
         val clock=zone!=null && !one
         val combined=single && !one && !remaining && !clock
         show(R.id.head108,!single || !remaining && !clock)
-        show(R.id.name108,!one && !f.rail)
-        show(R.id.more108,!f.rail && f.w>=195 && f.h>=58)
+        show(R.id.name108,!one && !rail)
+        show(R.id.more108,!rail && f.w>=195 && f.h>=58)
         show(R.id.actions108,tools)
         show(R.id.detail108,second && detail.isNotBlank())
         show(R.id.time108,remaining)
         show(R.id.clock108,clock)
+        if(!rail){
+            show(R.id.both112,clock)
+            val dual=clock && f.w>=209
+            show(R.id.local112,dual)
+            if(dual){
+                Clock112.setup(c,id,r,R.id.local112,true)
+                r.setTextViewTextSize(R.id.local112,TypedValue.COMPLEX_UNIT_SP,if(f.w>=304 && f.h>=90)22f else 15f)
+                tap(R.id.local112,Page108.key(c,id,"clock112"))
+                tap(R.id.clock108,Page108.key(c,id,"stamp112"))
+                r.setContentDescription(R.id.local112,"Local time · change 12 or 24 hour display")
+                r.setContentDescription(R.id.clock108,"Second zone · mark local time to milliseconds")
+            }
+        }
         show(R.id.main108,!one && !single && !remaining && !clock)
         show(R.id.logo108,!one)
-        val inset=if(one)0 else c.dp76(if(f.rail)2 else 6)
+        val inset=if(one)0 else c.dp76(if(rail)2 else 6)
         r.setViewPadding(R.id.body108,inset,inset,inset,inset)
         if(one){
             
             r.setViewVisibility(R.id.logo108,View.GONE)
-            r.setImageViewBitmap(R.id.solo108,Orbit107.emblem(mark,tone))
+            r.putImage112(R.id.solo108,Orbit107.emblem(mark,tone))
         }
         show(R.id.solo108,one)
-        p.put(r,R.id.name108,if(combined)value else title,if(combined)scale else scale-2,true)
+        p.put(r,R.id.name108,if(combined || clock && f.w>=209)value else title,if(combined)scale else scale-2,true)
         r.setTextColor(R.id.name108,tone)
-        p.put(r,R.id.main108,value,if(f.rail)13 else scale)
-        r.setInt(R.id.main108,"setMaxLines",when{f.rail && f.h>=54->2;f.h<110->1;f.h>=300->4;else->2})
+        p.put(r,R.id.main108,value,if(rail)13 else scale)
+        r.setInt(R.id.main108,"setMaxLines",when{rail && f.h>=54->2;f.h<110->1;f.h>=300->4;else->2})
         p.put(r,R.id.detail108,detail,scale-2)
-        r.setInt(R.id.detail108,"setMaxLines",if(f.h>=285)5 else 2)
+        r.setInt(R.id.detail108,"setMaxLines",if(f.h>=285)5 else if(f.h<120)1 else 2)
         r.setChronometerCountDown(R.id.time108,true)
         r.setChronometer(R.id.time108,SystemClock.elapsedRealtime()+(until-System.currentTimeMillis()).coerceAtLeast(0),null,remaining)
-        if(zone!=null)r.setString(R.id.clock108,"setTimeZone",zone)
-        for(key in listOf(R.id.clock108,R.id.time108))r.setTextViewTextSize(key,TypedValue.COMPLEX_UNIT_SP,(scale+p.size+1).toFloat())
+        if(zone!=null){r.setString(R.id.clock108,"setTimeZone",zone);Clock112.setup(c,id,r,R.id.clock108,true)}
+        for(key in listOf(R.id.clock108,R.id.time108))r.setTextViewTextSize(key,TypedValue.COMPLEX_UNIT_SP,if(clock && f.w>=304 && f.h>=90)22f else (scale+p.size+1).toFloat())
         r.setTextViewText(R.id.more108,"⋯")
         r.setTextColor(R.id.more108,tone)
         r.setContentDescription(R.id.more108,"Edit $title")
         tap(R.id.more108,edit)
-        if(f.rail){
+        if(rail){
             tap(R.id.logo108,edit)
             r.setContentDescription(R.id.logo108,"Configure $title")
         }
@@ -134,7 +148,7 @@ internal object Instrument108{
         }
         if(p.action>=4){
             val alt=if(p.action==4)Mark107.CAMERA else Mark107.CONTACT
-            r.setImageViewBitmap(if(one)R.id.solo108 else R.id.logo108,Orbit107.emblem(alt,tone))
+            r.putImage112(if(one)R.id.solo108 else R.id.logo108,Orbit107.emblem(alt,tone))
             r.setTextViewText(R.id.name108,if(p.action==4)"Torch" else "Favourite")
         }
         tap(R.id.body108,primary)
@@ -142,7 +156,7 @@ internal object Instrument108{
         r.setContentDescription(R.id.body108,"$title. $value. $detail. $label")
         listOf(left,right).forEachIndexed{i,a->
             val key=if(i==0)R.id.left108 else R.id.right108
-            p.put(r,key,a.first,when{f.w<170->10;f.rail->11;else->13})
+            p.put(r,key,a.first,when{f.w<170->10;rail->11;else->13})
             r.setTextColor(key,if(i==0)ice76 else tone)
             tap(key,a.second)
         }

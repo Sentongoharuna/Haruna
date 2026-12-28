@@ -20,7 +20,7 @@ class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         Signal104.schedule(c)
         ids.forEach{
-            if(Deck104.prefs(c).getInt("page$it",0)%5==0)m.updateAppWidget(it,render(c,it,current(it),speed=it in speedPages))
+            if(Deck104.prefs(c).getInt("page$it",0)%5==0)m.post112(it){render(c,it,current(it),speed=it in speedPages)}
             else Deck104.executor.execute{Deck104.update(c.applicationContext,it)}
         }
     }
@@ -47,7 +47,7 @@ class DialWidget103 : AppWidgetProvider() {
         }
         if(command=="speed" && !locked){
             speedPages.add(id)
-            m.updateAppWidget(id,render(c,id,current(id),speed=true))
+            m.post112(id){render(c,id,current(id),speed=true)}
             return
         }
         val pick=if(command.startsWith("pick:"))retrieve(c,id,command.substringAfter(':')) else null
@@ -71,12 +71,12 @@ class DialWidget103 : AppWidgetProvider() {
             val clear=Runnable{
                 forget(id)
                 if(m.getAppWidgetInfo(id)?.provider==ComponentName(c,javaClass) && Deck104.prefs(c).getInt("page$id",0)%5==0)
-                    m.updateAppWidget(id,render(c,id,""))
+                    m.post112(id){render(c,id,"")}
             }
             drafts[id]=Draft(updated,SystemClock.elapsedRealtime()+60000,clear)
             timer.postDelayed(clear,60000)
         }
-        m.updateAppWidget(id,render(c,id,updated,pressed=command))
+        m.post112(id){render(c,id,updated,pressed=command)}
         if(updated.length>=2 && updated.all(Char::isDigit) && eligible(c,id)){
             val target=drafts[id]
             val app=c.applicationContext
@@ -92,7 +92,7 @@ class DialWidget103 : AppWidgetProvider() {
                         if(drafts[id]===target && id !in speedPages && eligible(app,id) && Deck104.kind(app,id)==8){
                             suggestions[id]=matches
                             if(Deck104.prefs(app).getInt("page$id",0)%5!=0)return@post
-                            m.updateAppWidget(id,live108(app,id))
+                            m.post112(id){live108(app,id)}
                         }
                     }
                 }
@@ -146,7 +146,7 @@ class DialWidget103 : AppWidgetProvider() {
             val n=current(id)
             forget(id)
             if(m.getAppWidgetInfo(id)?.provider!=ComponentName(c,DialWidget103::class.java))return ""
-            m.updateAppWidget(id,render(c,id,""))
+            m.post112(id){render(c,id,"")}
             return n
         }
         internal fun edit(raw:String,key:String)=when{
@@ -165,7 +165,7 @@ class DialWidget103 : AppWidgetProvider() {
                         if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING && Phone108.personal(app)){
                             Deck104.prefs(app).edit().remove("inside$id").remove("turn$id").putInt("page$id",0).apply()
                         }
-                        if(Deck104.prefs(app).getInt("page$id",0)%5==0)m.updateAppWidget(id,render(app,id,current(id),speed=id in speedPages))
+                        if(Deck104.prefs(app).getInt("page$id",0)%5==0)m.post112(id){render(app,id,current(id),speed=id in speedPages)}
                     }
                 }
             }
@@ -297,7 +297,7 @@ class DialWidget103 : AppWidgetProvider() {
                     else->"+   "+(j+1)
                 }
                 val lit=Phone108.copyOption(c,id,"feedback")!=2 && !speed && pressed==order[j].toString()
-                r.setImageViewBitmap(backgrounds[j],if(lit)hot else normal)
+                r.putImage112(backgrounds[j],if(lit)hot else normal)
                 fmt.put(r,view,label,(skin.size+shift+size108+if(f.wide)4 else 1).coerceIn(11,22))
                 r.setContentDescription(view,if(speed && j<9)(if(set)"Load speed dial " else "Assign speed dial ")+(j+1) else label)
                 r.setTextColor(view,if(set || lit)accent else ice76)

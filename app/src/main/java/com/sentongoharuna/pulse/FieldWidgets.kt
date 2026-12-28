@@ -45,7 +45,7 @@ abstract class FieldWidgetProvider(private val kind: FieldWidgetKind) : AppWidge
             val key=intent.getStringExtra("reading") ?: return
             val pending=goAsync()
             FieldWidgets.worker.execute {
-                try { manager.updateAppWidget(id,FieldWidgets.views(context,kind,id,key)) }
+                try { manager.post112(id){FieldWidgets.views(context,kind,id,key)} }
                 finally { pending?.finish() }
             }
             return
@@ -56,7 +56,7 @@ abstract class FieldWidgetProvider(private val kind: FieldWidgetKind) : AppWidge
         if (ids.isEmpty()) return
         val pending = goAsync()
         FieldWidgets.worker.execute {
-            try { ids.forEach { id -> manager.updateAppWidget(id, FieldWidgets.views(context, kind, id)) } }
+            try { ids.forEach { id -> manager.post112(id){FieldWidgets.views(context, kind, id)} } }
             finally { pending?.finish() }
         }
     }

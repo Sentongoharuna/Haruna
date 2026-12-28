@@ -30,9 +30,9 @@ class DeskWidget86:AppWidgetProvider(){
                 } catch (e:IllegalArgumentException) {
                     if(e.message?.contains("bitmap",ignoreCase=true)!=true)throw e
                     val (size,style)=Order09.widget(w,h)
-                    m.updateAppWidget(id,render(c,size,style,id))
+                    m.post112(id){render(c,size,style,id)}
                 }
-            }else m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact,id))
+            }else m.post112(id){render(c,if(h<153)0 else if(h<236)1 else 2,compact,id)}
         }
     }
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,o:Bundle){onUpdate(c,m,intArrayOf(id))}
@@ -166,7 +166,7 @@ class DeskWidget86:AppWidgetProvider(){
                 val photo=if(h!=null && details90(c) && !Private93.hidden(c,Cloud84.me,peerRoom86(listOf(Cloud84.me,h))))contact90[key90(h)] else null
                 val image=portraits90[i]
                 r.setViewVisibility(image,if(photo==null)View.GONE else View.VISIBLE)
-                if(photo!=null)r.setImageViewBitmap(image,photo)
+                if(photo!=null)r.putImage112(image,photo)
                 if(h==null){r.setTextViewText(b,"+ Favourite");bind(b,"tools")}
                 else bindFavourite90(c,r,b,i,h,names,inside)
             }

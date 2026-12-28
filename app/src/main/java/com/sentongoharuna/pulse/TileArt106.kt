@@ -61,6 +61,12 @@ internal object TileArt106 {
             cursor.add(Calendar.DATE,-start)
             p.textSize=19f+inc;p.color=0xffbfccdd.toInt()
             for(i in 0..6){
+                val weekend=Calendar112.weekend(cursor.get(Calendar.DAY_OF_WEEK))
+                if(weekend){
+                    p.color=0x23ffb56e
+                    drawRoundRect(RectF(i*72f+2,1f,(i+1)*72f-2,height-1f),12f,12f,p)
+                }
+                p.color=if(weekend)0xffffc28b.toInt() else 0xffcedee9.toInt()
                 val day=cursor.getDisplayName(Calendar.DAY_OF_WEEK,Calendar.SHORT,Locale.getDefault()).orEmpty()
                 drawText(day.take(2),36f+i*72,28f,p)
                 cursor.add(Calendar.DATE,1)
@@ -74,7 +80,7 @@ internal object TileArt106 {
                 if(active){
                     p.color=accent;drawCircle(x,y,if(month)21f else 28f,p)
                 }
-                p.color=if(active)0xff0b1a21.toInt() else ice76
+                p.color=if(active)0xff0b1a21.toInt() else if(Calendar112.weekend(cursor.get(Calendar.DAY_OF_WEEK)))0xffffca91.toInt() else ice76
                 drawText(cursor.get(Calendar.DAY_OF_MONTH).toString(),x,y-(p.ascent()+p.descent())/2,p)
                 val from=cursor.timeInMillis
                 cursor.add(Calendar.DATE,1)

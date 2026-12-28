@@ -18,7 +18,7 @@ internal data class Theme112(
         else->copy(ink=rgb)
     }
     companion object{
-        val names=listOf("Glacier","Graphite","Amethyst","Solar","Tide","Rose","Carbon","Jade")
+        val names=listOf("Glacier","Graphite","Amethyst","Solar","Tide","Rose","Carbon","Jade","Spectrum","Studio amber","Paper","Signal red")
         val samples=listOf(Theme112(),
             Theme112(0x24272a,0x07080a,0xd8e3eb,pattern=0,radius=8,width=6),
             Theme112(0x241947,0x0a162b,0xcdb0ff,angle=135,pattern=3,detail=55),
@@ -26,9 +26,13 @@ internal data class Theme112(
             Theme112(0x103052,0x021631,0x86daff,opacity=77,pattern=3,angle=90),
             Theme112(0x451e34,0x180e22,0xffacc2,radius=29,pattern=1),
             Theme112(0x050506,0x111214,0xffffff,pattern=0,width=0,radius=30),
-            Theme112(0x103730,0x06181c,0x7bffc7,pattern=2,detail=54))
+            Theme112(0x103730,0x06181c,0x7bffc7,pattern=2,detail=54),
+            Theme112(0x08090b,0x020204,0x4be6cb,pattern=5,detail=76,width=5,radius=21),
+            Theme112(0x1c1c20,0x090a0b,0xffaf3f,pattern=6,detail=66,width=8,radius=14),
+            Theme112(0xeeeeec,0xfefefe,0x993014,ink=0x15171b,pattern=7,detail=32,width=9,radius=22),
+            Theme112(0x151922,0x090a0e,0xff6140,pattern=7,detail=67,width=7,radius=18))
         private val bounds=listOf(0..0xffffff,0..0xffffff,0..0xffffff,0..0xffffff,0..360,0..100,
-            0..42,0..35,0..4,0..100,80..120,0..8,0..2,0..95)
+            0..42,0..35,0..7,0..100,80..120,0..8,0..2,0..95)
         fun read(s:String?,local:Boolean=true):Theme112?{
             if(s==null || s.length>230)return null
             val a=s.trim().split(",")

@@ -26,7 +26,7 @@ class ModeWidget:AppWidgetProvider(){
                         val delta=RemoteViews(c.packageName,WidgetDeck.current(c,false).layout)
                         if(step>0)delta.showNext(R.id.mw_flip) else delta.showPrevious(R.id.mw_flip)
                         m.partiallyUpdateAppWidget(id,delta)
-                    }else m.updateAppWidget(id,ModeFaces.views(c,id,false,0,step))
+                    }else m.post112(id){ModeFaces.views(c,id,false,0,step)}
                 }
                         .onFailure {android.util.Log.w("DU_Mode","Update unavailable",it)}
                 }
@@ -75,7 +75,7 @@ internal object ModeFaces {
         FieldWidgets.worker.execute {
             runCatching {
                 val m=AppWidgetManager.getInstance(app)
-                for(id in m.getAppWidgetIds(ComponentName(app,ModeWidget::class.java)))m.updateAppWidget(id,views(app,id,false))
+                for(id in m.getAppWidgetIds(ComponentName(app,ModeWidget::class.java)))m.post112(id){views(app,id,false)}
             }
         }
     }

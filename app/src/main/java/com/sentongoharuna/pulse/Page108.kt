@@ -49,7 +49,29 @@ internal class Page108(val c:Context,val id:Int){
         val ix=pages.keys.indexOf(k)
         if(ix<0)return main
         val n=Math.floorMod(ix+offset,pages.size)
-        return draw(c,id,pages.values.elementAt(n),n+1,pages.size)
+        val active=pages.values.elementAt(n)
+        val frame=Frame108.read(c,id)
+        val r=draw(c,id,active,n+1,pages.size,frame)
+        // Use the same already privacy-filtered sections for the navigation list.
+        if(frame.h<236 || frame.w<180 || active.body.length+active.detail.length>frame.w/3 && frame.h<360)return r
+        val siblings=pages.entries.filter{it.value.body.isNotBlank() && it.value.body!=active.body}
+            .distinctBy{it.value.body}.take(((frame.h-150)/50).coerceIn(1,6))
+        if(siblings.isEmpty())return r
+        val fmt=Format108.read(c,id)
+        val views=intArrayOf(R.id.more112a,R.id.more112b,R.id.more112c,R.id.more112d,R.id.more112e,R.id.more112f)
+        val intro=listOf(active.body,active.detail).filter{it.isNotBlank()}.joinToString("\n")
+        r.setViewVisibility(R.id.sub108,View.GONE)
+        fmt.put(r,R.id.text108,intro,if(frame.h>=360)16 else 13,true)
+        r.setViewVisibility(R.id.list112,View.VISIBLE)
+        siblings.forEachIndexed{i,(dest,item)->
+            val cell=views[i]
+            r.setViewVisibility(cell,View.VISIBLE)
+            val line=if(item.title==active.title || item.title==item.body)item.body else item.title+"   ·   "+item.body
+            val note=if(item.detail.isNotBlank() && line.length<frame.w/7)"\n"+item.detail else ""
+            fmt.put(r,cell,"›   "+line+note,13)
+            r.setOnClickPendingIntent(cell,key(c,id,"go",dest))
+        }
+        return r
     }
     companion object{
         fun key(c:Context,id:Int,op:String,page:String=""):PendingIntent{
@@ -122,6 +144,8 @@ class PageReceiver108:BroadcastReceiver(){
         val tile=Tiles106.kind(c,id)
         fun reset(){edit.remove("inside$id").remove("turn$id")}
         when(op){
+            "clock112"->edit.putInt("clock112.$id",(p.getInt("clock112.$id",0)+1)%3)
+            "stamp112"->edit.putLong("stamp112.$id",System.currentTimeMillis())
             "torch"->{
                 if(!Load104.busy() && !Call76.locked(c))Torch108.toggle(c,goAsync())
                 else android.widget.Toast.makeText(c,"Unlock the phone and finish recording before using the torch",0).show()
@@ -165,7 +189,7 @@ class PageReceiver108:BroadcastReceiver(){
             "minutes"->if(tile==1){
                 val mins=page.toLongOrNull()?.takeIf{it in 1..1440}?:return
                 val now=System.currentTimeMillis()
-                Tiles106.store(c,id,Tiles106.read(c,id).copy(start=now,end=now+mins*60000))
+                Tiles106.store(c,id,Tiles106.read(c,id).copy(start=now,end=now+mins*60000,repeat111=0,pause112=0,span112=0))
                 reset()
             }
             "city","units"->if(Deck104.kind(c,id) in listOf(2,6,7)){
