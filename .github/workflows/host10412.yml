@@ -1,0 +1,264 @@
+name: DU 104.1.2 Android widget host navigation
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/host10412.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build temporary Android launcher fixture
+        run: |
+          set -euo pipefail
+          cat >AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.duwidget.test">
+          <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+          <queries><package android:name="com.sentongoharuna.pulse.camera90"/></queries>
+          <application android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".Host" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application>
+          </manifest>
+          XML
+          cat >Host.java <<'JAVA'
+          package org.duwidget.test;
+          import android.app.*;
+          import android.appwidget.*;
+          import android.content.*;
+          import android.os.*;
+          import android.view.*;
+          import android.widget.*;
+          public class Host extends Activity {
+            AppWidgetHost host;
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              host=new AppWidgetHost(this,103);
+              host.startListening();
+              String name=getIntent().getStringExtra("widget");
+              ComponentName key=new ComponentName("com.sentongoharuna.pulse.camera90","com.sentongoharuna.pulse."+name);
+              int id=host.allocateAppWidgetId();
+              AppWidgetManager m=AppWidgetManager.getInstance(this);
+              Bundle o=new Bundle();
+              o.putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,1);
+              o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,245);
+              o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,430);
+              o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,370);
+              o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,400);
+              if(!m.bindAppWidgetIdIfAllowed(id,key,o)){
+                startActivityForResult(new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER,key),id);
+                return;
+              }
+              show(id);
+            }
+            protected void onActivityResult(int request,int r,Intent i){if(r==RESULT_OK)show(request);}
+            void show(int id) {
+              AppWidgetManager m=AppWidgetManager.getInstance(this);
+              AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
+              AppWidgetHostView widget=host.createView(this,id,info);
+              FrameLayout frame=new FrameLayout(this);
+              frame.setBackgroundColor(0xff203d47);
+              float d=getResources().getDisplayMetrics().density;
+              frame.addView(widget,new FrameLayout.LayoutParams((int)(398*d),(int)((info.provider.getClassName().contains("DialWidget")?448:272)*d),Gravity.CENTER));
+              setContentView(frame);
+            }
+            public void onDestroy(){host.stopListening();super.onDestroy();}
+          }
+          JAVA
+          sdk=$(find "$ANDROID_HOME/platforms" -name android.jar|sort -V|tail -1)
+          bt=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner|sort -V|tail -1)")
+          mkdir -p dex shots
+          javac --release 11 -cp "$sdk" -d . Host.java
+          "$bt/d8" --lib "$sdk" --min-api 28 --output dex org/duwidget/test/*.class
+          "$bt/aapt2" link -I "$sdk" -o unsigned.apk --manifest AndroidManifest.xml
+          (cd dex;zip -q ../unsigned.apk classes.dex)
+          "$bt/zipalign" -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -alias demo -keystore ephemeral.jks -keyalg RSA -keysize 2048 -validity 2 -dname CN=emulator -storepass android -keypass android
+          "$bt/apksigner" sign --ks ephemeral.jks --ks-pass pass:android --out host.apk aligned.apk
+          cat > smoke.sh <<'SH'
+          set -euo pipefail
+          trap 'adb logcat -d -s AndroidRuntime AppWidgetHostView AppWidgetServiceImpl | tail -80' EXIT
+          adb shell wm size 1080x1920
+          adb shell wm density 400
+          adb shell wm dismiss-keyguard
+          adb install -g runner/device.apk
+          adb install host.apk
+          adb shell appwidget grantbind --package org.duwidget.test --user 0 || true
+          cat > tap.py <<'PY'
+          import re,subprocess,xml.etree.ElementTree as ET,sys
+          for node in ET.parse('ui.xml').iter('node'):
+              row=node.attrib
+              if row['resource-id'].endswith('/'+sys.argv[1]) or row['text'].lower() in sys.argv[1].lower().split('|'):
+                  a,b,c,d=map(int,re.findall(r'\d+',row['bounds']))
+                  print('Action',sys.argv[1],a,b,c,d)
+                  subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+                  break
+          else:
+              print('Available',[(n.get('text'),n.get('resource-id')) for n in ET.parse('ui.xml').iter('node')][-27:])
+              sys.exit(1)
+          PY
+          set -x
+          function dump_ui {
+           adb shell uiautomator dump /sdcard/du.xml
+           adb exec-out cat /sdcard/du.xml > ui.xml
+          }
+          function host_widget {
+           adb shell am start -S -W -n org.duwidget.test/.Host --es widget "$1"
+           sleep 8
+           dump_ui
+           for i in {1..6};do if grep -Eq 'd103|deck_|bind_widget|Allow' ui.xml;then break;fi;sleep 4;dump_ui;done
+           if grep -qi 'allow\|bind_widget' ui.xml; then python3 tap.py 'Allow|Create|Add';sleep 3;dump_ui;fi
+          }
+          function check_phone {
+           python3 tap.py "$1"
+           sleep 3
+           adb shell dumpsys activity activities > screen.txt
+           grep -Ei '(ResumedActivity|topResumed).*DuPhone76' screen.txt
+           adb shell input keyevent 4
+           sleep 1
+           adb shell dumpsys activity activities > screen.txt
+           if grep -Ei '(ResumedActivity|topResumed).*DuPhone76' screen.txt;then adb shell input keyevent 4; sleep 1;fi
+           adb shell dumpsys activity activities > screen.txt
+           grep -Ei '(ResumedActivity|topResumed).*org.duwidget.test' screen.txt
+           dump_ui
+          }
+          # Let the Android emulator finish setup and package broadcasts after installation.
+          sleep 30
+          host_widget DialWidget103
+          grep -q 'Pages' ui.xml
+          python3 tap.py d103k1
+          sleep 1
+          dump_ui
+          grep -Eq 'text="2"[^>]+d103number' ui.xml
+          adb exec-out screencap -p > shots/DialHost.png
+          grep -q 'Find T9' ui.xml
+          python3 tap.py phone_fast
+          sleep 2
+          dump_ui
+          adb exec-out screencap -p > shots/SpeedHost.png
+          grep -q 'Manage' ui.xml
+          python3 tap.py phone_fast
+          sleep 2
+          dump_ui
+          grep -Eq 'text="2"[^>]+d103number' ui.xml
+          check_phone phone_last
+          python3 tap.py d103phone
+          sleep 2
+          dump_ui
+          grep -q 'Favourites' ui.xml
+          adb exec-out screencap -p > shots/DirectoryHost.png
+          python3 tap.py deck_next
+          sleep 2
+          dump_ui
+          grep -q 'Contacts' ui.xml
+          python3 tap.py deck_page
+          sleep 2
+          dump_ui
+          check_phone d103call
+          for name in Camera Clock Stack Health Today Inbox People Shoot;do
+            host_widget "$name"104Widget
+            adb exec-out screencap -p > "shots/$name"Host.png
+            grep -q 'deck_title' ui.xml || { head -c 1500 ui.xml;exit 1; }
+            if [[ "$name" = Health || "$name" = Shoot || "$name" = Clock ]]; then
+              python3 tap.py deck_next
+              sleep 2
+              dump_ui
+              adb exec-out screencap -p > "shots/$name"DetailHost.png
+              if [[ "$name" = Health ]];then grep -q 'RAM' ui.xml;fi
+              if [[ "$name" = Shoot ]];then grep -q 'shots left' ui.xml;fi
+              if [[ "$name" = Clock ]];then grep -q 'London' ui.xml;fi
+            fi
+            if [ "$name" = Camera ];then
+              python3 tap.py deck_next
+              sleep 2
+              dump_ui
+              grep -q 'Cinematic' ui.xml
+              adb exec-out screencap -p > shots/CinematicHost.png
+              python3 tap.py deck_edit
+              sleep 2
+              adb shell dumpsys activity activities |grep -Ei '(ResumedActivity|topResumed).*WidgetStudio104Activity'
+            fi
+          done
+          host_widget Internet104Widget
+          grep -q signal_label ui.xml
+          grep -q 'Internet' ui.xml
+          adb exec-out screencap -p > shots/InternetHost.png
+          python3 tap.py signal_lamp
+          sleep 4
+          dump_ui
+          grep -q 'DU    /    INTERNET' ui.xml || grep -q 'Network settings' ui.xml
+          adb exec-out screencap -p > shots/TrafficHost.png
+          adb shell input keyevent 4
+          sleep 2
+          dump_ui
+          python3 tap.py deck_next
+          sleep 2
+          dump_ui
+          grep -q 'Device since boot' ui.xml
+          adb exec-out screencap -p > shots/UsageHost.png
+          host_widget DialWidget103
+          python3 tap.py d103k1
+          sleep 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          sleep 6
+          dump_ui
+          grep -q 'OFFLINE' ui.xml
+          grep -Eq 'text="2"[^>]+d103number' ui.xml
+          adb exec-out screencap -p > shots/OfflineHost.png
+          adb shell svc data enable
+          adb shell svc wifi enable
+          sleep 8
+          dump_ui
+          grep -Eq 'text="2"[^>]+d103number' ui.xml
+          grep -q 'OFFLINE' ui.xml && exit 1
+          adb exec-out screencap -p > shots/RestoredHost.png
+          echo 'DU Widget host smoke test OK'
+          SH
+      - name: Download exact instrumented device build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..50}; do
+            status=$(gh api "repos/Sentongoharuna/Haruna/actions/runs/52216015702/jobs" | jq -r '.jobs[]|select(.name=="build-and-test" and .head_sha=="7dc597a86f5e653bcaf8ecab28a87c22d0316702")|.conclusion')
+            if [ "$status" = success ]; then break;fi
+            if [ "$status" = failure ]; then exit 1;fi
+            sleep 18
+          done
+          gh run download 52216015702 -R Sentongoharuna/Haruna -n DU91-test-runner-52216015702 -D runner
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check binding, digits, phone task routing, Back, widget pages and studio
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash smoke.sh
+      - name: Inspect the emulator results
+        if: always()
+        run: |
+          python3 -m pip install --quiet pillow
+          for f in shots/*.png;do
+            if test -f "$f";then
+              convert "$f" -resize 320x -quality 76 /tmp/host.jpg || python3 -c 'import sys;from PIL import Image; im=Image.open(sys.argv[1]).convert("RGB");im.thumbnail((320,620));im.save("/tmp/host.jpg")' "$f" || continue
+              echo "THUMB $f $(base64 -w0 /tmp/host.jpg)"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-widget-check
+          path: shots/
+          retention-days: 3
