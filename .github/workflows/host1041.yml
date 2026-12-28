@@ -127,10 +127,10 @@ jobs:
            dump_ui
           }
           host_widget DialWidget103
-          python3 tap.py d103k2
+          python3 tap.py d103k1
           sleep 1
           dump_ui
-          grep -q 'text="2"' ui.xml
+          grep -Eq 'text="2"[^>]+d103number' ui.xml
           adb exec-out screencap -p > shots/DialHost.png
           python3 tap.py d103phone
           sleep 2
