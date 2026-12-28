@@ -48,13 +48,15 @@ internal object Atlas110 {
             }?.let{f.source to it.title}
         }
         val counts=figures.findAll(n.title).associate{it.groupValues[2].lowercase() to it.groupValues[1]}
-        val conflict=similar.any{(_,title)->figures.findAll(title).any{m->
-            counts[m.groupValues[2].lowercase()]?.let{it!=m.groupValues[1]}==true
-        }}
+        for((source,title) in similar)for(m in figures.findAll(title)){
+            val metric=m.groupValues[2].lowercase()
+            val first=counts[metric]?:continue
+            val other=m.groupValues[1]
+            if(first!=other)return "Figures differ · $metric · ${b.source} $first, $source $other. Check times and sources."
+        }
         return when{
             similar.isEmpty()->"Single feed · no close match"
-            conflict->"Figures differ · compare "+similar.joinToString{it.first}
-            else->"Related on "+similar.joinToString{it.first}+" · possible syndication"
+            else->"Related on "+similar.joinToString{it.first}+" · "+(similar.size+1)+" feeds, possible syndication"
         }
     }
     data class Fix(val lat:Double,val lon:Double)

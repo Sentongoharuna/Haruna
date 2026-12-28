@@ -77,7 +77,7 @@ internal object Deck104 {
         pendingInbox?.let{refreshHandler.removeCallbacks(it)}
         val refresh=Runnable{
             executor.execute{
-                runCatching{installed(app).filter{it.second==1 || it.second==7 || it.second==8 && Math.floorMod(prefs(app).getInt("page${it.first}",0),5)==4}.forEach{update(app,it.first)}}
+                runCatching{installed(app).filter{it.second==0 || it.second==1 || it.second==7 || it.second==8 && Math.floorMod(prefs(app).getInt("page${it.first}",0),5)==4}.forEach{update(app,it.first)}}
             }
         }
         pendingInbox=refresh
@@ -126,7 +126,7 @@ internal object Deck104 {
         val p=prefs(c)
         val field=if(op=="more")"offset$id" else "page$id"
         val value=p.getInt(field,0)
-        if(op=="refresh"){if(k!=9)request(c)}
+        if(op=="refresh"){if(k!=9 && !Load104.busy()){Contact110.refresh(c,id);request(c)}}
         else p.edit().apply{
             putInt(field,when(op){"home"->0;"prev"->value-1;"more","next"->value+1;else->value})
             if(op!="more")remove("offset$id")
@@ -152,7 +152,7 @@ internal object Deck104 {
             android.util.Log.w("DUWidget","Widget unavailable: "+it.javaClass.simpleName)
             render(c,id,k,Skin104(),pg,0,safe=true)
         }
-        if(kind(c,id)==k)runCatching{m.updateAppWidget(id,remote)}
+        if(kind(c,id)==k)runCatching{m.updateAppWidget(id,if(Contact110.sealed(c,id))Contact110.lockView(c,id) else remote)}
     }
     // Keep only the most recent non-personal surface. Reuse it on repeated number taps.
     private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean,val style:Rings104,val signature:Int?)

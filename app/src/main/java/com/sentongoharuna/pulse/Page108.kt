@@ -215,7 +215,7 @@ class PageReceiver108:BroadcastReceiver(){
             if(reload)World103.refresh(c,id,world,false) else World103.draw(c,id,world)
         }else{
             if(reload && Deck104.kind(c,id)>=0 && !Load104.busy()){
-                if(Deck104.kind(c,id) in listOf(1,7,8) && Contact110.allowed(c,id))Mail86.ready(c)
+                Contact110.refresh(c,id)
                 Deck104.request(c)
             }
             c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(owner)

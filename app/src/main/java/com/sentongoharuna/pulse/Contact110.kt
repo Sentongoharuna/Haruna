@@ -21,6 +21,32 @@ internal object Contact110 {
     fun status(h:String):String=presence[Cloud84.me to h]?.takeIf{SystemClock.elapsedRealtime()-it.at in 0..120000}?.label?:"Unknown"
     fun sealed(c:Context,id:Int)=Deck104.prefs(c).getBoolean("guard110.$id",false)
     fun allowed(c:Context,id:Int)=!sealed(c,id) && Deck104.style(c,id).names && Phone108.personal(c)
+    // Explicit Sync only. Never send the phone address book to a presence service.
+    private val checked=ConcurrentHashMap<Pair<String,String>,Long>()
+    fun refresh(c:Context,id:Int){
+        val app=c.applicationContext
+        if(Deck104.kind(app,id) !in listOf(0,1,7,8) || !allowed(app,id))return
+        Deck104.executor.execute{
+            val account=Cloud84.me
+            if(account.isBlank() || !allowed(app,id) || Private93.hidden(app,account,""))return@execute
+            Mail86.ready(app)
+            if(app.getSystemService(PowerManager::class.java).isPowerSaveMode)return@execute
+            val now=SystemClock.elapsedRealtime()
+            checked.entries.removeIf{now-it.value>60000}
+            for(h in Pulse87.fav(app).take(4)){
+                if(Cloud84.me!=account || !allowed(app,id))break
+                if(Private93.hidden(app,account,peerRoom86(listOf(account,h))))continue
+                if(checked.putIfAbsent(account to h,now)!=null)continue
+                fun publish(value:String){
+                    if(Cloud84.me==account && allowed(app,id)){
+                        observed(account,h,value)
+                        Deck104.mailChanged(app)
+                    }
+                }
+                Cloud84.find(h,{publish(it.optString("presence92","Hidden"))},{publish("Hidden")})
+            }
+        }
+    }
     fun delivery(j:JSONObject,user:String,peer:String):String=when{
         j.str("from")!=user->if(j.optBoolean("seen"))"Opened" else "Unread"
         j.str("ack."+peer)=="read"->"Read"
