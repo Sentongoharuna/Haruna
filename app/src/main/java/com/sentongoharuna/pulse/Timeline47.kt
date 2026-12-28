@@ -34,6 +34,13 @@ internal class Turns47{
     private val done=mutableListOf<Cue47>()
     private val current=mutableListOf<Long>()
     fun reset(text:String){script=text.lines().map{it.trim()}.filter{it.isNotBlank()};done.clear();current.clear()}
+    fun prompt116(text:String,rolling:Boolean):String {
+        val items=if(rolling)script else text.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.toList()
+        val n=if(rolling)done.size else 0
+        val cue=if(rolling)hint() else "Ready"
+        return items.getOrNull(n)?.let{"Q${n+1}/${items.size}   "+it.take(125)+"   ·   "+cue}
+            ?:if(items.isEmpty())cue else "Questions complete"
+    }
     fun hint()=listOf("Start question","End question","Start answer","End answer")[current.size]
     fun tap(ms:Long){
         if(ms<0 || current.isNotEmpty() && ms-current.last()<80)return

@@ -275,6 +275,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             else if(grid55=="launch19")listOf<Pair<String,()->Unit>>(Pair("launch19",{proveGlass16(this,app,true)}))
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
             else if(grid55=="heat9713")listOf<Pair<String,()->Unit>>(Pair("heat9713",{heatProof9713(this,app)}))
+            else if(grid55=="director116")listOf<Pair<String,()->Unit>>(Pair("director116",{proof116(this,app)}))
             else if(grid55=="picker104")listOf<Pair<String,()->Unit>>(Pair("picker104",{capturePickers104(this,app)}))
             else if(grid55=="vpn107")listOf<Pair<String,()->Unit>>(Pair("vpn107",{vpnProof107(this,app)}))
             else if(grid55=="cinema99")listOf<Pair<String,()->Unit>>(Pair("cinema99",{proveCinema94(this,app,true)}))
@@ -387,6 +388,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="heat9713") future.get(510L,TimeUnit.SECONDS)
                         // 51 captures on the unfolded software GPU, including seven Main 101 screens.
                         // Keep the per-control deadlines and 600 s shell watchdog.
+                        else if(name=="director116") future.get(270L,TimeUnit.SECONDS)
                         else if(name=="cinema99") future.get(850L,TimeUnit.SECONDS)
                         // The full folded run includes 70+ screenshots and software encoding.
                         // Keep each camera deadline and the 1190 s external watchdog.

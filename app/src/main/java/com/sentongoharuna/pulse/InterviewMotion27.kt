@@ -65,7 +65,7 @@ internal data class Sample27(val ms:Long,val track:Int,val values:Map<Signal27,F
 internal data class Frame27(val ms:Long,val boxes:List<RectF>,val active:Int,val track:Int,
     val dots:List<PointF>,val values:Map<Signal27,Float>,val history:List<Sample27>,
     val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null,
-    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList(),val depth50:FloatArray?=null,val low50:Boolean=false)
+    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList(),val depth50:FloatArray?=null,val low50:Boolean=false,val lips116:List<Float?> = emptyList(),val eyes116:List<Float?> = emptyList())
 
 /** Single worker owns both Tasks instances. Coordinates are fractions of the upright source frame. */
 internal class Motion27(private val context:Context):AutoCloseable {
@@ -394,7 +394,8 @@ internal class Motion27(private val context:Context):AutoCloseable {
             }else null
             return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
                 event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true),regions,
-                depth,lift || retry)
+                depth,lift || retry,faces.map{f->if(f.size>291)distance(f[13],f[14],aspect)/distance(f[61],f[291],aspect).coerceAtLeast(.01f) else null},
+                faces.map{f->if(f.size>263)(f[33].y+f[263].y)*.5f else null})
         }finally{frame.close()}
     }
 }

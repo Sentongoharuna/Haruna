@@ -111,9 +111,122 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
                 .setNegativeButton("Cancel",null).show()
         }
     }
+    private fun master116(box:LinearLayout){
+        val state=InterviewMaster116.state(a)
+        line(box,state.getString("check",null)?:"Audio and video are checked after Stop.",13,metricInk)
+        val folder=File(a.filesDir,"interview-safety")
+        val files=folder.listFiles()?.filter{it.extension=="mp4"}?.sortedByDescending{it.lastModified()}.orEmpty()
+        if(files.isNotEmpty())button(row(box),"Private safety copies   /   "+files.size,"copies116"){
+            val labels=files.map{android.text.format.DateFormat.format("dd MMM yyyy  HH:mm:ss",it.lastModified()).toString()+"   ·   "+it.length()/1048576+" MB"}
+            AlertDialog.Builder(a).setTitle("On this device").setItems(labels.toTypedArray()){_,i->
+                val file=files[i]
+                AlertDialog.Builder(a).setTitle(labels[i]).setMessage("Only this private safety copy is affected. Check the original before deleting.")
+                    .setPositiveButton("Play"){_,_->val video=VideoView(a)
+                        val dialog=AlertDialog.Builder(a).setView(video).setPositiveButton("Done",null).show()
+                        val media=MediaController(a);media.setAnchorView(video);video.setMediaController(media)
+                        dialog.setOnDismissListener{video.stopPlayback()}
+                        video.setVideoPath(file.absolutePath);video.start()}
+                    .setNegativeButton("Cancel",null).setNeutralButton("Delete copy"){_,_->if(!file.delete())tip("Could not delete");draw(false)}.show()
+            }.show()
+        }
+    }
+    private fun director116(){
+        val d=live.director
+        val setup=group("01   /   Director monitor",0)
+        fun switch(box:LinearLayout,k:String,name:String,default:Boolean=true){
+            val key=if(k=="director")"director116" else "d116$k"
+            val yes=prefs.getBoolean(key,default)
+            button(row(box),name+if(yes)"    ON" else "    OFF",k+"116",yes){
+                change(true){prefs.edit().putBoolean(key,!yes).apply()}
+            }
+        }
+        fun choices(box:LinearLayout,k:String,names:List<String>,default:Int=0,extra:SharedPreferences.Editor.(Int)->Unit={}){
+            for(pair in names.indices.chunked(2)){
+                val r=row(box)
+                for(i in pair)button(r,names[i],"d116"+k+i,d.num(k,default)==i){
+                    change(true){
+                        val e=prefs.edit().putInt("d116$k",i)
+                        e.extra(i);e.apply()
+                    }
+                }
+            }
+        }
+        fun option(box:LinearLayout,k:String,title:String,min:Int,max:Int,fallback:Int,unit:String="%"){
+            slider(box,"d116$k",title,min,max,d.num(k,fallback),unit)
+        }
+        switch(setup,"director","Director view",false)
+        line(setup,"Enable readings with guest consent and Live preview. The inset follows the guest. Tap the shot name to cycle. The full camera image is always saved.")
+        choices(setup,"profile",Presets116.profiles){i->
+            putInt("d116shot",listOf(1,2,3,0,2)[i])
+            putInt("d116style",listOf(1,3,1,2,1)[i])
+            putInt("d116ink",listOf(0,1,3,5,0)[i])
+            putInt("d116eye",listOf(38,35,40,36,37)[i])
+            putBoolean("d116background",i!=2)
+        }
+        line(setup,"Presets change the composition and instruments. Camera exposure and colour stay as set.")
+        val shots=group("02   /   Saved shots",0)
+        choices(shots,"shot",Presets116.shots.map{it.name},1)
+        val n=d.which;val base=Presets116.shots[n]
+        option(shots,"fill$n","Face height",12,65,base.fill)
+        option(shots,"margin$n","Space above face",3,30,base.margin)
+        option(shots,"lead$n","Horizontal position",25,75,base.lead)
+        switch(shots,"voice","Follow speaker",false)
+        line(shots,"Uses the recorded mic level and visible lip motion. An estimate only. Two keeps both guests in view. Select Medium for speaker switching.")
+        switch(shots,"recover","Recover framing")
+        switch(shots,"eyes","Eye line")
+        option(shots,"eye","Eye-line target",25,55,38)
+        if(n==3){
+            option(shots,"leftEye","Left guest eye line",25,55,38)
+            option(shots,"rightEye","Right guest eye line",25,55,38)
+        }
+        switch(shots,"background","Background warnings")
+        switch(shots,"lens","Zoom and distance hints")
+        val visual=group("03   /   Instrument style",1)
+        choices(visual,"style",Presets116.displays,1){i->
+            putInt("d116ink",listOf(6,0,5,1,2,4)[i])
+            putInt("d116lineInk",listOf(6,5,6,1,2,5)[i])
+            putBoolean("d116mesh",i==2 || i==5);putBoolean("d116dotted",i==5)
+            putBoolean("d116motion",i!=0 && i!=4)
+        }
+        line(visual,"Instrument accent")
+        choices(visual,"ink",Presets116.colours)
+        line(visual,"Guides and contours")
+        choices(visual,"lineInk",Presets116.colours,5)
+        switch(visual,"bevel","3D gauges")
+        switch(visual,"mesh","Face contours",d.style==2 || d.style==5)
+        switch(visual,"brackets","Guest brackets")
+        switch(visual,"dotted","Dotted lines",d.style==5)
+        switch(visual,"lamp","Warning pulse")
+        switch(visual,"motion","Moving ticker")
+        option(visual,"speed","Ticker speed",12,60,28," dp/s")
+        option(visual,"alpha","Surface opacity",25,100,88)
+        option(visual,"weight","Stroke",5,32,12," / 10 dp")
+        option(visual,"bracket","Corner length",5,42,16," dp")
+        val panels=group("04   /   Panel layout",1)
+        switch(panels,"arrange","Drag panels",false)
+        line(panels,"Close the desk, then drag panels in the preview. Turn dragging off to switch shots. Phone and unfolded positions save separately. Scientific shows all panels.")
+        for((key,label) in listOf("shotPanel" to "Shot selector","status" to "Status","monitor" to "Framed preview","meters" to "Gauges","command" to "Question panel","ticker" to "Ticker")){
+            switch(panels,key,label)
+            option(panels,key+"Size",label+" scale",60,140,100)
+        }
+        val safety=group("05   /   Clean master",0)
+        switch(safety,"adaptive","Adapt to tracking lag")
+        line(safety,"Heat always reduces optional processing first. Recording stays available.")
+        switch(safety,"verify","Check original after Stop")
+        switch(safety,"protect","Extra private copy",false)
+        line(safety,"Each safety copy uses one more file on this phone. It requires a verified original and 1 GB free after copying. Copies stay until removed or app data is cleared.")
+        master116(safety)
+        button(row(safety),"Reset Director only","reset116"){
+            change(true){val edit=prefs.edit().remove("director116")
+                prefs.all.keys.filter{it.startsWith("d116")}.forEach{edit.remove(it)};edit.apply()}
+        }
+        button(row(safety),"Home","home116"){step(0)}
+    }
     private fun home(){
         val b=group("01   /   Interview Cam",0)
         access(b)
+        button(row(b),"Director   /   Shots & monitors","directorDesk116",live.director.on){step(6)}
+        master116(b)
         val state50=InterviewQueue49.state(a)
         val key=state50.getString("latest",null)
         val free=a.filesDir.usableSpace/1073741824L
@@ -425,7 +538,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             val r=row(main);r.gravity=Gravity.TOP;left=stack();right=stack()
             cell(r,left);cell(r,right)
         }
-        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review()}
+        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review();6->director116()}
         scroll.post{scroll.scrollTo(0,previous)}
         tick()
     }

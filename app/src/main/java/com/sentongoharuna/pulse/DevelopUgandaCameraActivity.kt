@@ -1475,6 +1475,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var crashSafeSegmentContinuation = false
     private var crashSafeSegmentStopRequested = false
     private var f12ProtectionStopRequested = false
+    internal fun interviewHeat116()=thermalStatus
+    internal fun interviewMic116():Double?=audioAmplitude.takeIf{recording!=null && !studioMuted && it.isFinite() && it>=0}
     internal var readings27: InterviewLive27? = null
         private set
     internal fun title27() = interviewSpeakerSettings()
@@ -17741,7 +17743,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             val cleanUri = original27?.let { Uri.fromFile(it) } ?: event.outputResults.outputUri
                             vision101?.field?.finish(event.error,discarded13,durationMs,bytes)
                             vision101?.quick?.finished(if(!hadError&&cleanUri!=Uri.EMPTY)cleanUri else null)
-                            if(!hadError && isInterviewCamera())rememberInterview48(cleanUri)
+                            if(isInterviewCamera()){
+                                InterviewMaster116.capturing=false
+                                if(!hadError && !discarded13){
+                                    rememberInterview48(cleanUri)
+                                    InterviewMaster116.saved(applicationContext,cleanUri,durationMs,!(mainControlsEnabled() && !mic13))
+                                }
+                            }
                             if (!hadError) {
                                 ResolutionReceipt.save(this,cleanUri,resolutionRequest)
                                 vision101?.saved(cleanUri,true)
