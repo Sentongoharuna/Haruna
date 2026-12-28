@@ -6,7 +6,7 @@
         <android.widget.ImageView android:id="@+id/mark107" android:layout_width="21dp" android:layout_height="21dp" android:layout_gravity="center_vertical" android:layout_marginEnd="4dp" android:scaleType="fitCenter" android:visibility="gone"/>
         <android.widget.TextView android:id="@+id/fm58_title" android:layout_width="0dp" android:layout_height="match_parent" android:gravity="start|center_vertical"
     android:text="DU  /  MAIN" android:textColor="#E9F4FF" android:textSize="14sp" android:fontFamily="monospace"
-    android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
+    android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="14sp" android:layout_weight="1"/>
         <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
             <android.widget.TextView android:id="@+id/fm61_state" android:layout_width="wrap_content" android:layout_height="18dp" android:gravity="center"
