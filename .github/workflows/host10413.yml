@@ -164,10 +164,13 @@ jobs:
            dump_ui
           }
           # Let the Android emulator finish setup and package broadcasts after installation.
-          sleep 25
+          sleep 36
           host_widget DialWidget103
+          # WorkManager enables its Android receivers on initial bind. Await the resulting PACKAGE_CHANGED.
+          sleep 18
+          dump_ui
           adb exec-out screencap -p > shots/IdleHost.png
-          adb logcat -d -s Fixture |tail -8
+          adb logcat -d -s Fixture |tail -8 |grep "pulse changed"
           grep -q 'Pages' ui.xml
           python3 tap.py d103k1
           sleep 1
