@@ -39,10 +39,10 @@ class JournalEditor111:Activity(){
         }
     }
     private fun choose(key:String,label:String,items:List<String>,fallback:Int):TextView{
-        var n=prefs.getInt(key+widget,fallback)
+        var n=prefs.getInt(key+widget,fallback)-if(key=="goal")1 else 0
         val button=btn76(label+" · "+items[n]){}
         button.setOnClickListener{
-            pick76(label,items){i->n=i;fields.putInt(key+widget,if(key=="goal")i.coerceAtLeast(1) else i);button.text=label+" · "+items[i]}
+            pick76(label,items){i->n=i;fields.putInt(key+widget,if(key=="goal")i+1 else i);button.text=label+" · "+items[i]}
         }
         holder.add76(button,-1,52,0f,3)
         return button
@@ -68,7 +68,7 @@ class JournalEditor111:Activity(){
         val title=if(kind==2 || kind==3)input(if(kind==3)"Note title" else "Routine name",prefs.getString("name$widget","").orEmpty()) else null
         val list=if(kind==3)input("One checklist item per line",prefs.getString("list$widget","").orEmpty(),true) else null
         if(kind==2){
-            choose("goal","Daily target",listOf("—")+(1..99).map{it.toString()},1)
+            choose("goal","Daily target",(1..99).map{it.toString()},1)
             val minute=prefs.getInt("alarm$widget",-1)
             val reminder=type76(if(minute<0)"Reminders off" else "Reminder %02d:%02d".format(java.util.Locale.US,minute/60,minute%60),15,hint76)
             holder.add76(reminder,-1,38)

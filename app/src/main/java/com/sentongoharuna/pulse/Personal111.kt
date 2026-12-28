@@ -127,8 +127,15 @@ internal object Personal111{
                     val e=list[index];heading="Agenda   ·   "+(index+1)+" / "+list.size
                     a=e.name.ifBlank{"Appointment"}
                     val span=if(e.allDay)"All day" else ((e.end-e.at)/60000).toString()+" min"
-                    val left=if(e.at<=now)"Now" else "In "+((e.at-now+59999)/60000)+" min"
-                    b=Journal111.stamp(e.at)+"  ·  "+span+"  ·  "+left+"\n"+listOf(e.place,if(e.alarm)"Reminder set" else "").filter{it.isNotBlank()}.joinToString(" · ")
+                    val minutes=((e.at-now+59999)/60000)
+                    val left=when{
+                        e.at<=now->"Now"
+                        minutes<60->"In $minutes min"
+                        minutes<1440->"In "+minutes/60+" h "+minutes%60+" min"
+                        else->"In "+minutes/1440+" d"
+                    }
+                    if(e.at<=now && e.end>e.at && !e.allDay)image=Dials111.rings(listOf("Appointment" to ((now-e.at)*100/(e.end-e.at)).toInt()),accent)
+                    b=Journal111.stamp(e.at)+"  ·  "+span+"  ·  "+left+"\n"+listOf(e.place,Journal111.reminder(c,e)).filter{it.isNotBlank()}.joinToString(" · ")
                 }
                 buttons=listOf("‹ Prev" to cmd("prev"),"First" to cmd("home"),"Next ›" to cmd("next"))
             }
@@ -195,6 +202,7 @@ internal object Personal111{
         v.setViewPadding(R.id.tile_content,pad,c.dp76(7),pad,c.dp76(7))
         v.setImageViewBitmap(R.id.tile_bg,surface(c,id,accent,style,night))
         v.setViewVisibility(R.id.tile_actions,if(small)View.GONE else View.VISIBLE)
+        if(mini){a=when(k){0->weather.substringBefore(" ·");1->"Agenda";2->"Log +";3->"Notes";else->"Today"};body=if(k==2)cmd("add") else config}
         v.setViewVisibility(R.id.tile_detail,if(mini)View.GONE else View.VISIBLE)
         v.setViewVisibility(R.id.tile_edit,if(mini)View.GONE else View.VISIBLE)
         v.setViewVisibility(R.id.tile_figure,if(!small && image!=null && (!f.known || f.h>=187))View.VISIBLE else View.GONE)

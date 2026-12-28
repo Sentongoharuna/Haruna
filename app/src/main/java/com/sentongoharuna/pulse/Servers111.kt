@@ -29,7 +29,7 @@ internal object Servers111 {
     }
     fun forget(c:Context,n:Int){
         val e=prefs(c).edit()
-        listOf("name","country","tint","retry","success","time","delay","failure").forEach{e.remove(it+n)}
+        listOf("name","country","tint","retry","success","time","https","delay","failure").forEach{e.remove(it+n)}
         e.putInt("active",slots(c).firstOrNull()?:0).apply()
     }
     fun auto(c:Context)=prefs(c).getBoolean("retry"+selected(c),false)
@@ -46,7 +46,10 @@ internal object Servers111 {
     }
     fun best(c:Context):Int?{
         val p=prefs(c)
-        return slots(c).mapNotNull{n->score(System.currentTimeMillis(),p.getLong("success$n",0),p.getLong("failure$n",0),p.getLong("delay$n",180000))?.let{n to it}}.minByOrNull{it.second}?.first
+        val now=System.currentTimeMillis()
+        val candidates=slots(c).filter{n->score(now,p.getLong("success$n",0),p.getLong("failure$n",0),1)!=null}
+        val metric=if(candidates.all{now-p.getLong("time$it",0) in 0L..86400000L})"https" else "delay"
+        return candidates.minByOrNull{n->score(now,p.getLong("success$n",0),p.getLong("failure$n",0),p.getLong(metric+n,180000))?:Long.MAX_VALUE}
     }
     fun history(c:Context,n:Int):String{
         val p=prefs(c)
@@ -55,14 +58,17 @@ internal object Servers111 {
         return when{
             fail>t->"Last attempt failed"
             t<=0->"Untested"
-            else->"Handshake "+Readings104.age(t,System.currentTimeMillis())+" · first seen after "+p.getLong("delay$n",0)+" ms"
+            else->"Handshake "+Readings104.age(t,System.currentTimeMillis())+" · first seen after "+p.getLong("delay$n",0)+" ms"+
+                if(System.currentTimeMillis()-p.getLong("time$n",0) in 0L..86400000L)" · HTTPS "+p.getLong("https$n",0)+" ms" else ""
         }
     }
     // Never fall back to the underlying route when a VPN-specific check fails.
     fun inspect(c:Context,external:Boolean):String{
+        val n=selected(c)
+        val session=Vpn107.reading.start
         val manager=c.getSystemService(ConnectivityManager::class.java)
         val net=manager.activeNetwork?:return "No active network"
-        fun active()=Vpn107.reading.active && net==manager.activeNetwork &&
+        fun active()=session!=0L && session==Vpn107.reading.start && n==selected(c) && Vpn107.reading.active && net==manager.activeNetwork &&
             manager.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)==true
         if(!active())return "DU is outside the active VPN route or disconnected."
         val dns=manager.getLinkProperties(net)?.dnsServers.orEmpty().joinToString{it.hostAddress?:"—"}
@@ -74,7 +80,9 @@ internal object Servers111 {
             check(conn.responseCode==200)
             val ip=conn.inputStream.bufferedReader().use{it.readLine().trim()}
             check(ip.matches(Regex("[0-9a-fA-F.:]{3,45}")) && active())
-            return "Public IP for DU · $ip  ·  "+(SystemClock.elapsedRealtime()-start)+" ms HTTPS including DNS and TLS. Split routes may differ."
+            val elapsed=SystemClock.elapsedRealtime()-start
+            if(Vpn107.reading.verified)prefs(c).edit().putLong("time$n",System.currentTimeMillis()).putLong("https$n",elapsed).apply()
+            return "Public IP for DU · $ip  ·  $elapsed ms HTTPS including DNS and TLS. Split routes may differ."
         }finally{conn.disconnect()}
     }
     fun clock(ms:Long)=String.format(Locale.US,"%02d:%02d:%02d",ms/3600000,ms/60000%60,ms/1000%60)

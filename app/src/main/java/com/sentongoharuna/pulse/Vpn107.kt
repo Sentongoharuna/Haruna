@@ -226,7 +226,7 @@ class Tunnel107Service:Service(),Tunnel {
             val interrupted=(!verified && (recent>0 || elapsed>45000))
             val label=if(interrupted)"Interrupted" else Vpn107.status(recent,now)
             // Let native roaming handle routine network changes. Retry only stale peers, never a user stop.
-            if(interrupted && Servers111.auto(this) && !stopping && !Load104.busy() &&
+            if(interrupted && Servers111.auto(this) && !stopping && !Load104.busy() && !Safe103.confidential &&
                 (changed>0 || recent==0L) && elapsed>60000L*(1 shl retries) && retries<3 &&
                 VpnService.prepare(this)==null && cm.activeNetwork!=null){
                 val config=Profile107.load(this)
@@ -259,6 +259,7 @@ class Tunnel107Service:Service(),Tunnel {
     private fun end(label:String,detail:String){
         if(stopping)return
         stopping=true
+        if(started && label in listOf("Failed","Interrupted"))Servers111.measured(this,false)
         Vpn107.set(this,VpnReading107(true,"Stopping","Closing tunnel"))
         worker.execute{
             runCatching{cm.unregisterNetworkCallback(callback)}

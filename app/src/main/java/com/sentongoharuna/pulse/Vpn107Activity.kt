@@ -19,7 +19,9 @@ class Vpn107Activity:Activity(){
     private var busy=false
     private val refresh=object:Runnable{
         override fun run(){
-            if(reading!=Vpn107.reading)draw() else tick()
+            val next=Vpn107.reading
+            if(reading?.title!=next.title || reading?.active!=next.active)draw()
+            else {reading=next;tick()}
             main.postDelayed(this,1000)
         }
     }
@@ -104,13 +106,18 @@ class Vpn107Activity:Activity(){
                 panel.add76(stats!!,-1,62);tick()
             }
         }
-        if(state.detail.isNotBlank() && ready)info(state.detail)
+        if(state.detail.isNotBlank() && ready)info(state.detail.substringBefore("  ·  ↓"))
+        if(ready)panel.add76(ImageView(this).apply{
+            val network=Link104.read(context)
+            setImageBitmap(TileArt106.route(network,network.route=="VPN",tint))
+            contentDescription="Android route for DU · "+network.route
+        },-1,46)
         if(note.isNotEmpty())info(note)
         if(state.active){
             action("Inspect Android VPN DNS"){inspect(false)}
             action("Check public IP…"){
                 AlertDialog.Builder(this).setTitle("Contact ipify?")
-                    .setMessage("Send one HTTPS request through Android’s current VPN network. ipify sees the public address. No result is saved.")
+                    .setMessage("Send one HTTPS request through Android’s current VPN network. ipify sees the public address. Only elapsed time is saved, never the IP address.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Check"){_,_->inspect(true)}.show()
             }
             if(state.title!="Stopping")action("Disconnect"){disconnect()}
@@ -120,7 +127,7 @@ class Vpn107Activity:Activity(){
             info("Choose a trusted provider’s WireGuard .conf file. Connecting sends traffic covered by the profile to that provider and can replace another active VPN. Android will ask for approval.")
             if(ready){
                 val best=Servers111.best(this)
-                info("Servers · suggested from the last day of successful handshakes. Start times include idle time and polling, not network ping. No profiles are activated for testing.")
+                info("Suggested uses recent successful handshakes. DU compares opt-in HTTPS times when available for every candidate. Otherwise it compares start times including idle time and polling. No background probes.")
                 for(n in Servers111.slots(this)){
                     action((if(n==slot)"✓  " else "")+Servers111.name(this,n)+(if(n==best)"  ·  Suggested" else "")){
                         if(!Vpn107.reading.active){Servers111.select(this,n);note="";draw()}

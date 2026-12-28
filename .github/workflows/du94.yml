@@ -54,7 +54,7 @@ jobs:
 
       - name: Build the same application and its Android instrumentation
         run: |
-          gradle --no-daemon -PduFieldStudio19=true -PduAbi40=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
+          gradle --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -XX:+UseParallelGC -Dfile.encoding=UTF-8" -PduFieldStudio19=true -PduAbi40=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
           mkdir runner
           cp app/build/outputs/apk/debug/app-debug.apk runner/device.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk runner/test.apk

@@ -33,12 +33,12 @@ internal object Journal111{
         date.add(field,-amount)
         return date.timeInMillis to until
     }
-    data class Entry(val at:Long,val end:Long,val name:String,val place:String,val alarm:Boolean,val allDay:Boolean)
+    data class Entry(val at:Long,val end:Long,val name:String,val place:String,val alarm:Boolean,val allDay:Boolean,val eventId:Long)
     fun events(c:Context,from:Long,to:Long,detail:Boolean):List<Entry>?{
         if(Load104.busy() || c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return null
         val u=CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(u,from-86400000L);ContentUris.appendId(u,to+86400000L)
-        val names=arrayOf("begin","end","allDay","hasAlarm")+if(detail)arrayOf("title","eventLocation") else emptyArray<String>()
+        val names=arrayOf("begin","end","allDay","hasAlarm","event_id")+if(detail)arrayOf("title","eventLocation") else emptyArray<String>()
         return runCatching{c.contentResolver.query(u.build(),names,"visible=1 AND (eventStatus IS NULL OR eventStatus!=2)",null,"begin ASC")?.use{rows->
             val list=mutableListOf<Entry>()
             while(rows.moveToNext() && list.size<512){
@@ -49,10 +49,22 @@ internal object Journal111{
                 }
                 val start=local(0);val end=local(1)
                 if(start>=to || end<=from)continue
-                list.add(Entry(start,end,if(detail)rows.getString(4).orEmpty() else "Busy",if(detail)rows.getString(5).orEmpty() else "",rows.getInt(3)!=0,allDay))
+                list.add(Entry(start,end,if(detail)rows.getString(5).orEmpty() else "Busy",if(detail)rows.getString(6).orEmpty() else "",rows.getInt(3)!=0,allDay,rows.getLong(4)))
             }
             list
         }}.getOrNull()
+    }
+    fun reminder(c:Context,e:Entry):String{
+        if(!e.alarm)return ""
+        if(!safe(c))return "Reminder set"
+        val lead=runCatching{
+            c.contentResolver.query(CalendarContract.Reminders.CONTENT_URI,arrayOf("minutes"),"event_id=?",arrayOf(e.eventId.toString()),null)?.use{cursor->
+                val times=sortedSetOf<Int>()
+                while(cursor.moveToNext())cursor.getInt(0).takeIf{it>=0}?.let{times.add(it)}
+                times.take(3).joinToString(", ")
+            }
+        }.getOrNull()
+        return if(lead.isNullOrEmpty())"Reminder set" else "Alert · $lead min before"
     }
     fun habitDays(p:SharedPreferences,id:Int,now:Long):List<Int> = (6 downTo 0).map{p.getInt("h$id."+day(shift(now,-it)),0)}
     fun streak(p:SharedPreferences,id:Int,target:Int,now:Long):Int{
