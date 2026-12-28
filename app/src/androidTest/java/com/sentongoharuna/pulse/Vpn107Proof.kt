@@ -45,7 +45,22 @@ PersistentKeepalive = 5
     fun pressSwitch(){
         t.runOnMainSync{
             val panel=Tiles106.render(host,-608,0,TilePrefs106(),TileSize106(366,214)).apply(host,FrameLayout(host))
-            check(panel.findViewById<View>(R.id.tile_btn1).performClick())
+            val toggle=panel.findViewById<android.widget.TextView>(R.id.vpn114)
+            val label=if(Vpn107.reading.active)"ON" else "OFF"
+            check(toggle.visibility==View.VISIBLE && toggle.text.toString()==label)
+            check(panel.findViewById<View>(R.id.tile_btn1).hasOnClickListeners())
+            val d=host.resources.displayMetrics.density
+            val w=(366*d).toInt()
+            val h=(214*d).toInt()
+            panel.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY))
+            panel.layout(0,0,w,h)
+            val b=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888)
+            panel.draw(android.graphics.Canvas(b))
+            File(c.filesDir,"DU-VPN-$label.png").outputStream().use{
+                check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+            }
+            b.recycle()
+            check(toggle.performClick())
         }
     }
     try{

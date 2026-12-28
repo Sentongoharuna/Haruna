@@ -16,7 +16,12 @@
             </FrameLayout>
         </LinearLayout>
         <LinearLayout android:id="@+id/tile_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
-            <TextView android:id="@+id/tile_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="19sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <TextView android:id="@+id/tile_value" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="19sp" android:textColor="#F3F8FF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+                <TextView android:id="@+id/vpn114" android:layout_width="80dp" android:layout_height="40dp"
+                    android:gravity="center" android:textStyle="bold" android:textSize="12sp" android:maxLines="1"
+                    android:visibility="gone" android:focusable="true" android:layoutDirection="ltr"/>
+            </LinearLayout>
             <Chronometer android:id="@+id/tile_timer" android:gravity="center" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="22sp" android:textColor="#FAFBFF" android:fontFamily="monospace" android:visibility="gone"/>
             <TextView android:id="@+id/tile_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#C5D5EB" android:maxLines="1" android:ellipsize="end" />
             <android.widget.ImageView android:id="@+id/tile_figure" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:visibility="gone"/>

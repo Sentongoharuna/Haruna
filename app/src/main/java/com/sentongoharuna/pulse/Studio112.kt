@@ -185,7 +185,7 @@ internal object Studio112 {
                 val id=xml.getAttributeResourceValue(ns,"id",0)
                 if(id==0)continue
                 val name=c.resources.getResourceEntryName(id)
-                if(name.startsWith("signal") || name.startsWith("lamp") || name.startsWith("d103key"))continue
+                if(name=="vpn114" || name.startsWith("signal") || name.startsWith("lamp") || name.startsWith("d103key"))continue
                 val sp=xml.getAttributeValue(ns,"textSize")?.substringBefore("sp")?.toFloatOrNull()?.roundToInt()?:0
                 list.add(Label(id,sp,name.contains("title") || name.endsWith("_label") || name=="name108"))
             }

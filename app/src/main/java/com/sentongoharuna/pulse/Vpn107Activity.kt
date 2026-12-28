@@ -89,6 +89,29 @@ class Vpn107Activity:Activity(){
         head.add76(ImageView(this).apply{setImageBitmap(Orbit107.emblem(Mark107.SHIELD,tint))},40,40)
         head.add76(type76("   DU VPN   /   WireGuard",19,ice76,true),0,44,1f)
         panel.add76(head)
+        panel.add76(Switch(this).apply{
+            text=when{
+                !ready->"Set up DU VPN"
+                state.verified->"VPN on"
+                state.active->"VPN · "+state.title
+                else->"VPN off"
+            }
+            textOn="ON";textOff="OFF";showText=true
+            setTextColor(ice76)
+            textSize=17f
+            isChecked=state.active
+            isEnabled=!busy && state.title!="Stopping"
+            setOnClickListener{
+                // Android may still need approval. Show the actual service state until it changes.
+                val active=Vpn107.reading.active
+                isChecked=active
+                when{
+                    active->disconnect()
+                    !Profile107.exists(this@Vpn107Activity)->chooseProfile()
+                    else->connect()
+                }
+            }
+        },-1,52)
         fun info(s:String){panel.add76(type76(s,14,hint76).apply{maxLines=8;pad76(4,8)})}
         fun action(label:String,f:()->Unit){panel.add76(btn76(label,f),-1,50,0f,3)}
         panel.add76(type76(if(!ready)"Set up your VPN" else state.title,23,tint,true),-1,54)
@@ -124,7 +147,7 @@ class Vpn107Activity:Activity(){
             info("Connected means a peer recently completed a WireGuard handshake. An idle tunnel may need new traffic to refresh it. Your provider’s routes determine which traffic uses the VPN.")
         }else if(!busy){
             if(ready)action("Connect"){connect()}
-            info("Choose a trusted provider’s WireGuard .conf file. Connecting sends traffic covered by the profile to that provider and can replace another active VPN. Android will ask for approval.")
+            info("Choose your DU server’s WireGuard .conf file or a trusted provider profile. Connecting sends traffic covered by the profile to that provider and can replace another active VPN. Android will ask for approval.")
             if(ready){
                 val best=Servers111.best(this)
                 info("Suggested uses recent successful handshakes. DU compares opt-in HTTPS times when available for every candidate. Otherwise it compares start times including idle time and polling. No background probes.")
@@ -143,8 +166,7 @@ class Vpn107Activity:Activity(){
                 }
             }
             if(Servers111.slots(this).size<16)action(if(ready)"Add WireGuard .conf" else "Import WireGuard .conf"){
-                val i=Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                runCatching{startActivityForResult(i,107)}.onFailure{note="No document picker is available.";draw()}
+                chooseProfile()
             }
             info("DU saves an encrypted copy on this phone. Keep the original file private. Once set up, tap the VPN widget to connect or disconnect.")
             if(ready)action("Forget profile"){
@@ -162,6 +184,10 @@ class Vpn107Activity:Activity(){
             runCatching{startActivity(Intent(Settings.ACTION_VPN_SETTINGS))}.onFailure{startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))}
         }
         action("Done"){finish()}
+    }
+    private fun chooseProfile(){
+        val i=Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        runCatching{startActivityForResult(i,107)}.onFailure{note="No document picker is available.";draw()}
     }
     private fun connect(){
         if(Vpn107.reading.active){finish();return}

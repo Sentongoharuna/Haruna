@@ -206,6 +206,7 @@ internal object Tiles106{
         text(R.id.tile_edit,"Edit",11,accent);tap(R.id.tile_edit,edit);tap(R.id.tile_label,edit)
         if(small)v.setContentDescription(R.id.tile_label,titles[k]+". Edit widget")
         v.setContentDescription(R.id.tile_edit,"Edit "+titles[k])
+        show(R.id.vpn114,false)
         show(R.id.tile_actions,showActions)
         show(R.id.tile_detail,s.detail)
         show(R.id.tile_value,true);show(R.id.tile_timer,false);show(R.id.tile_figure,false)
@@ -238,6 +239,20 @@ internal object Tiles106{
                     !saved->link.route+" · "+link.status+"\nImport WireGuard .conf"
                     else->link.route+"  ·  "+link.status+"  ·  "+link.billing
                 },12)
+                // Keep Setup until a real profile exists. The thumb reflects the service request.
+                // Only authenticated traffic earns the green ON state.
+                if((saved || state.active) && s.width>=204 && s.height>=146){
+                    val verified=state.active && state.verified
+                    val caption=when{verified->"ON";state.active->"WAIT";else->"OFF"}
+                    val bg=when{verified->R.drawable.vpn114_on;state.active->R.drawable.vpn114_wait;else->R.drawable.vpn114_off}
+                    show(R.id.vpn114,true)
+                    v.setInt(R.id.vpn114,"setBackgroundResource",bg)
+                    v.setViewPadding(R.id.vpn114,if(state.active)0 else c.dp76(25),0,if(state.active)c.dp76(25) else 0,0)
+                    v.setTextViewText(R.id.vpn114,caption)
+                    v.setTextColor(R.id.vpn114,android.graphics.Color.WHITE)
+                    v.setContentDescription(R.id.vpn114,"DU VPN $status. $action")
+                    tap(R.id.vpn114,toggle)
+                }
                 tap(R.id.tile_body,toggle)
                 v.setContentDescription(R.id.tile_body,"$status. $action DU VPN")
                 v.setInt(R.id.tile_detail,"setMaxLines",if(s.height>=160)3 else 1)

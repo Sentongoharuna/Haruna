@@ -10,3 +10,7 @@ adb install runner/device.apk
 adb install runner/test.apk
 adb shell run-as "$app" mkdir -p files
 bash ci/vpn107.sh
+for state in ON OFF; do
+    adb exec-out run-as "$app" cat "files/DU-VPN-$state.png" >"DU-VPN-$state.png"
+    file "DU-VPN-$state.png" |grep -F "PNG image"
+done
