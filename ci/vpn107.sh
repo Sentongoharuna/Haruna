@@ -7,16 +7,17 @@ app=com.sentongoharuna.pulse.camera90
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 umask 077
-wg genkey > "$RUNNER_TEMP/du107-private"
-wg pubkey < "$RUNNER_TEMP/du107-private" > "$RUNNER_TEMP/test-server.pub"
+sudo install -d -m 700 /etc/wireguard
+wg genkey | sudo install -m 600 /dev/stdin /etc/wireguard/du107.key
+sudo cat /etc/wireguard/du107.key | wg pubkey > "$RUNNER_TEMP/test-server.pub"
 echo 'Installing temporary peer on emulator'
 adb shell -T "run-as $app sh -c 'cat > files/test-server.pub'" < "$RUNNER_TEMP/test-server.pub"
 echo 'Preparing test interface'
 sudo ip link add du107 type wireguard
-trap 'sudo ip link del du107; unlink "$RUNNER_TEMP/du107-private"' EXIT
+trap 'sudo ip link del du107; sudo unlink /etc/wireguard/du107.key' EXIT
 sudo ip addr add 192.0.2.1/32 dev du107
 echo 'Setting test peer key'
-sudo wg set du107 listen-port 51909 private-key /dev/stdin < "$RUNNER_TEMP/du107-private"
+sudo wg set du107 listen-port 51909 private-key /etc/wireguard/du107.key
 echo 'Starting test peer'
 sudo ip link set du107 up
 sudo ip route add 192.0.2.2/32 dev du107
