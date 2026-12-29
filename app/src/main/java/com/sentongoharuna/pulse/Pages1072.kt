@@ -120,6 +120,9 @@ internal object Pages1072 {
                 report?.issues?.joinToString("\n")?.ifBlank{"No setup issues detected"}?:"Could not read status",
                 report?.info?.joinToString("\n").orEmpty(),"Refresh",op("refresh"))
         }else pages[STATUS]=Section("Widget status",copy.name,"Check data sources and permissions","Refresh",op("refresh"))
+        if(selected.startsWith(Actions1074.PREFIX)){
+            return Actions1074.panel(c,id,selected.removePrefix(Actions1074.PREFIX),pages,frame.known && frame.h<151)
+        }
         val keys=pages.keys.toList()
         val index=keys.indexOf(selected)
         if(selected!=INDEX && index<0){
@@ -159,8 +162,9 @@ internal object Pages1072 {
             setTextViewText(R.id.do108,action)
             setContentDescription(R.id.do108,action)
             setViewVisibility(R.id.leave1073,if(outside)View.VISIBLE else View.GONE)
-            setOnClickPendingIntent(R.id.leave1073,if(outside)page?.target else null)
-            if(outside)setContentDescription(R.id.leave1073,"Open separately · "+page?.label)
+            setTextViewText(R.id.leave1073,"⋯")
+            setOnClickPendingIntent(R.id.leave1073,if(outside)op("go",Actions1074.PREFIX+keys[at]) else null)
+            if(outside)setContentDescription(R.id.leave1073,"More actions · "+page?.title)
             if(!short){
                 setTextViewText(R.id.title108,if(at<0)copy.name else page?.title)
                 setTextViewText(R.id.index1072,if(at<0)"${keys.size} pages" else "${at+1} / ${keys.size}")
@@ -183,7 +187,7 @@ internal object Pages1072 {
         val content=rows(pages,at).toMutableList()
         if(at>=0){
             val first=content.first()
-            val note=if(outside)"\n↗  "+page!!.label.replace("↗","").trim()+" · opens separately" else ""
+            val note=if(outside)"\n⋯  More actions · "+page!!.label.replace("↗","").trim() else ""
             content[0]=first.copy(key=INDEX,text=first.text+note)
         }
         Scroll125.bind(c,view,template,content,id)

@@ -1,0 +1,105 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.os.*
+import android.view.View
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+
+internal data class Launch1074(val number:Int,val id:Int,val key:String,val button:View)
+
+internal fun await1074(label:String,timeout:Long=9000,condition:()->Boolean){
+    val until=SystemClock.elapsedRealtime()+timeout
+    while(!condition()){
+        check(SystemClock.elapsedRealtime()<until){label}
+        SystemClock.sleep(40)
+    }
+}
+
+/** A foreground owner is essential on Android 15. Observe actual resumed activities,
+ * including redirects for a signed-out user. Never press record, send or place a call. */
+internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1074>,dir:File){
+    check(Build.HARDWARE in setOf("ranchu","goldfish") && Cloud84.me.isBlank())
+    val output=File(dir,"launches.csv").apply{writeText("widget,key,destination,result\n")}
+    val app=c.applicationContext as Application
+    val seen=CopyOnWriteArrayList<Activity>()
+    val callbacks=object:Application.ActivityLifecycleCallbacks{
+        override fun onActivityResumed(a:Activity){if(a !is WidgetControl1071Activity)seen.add(a)}
+        override fun onActivityPaused(a:Activity){}
+        override fun onActivityStopped(a:Activity){}
+        override fun onActivityStarted(a:Activity){}
+        override fun onActivityCreated(a:Activity,state:Bundle?){}
+        override fun onActivitySaveInstanceState(a:Activity,state:Bundle){}
+        override fun onActivityDestroyed(a:Activity){}
+    }
+    val failures=mutableListOf<String>()
+    fun foreground()=test.startActivitySync(Intent(c,WidgetControl1071Activity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+    var base=foreground()
+    app.registerActivityLifecycleCallbacks(callbacks)
+    try{
+        for(e in entries){
+            val label="${e.number} ${e.key}"
+            try{
+                if(base.isFinishing || base.isDestroyed || !base.hasWindowFocus()){
+                    SystemClock.sleep(130)
+                    if(!base.hasWindowFocus())base=foreground()
+                }
+                await1074("No foreground for $label"){base.hasWindowFocus()}
+                seen.clear()
+                File(dir,"step.txt").writeText(label)
+                test.runOnMainSync{check(e.button.performClick())}
+                var os:String?=null
+                val start=SystemClock.elapsedRealtime()
+                await1074("$label no activity"){
+                    if(seen.isEmpty() && SystemClock.elapsedRealtime()-start>500){
+                        val pkg=test.uiAutomation.rootInActiveWindow?.packageName?.toString().orEmpty()
+                        if(pkg=="com.android.settings" || pkg.contains("calendar"))os=pkg
+                    }
+                    seen.isNotEmpty() || os!=null
+                }
+                if(os!=null){
+                    check(e.number in setOf(29,31,32,33,36)){"$label unexpected $os"}
+                    test.key1074(android.view.KeyEvent.KEYCODE_BACK)
+                    output.appendText("${e.number},${e.key},$os,opened\n")
+                }else{
+                    val first=seen.first()
+                    val dest=first.javaClass.simpleName
+                    check(seen.none{it is DevelopUgandaGeneralHubActivity}){"$label opened hub"}
+                    val expected=when(e.key){
+                        "permissions107"->WidgetAccess107Activity::class.java
+                        "studio112"->Studio112Activity::class.java
+                        "networkTools"->Network104Activity::class.java
+                        "licence"->Reference1074Activity::class.java
+                        else->null
+                    }
+                    if(expected!=null)check(first.javaClass==expected){"$label expected ${expected.simpleName} got $dest"}
+                    val copy=when(first){
+                        is Studio112Activity->"copy"
+                        is WidgetStudio104Activity,is WorldMonitor103Activity->"widget"
+                        is JournalEditor111,is TileStudio106->"id"
+                        else->null
+                    }
+                    if(copy!=null)check(first.intent.getIntExtra(copy,-1)==e.id){"$label wrong copy $dest"}
+                    await1074("$label no visible tool $dest"){
+                        seen.any{!it.isFinishing && !it.isDestroyed && it.window.decorView.isShown && it.window.decorView.width>0}
+                    }
+                    check(seen.none{it is DevelopUgandaGeneralHubActivity}){"$label redirected to hub"}
+                    output.appendText("${e.number},${e.key},$dest,opened\n")
+                }
+            }catch(ex:Exception){
+                val msg=label+" "+ex.message
+                failures.add(msg)
+                output.appendText("${e.number},${e.key},unconfirmed,failed\n")
+                android.util.Log.e("DU1074",msg)
+            }finally{
+                test.runOnMainSync{seen.toList().asReversed().forEach{if(!it.isDestroyed && !it.isFinishing)it.finish()}}
+            }
+        }
+    }finally{
+        app.unregisterActivityLifecycleCallbacks(callbacks)
+        test.runOnMainSync{base.finish()}
+    }
+    check(failures.isEmpty()){failures.take(12).joinToString(" / ")}
+}

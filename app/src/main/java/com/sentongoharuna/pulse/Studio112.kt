@@ -257,14 +257,15 @@ internal fun RemoteViews.putImage112(view:Int,bitmap:Bitmap?){
         setImageViewBitmap(view,Bitmap.createScaledBitmap(bitmap,max(1,bitmap.width/3),max(1,bitmap.height/3),true))
     }
 }
-internal fun AppWidgetManager.post112(id:Int,make:()->RemoteViews){
+internal fun AppWidgetManager.post112(id:Int,make:()->RemoteViews)=post112(id,{updateAppWidget(id,it)},make)
+internal fun AppWidgetManager.post112(id:Int,publish:(RemoteViews)->Unit,make:()->RemoteViews){
     Delivery1071.send(id){
     val full=make()
-    try{updateAppWidget(id,full)}
+    try{publish(full)}
     catch(e:IllegalArgumentException){
         if(e.message?.contains("bitmap",true)!=true)throw e
         lean112.set(true)
-        try{updateAppWidget(id,make())}finally{lean112.remove()}
+        try{publish(make())}finally{lean112.remove()}
     }
     }
 }

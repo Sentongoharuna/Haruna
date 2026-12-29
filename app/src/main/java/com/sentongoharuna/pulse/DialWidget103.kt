@@ -20,7 +20,7 @@ class DialWidget103 : AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         Signal104.schedule(c)
         ids.forEach{
-            if(Deck104.prefs(c).getInt("page$it",0)%5==0)m.post112(it){render(c,it,current(it),speed=it in speedPages)}
+            if(Deck104.prefs(c).getInt("page$it",0)%5==0)Contact110.post(c,m,it){render(c,it,current(it),speed=it in speedPages)}
             else Deck104.executor.execute{Deck104.update(c.applicationContext,it)}
         }
     }
@@ -47,7 +47,7 @@ class DialWidget103 : AppWidgetProvider() {
         }
         if(command=="speed" && !locked){
             speedPages.add(id)
-            m.post112(id){render(c,id,current(id),speed=true)}
+            Contact110.post(c,m,id){render(c,id,current(id),speed=true)}
             return
         }
         val pick=if(command.startsWith("pick:"))retrieve(c,id,command.substringAfter(':')) else null
@@ -71,12 +71,12 @@ class DialWidget103 : AppWidgetProvider() {
             val clear=Runnable{
                 forget(id)
                 if(m.getAppWidgetInfo(id)?.provider==ComponentName(c,javaClass) && Deck104.prefs(c).getInt("page$id",0)%5==0)
-                    m.post112(id){render(c,id,"")}
+                    Contact110.post(c,m,id){render(c,id,"")}
             }
             drafts[id]=Draft(updated,SystemClock.elapsedRealtime()+60000,clear)
             timer.postDelayed(clear,60000)
         }
-        m.post112(id){render(c,id,updated,pressed=command)}
+        Contact110.post(c,m,id){render(c,id,updated,pressed=command)}
         if(updated.length>=2 && updated.all(Char::isDigit) && eligible(c,id)){
             val target=drafts[id]
             val app=c.applicationContext
@@ -92,7 +92,7 @@ class DialWidget103 : AppWidgetProvider() {
                         if(drafts[id]===target && id !in speedPages && eligible(app,id) && Deck104.kind(app,id)==8){
                             suggestions[id]=matches
                             if(Deck104.prefs(app).getInt("page$id",0)%5!=0)return@post
-                            m.post112(id){live108(app,id)}
+                            Contact110.post(app,m,id){live108(app,id)}
                         }
                     }
                 }
@@ -139,14 +139,19 @@ class DialWidget103 : AppWidgetProvider() {
         // Match the draft lifetime. A launcher update must not silently reinterpret a speed key.
         private val speedPages=java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
         private val timer by lazy { Handler(Looper.getMainLooper()) }
+        internal fun clearPrivate(id:Int){
+            forget(id)
+            choices.keys.removeIf{it.startsWith("$id:")}
+        }
         private fun forget(id:Int){ suggestions.remove(id); speedPages.remove(id);drafts.remove(id)?.let{timer.removeCallbacks(it.clear)} }
         private fun current(id:Int)=drafts[id]?.takeIf{it.until>SystemClock.elapsedRealtime()}?.number.orEmpty()
         internal fun take(c:Context,id:Int):String{
             val m=AppWidgetManager.getInstance(c)
+            if(Contact110.sealed(c,id))return ""
             val n=current(id)
             forget(id)
             if(m.getAppWidgetInfo(id)?.provider!=ComponentName(c,DialWidget103::class.java))return ""
-            m.post112(id){render(c,id,"")}
+            Contact110.post(c,m,id){render(c,id,"")}
             return n
         }
         internal fun edit(raw:String,key:String)=when{
@@ -165,7 +170,7 @@ class DialWidget103 : AppWidgetProvider() {
                         if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING && Phone108.personal(app)){
                             Deck104.prefs(app).edit().remove("inside$id").remove("turn$id").putInt("page$id",0).apply()
                         }
-                        if(Deck104.prefs(app).getInt("page$id",0)%5==0)m.post112(id){render(app,id,current(id),speed=id in speedPages)}
+                        if(Deck104.prefs(app).getInt("page$id",0)%5==0)Contact110.post(app,m,id){render(app,id,current(id),speed=id in speedPages)}
                     }
                 }
             }

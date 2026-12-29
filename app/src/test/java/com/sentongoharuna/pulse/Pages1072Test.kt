@@ -39,3 +39,23 @@ class Pages1072Test {
         for(key in keys.dropLast(1))assertTrue(Pages1072.related(key,keys) in keys-key)
     }
 }
+
+class Actions1074Test {
+    @Test fun localToolsAreScopedToTheCurrentWidget(){
+        val keys=listOf("layout","colour","digits","heading","network",Pages1072.STATUS)
+        assertEquals("layout",Actions1074.choices("studio112",keys).first())
+        assertEquals(Pages1072.STATUS,Actions1074.choices("permissions107",keys).first())
+        for(k in keys){
+            val result=Actions1074.choices(k,keys)
+            assertEquals(result.distinct(),result)
+            assertTrue(result.all{it in keys && it!=k})
+        }
+    }
+    @Test fun toolsCanAlwaysReturnToTheOriginalReading(){
+        val first=Trail1071.Stop("map")
+        val trail=Trail1071.push(listOf(Trail1071.Stop(Pages1072.INDEX)),first,Actions1074.PREFIX+"map")
+        assertEquals(first,trail.last())
+        assertEquals("region",Actions1074.choices("report",listOf("region","map")).first())
+        assertEquals("desk1073",Actions1074.choices("entry23",listOf("desk1073","layout")).first())
+    }
+}

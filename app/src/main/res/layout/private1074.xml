@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/private1074"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="8dp" android:gravity="center" android:background="@drawable/browser1072">
+    <TextView android:id="@+id/title108" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#FFBD00" android:textSize="14sp" android:textStyle="bold"/>
+    <TextView android:id="@+id/text108" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:textSize="20sp" android:textColor="#F4F7FF" android:text="Communications hidden"/>
+    <TextView android:id="@+id/sub108" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="10dp" android:textColor="#C0CEDC" android:textSize="13sp" android:gravity="center" android:text="Use your screen lock to restore this widget."/>
+    <TextView android:id="@+id/do108" android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center" android:text="Unlock" android:textStyle="bold" android:textColor="#FFBD00" android:textSize="15sp" android:background="@drawable/route1072"/>
+</LinearLayout>

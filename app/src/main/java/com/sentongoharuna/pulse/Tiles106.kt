@@ -348,8 +348,7 @@ internal object Tiles106{
                 eventDate=if(p.offset==0)now else date.timeInMillis
                 val count=agenda?.size
                 val todayText=SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(today.time)
-                val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+(if(p.offset==0)now else date.timeInMillis)))
-                val open=if(calendar.resolveActivity(c.packageManager)!=null)launch(calendar) else edit
+                val open=launch(Reference1074Activity.calendar(c,eventDate))
                 val scope=when{daily->"Day";month->"Month";else->"Week"}
                 scope1071=scope
                 text(R.id.tile_label,if(s.wide)"$scope  ·  $label  ▾" else label,13,accent)
@@ -436,12 +435,10 @@ internal object Tiles106{
             tap(R.id.tile_label,op("view"))
             v.setContentDescription(R.id.tile_label,labels108[R.id.tile_label]+". Switch day, week or month")
             tap(R.id.tile_edit,edit)
-            val add=Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
-                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,eventDate)
-                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,eventDate+3600000L)
+            val add=Reference1074Activity.calendar(c,eventDate,true)
             inside.add("add112","New appointment","Choose a calendar and confirm the event",
                 "Use a synced Google calendar to share changes across devices.","Add event ↗",
-                if(add.resolveActivity(c.packageManager)!=null)launch(add) else edit)
+                launch(add))
             inside.add("visible112","Calendar sources",if(p.counts && !sample)Calendar112.sources(c) else "Enable events in Edit",
                 "Only calendars visible to Android are included.","Settings ↗",edit)
         }

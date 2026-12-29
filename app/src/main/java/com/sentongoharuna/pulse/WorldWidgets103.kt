@@ -446,7 +446,7 @@ internal object World103 {
             inside.add("coverage","Coverage","OpenSky · East Africa. AIS · Helsinki only. Maritime news is separate.",
                 "Sample counts, up to 40 records per feed. * indicates cached or delayed data.")
             inside.add("licence","Fintraffic / digitraffic.fi","AIS · CC BY 4.0","Positions filtered and movement summarised by DU",
-                "View licence ↗",Instrument108.open(c,id,480,Intent(Intent.ACTION_VIEW,Uri.parse("https://creativecommons.org/licenses/by/4.0/"))))
+                "View licence ↗",Instrument108.open(c,id,480,Intent(c,Reference1074Activity::class.java).setAction("licence1074")))
         }
         if(k==8 || k==12){
             val pass=orbit?.pass(now,WorldFeeds103.centres[region])

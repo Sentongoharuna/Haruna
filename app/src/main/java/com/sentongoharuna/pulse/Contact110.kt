@@ -81,14 +81,42 @@ internal object Contact110 {
         if(unread>0){p.color=0xffffad69.toInt();canvas.drawCircle(67f,15f,10f,p)}
         return b
     }
-    fun lockView(c:Context,id:Int)=Page108.draw(c,id,Page108.Section("Confidential","Communications hidden",
-        "Authenticate to restore this widget's previous visibility settings.","Unlock ↗",unlock(c,id)),1,1).apply{
-            val f=Frame108.read(c,id)
-            if(f.known && !f.rail && (f.w<101 || f.h<82)){
-                setOnClickPendingIntent(R.id.text108,unlock(c,id))
-                setContentDescription(R.id.text108,"Unlock confidential widget")
+    // A background redraw may have started before "Hide now". Check again
+    // at delivery, under the same lock as the final privacy replacement.
+    private val gate=Any()
+    fun post(c:Context,m:android.appwidget.AppWidgetManager,id:Int,make:()->android.widget.RemoteViews){
+        fun publish(view:android.widget.RemoteViews){
+            synchronized(gate){
+                m.updateAppWidget(id,if(sealed(c,id))lockView(c,id) else view)
             }
         }
+        m.post112(id,::publish,make)
+    }
+    fun hide(c:Context,id:Int){
+        val m=android.appwidget.AppWidgetManager.getInstance(c)
+        synchronized(gate){
+            val e=Deck104.prefs(c).edit().putBoolean("guard110.$id",true)
+            Trail1071.clear(e,id)
+            e.remove("tools126.$id").remove("offset$id").apply()
+            Scroll125.legacy.remove(id)
+            DialWidget103.clearPrivate(id)
+            Delivery1071.send(id){m.updateAppWidget(id,lockView(c,id))}
+        }
+    }
+    fun lockView(c:Context,id:Int)=android.widget.RemoteViews(c.packageName,R.layout.private1074).apply{
+        val f=Frame108.read(c,id)
+        val tiny=f.known && (f.h<100 || f.w<115)
+        val name=when(Deck104.kind(c,id)){0->"Favourite People";1->"Messages";7->"Smart Stack";else->"DU Phone"}
+        setTextViewText(R.id.title108,name)
+        fun show(k:Int,visible:Boolean)=setViewVisibility(k,if(visible)android.view.View.VISIBLE else android.view.View.GONE)
+        show(R.id.title108,!tiny)
+        show(R.id.sub108,!tiny && f.h>=190)
+        show(R.id.text108,!tiny && f.h>=154)
+        val action=unlock(c,id)
+        setOnClickPendingIntent(R.id.private1074,action)
+        setOnClickPendingIntent(R.id.do108,action)
+        setContentDescription(R.id.do108,"Unlock "+name)
+    }
     fun guard(c:Context,id:Int,pages:Page108):PendingIntent{
         val locked=sealed(c,id)
         return pages.add("shield","Privacy",if(locked)"Confidential" else "Hide communications",

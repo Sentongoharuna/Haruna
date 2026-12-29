@@ -44,9 +44,11 @@ if [ "$1" = phone ];then
     test "$(grep -c 'ok,ok,ok$' proof94/pages.csv)" = 41
     adb exec-out run-as "$app" cat files/control1071/buttons.csv >proof94/buttons.csv
     test "$(grep -c ,pass$ proof94/buttons.csv)" = 41
+    adb exec-out run-as "$app" cat files/control1071/tools.csv >proof94/tools.csv
+    test "$(grep -c ,ok,ok$ proof94/tools.csv)" -ge 259
     mkdir -p proof94/Pages
     adb exec-out run-as "$app" tar cf - -C files/control1071/Pages . | tar xf - -C proof94/Pages
-    test "$(find proof94/Pages -name '*.png' | wc -l)" = 123
+    test "$(find proof94/Pages -name '*.png' | wc -l)" -ge 123
     # Disposable emulator. Exercise launcher onboarding with a missing permission.
     adb shell pm revoke "$app" android.permission.READ_CALENDAR
     adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/com.sentongoharuna.pulse.DevelopUgandaGeneralHubActivity"

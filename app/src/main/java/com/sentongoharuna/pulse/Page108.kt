@@ -167,6 +167,7 @@ class PageReceiver108:BroadcastReceiver(){
         if(id<=0)return
         val m=AppWidgetManager.getInstance(c)
         val owner=m.getAppWidgetInfo(id)?.provider?.takeIf{it.packageName==c.packageName}?:return
+        if(Contact110.sealed(c,id))return
         val op=i.getStringExtra("op")?:return
         if(op=="refresh" && owner.className==WorldDesk125::class.java.name){
             if(!Monitor125.busy())Monitor125.queue.execute{
@@ -254,8 +255,8 @@ class PageReceiver108:BroadcastReceiver(){
                     android.widget.Toast.makeText(c,"Set a device lock on Android 11 or newer first",0).show()
                     return
                 }
-                edit.putBoolean("guard110.$id",true)
-                reset()
+                Contact110.hide(c,id)
+                return
             }
             "retry"->if(Deck104.kind(c,id) in listOf(1,7,8) && Contact110.allowed(c,id)){
                 Mail86.init(c);Mail86.retry110(Cloud84.me,id,page)

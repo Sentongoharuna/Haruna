@@ -42,6 +42,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
     <queries>
+        <intent><action android:name="android.intent.action.INSERT"/><data android:scheme="content" android:host="com.android.calendar"/></intent>
         <intent><action android:name="android.settings.VPN_SETTINGS"/></intent>
         <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="content" android:host="com.android.calendar"/></intent>
         <package android:name="com.sentongoharuna.pulse.camera88"/>
@@ -88,6 +89,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".Reference1074Activity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="${applicationId}.reference"/>
         <activity android:name=".Unlock110Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.reply" android:excludeFromRecents="true" android:exported="false"/>
         <activity android:name=".ReplyDesk104Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.reply" android:excludeFromRecents="true" android:label="DU Quick Reply" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".WidgetControl1071Activity" android:label="Widget control centre" android:exported="false"/>

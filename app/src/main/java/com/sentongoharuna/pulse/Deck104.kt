@@ -127,7 +127,7 @@ internal object Deck104 {
         val id=i.getIntExtra("widget",-1)
         if(i.action?.startsWith("du.deck104.$id.")!=true)return false
         val k=kind(c,id)
-        if(k<0 || providers[k]!=receiver.javaClass)return true
+        if(k<0 || providers[k]!=receiver.javaClass || Contact110.sealed(c,id))return true
         val op=i.action.orEmpty().substringAfterLast('.')
         val p=prefs(c)
         val field=if(op=="more")"offset$id" else "page$id"
@@ -158,7 +158,7 @@ internal object Deck104 {
             android.util.Log.w("DUWidget","Widget unavailable: "+it.javaClass.simpleName)
             render(c,id,k,Skin104(),pg,0,safe=true)
         }
-        if(kind(c,id)==k)runCatching{m.post112(id){if(Contact110.sealed(c,id))Contact110.lockView(c,id) else remote()}}
+        if(kind(c,id)==k)runCatching{Contact110.post(c,m,id){if(Contact110.sealed(c,id))Contact110.lockView(c,id) else remote()}}
     }
     // Keep only the most recent non-personal surface. Reuse it on repeated number taps.
     private data class PlateKey(val shape:Int,val tone:Int,val alpha:Int,val glare:Int,val gradient:Boolean,val edge:Int?,val tall:Boolean,val style:Rings104,val signature:Int?)
@@ -351,7 +351,7 @@ internal object Deck104 {
             text(R.id.deck_page,"Details   ·   ${current+1} / $total")
             send(R.id.deck_page,if(pages.size==1)"next" else "more")
         }
-        val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+System.currentTimeMillis()))
+        val calendar=Reference1074Activity.calendar(c,System.currentTimeMillis())
         val planner=Intent(c,DevelopUgandaV269SmartStoryDeskActivity::class.java)
         val sheet=Intent(c,ProductionRunSheetActivity::class.java)
         val health=Intent(c,DevelopUgandaCameraHealthActivity::class.java)

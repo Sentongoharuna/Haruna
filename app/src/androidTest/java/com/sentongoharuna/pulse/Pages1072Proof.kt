@@ -15,7 +15,9 @@ import android.widget.TextView
 import java.io.File
 
 /** Read back the RemoteViews actually posted to Android, including wrapper/size variants. */
-internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,copies:Map<Int,Int>,dir:File){
+internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,copies:Map<Int,Int>,dir:File,launch:Boolean=false){
+    val tools=mutableListOf<Launch1074>()
+    val cases=File(dir,"tools.csv").apply{writeText("widget,key,localPanel,back\n")}
     val manager=AppWidgetManager.getInstance(c)
     val shots=File(dir,"Pages").apply{mkdirs()}
     val csv=File(dir,"pages.csv").apply{writeText("number,widget,rows,scrolled,detail,back,home\n")}
@@ -66,6 +68,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                     val badge=view.findViewById<TextView>(R.id.index1072)?.text?.toString().orEmpty()
                     val ready=when(step){
                         "pages","back" -> badge.endsWith("pages")
+                        "tools" -> view.findViewById<View>(R.id.launch1074)!=null
                         else -> expected==0 || badge.startsWith("$expected /")
                     }
                     if(ready && view.findViewById<View>(key)!=null){
@@ -145,6 +148,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 check(list.performItemClick(child,i,list.adapter.getItemId(i))){"$label row $i unbound"}
             }
             waitFor{it.isNotEmpty() && it!=before && it!=Pages1072.INDEX}
+            var more:String?=null
             read(R.id.index1072){v->
                 val key=requireNotNull(prefs.getString("inside$id",null))
                 check(seen.add(key)){"$label duplicate row $i"}
@@ -159,15 +163,35 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 local.add(primary to token(primary))
                 val ext=v.findViewById<View>(R.id.leave1073)
                 if(ext.visibility==View.VISIBLE){
-                    check(token(ext).isActivity && ext.contentDescription.isNotBlank())
+                    check(token(ext).isBroadcast && ext.contentDescription.isNotBlank())
+                    more=key
+                    check(ext.performClick())
                     handoffs++
                 }
-                if(i==0){
-                    capture(v,number.toString().padStart(2,'0')+"-detail")
-                    click(v,R.id.back108)
-                }
+                if(i==0)capture(v,number.toString().padStart(2,'0')+"-detail")
             }
-            if(i==0)waitFor{it==Pages1072.INDEX}
+            more?.let{key->
+                step="tools"
+                waitFor{it==Actions1074.PREFIX+key}
+                read(R.id.launch1074){panel->
+                    val launchButton=panel.findViewById<TextView>(R.id.launch1074)
+                    check(token(launchButton).isActivity && launchButton.text.endsWith("↗")){"$number $key missing launch"}
+                    val menu=panel.findViewById<ListView>(R.id.scroll125)
+                    check(menu.count>=3 && menu.childCount>0 && launchButton.height>0)
+                    if(handoffs==1)capture(panel,number.toString().padStart(2,'0')+"-tools")
+                    tools.add(Launch1074(number,id,key,launchButton))
+                    val back=panel.findViewById<View>(R.id.back108)
+                    check(token(back).isBroadcast && back.performClick())
+                }
+                step="return to $key"
+                waitFor{it==key}
+                read(R.id.index1072){check(it.findViewById<View>(R.id.leave1073).visibility==View.VISIBLE)}
+                cases.appendText("$number,$key,ok,ok\n")
+            }
+            if(i==0){
+                read(R.id.index1072){click(it,R.id.back108)}
+                waitFor{it==Pages1072.INDEX}
+            }
         }
         check(seen.last()==Pages1072.STATUS)
         step="index counter"
@@ -282,5 +306,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         }
     }
     check(errors.isEmpty()){errors.joinToString(" / ")}
-    deferred.forEach{it()}
+    check(tools.size>=259){"Only ${tools.size} tool actions"}
+    if(launch)proveLaunch1074(test,c,tools,dir)
+    else deferred.forEach{it()}
 }

@@ -83,7 +83,7 @@ internal object WidgetChecks1071 {
             }
             if(n in 15..16 && READ_CALL_LOG !in permissions)info+="Phone history requires the default phone role"
             if(n in 15..18 && Cloud84.me.isBlank())issues+="Sign in for DU communications"
-            if(n in 15..18 && Contact110.sealed(c,id))info+="Confidential mode is on"
+            if(n in listOf(15,17,18,31) && Contact110.sealed(c,id))info+="Confidential mode is on"
             fun age(at:Long)=if(at>0)Journal111.stamp(at,"d MMM · HH:mm") else "No update"
             fun sky(city:String,time:Long,error:Boolean){
                 if(!online)issues+="Internet not verified"
