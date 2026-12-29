@@ -67,6 +67,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             b.recycle()
         }
         read(R.id.pages1072){
+            if(number==34 || number in 37..40)check(it.findViewById<View>(R.id.plate126)!=null){"$label lost its dashboard"}
             capture(it,number.toString().padStart(2,'0')+"-home")
             click(it,R.id.pages1072)
         }

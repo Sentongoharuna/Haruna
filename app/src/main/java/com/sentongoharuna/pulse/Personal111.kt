@@ -24,10 +24,10 @@ internal object Personal111{
     fun update(c:Context,id:Int){
         val k=kind(c,id)
         if(k<0)return
-        val v=render(c,id,k)
         if(kind(c,id)==k){
             val m=AppWidgetManager.getInstance(c)
-            try{Delivery1071.send(id){m.updateAppWidget(id,v)}}catch(ex:IllegalArgumentException){
+            // Retry the same dashboard at reduced bitmap resolution before dropping artwork.
+            try{m.post112(id){render(c,id,k)}}catch(ex:IllegalArgumentException){
                 if(ex.message?.contains("bitmap",true)!=true)return
                 // Keep the actual labels and buttons, even on a low-memory widget host.
                 m.post112(id){render(c,id,k,lean=true)}
