@@ -63,7 +63,7 @@ internal data class Format108(val density:Int=2,val size:Int=1,val weight:Int=0,
             return Format108(v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7])
         }
         fun read(c:Context,id:Int)=decode(Deck104.prefs(c).getString("format108.$id",null))
-        fun clear(c:Context,id:Int){Deck104.prefs(c).edit().remove("inside$id").remove("turn$id").remove("format108.$id").apply()}
+        fun clear(c:Context,id:Int){Deck104.prefs(c).edit().remove("tools126.$id").apply();Deck104.prefs(c).edit().remove("inside$id").remove("turn$id").remove("format108.$id").apply()}
     }
 }
 internal object Instrument108{

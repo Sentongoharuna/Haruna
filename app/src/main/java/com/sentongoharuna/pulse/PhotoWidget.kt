@@ -109,6 +109,9 @@ internal object PhotoWidget {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,intArrayOf(id))
             remote.setOnClickPendingIntent(R.id.still_widget_storage,PendingIntent.getBroadcast(c,id,intent,flags))
         }
+        if(!workspace && !rec)inside.dashboard(23){
+            productionFace(title+"   ·   "+details.joinToString("  ·  "),free,"")
+        }
         return inside.finish(remote)
     }
     fun customise(a:Activity,workspace:Boolean,changed:()->Unit) {

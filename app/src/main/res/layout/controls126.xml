@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView android:id="@+id/home126" android:layout_width="match_parent" android:layout_height="32dp" android:background="#111418" android:textColor="#ffbb00" android:gravity="center" android:text="‹   Back to dashboard" android:textSize="13sp"/>
+    <FrameLayout android:id="@+id/slot126" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+</LinearLayout>

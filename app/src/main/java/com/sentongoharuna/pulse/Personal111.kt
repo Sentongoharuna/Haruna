@@ -323,6 +323,9 @@ internal object Personal111{
         v.setOnClickPendingIntent(R.id.signal_lamp,cmd("sync"))
         if(roomy)Ticker113.bind(c,v,feed,Ticker113.moving(c,id))
         else if(!sample)v.setViewVisibility(R.id.band113,View.GONE)
-        return if(lean || sample)v else pages.finishPersonal(v)
+        if(style==0)pages.dashboard(listOf(34,37,38,39,40)[k]){
+            journalFace(k,heading,a,b,image,feed,buttons,if(body==config)details else body,cmd("sync"))
+        }
+        return if(lean)v else pages.finishPersonal(v,feed)
     }
 }

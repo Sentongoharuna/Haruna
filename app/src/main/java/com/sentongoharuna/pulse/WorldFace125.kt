@@ -80,12 +80,12 @@ internal class WorldFace125(private val d:Monitor125){
     private val canvas=Canvas(image)
     private val ink=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val view=RemoteViews(d.c.packageName,R.layout.world125)
-    private val cyan=0xff46dcff.toInt()
-    private val mint=0xff49efb5.toInt()
-    private val gold=0xffffbd26.toInt()
+    private val cyan=0xff16d8ff.toInt()
+    private val mint=0xff00d68b.toInt()
+    private val gold=0xffffba00.toInt()
     private val dim=0xffafc6d9.toInt()
     private val white=0xfff6fbff.toInt()
-    private val panel=0xff112736.toInt()
+    private val panel=0xff191e23.toInt()
     private val now=System.currentTimeMillis()
     private val section=d.section
     private val current=d.selected
@@ -137,16 +137,31 @@ internal class WorldFace125(private val d:Monitor125){
         val at=data.maxOfOrNull{it.at}?:0
         header("DU   /   WORLD MONITOR",if(at>0)"$count of ${data.size} feeds   ·   Latest fetch "+time(at) else "Offline globe   /   Refresh for observations")
         if(d.map==0){
+            canvas.save()
+            canvas.translate(182f,316f)
+            canvas.scale(.78f,.78f)
+            canvas.translate(-360f,-330f)
             Planet125.globe(d.c,d.longitude,items,canvas)
-            text("N",360,112,17,white,40,true)
-            text("CENTRE",76,201,19,dim,115,true)
-            text("${abs(d.longitude)}°"+if(d.longitude>=0)" E" else " W",76,239,27,cyan,125,true)
-            text("REGION",641,201,19,dim,126,true)
-            text(WorldFeeds103.regions[d.region],641,239,23,mint,133,true)
-            text("MARKERS",76,437,19,dim,130,true)
-            text(items.count{it.n.lat!=null && it.n.lon!=null}.toString(),76,478,33,white,110,true)
-            text("SOURCES",640,437,19,dim,140,true)
-            text("$count / ${data.size}",640,478,30,gold,127,true)
+            canvas.restore()
+            ink.style=Paint.Style.STROKE
+            ink.strokeWidth=2f
+            ink.color=cyan
+            for(i in 0 until 120){
+                canvas.drawLine(182f,145f,182f,if(i%5==0)157f else 150f,ink)
+                canvas.rotate(3f,182f,316f)
+            }
+            ink.style=Paint.Style.FILL
+            text("FOCUS REGION",382,171,20,dim,300)
+            text(WorldFeeds103.regions[d.region],382,218,36,white,310)
+            val series=listOf(WorldFeeds103.AIR,WorldFeeds103.AIS,WorldFeeds103.ISS,WorldFeeds103.QUAKE)
+            for((i,key) in series.withIndex()){
+                val feed=data.firstOrNull{it.source==key && it.at>0}
+                val tint=listOf(cyan,mint,0xffb58bff.toInt(),gold)[i]
+                val y=285+i*54
+                text(listOf("Aircraft","Vessels","ISS fixes","Quakes")[i],382,y,27,tint,203)
+                text(feed?.records?.size?.toString()?:"—",641,y,27,white,104,true)
+            }
+            text("${abs(d.longitude)}°"+(if(d.longitude>=0)" E" else " W")+"   ·   Tap for maps",182,520,21,cyan,344,true)
         }else{
             val chart=Atlas110.chart(d.c,items.map{it.n},null,d.region,null,now,d.map==2)
             canvas.drawBitmap(chart,null,Rect(14,144,706,492),null)

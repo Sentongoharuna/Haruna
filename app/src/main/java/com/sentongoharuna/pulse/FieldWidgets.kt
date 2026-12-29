@@ -215,6 +215,12 @@ internal object FieldWidgets {
             val shot=DevelopUgandaV269StoryDeskStore.activeShot(c)
             remote.setOnClickPendingIntent(R.id.field_widget_detail,Page108.key(c,id,"go","shot.$shot"))
         }
+        inside.dashboard(when(kind){
+            FieldWidgetKind.CAMERA->24
+            FieldWidgetKind.READINESS->26
+            FieldWidgetKind.SHOT->27
+            else->25
+        }){productionFace(detail,system108.space,system108.power)}
         return inside.finish(remote)
     }
 

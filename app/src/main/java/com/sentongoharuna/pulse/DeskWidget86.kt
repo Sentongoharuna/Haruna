@@ -170,6 +170,16 @@ class DeskWidget86:AppWidgetProvider(){
                 if(h==null){r.setTextViewText(b,"+ Favourite");bind(b,"tools")}
                 else bindFavourite90(c,r,b,i,h,names,inside)
             }
+            if(!live)inside.dashboard(16){
+                start("Calls & Messages",Mark107.CALLS,route,if(missed>0)red else gray)
+                metrics(1,"Missed" to "$missed","DU calls" to history.length().toString(),"Pinned" to fav.size.toString())
+                touch(1,status,go("entry"+buttons[5]))
+                row(2,"Recent calls",status,go("entry"+buttons[5]))
+                row(3,"Messages","Conversations and shared files",go("entry"+buttons[2]),pink)
+                row(4,"Meetings","Schedule and review invitations",go("entry"+buttons[7]),violet)
+                row(5,"Favourites","$route   ·   Contacts and video calls",go("entry"+buttons[4]),green)
+                foot(1,"Calls" to go("entry"+buttons[0]),"Inbox" to go("entry"+buttons[2]),"Keypad" to go("entry"+buttons[3]))
+            }
             if(live)r.setTextViewText(buttons[0],"Controls")
             if(stage==IslandAppCallState.Stage.ACTIVE||stage==IslandAppCallState.Stage.RINGING){
                 val ringing=stage==IslandAppCallState.Stage.RINGING

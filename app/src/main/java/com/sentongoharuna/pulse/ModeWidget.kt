@@ -235,6 +235,9 @@ internal object ModeFaces {
         command(R.id.mw_back,-1,"Previous reading")
         command(R.id.mw_ahead,1,"Next reading")
         if(small)command(R.id.mw_title,0,"Refresh readings")
+        if(!here && since<=0L)inside.dashboard(22){
+            productionFace(name+"   ·   "+deck.job,action.title,other.title)
+        }
         return inside.finish(remote)
     }
     fun handle(a:Activity){

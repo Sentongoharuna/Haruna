@@ -227,6 +227,9 @@ internal object Panel58{
             if(rolling)press(key,"refresh") else launch(key,Field58.open(c,cam,step,id))
         }
         if(rolling)press(R.id.fm58_launch,"refresh")else launch(R.id.fm58_launch,ModeManager.intent(c,cam,mode))
+        if(!rolling)inside.dashboard(21){
+            productionFace(name+"   ·   "+mode.title,d.space,d.time)
+        }
         return inside.finish(v)
     }
     // The workspace uses the launcher's RemoteViews and the same state transitions.

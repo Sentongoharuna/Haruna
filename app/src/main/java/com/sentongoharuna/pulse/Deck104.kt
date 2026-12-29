@@ -248,6 +248,7 @@ internal object Deck104 {
         val width=frame.w
         val lines=intArrayOf(R.id.line104_0,R.id.line104_1,R.id.line104_2,R.id.line104_3)
         val pages108=Page108(c,id)
+        val portraits126=mutableMapOf<Int,Bitmap>()
         val entries=mutableListOf<Triple<String,Intent,String>>()
         val rich=(s.moreInfo || fmt.density>=3) && mode!=2 && (height==0 || height>=if(fmt.density>=3)215 else 244) && (width==0 || width>=275)
         fun row(n:Int,label:String,i:Intent,action:String="",target:Intent=i,detail:String="",slot:Int=n){
@@ -444,7 +445,7 @@ internal object Deck104 {
                             if(s.action>0)secondary.putExtra("action104",if(s.action==1)"video108" else "sms108")
                             row(j,p.name,dial,listOf("SIM","Video","SMS")[s.action],secondary,"Phone  ·  •••"+p.phone.takeLast(3))
                             open(photos[j],desk("keypad").putExtra("number",contactNumber).putExtra("action104",if(s.action==1)"sms108" else "video108"))
-                            portrait(c,p)?.let{v.putImage112(photos[j],it);v.setViewVisibility(photos[j],View.VISIBLE)}
+                            portrait(c,p)?.let{portraits126[j]=it;v.putImage112(photos[j],it);v.setViewVisibility(photos[j],View.VISIBLE)}
                             listOf("Review call","Message","Video").forEachIndexed{op,label->
                                 val target110=Intent(dial)
                                 if(op!=0)target110.putExtra("action104",if(op==1)"sms108" else "video108")
@@ -457,7 +458,7 @@ internal object Deck104 {
                             val name=h.duName86()
                             val state=Contact110.status(h)
                             row(j,name,chat,listOf("Audio","Video","Chat")[s.action],target,"DU  ·  "+state)
-                            if(s.icons)v.putImage112(photos[j],Contact110.badge(linked[h]?.let{portrait(c,it)},name,0,state))
+                            if(s.icons)v.putImage112(photos[j],Contact110.badge(linked[h]?.let{portrait(c,it)},name,0,state).also{portraits126[j]=it})
                             listOf("Message" to chat,"DU voice" to address86(c,h,false),"DU video" to address86(c,h,true)).forEachIndexed{op,pair->
                                 pages108.add("du$j-$op",name,pair.first,state,pair.first+" ↗",Instrument108.open(c,id,640+j*3+op,pair.second))
                             }
@@ -499,7 +500,7 @@ internal object Deck104 {
                         row(j,name+if(rich)"" else "  ·  $mark",Chat86Activity.direct(c,h),if(count>0)"$count · Reply" else "Reply",reply,detail)
                         v.setOnClickPendingIntent(keys[j],Instrument108.open(c,id,680+j,reply))
                         if(s.icons){
-                            v.putImage112(photos[j],Contact110.badge(linked[h]?.let{portrait(c,it)},name,count,state))
+                            v.putImage112(photos[j],Contact110.badge(linked[h]?.let{portrait(c,it)},name,count,state).also{portraits126[j]=it})
                             v.setContentDescription(photos[j],"$name · $state · $count unread")
                         }
                         val detailPage=pages108.add("thread$j",name,brief.ifBlank{mark},"$detail · $count unread · $state",
@@ -613,6 +614,11 @@ internal object Deck104 {
         val shield=if(k in listOf(0,1,7,8))Contact110.guard(c,id,pages108) else null
         val activity=if(mode==1 && visible && Cloud84.me.isNotBlank() && !Private93.hidden(c,Cloud84.me,""))
             Contact110.pages(c,id,pages108,Cloud84.me,s) else null
+        if(!safe && k!=8 && !(mode==2 && s.analog)){
+            pages108.dashboard(listOf(17,18,32,19,20,30,33,31,15,29)[k]){
+                deckFace(k,mode,s,zone,link,portraits126)
+            }
+        }
         val setup108=pages108.settings(Instrument108.open(c,id,3020,edit))
         val net108=pages108.network(Instrument108.open(c,id,3021,Intent(c,Network104Activity::class.java)))
         v.setOnClickPendingIntent(R.id.deck_edit,setup108)

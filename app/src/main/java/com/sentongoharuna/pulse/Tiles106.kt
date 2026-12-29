@@ -195,7 +195,9 @@ internal object Tiles106{
         fun actions(names:List<String>,a:PendingIntent,b:PendingIntent,d:PendingIntent){
             listOf(a,b,d).forEachIndexed{i,pi->text(btn[i],names[i],12,if(i==1)accent else ice76);tap(btn[i],pi)}
         }
+        var graphic126:Bitmap?=null
         fun figure(bitmap:Bitmap?,description:String){
+            graphic126=bitmap
             show(R.id.tile_figure,bitmap!=null)
             if(bitmap!=null){v.putImage112(R.id.tile_figure,bitmap);v.setContentDescription(R.id.tile_figure,description)}
         }
@@ -389,6 +391,9 @@ internal object Tiles106{
         if(k==1)for(minutes in listOf(5,15,30,60)){
             inside.add("time$minutes","Countdown","$minutes minutes","Replaces this timer when started",
                 "Start",Page108.key(c,id,"minutes",minutes.toString()))
+        }
+        if(p.theme==0 && !p.photo111)inside.dashboard(listOf(28,35,36)[k]){
+            tileFace(k,p,labels108,taps108,graphic126,sample)
         }
         val config=inside.settings(edit)
         tap(R.id.tile_label,info);tap(R.id.tile_edit,config)

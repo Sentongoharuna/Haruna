@@ -11,7 +11,7 @@ internal object Picker112 {
         Thread(r,"DU picker").apply{priority=Thread.MIN_PRIORITY}
     }
     private val ui=Handler(Looper.getMainLooper())
-    private const val revision="105.6-1"
+    private const val revision="106.9-1"
     private var scheduled=false
     fun schedule(c:Context,selected:ComponentName?=null){
         if(Build.VERSION.SDK_INT<35)return
@@ -89,6 +89,8 @@ internal object Picker112 {
             else->error(name)
         }
         val height=when{
+            view.layoutId==R.layout.face126 && k==8->450
+            view.layoutId==R.layout.face126->315
             tile>=0->h
             k==8->416
             k==2->274

@@ -20,6 +20,12 @@ if [ "$1" = phone ];then
   adb exec-out run-as "$app" cat files/picker/layout105.csv | tee proof94/layout105.csv
   test "$(wc -l <proof94/layout105.csv)" = 124
   adb exec-out run-as "$app" cat files/picker/accepted.txt
+  mkdir -p proof94/Widgets
+  for png in $(adb shell run-as "$app" ls files/picker | tr -d '\r' | grep -E '^preview_[a-z0-9_]+[.]png$');do
+    adb exec-out run-as "$app" cat files/picker/"$png" >proof94/Widgets/"$png"
+    test "$(stat -c %s "proof94/Widgets/$png")" -gt 1024
+  done
+  test "$(find proof94/Widgets -name '*.png' | wc -l)" -eq 41
 fi
 timeout 940s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 DU98 Film961 Recorder |tail -80

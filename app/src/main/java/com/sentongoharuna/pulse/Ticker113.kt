@@ -16,6 +16,7 @@ internal object Ticker113 {
 
     private fun minimum(layout:Int)=when(layout){
         R.layout.page108->272
+        R.layout.ticker126->340
         R.layout.tile106->258
         R.layout.deck104,R.layout.instrument108->282
         R.layout.du_world103->305

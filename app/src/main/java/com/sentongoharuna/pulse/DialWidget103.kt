@@ -217,6 +217,11 @@ class DialWidget103 : AppWidgetProvider() {
                     if(call==null)Link104.read(c).light().second else warm76))
             }
             val r=RemoteViews(c.packageName,R.layout.du_phone103)
+            val taps126=mutableMapOf<Int,PendingIntent>()
+            fun route126(view:Int,target:PendingIntent){
+                taps126[view]=target
+                r.setOnClickPendingIntent(view,target)
+            }
             val type106=Rings104.read(c)
             Orbit107.mark(r,Mark107.PHONE,type106,skin.icons)
             type106.text(r,9,R.id.signal_bars)
@@ -230,13 +235,13 @@ class DialWidget103 : AppWidgetProvider() {
             val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             fun key(view:Int,key:String){
                 val i=Intent(c,DialWidget103::class.java).setAction("du.dial103.$id.$key").putExtra("widget",id)
-                r.setOnClickPendingIntent(view,PendingIntent.getBroadcast(c,id,i,flags))
+                route126(view,PendingIntent.getBroadcast(c,id,i,flags))
             }
             fun open(view:Int,dest:String,pinned:Boolean=false,transfer:Boolean=false){
                 val i=DeskWidget86.launch(c,dest).setAction("du.desk103.$id.$view")
                     .putExtra("stars103",pinned)
                 if(transfer)i.putExtra("transfer103",id)
-                r.setOnClickPendingIntent(view,PendingIntent.getActivity(c,id,i,flags))
+                route126(view,PendingIntent.getActivity(c,id,i,flags))
             }
             val keys=intArrayOf(R.id.d103k0,R.id.d103k1,R.id.d103k2,R.id.d103k3,R.id.d103k4,R.id.d103k5,
                 R.id.d103k6,R.id.d103k7,R.id.d103k8,R.id.d103k9,R.id.d103k10,R.id.d103k11)
@@ -251,7 +256,7 @@ class DialWidget103 : AppWidgetProvider() {
             open(R.id.d103call,"keypad",transfer=true)
             open(R.id.d103number,"keypad",transfer=true)
             r.setTextViewText(R.id.d103phone,"Pages  ›")
-            r.setOnClickPendingIntent(R.id.d103phone,Deck104.button(c,id,8,"next"))
+            route126(R.id.d103phone,Deck104.button(c,id,8,"next"))
             open(R.id.d103contacts,"contacts")
             open(R.id.d103pin,"contacts",true)
             open(R.id.d103log,"phone")
@@ -260,7 +265,7 @@ class DialWidget103 : AppWidgetProvider() {
                 val launch=DeskWidget86.launch(c,"keypad").setAction("du.dialdesk104.$id.$view.$op")
                     .putExtra("action104",op).putExtra("group109",groupPage)
                 if(transfer)launch.putExtra("transfer103",id)
-                r.setOnClickPendingIntent(view,PendingIntent.getActivity(c,id,launch,flags))
+                route126(view,PendingIntent.getActivity(c,id,launch,flags))
             }
             val accent=if(fmt.tint>0)Deck104.colors[fmt.tint-1] else if(Phone108.option(c,"colour")>0)Phone108.colour(c) else Deck104.colors[skin.tone]
             val backgrounds=intArrayOf(R.id.back108_0,R.id.back108_1,R.id.back108_2,R.id.back108_3,R.id.back108_4,R.id.back108_5,R.id.back108_6,R.id.back108_7,R.id.back108_8,R.id.back108_9,R.id.back108_10,R.id.back108_11)
@@ -344,31 +349,31 @@ class DialWidget103 : AppWidgetProvider() {
             else action(R.id.status108,"sim")
             if(!ringing || !Phone108.personal(c))r.setTextViewText(R.id.d103clear,"Clear")
             Signal104.bind(c,r,id,skin,8,tall=true)
-            r.setOnClickPendingIntent(R.id.d103log,dial(3))
-            r.setOnClickPendingIntent(R.id.d103contacts,dial(2))
-            r.setOnClickPendingIntent(R.id.d103pin,dial(1))
-            r.setOnClickPendingIntent(R.id.d103tools,localKeys)
-            r.setOnClickPendingIntent(R.id.phone_sim,sim)
-            r.setOnClickPendingIntent(R.id.signal_lamp,net)
-            r.setOnClickPendingIntent(R.id.signal_line,net)
+            route126(R.id.d103log,dial(3))
+            route126(R.id.d103contacts,dial(2))
+            route126(R.id.d103pin,dial(1))
+            route126(R.id.d103tools,localKeys)
+            route126(R.id.phone_sim,sim)
+            route126(R.id.signal_lamp,net)
+            route126(R.id.signal_line,net)
             val showFooter=(!f.known || f.h>=358) && call==null
             visible(R.id.footer110,showFooter)
-            r.setOnClickPendingIntent(R.id.messages110,dial(4))
-            r.setOnClickPendingIntent(R.id.fav110,dial(1))
-            r.setOnClickPendingIntent(R.id.du110,pages.add("calls","DU calls","Voice and video","Choose a contact in the DU calling workspace.",
+            route126(R.id.messages110,dial(4))
+            route126(R.id.fav110,dial(1))
+            route126(R.id.du110,pages.add("calls","DU calls","Voice and video","Choose a contact in the DU calling workspace.",
                 "DU calls ↗",Instrument108.open(c,id,730,DeskWidget86.launch(c,"calls"))))
             if(showFooter && lineList.size>=2){
                 for((i,view) in listOf(R.id.d103clear,R.id.d103pin).withIndex()){
                     val line=lineList[i]
                     r.setTextViewText(view,"SIM ${i+1}"+if(preferred==line.accountHandle.id)" ✓" else "")
                     r.setTextColor(view,if(preferred==line.accountHandle.id)accent else ice76)
-                    r.setOnClickPendingIntent(view,Page108.key(c,id,"go","line$i"))
+                    route126(view,Page108.key(c,id,"go","line$i"))
                 }
                 r.setTextViewText(R.id.fav110,"Clear")
                 key(R.id.fav110,"clear")
             }
-            if(speed)r.setOnClickPendingIntent(keys[11],group)
-            if(call==null && suggestion==null)r.setOnClickPendingIntent(R.id.status108,sim)
+            if(speed)route126(keys[11],group)
+            if(call==null && suggestion==null)route126(R.id.status108,sim)
             if(active && call!=null && svc!=null && Phone108.personal(c)){
                 val idCall=Phone108.token(call)
                 val held=call.state==android.telecom.Call.STATE_HOLDING
@@ -385,12 +390,12 @@ class DialWidget103 : AppWidgetProvider() {
                 val hint=if(n.isEmpty())"Browse previous calls" else if(match!=null)"T9 · "+match.first else if(!skin.names)"Private · names hidden" else "Matching contacts"
                 val lookup=pages.add("lookup","Phone",hint,if(n.isEmpty())"Recent calls" else "Tap the matching name above the keypad to load its number.",
                     if(n.isEmpty())"Recent" else "Find contact ↗",if(n.isEmpty())dial(3) else desk108(66,"keypad","matches"))
-                r.setOnClickPendingIntent(R.id.phone_last,lookup)
-                r.setOnClickPendingIntent(R.id.phone_options,pages.add("actions","Number actions",masked.ifBlank{"No number entered"},
+                route126(R.id.phone_last,lookup)
+                route126(R.id.phone_options,pages.add("actions","Number actions",masked.ifBlank{"No number entered"},
                     "Review before calling. Swipe through pages with the arrows.","More actions ↗",desk108(67,"keypad","actions")))
                 if(n.isEmpty()){
                     r.setTextViewText(R.id.phone_last,"Redial")
-                    r.setOnClickPendingIntent(R.id.phone_last,pages.add("redial","Redial","Last outgoing call",
+                    route126(R.id.phone_last,pages.add("redial","Redial","Last outgoing call",
                         "Open recent calls to choose a number or review the last number in DU Phone.","Review ↗",desk108(68,"keypad","redial")))
                 }
                 matches.forEachIndexed{index,item->
@@ -398,10 +403,38 @@ class DialWidget103 : AppWidgetProvider() {
                         "•••"+item.second.takeLast(3),"Load on keypad",choose108(c,id,item.second))
                     if(index==0){
                         r.setTextViewText(R.id.phone_last,"T9  ·  "+matches.size)
-                        r.setOnClickPendingIntent(R.id.phone_last,browse)
+                        route126(R.id.phone_last,browse)
                     }
                 }
-                if(!speed)r.setOnClickPendingIntent(R.id.d103number,if(matches.isEmpty())lookup else Page108.key(c,id,"go","t90"))
+                if(!speed)route126(R.id.d103number,if(matches.isEmpty())lookup else Page108.key(c,id,"go","t90"))
+            }
+            if(!inCall && !speed && size108==0 && fmt.tint==0 && Phone108.option(c,"colour")==0){
+                pages.dashboard(15,10){
+                    start("DU Phone",Mark107.PHONE,Link104.read(c).signal,Link104.read(c).light().second)
+                    val lines=lineList.take(2).mapIndexed{i,l->"SIM ${i+1}   "+l.label.toString()}
+                    text(lines.getOrNull(0)?:"SIM lines  ›",22,91,233,18,white,true)
+                    text(lines.getOrNull(1)?:"Network  ›",268,91,227,18,gray,false,true)
+                    taps(1,"SIM lines" to sim,"Network" to net)
+                    val show=masked.ifBlank{"Enter number"}
+                    text("+",20,158,60,30,green,true,true)
+                    text(show,84,158,352,30,white,true,true)
+                    text("⌫",440,158,60,26,white,true,true)
+                    val lookup=taps126.getValue(R.id.d103number)
+                    taps(2,"Plus" to taps126.getValue(R.id.d103plus),show to lookup,show to lookup,"Delete" to taps126.getValue(R.id.d103del))
+                    buttons(3,0,(if(suggestion==null)"Keypad" else "T9") to (if(suggestion==null)localKeys else lookup),
+                        "Recents" to dial(3),"Contacts" to dial(2),"Speed" to taps126.getValue(R.id.phone_fast))
+                    for(i in 0..3){
+                        val groupKeys=(3*i until 3*i+3).map{j->
+                            labels["123456789*0#".indexOf(order[j])] to taps126.getValue(keys[j])
+                        }
+                        val lit=(0..2).firstOrNull{order[3*i+it].toString()==pressed && Phone108.copyOption(c,id,"feedback")!=2}?:-1
+                        buttons(i+4,lit,*groupKeys.toTypedArray())
+                    }
+                    fun line(i:Int)=if(lineList.size>i)("SIM ${i+1}" + if(preferred==lineList[i].accountHandle.id)" ✓" else "") to op("go","line$i")
+                        else if(i==0)"SIM" to sim else "Clear" to taps126.getValue(R.id.d103clear)
+                    buttons(8,1,line(0),(if(n.isEmpty())"Dial" else "Review call") to taps126.getValue(R.id.d103call),line(1))
+                    foot(-1,"Messages" to dial(4),"DU calls" to taps126.getValue(R.id.du110),"Favourites" to dial(1))
+                }
             }
             return pages.finish(r)
         }

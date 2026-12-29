@@ -467,6 +467,14 @@ internal object World103 {
         r.setOnClickPendingIntent(R.id.wm103set,configure)
         r.setOnClickPendingIntent(R.id.signal_lamp,net)
         r.setOnClickPendingIntent(R.id.signal_line,net)
+        if(!radar || !p.getBoolean("fullScope$id",false)){
+            inside.dashboard(k+2){
+                val filtered=rows.map{it.first to it.second}
+                val command={op:String->PendingIntent.getBroadcast(c,id,Intent(c,panels[k])
+                    .setAction("du.world103.$id.$op").putExtra("widget",id).putExtra("count",count),flags)}
+                newsFace(name,state,story,fetch,area,data,filtered,ix,b,n,watching,radar,command)
+            }
+        }
         if(frame.known && (frame.h<126 || frame.w<205 || fmt.density<2)){
             fun op108(op:String)=PendingIntent.getBroadcast(c,id,Intent(c,panels[k]).setAction("du.world103.$id.$op")
                 .putExtra("widget",id).putExtra("count",count),flags)

@@ -45,11 +45,56 @@ internal class Page108(val c:Context,val id:Int){
         featured+=Ticker113.Entry(line,tap)
     }
     // Personal panels already bind their own privacy-filtered ticker.
-    fun finishPersonal(main:RemoteViews)=Studio112.finish(c,id,selected(main))
+    private var face:(()->RemoteViews)?=null
+    fun dashboard(number:Int,rows:Int=7,draw:Face126.()->Unit){
+        face={
+            val frame=if(id==-500)Frame108(366,rows*45) else Frame108.read(c,id)
+            Face126(c,id,number,rows,frame,pages).apply(draw).result()
+        }
+    }
+    private fun surface(main:RemoteViews,personal:Boolean):RemoteViews{
+        val active=selected(main)
+        if(!personal)Ticker113.pages(c,id,active,pages,featured)
+        val original=Studio112.finish(c,id,active)
+        val paint=face?:return original
+        if(active!==main || id<=0 && id!=-500 || Load104.busy() || InterviewMaster116.capturing)return original
+        if(id>0){
+            val frame=Frame108.read(c,id)
+            if(frame.known && (frame.w<205 || frame.h<170) || Format108.read(c,id)!=Format108() ||
+                Studio112.saved(c,id)!=null)return original
+            if(Deck104.prefs(c).getBoolean("tools126.$id",false)){
+                return RemoteViews(c.packageName,R.layout.controls126).apply{
+                    setOnClickPendingIntent(R.id.home126,key(c,id,"home126"))
+                    removeAllViews(R.id.slot126)
+                    addView(R.id.slot126,original)
+                }
+            }
+        }
+        return runCatching{
+            val display=paint()
+            if(id<=0 || personal && ticker126.isEmpty())display else {
+                val band=RemoteViews(c.packageName,R.layout.ticker126)
+                if(!Ticker113.fits(c,band,Frame108.read(c,id)))display else {
+                    band.removeAllViews(R.id.slot126)
+                    band.addView(R.id.slot126,display)
+                    if(personal)Ticker113.bind(c,band,ticker126,Ticker113.moving(c,id))
+                    else Ticker113.pages(c,id,band,pages,featured)
+                    band
+                }
+            }
+        }.getOrElse{
+            if(id==-500)throw it
+            android.util.Log.w("DUWidget","Dashboard fallback "+it.javaClass.simpleName)
+            original
+        }
+    }
+    private var ticker126:List<Ticker113.Entry> = emptyList()
+    fun finishPersonal(main:RemoteViews,entries:List<Ticker113.Entry>):RemoteViews{
+        ticker126=entries
+        return surface(main,true)
+    }
     fun finish(main:RemoteViews):RemoteViews{
-        val display=selected(main)
-        Ticker113.pages(c,id,display,pages,featured)
-        return Studio112.finish(c,id,display)
+        return surface(main,false)
     }
     private fun selected(main:RemoteViews):RemoteViews{
         if(id<=0 || pages.isEmpty())return main
@@ -171,6 +216,10 @@ class PageReceiver108:BroadcastReceiver(){
         val tile=Tiles106.kind(c,id)
         fun reset(){edit.remove("inside$id").remove("turn$id").remove("parent125.$id").remove("turn125.$id")}
         when(op){
+            "tools126","home126"->{
+                reset()
+                if(op=="tools126")edit.putBoolean("tools126.$id",true) else edit.remove("tools126.$id")
+            }
             "shot125"->if(owner.className==NextShotWidget::class.java.name && !Call76.locked(c)){
                 val store=DevelopUgandaV269StoryDeskStore
                 if(page in store.SHOTS && store.shotListEnabled(c))

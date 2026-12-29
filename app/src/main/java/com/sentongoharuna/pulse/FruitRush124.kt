@@ -142,8 +142,8 @@ class FruitRush124 : AppWidgetProvider() {
             val image=Bitmap.createBitmap(640,916,Bitmap.Config.ARGB_8888)
             val canvas=Canvas(image)
             val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            val gold=0xffffc842.toInt()
-            val mint=0xff62efbe.toInt()
+            val gold=0xffffba00.toInt()
+            val mint=0xff0bd691.toInt()
             val cream=0xfffff7df.toInt()
             fun rect(x:Float,y:Float,w:Float,h:Float,r:Float,color:Int){
                 paint.color=color;canvas.drawRoundRect(x,y,x+w,y+h,r,r,paint)
@@ -153,7 +153,7 @@ class FruitRush124 : AppWidgetProvider() {
                 if(paint.measureText(s)>width)paint.textSize*=width/paint.measureText(s)
                 canvas.drawText(s,x,y,paint)
             }
-            rect(0f,0f,640f,916f,36f,0xff0c2524.toInt())
+            rect(0f,0f,640f,916f,36f,0xff0b0d0f.toInt())
             val goals=g.goals().joinToString("    •    "){"${it.name} ${minOf(it.progress,it.target)}/${it.target}"}
             val info="Fruit Rush  ·  Level ${g.level}  ·  ${g.score} pts  ·  ${g.moves} moves"
             v.setContentDescription(R.id.fruitInfo124,"$info. $goals. $status")
@@ -163,7 +163,10 @@ class FruitRush124 : AppWidgetProvider() {
             v.setChronometerCountDown(R.id.rushTime125,true)
             v.setChronometer(R.id.rushTime125,clock.since+clock.left,null,clock.running)
             text(goals,320f,77f,25f,mint,612f)
-            text(status,320f,107f,22f,cream,608f)
+            text(status,320f,103f,22f,cream,608f)
+            val total=g.goals().sumOf{it.target}.coerceAtLeast(1)
+            val done=g.goals().sumOf{minOf(it.progress,it.target)}
+            for(tick in 0 until 76)rect(17f+8f*tick,110f,5f,5f,1f,if(tick*total<done*76)gold else 0xff45423a.toInt())
             val sheet=BitmapFactory.decodeResource(c.resources,R.drawable.fruit_orchard124,
                 BitmapFactory.Options().apply{inSampleSize=2})
             val sx=intArrayOf(0,306,615,922,1226,1536)
@@ -184,7 +187,7 @@ class FruitRush124 : AppWidgetProvider() {
                     2->0xff227fb1.toInt()
                     3->0xff73cffa.toInt()
                     4->0xffd84c12.toInt()
-                    else->if((i+i/8)%2==0)0xff204442.toInt() else 0xff183938.toInt()
+                    else->if((i+i/8)%2==0)0xff22302c.toInt() else 0xff152421.toInt()
                 }
                 rect(x+2,y+2,76f,76f,15f,when(i){first->gold;second->mint;else->cell})
                 paint.color=Color.WHITE
@@ -202,7 +205,7 @@ class FruitRush124 : AppWidgetProvider() {
                 else->"Restart"
             }
             fun button(i:Int,s:String,x:Float,y:Float,w:Float,active:Boolean=false){
-                rect(x+3,y+6,w-6,68f,18f,if(active)gold else 0xff28504b.toInt())
+                rect(x+3,y+6,w-6,68f,18f,if(active)gold else 0xff202427.toInt())
                 text(s,x+w/2,y+49,if(i in 71..74)38f else 24f,if(active)Color.BLACK else cream,w-18)
                 bind(i,s)
             }
