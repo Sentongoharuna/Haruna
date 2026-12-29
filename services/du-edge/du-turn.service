@@ -1,0 +1,24 @@
+[Unit]
+Description=DU authenticated call relay
+Wants=network-online.target
+After=network-online.target du-network.service
+Requires=du-network.service
+
+[Service]
+User=turnserver
+Group=turnserver
+RuntimeDirectory=du-turn
+ExecStart=/usr/bin/turnserver -c /etc/du-edge/turn.conf --log-file=stdout --pidfile=/run/du-turn/coturn.pid --userdb=/run/du-turn/turndb
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

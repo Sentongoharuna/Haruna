@@ -218,18 +218,18 @@ internal object Tiles106{
                 val link=Link104.read(c)
                 val on=link.route=="VPN"
                 val state=if(sample)VpnReading107() else Vpn107.reading
-                val saved=!sample && Profile107.exists(c)
+                val saved=!sample && !Servers111.managed(c)
                 val manage=launch(Vpn107.intent(c,Vpn107.MANAGE))
                 val toggle=launch(Vpn107.intent(c,if(state.active)Vpn107.STOP else Vpn107.START))
-                val action=when{state.active->"Disconnect";saved->"Connect";else->"Set up"}
+                val action=if(state.active)"Disconnect" else "Connect"
                 val status=when{
                     state.active || state.title=="Failed"->state.title
                     on->"Other VPN"
-                    !saved->"Set up VPN"
+                    !saved->"DU gateway"
                     else->"VPN off"
                 }
                 inside.feature("WireGuard · "+status+" · "+link.route,Page108.key(c,id,"go","overview"))
-                if(!saved)inside.feature("Setup · Import your provider’s .conf and allow Android VPN access",Page108.key(c,id,"go","overview"))
+                if(!saved)inside.feature("DU account · Tap Connect and allow Android VPN access",Page108.key(c,id,"go","overview"))
                 lamp=when{state.verified->0xff59f5ba.toInt();state.title=="Failed" || link.status=="Offline"->0xffff737e.toInt()
                     state.active->0xffffc766.toInt();else->0xff6bc7ff.toInt()}
                 text(R.id.tile_label,if(saved && s.wide)"DU  ·  "+Servers111.name(c) else "DU VPN",11,accent)
@@ -237,12 +237,12 @@ internal object Tiles106{
                 text(R.id.tile_value,value,if(value.length>10)highlight-3 else highlight)
                 text(R.id.tile_detail,when{
                     state.active || state.title=="Failed"->state.detail
-                    !saved->link.route+" · "+link.status+"\nImport WireGuard .conf"
+                    !saved->link.route+" · "+link.status+"\nDU account · Tap to connect"
                     else->link.route+"  ·  "+link.status+"  ·  "+link.billing
                 },12)
-                // Keep Setup until a real profile exists. The thumb reflects the service request.
+                // Android approval and signed enrollment happen only on an explicit start.
                 // Only authenticated traffic earns the green ON state.
-                if((saved || state.active) && s.width>=204 && s.height>=146){
+                if(s.width>=204 && s.height>=146){
                     val verified=state.active && state.verified
                     val caption=when{verified->"ON";state.active->"WAIT";else->"OFF"}
                     val bg=when{verified->R.drawable.vpn114_on;state.active->R.drawable.vpn114_wait;else->R.drawable.vpn114_off}
@@ -257,7 +257,7 @@ internal object Tiles106{
                 tap(R.id.tile_body,toggle)
                 v.setContentDescription(R.id.tile_body,"$status. $action DU VPN")
                 v.setInt(R.id.tile_detail,"setMaxLines",if(s.height>=160)3 else 1)
-                if((saved || state.active) && p.dots && s.width>=348 && s.height>=184){
+                if(p.dots && s.width>=348 && s.height>=184){
                     show(R.id.vpn_power114,true)
                     v.putImage112(R.id.vpn_power114,Dials111.vpnPower(state.active,state.verified))
                     v.setContentDescription(R.id.vpn_power114,"$action DU VPN. $status")
@@ -408,7 +408,7 @@ internal object Tiles106{
         }
         if(k==0){
             val r=Vpn107.reading
-            if(!sample && r.active && r.start>0)inside.add("stats","Connection · "+Servers111.name(c),
+            if(!sample && r.active && r.start>0)inside.add("stats","Connection · "+Servers111.current(c),
                 "↓ "+Link104.volume(r.rx)+"     ↑ "+Link104.volume(r.tx)+"    "+Servers111.clock(android.os.SystemClock.elapsedRealtime()-r.start),
                 "Handshake · "+if(r.handshake>0)Readings104.age(r.handshake,now) else "Pending","Refresh",op("refresh"))
             tap(btn[0],info)

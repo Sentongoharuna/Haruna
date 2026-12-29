@@ -1,0 +1,28 @@
+[Unit]
+Description=DU public peer sync
+After=network-online.target wg-quick@du0.service
+Requires=wg-quick@du0.service
+PartOf=wg-quick@du0.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=sync:/etc/du-edge/sync
+ExecStart=/usr/bin/python3 -I /opt/du-edge/peers.py
+ExecStopPost=/usr/bin/python3 -I /opt/du-edge/peers.py --clear
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

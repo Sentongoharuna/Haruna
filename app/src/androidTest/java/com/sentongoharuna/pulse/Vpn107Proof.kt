@@ -18,6 +18,13 @@ internal fun vpnProof107(t:Instrumentation,c:Context){
     check(!Profile107.exists(c))
     val server=File(c.filesDir,"test-server.pub").readText().trim()
     val client=KeyPair()
+    check(Servers111.managed(c))
+    val response=org.json.JSONObject().put("ipv4","9.9.9.9").put("slot",2).put("server",server)
+    val generated=DuGateway.config(client,response)
+    check(generated.getInterface().keyPair.publicKey==client.publicKey)
+    check(generated.peers.single().endpoint.get().toString()=="9.9.9.9:51820")
+    check(runCatching{DuGateway.config(client,response.put("slot",1))}.isFailure)
+    check(runCatching{DuGateway.config(client,response.put("slot",2).put("ipv4","169.254.169.254"))}.isFailure)
     val raw="""[Interface]
 PrivateKey = ${client.privateKey.toBase64()}
 Address = 192.0.2.2/32
@@ -31,6 +38,10 @@ PersistentKeepalive = 5
     check(runCatching{Profile107.parse("unusable".toByteArray())}.isFailure)
     Profile107.save(c,raw)
     Profile107.save(c,raw,1)
+    Servers111.select(c,1)
+    check(!Servers111.managed(c))
+    Servers111.useGateway(c)
+    check(Servers111.managed(c) && Servers111.slots(c).size==2)
     Servers111.select(c,1)
     Servers111.describe(c,1,"Test two","Demo",2)
     check(Servers111.slots(c).size==2 && Servers111.name(c)=="Demo · Test two")

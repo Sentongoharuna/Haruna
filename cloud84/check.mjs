@@ -52,6 +52,30 @@ async function client(){
 }
 const a=await client(),b=await client(),c=await client(),x=await a.enrol(),y=await b.enrol(),z=await c.enrol()
 if(!process.env.DU_SERVER){
+ const pub=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64")
+ const key=pub(),server=pub(),ipv4="9.9.9.9",token="a".repeat(64)
+ const load=auth=>sender(new Request(host+"/vpn-peers",{method:"POST",headers:{authorization:"Bearer "+auth}}))
+ assert.equal((await load(token)).status,404)
+ await a.go("vpnEnroll",{key},503)
+ Object.assign(env90,{DU_VPN_PUBLIC_KEY:server,DU_VPN_SYNC:token,DU_VPN_IPV4:ipv4,DU_VPN_SLOTS:JSON.stringify({[x.h]:2})})
+ await b.go("vpnEnroll",{key},403)
+ await a.go("vpnEnroll",{key:"bad key"},400)
+ assert.equal((await load("other")).status,403)
+ assert.deepEqual(await a.go("vpnEnroll",{key}),{server,ipv4,slot:2})
+ const peers=async()=>await (await load(token)).json()
+ assert.deepEqual(await peers(),{server,peers:[{key,slot:2}]})
+ env90.DU_VPN_SLOTS=JSON.stringify({[x.h]:2,[y.h]:3})
+ await b.go("vpnEnroll",{key},409)
+ assert.deepEqual(await peers(),{server,peers:[{key,slot:2}]})
+ const replacement=pub()
+ await a.go("vpnEnroll",{key:replacement})
+ assert.deepEqual(await peers(),{server,peers:[{key:replacement,slot:2}]})
+ env90.DU_VPN_SLOTS="{}"
+ assert.deepEqual(await peers(),{server,peers:[]})
+ for(const k of Object.keys(env90))if(k.startsWith("DU_VPN_"))delete env90[k]
+ console.log("DU gateway: denied unconfigured, unlisted, malformed and unauthorized requests. Enrolled, rotated and revoked a public peer.")
+}
+if(!process.env.DU_SERVER){
  const storage=new Map()
  env90.BUCKET={
   async put(k,body){storage.set(k,body)},

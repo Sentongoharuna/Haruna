@@ -41,7 +41,7 @@ class Vpn107Activity:Activity(){
     private fun dispatch(i:Intent){
         when(i.action){
             Vpn107.STOP->disconnect()
-            Vpn107.START->if(Profile107.exists(this))connect()
+            Vpn107.START->connect()
         }
     }
     override fun onResume(){super.onResume();main.post(refresh)}
@@ -84,6 +84,7 @@ class Vpn107Activity:Activity(){
         val state=Vpn107.reading
         reading=state
         val ready=Profile107.exists(this)
+        val managed=Servers111.managed(this)
         val tint=when{state.verified->mint76;state.active || state.title=="Failed"->warm76;else->sky76}
         val head=row76()
         head.add76(ImageView(this).apply{setImageBitmap(Orbit107.emblem(Mark107.SHIELD,tint))},40,40)
@@ -91,7 +92,7 @@ class Vpn107Activity:Activity(){
         panel.add76(head)
         panel.add76(Switch(this).apply{
             text=when{
-                !ready->"Set up DU VPN"
+
                 state.verified->"VPN on"
                 state.active->"VPN · "+state.title
                 else->"VPN off"
@@ -107,29 +108,29 @@ class Vpn107Activity:Activity(){
                 isChecked=active
                 when{
                     active->disconnect()
-                    !Profile107.exists(this@Vpn107Activity)->chooseProfile()
+
                     else->connect()
                 }
             }
         },-1,52)
         fun info(s:String){panel.add76(type76(s,14,hint76).apply{maxLines=8;pad76(4,8)})}
         fun action(label:String,f:()->Unit){panel.add76(btn76(label,f),-1,50,0f,3)}
-        panel.add76(type76(if(!ready)"Set up your VPN" else state.title,23,tint,true),-1,54)
+        panel.add76(type76(state.title,23,tint,true),-1,54)
         val slot=Servers111.selected(this)
         val power=ImageView(this).apply{
             setImageBitmap(Dials111.power(tint,state.verified))
             contentDescription=if(state.active)"Disconnect" else "Connect"
             setOnClickListener{if(state.active)disconnect() else connect()}
         }
-        if(ready && !busy){
+        if(!busy){
             panel.add76(power,-1,112)
-            panel.add76(type76(Servers111.name(this),17,Tiles106.colours[Servers111.tint(this)],true).apply{gravity=android.view.Gravity.CENTER},-1,34)
+            panel.add76(type76(Servers111.current(this),17,Tiles106.colours[Servers111.tint(this)],true).apply{gravity=android.view.Gravity.CENTER},-1,34)
             if(state.active){
                 stats=type76("",15,ice76,true).apply{gravity=android.view.Gravity.CENTER;maxLines=2}
                 panel.add76(stats!!,-1,62);tick()
             }
         }
-        if(state.detail.isNotBlank() && ready)info(state.detail.substringBefore("  ·  ↓"))
+        if(state.detail.isNotBlank())info(state.detail.substringBefore("  ·  ↓"))
         if(ready)panel.add76(ImageView(this).apply{
             val network=Link104.read(context)
             setImageBitmap(TileArt106.route(network,network.route=="VPN",tint))
@@ -146,19 +147,21 @@ class Vpn107Activity:Activity(){
             if(state.title!="Stopping")action("Disconnect"){disconnect()}
             info("Connected means a peer recently completed a WireGuard handshake. An idle tunnel may need new traffic to refresh it. Your provider’s routes determine which traffic uses the VPN.")
         }else if(!busy){
-            if(ready)action("Connect"){connect()}
+            action("Connect"){connect()}
+            if(!managed)action("Select DU gateway"){Servers111.useGateway(this);draw()}
+            if(managed)info("Authorized DU accounts only. Your phone generates a private key for each session. All internet traffic uses DU. IPv6 internet is unavailable. Switching can replace another VPN.")
             info("Choose your DU server’s WireGuard .conf file or a trusted provider profile. Connecting sends traffic covered by the profile to that provider and can replace another active VPN. Android will ask for approval.")
             if(ready){
                 val best=Servers111.best(this)
                 info("Suggested uses recent successful handshakes. DU compares opt-in HTTPS times when available for every candidate. Otherwise it compares start times including idle time and polling. No background probes.")
                 for(n in Servers111.slots(this)){
-                    action((if(n==slot)"✓  " else "")+Servers111.name(this,n)+(if(n==best)"  ·  Suggested" else "")){
+                    action((if(n==slot && !managed)"✓  " else "")+Servers111.name(this,n)+(if(n==best)"  ·  Suggested" else "")){
                         if(!Vpn107.reading.active){Servers111.select(this,n);note="";draw()}
                     }
                     info(Servers111.history(this,n))
                 }
-                action("Name, country and colour"){customise(slot)}
-                action("Reconnect · "+if(Servers111.auto(this))"On" else "Off"){
+                if(!managed)action("Name, country and colour"){customise(slot)}
+                if(!managed)action("Reconnect · "+if(Servers111.auto(this))"On" else "Off"){
                     if(Servers111.auto(this)){Servers111.toggle(this);draw()}
                     else AlertDialog.Builder(this).setTitle("Retry interrupted connections?")
                         .setMessage("While connected, retry up to three times after a lost route or initial handshake timeout. During a restart traffic can leave outside the tunnel unless Android blocks it. A manual stop or revoked permission ends retries.")
@@ -169,7 +172,7 @@ class Vpn107Activity:Activity(){
                 chooseProfile()
             }
             info("DU saves an encrypted copy on this phone. Keep the original file private. Once set up, tap the VPN widget to connect or disconnect.")
-            if(ready)action("Forget profile"){
+            if(ready && !managed)action("Forget profile"){
                 AlertDialog.Builder(this).setTitle("Remove the saved VPN profile?").setMessage("This removes only DU’s local copy.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Remove"){_,_->
                         if(!Vpn107.reading.active){

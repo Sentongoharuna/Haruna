@@ -212,7 +212,62 @@ async function groups92(d,h,b){
  return p
 }
 
+// One primary DU device per approved slot. The gateway pulls public peers over HTTPS.
+// No WireGuard private keys or TURN secrets go through these routes.
+function wgPublic(s){
+ if(typeof s!=="string" || !/^[A-Za-z0-9+/]{43}=$/.test(s))return false
+ const raw=atob(s)
+ return raw.length===32 && btoa(raw)===s && raw!=="\0".repeat(32)
+}
+function vpnSettings(env){
+ const server=env.DU_VPN_PUBLIC_KEY,ipv4=env.DU_VPN_IPV4
+ const disabled="DU gateway is not configured"
+ need(wgPublic(server) && /^[a-f0-9]{64}$/.test(env.DU_VPN_SYNC||""),disabled,503)
+ const a=String(ipv4).split(".").map(Number)
+ need(a.length===4 && a.join(".")===ipv4 && a.every(x=>Number.isInteger(x)&&x>=0&&x<=255)
+  && a[0]>0 && a[0]<224 && ![10,127].includes(a[0]) && !(a[0]===169&&a[1]===254)
+  && !(a[0]===192&&a[1]===168) && !(a[0]===172&&a[1]>=16&&a[1]<=31)
+  && !(a[0]===100&&a[1]>=64&&a[1]<=127),disabled,503)
+ const slots=JSON.parse(env.DU_VPN_SLOTS||"{}")
+ const entries=Object.entries(slots)
+ need(entries.length<=32 && entries.every(([h,n])=>valid(h)&&Number.isInteger(n)&&n>=2&&n<=254)
+  && new Set(Object.values(slots)).size===entries.length,disabled,503)
+ return {server,ipv4,slots}
+}
+async function vpnEnroll(d,h,b,env){
+ const {server,ipv4,slots}=vpnSettings(env)
+ need(!b.linked85 && Object.hasOwn(slots,h),"DU gateway access required",403)
+ need(wgPublic(b.key) && b.key!==server,"Invalid device public key")
+ await limit(d,"vpn/"+h,12)
+ const slot=slots[h]
+ const record={key:b.key,device:await digest(b.pub85),slot,server}
+ const saved=await d.first(`INSERT INTO docs(id,owner,version,value,expiry)
+   SELECT ?,?,1,?,? WHERE NOT EXISTS (
+    SELECT 1 FROM docs WHERE id GLOB 'vpn/*' AND owner<>? AND expiry>?
+    AND json_extract(value,'$.key')=? AND json_extract(value,'$.server')=?)
+   ON CONFLICT(id) DO UPDATE SET version=version+1,value=excluded.value,expiry=excluded.expiry RETURNING version`,
+   "vpn/"+h,h,JSON.stringify(record),now()+30*day,h,now(),b.key,server)
+ need(saved,"Generate a new device key",409)
+ return {server,ipv4,slot}
+}
+async function vpnPeers(d,request,env){
+ need(request.method==="POST" && /^[a-f0-9]{64}$/.test(env.DU_VPN_SYNC||""),"Unavailable",404)
+ const token=request.headers.get("authorization")||""
+ need(await digest(token)===await digest("Bearer "+env.DU_VPN_SYNC),"Forbidden",403)
+ const {server,slots}=vpnSettings(env)
+ const ids=Object.keys(slots).map(h=>"vpn/"+h)
+ const rows=ids.length?await d.rows("SELECT d.owner,d.value,a.pub FROM docs d JOIN accounts a ON a.h=d.owner WHERE d.id IN ("+
+  ids.map(()=>"?").join(",")+") AND d.expiry>?",...ids,now()):[]
+ const peers=[]
+ for(const row of rows){
+  const r=JSON.parse(row.value)
+  if(r.server===server && r.slot===slots[row.owner] && r.device===await digest(row.pub) && wgPublic(r.key))
+   peers.push({key:r.key,slot:r.slot})
+ }
+ return json({server,peers})
+}
 async function cloud(d,h,b,env,ctx){
+ if(b.action==="vpnEnroll")return vpnEnroll(d,h,b,env)
  if(b.action==="groups92")return groups92(d,h,b)
  if(b.action==="presence92"){
   const key="presence92/"+h
@@ -508,6 +563,7 @@ hLjhnN7Tk97sZNjVZeNBm+rSpP+5wMm1XyqVKJOgOXYdxBy/jr76MOZlqdNKKc84
     }})
   }
   const d=store(env.DB)
+  if(path==='/vpn-peers')return await vpnPeers(d,request,env)
   if(path==='/vault103')return await vault103(d,request,env)
   if(path==='/signal92')return socket92(d,request)
   if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.3,release:'6.3.2',vault103:!!env.BUCKET,signal92:true,chat86:true,ready:true,voiceRoom93:true,maxVoice93:12,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}

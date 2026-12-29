@@ -10,12 +10,19 @@ import java.util.Locale
 
 internal object Servers111 {
     private fun prefs(c:Context)=c.duSharedPreferences("du.servers111",0)
+    fun managed(c:Context)=!Profile107.exists(c) || prefs(c).getBoolean("duGateway",false)
+    fun current(c:Context)=if(managed(c))"DU gateway" else name(c)
+    fun useGateway(c:Context){
+        if(Vpn107.reading.active)return
+        prefs(c).edit().putBoolean("duGateway",true).apply()
+        Vpn107.set(c,VpnReading107());Vpn107.redraw(c)
+    }
     fun selected(c:Context)=prefs(c).getInt("active",0).coerceIn(0,15)
     fun file(c:Context,n:Int=selected(c))=File(c.noBackupFilesDir,if(n==0)"du-tunnel.bin" else "du-tunnel-$n.bin")
     fun slots(c:Context)=(0..15).filter{file(c,it).isFile}
     fun select(c:Context,n:Int){
         require(n in 0..15 && file(c,n).isFile && !Vpn107.reading.active)
-        prefs(c).edit().putInt("active",n).apply()
+        prefs(c).edit().putInt("active",n).remove("duGateway").apply()
         Vpn107.set(c,VpnReading107());Vpn107.redraw(c)
     }
     fun label(c:Context,n:Int=selected(c))=prefs(c).getString("name$n",null)?:"Server "+(n+1)
@@ -32,9 +39,10 @@ internal object Servers111 {
         listOf("name","country","tint","retry","success","time","https","delay","failure").forEach{e.remove(it+n)}
         e.putInt("active",slots(c).firstOrNull()?:0).apply()
     }
-    fun auto(c:Context)=prefs(c).getBoolean("retry"+selected(c),false)
+    fun auto(c:Context)=!managed(c) && prefs(c).getBoolean("retry"+selected(c),false)
     fun toggle(c:Context)=prefs(c).edit().putBoolean("retry"+selected(c),!auto(c)).apply()
     fun measured(c:Context,ok:Boolean,ms:Long=0){
+        if(managed(c))return
         val n=selected(c)
         val e=prefs(c).edit().putLong((if(ok)"success" else "failure")+n,System.currentTimeMillis())
         if(ok && ms>0)e.putLong("delay$n",ms)

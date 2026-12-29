@@ -1,0 +1,14 @@
+[Unit]
+Description=DU edge firewall rules
+After=network-online.target netfilter-persistent.service
+Before=wg-quick@du0.service du-turn.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/du-edge/firewall.py up
+ExecStop=/usr/bin/python3 -I /opt/du-edge/firewall.py down
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

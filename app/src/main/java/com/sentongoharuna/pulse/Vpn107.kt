@@ -189,11 +189,24 @@ class Tunnel107Service:Service(),Tunnel {
             worker.execute{
                 var failed="Import your profile again"
                 try{
-                    val config=Profile107.load(this)
-                    scope=Profile107.scope(config)
-                    if(stopping)return@execute
                     failed="Check Android VPN approval"
                     check(VpnService.prepare(this)==null)
+                    val managed=Servers111.managed(this)
+                    val config=if(managed){
+                        failed="Finish recording or calling before connecting"
+                        check(!Load104.busy() && !InterviewMaster116.capturing)
+                        failed="Check DU sign-in, gateway access and network"
+                        DuGateway.connect(this)
+                    }else{
+                        failed="Import your profile again"
+                        Profile107.load(this)
+                    }
+                    if(stopping)return@execute
+                    if(managed){
+                        failed="Finish recording or calling before connecting"
+                        check(!Load104.busy() && !InterviewMaster116.capturing)
+                    }
+                    scope=Profile107.scope(config)
                     failed="Check the network and provider settings"
                     start=SystemClock.elapsedRealtime();attempt=start
                     check(backend.setState(this,Tunnel.State.UP,config)==Tunnel.State.UP)
