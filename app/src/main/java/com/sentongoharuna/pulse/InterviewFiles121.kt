@@ -62,7 +62,9 @@ internal object InterviewFiles121 {
 
     fun export(c:Context,rows:List<Cut121>,type:String,words:Boolean,notes:Boolean):File{
         check(rows.isNotEmpty())
-        require(type in listOf("pdf","csv","vtt"))
+        require(type in listOf("pdf","csv","vtt","txt","srt","zip"))
+        require(words || type !in listOf("txt","srt")){"Enable interview text to export this format."}
+        InterviewSafety122.checkpoint()
         val folder=File(c.cacheDir,"camera-reports/cuts").apply{mkdirs()}
         folder.listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>86400000}?.forEach{it.delete()}
         val dest=File(folder,"Interview-"+UUID.randomUUID().toString().take(12)+"."+type)
@@ -70,6 +72,13 @@ internal object InterviewFiles121 {
             when(type){
                 "pdf"->dest.outputStream().use{pdf(rows,words,notes,it)}
                 "csv"->dest.writeText(Report121.csv(rows,words,notes))
+                "txt"->dest.writeText(Delivery122.transcript(rows))
+                "srt"->dest.writeText(Delivery122.captions(rows))
+                "zip"->{
+                    val pdf=export(c,rows,"pdf",words,notes)
+                    try{Delivery122.bundle(dest,pdf,rows,words,notes,InterviewSafety122::checkpoint)}
+                    finally{pdf.delete()}
+                }
                 else->dest.writeText(Report121.chapters(rows,words))
             }
             return dest

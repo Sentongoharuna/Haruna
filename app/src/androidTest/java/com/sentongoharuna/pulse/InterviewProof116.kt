@@ -270,10 +270,13 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             if(ui{find("i121_star")?.isSelected==false})touch117("i121_star")
             if(ui{find("i121_toggle")?.isSelected==false})touch117("i121_toggle")
             shot("Index")
+            touch117("i121_quality");shot("Coverage");touch117("i121_flag0")
             touch117("i121_play")
             waitFor("Source replay"){
                 (find("i121_video") as? VideoView)?.let{it.isPlaying || it.currentPosition.toLong()>=marks.a0}==true
             }
+            waitFor("Seek completed"){find("i121_started")!=null}
+            touch117("i121_speed1.25");SystemClock.sleep(1200)
             shot("Replay")
             touch117("i121_stop");touch117("i121_new")
             ui{
@@ -308,6 +311,51 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
                 " bytes, time-only CSV "+csv121.length()+" bytes, WebVTT "+vtt121.length()+" bytes")
             touch117("i121_library");touch117("i121_saved0")
             waitFor("Reopened edits"){find("i121_item1")!=null}
+            touch117("i121_done")
+            val kit=InterviewFiles121.export(app,data121,"zip",false,false)
+            java.util.zip.ZipFile(kit).use{z->
+                check(z.size()==3 && z.getEntry("Transcript.txt")==null)
+                check(!z.getInputStream(z.getEntry("Edits.csv")).bufferedReader().readText().contains("Guest 01"))
+            }
+            val subtitles=InterviewFiles121.export(app,listOf(data121.first().copy(answer="Caption check")),"srt",true,false)
+            check(subtitles.readText().contains("00:00:00,000 --> "))
+            ui{live.show()}
+            touch117("i27_field122")
+            touch117("i121_rate60")
+            shot("Safety")
+            touch117("i121_inspect")
+            waitFor("Media details"){find("i121_format")!=null}
+            touch117("i121_verify")
+            waitFor("Original and copy match"){(find("i121_hash") as? TextView)?.text?.startsWith("Original and safety copy match")==true}
+            ui{
+                val hash=requireNotNull(find("i121_hash"))
+                hash.requestRectangleOnScreen(Rect(0,0,hash.width,hash.height),true)
+            }
+            shot("Integrity")
+            touch117("i121_studio1")
+            ui{
+                for((key,value) in mapOf("title" to "Public works", "guest" to "Guest 01",
+                    "location" to "Studio A   /   Unit 2","rundown" to "00:40 What was promised?\n01:30 What is the budget?",
+                    "setup" to "Medium shot, light from left","pickups" to "What is the next deadline?")){
+                    (find("i121_"+key) as EditText).setText(value)
+                }
+            }
+            touch117("i121_pick");touch117("i121_check1");touch117("i121_check4")
+            shot("Slate")
+            touch117("i121_run");touch117("i121_start")
+            shot("Rehearsal")
+            touch117("i121_return");touch117("i121_studio3")
+            touch117("i121_link")
+            ui{(find("i121_take0") as EditText).setText("Keep the opening answer")}
+            touch117("i121_rating0Select")
+            shot("TakeLog")
+            touch117("i121_keepSlate")
+            waitFor("Saved slate"){find("i121_keepSlate")?.isSelected==false}
+            touch117("i121_studio2");touch117("i121_project0")
+            touch117("i121_studio3")
+            check(ui{find("i121_rating0Select")?.isSelected==true && (find("i121_take0") as EditText).text.toString().contains("opening")})
+            check(prefs.getString("questions47","").orEmpty().contains("records"))
+            File(dir,"review.txt").appendText("\nOriginal SHA-256 matches backup, saved take rating reopened, SRT timing verified, timing-only ZIP "+kit.length()+" bytes")
             touch117("i121_done")
         }finally{finish(cam)}
     }

@@ -13,21 +13,23 @@ import java.util.concurrent.Future
 import kotlin.math.*
 
 /** The desk owns no camera or microphone. All decisions are offsets into existing originals. */
-internal class InterviewDesk121(private val live:InterviewLive27){
-    private val a=live.host
-    private val app=a.applicationContext
-    private val skin=InterfaceSkin.active(a).forCamera()
-    private val accent=0xff34e6bf.toInt()
-    private val gold=0xffffbd26.toInt()
-    private val dim=0xffb4c5d9.toInt()
+internal class InterviewDesk121(internal val live:InterviewLive27){
+    internal val a=live.host
+    internal val app=a.applicationContext
+    internal val skin=InterfaceSkin.active(a).forCamera()
+    internal val accent=0xff34e6bf.toInt()
+    internal val gold=0xffffbd26.toInt()
+    private val production by lazy{InterviewProduction122(this)}
+    private var large=live.prefs.getBoolean("large122",false)
+    private val dim get()=if(large)Color.WHITE else 0xffb4c5d9.toInt()
     private val dialog=Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar)
     private val root=column()
-    private val header=column()
+    internal val header=column()
     private val scroll=ScrollView(a)
     private val body=column()
     private val wide=a.resources.configuration.screenWidthDp>=650
-    private var left=body
-    private var right=body
+    internal var left=body
+    internal var right=body
     private var book:Book121?=null
     private var saved:Book121?=null
     private var page=0
@@ -42,24 +44,24 @@ internal class InterviewDesk121(private val live:InterviewLive27){
     private var serial=0
     private var player:VideoView?=null
     private var lastTab=1
-    private fun dp(x:Int)=a.px15(x)
-    private fun column()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
-    private fun row(box:LinearLayout)=LinearLayout(a).apply{gravity=Gravity.CENTER_VERTICAL;box.addView(this,-1,-2)}
-    private fun put(row:LinearLayout,v:View,w:Float=1f){
+    internal fun dp(x:Int)=a.px15(x)
+    internal fun column()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+    internal fun row(box:LinearLayout)=LinearLayout(a).apply{gravity=Gravity.CENTER_VERTICAL;box.addView(this,-1,-2)}
+    internal fun put(row:LinearLayout,v:View,w:Float=1f){
         row.addView(v,LinearLayout.LayoutParams(0,-2,w).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
     }
-    private fun text(s:String,size:Int,color:Int,bold:Boolean=false)=TextView(a).apply{
-        text=s;textSize=size*skin.size/100f;typeface=skin.font(bold);setTextColor(color)
+    internal fun text(s:String,size:Int,color:Int,bold:Boolean=false)=TextView(a).apply{
+        text=s;textSize=size*skin.size/100f*(if(large)1.18f else 1f);typeface=skin.font(bold);setTextColor(color)
         setPadding(dp(7),dp(5),dp(7),dp(5))
     }
-    private fun line(box:LinearLayout,s:String,size:Int=13,color:Int=dim,bold:Boolean=false)=
+    internal fun line(box:LinearLayout,s:String,size:Int=13,color:Int=dim,bold:Boolean=false)=
         text(s,size,color,bold).also{box.addView(it,-1,-2)}
-    private fun card(box:LinearLayout,title:String)=column().apply{
+    internal fun card(box:LinearLayout,title:String)=column().apply{
         background=a.plate15(skin.panel,skin.border,skin.corners);setPadding(dp(6),dp(6),dp(6),dp(7))
         box.addView(this,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(3),dp(4),dp(3),dp(5))})
         line(this,title,13,accent,true)
     }
-    private fun action(row:LinearLayout,name:String,key:String,active:Boolean=false,w:Float=1f,fn:()->Unit){
+    internal fun action(row:LinearLayout,name:String,key:String,active:Boolean=false,w:Float=1f,fn:()->Unit){
         val v=text(name,13,if(active)accent else skin.ink,true).apply{
             tag="i121_"+key;isSelected=active;gravity=Gravity.CENTER;minHeight=dp(44)
             background=a.plate15(if(active)0x1b00dbbb else 0x181b3448,if(active)accent else skin.border,12)
@@ -67,21 +69,21 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         }
         put(row,v,w)
     }
-    private fun field(box:LinearLayout,h:String,s:String,key:String,numeric:Boolean=false)=EditText(a).apply{
-        hint=h;setText(s);tag="i121_"+key;setTextColor(skin.ink);setHintTextColor(dim);textSize=15f
+    internal fun field(box:LinearLayout,h:String,s:String,key:String,numeric:Boolean=false)=EditText(a).apply{
+        hint=h;setText(s);tag="i121_"+key;setTextColor(skin.ink);setHintTextColor(dim);textSize=if(large)18f else 15f
         background=a.plate15(0x25000000,skin.border,10);minHeight=dp(46);maxLines=5
         if(numeric)inputType=android.text.InputType.TYPE_CLASS_NUMBER
         setPadding(dp(10),dp(8),dp(10),dp(8))
         box.addView(this,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})
     }
-    private fun tip(msg:String)=Toast.makeText(a,msg,Toast.LENGTH_SHORT).show()
-    private fun blocked()=live.rolling || InterviewMaster116.capturing || a.studioRecording()
+    internal fun tip(msg:String)=Toast.makeText(a,msg,Toast.LENGTH_SHORT).show()
+    internal fun blocked()=live.rolling || InterviewMaster116.capturing || a.studioRecording()
     private fun stop(){
         serial++
         job?.cancel(true);job=null
         player?.stopPlayback();player=null
     }
-    private fun <T> async(box:LinearLayout,label:String,work:()->T,done:(T)->Unit){
+    internal fun <T> async(box:LinearLayout,label:String,work:()->T,done:(T)->Unit){
         if(blocked()){tip("Review after Stop");return}
         if(job?.isDone==false){tip("Please wait for the current task");return}
         val token=serial
@@ -92,7 +94,7 @@ internal class InterviewDesk121(private val live:InterviewLive27){
                 if(serial==token && dialog.isShowing && !blocked()){
                     job=null
                     result.onSuccess{box.removeView(progress);done(it)}
-                        .onFailure{progress.text=if(it.message?.startsWith("Overlapping")==true)it.message else "Could not complete this step. Check the original and free space."}
+                        .onFailure{progress.text=if(it.message?.let{msg->listOf("Overlapping","No answers","Enable interview").any{prefix->msg.startsWith(prefix)}}==true)it.message else "Could not complete this step. Check the original and free space."}
                 }
             }
         }
@@ -102,7 +104,7 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         AlertDialog.Builder(a).setTitle("Discard unsaved edits?").setMessage("Your original stays intact.")
             .setNegativeButton("Keep editing",null).setPositiveButton("Discard"){_,_->next()}.show()
     }
-    fun show(){
+    fun show(initial:Int=0){
         if(blocked()){tip("Review after Stop");return}
         root.background=a.plate15(skin.page,skin.border,skin.corners)
         root.setPadding(dp(7),dp(8),dp(7),dp(8));root.addView(header,-1,-2)
@@ -111,28 +113,37 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         dialog.setOnKeyListener{_,key,event->
             if(key!=KeyEvent.KEYCODE_BACK)false else{
                 if(event.action==KeyEvent.ACTION_UP){
-                    if(page>=4)draw(lastTab) else leave{dialog.dismiss()}
+                    exitPage()
                 }
                 true
             }
         }
         dialog.window?.apply{setGravity(Gravity.BOTTOM);setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))}
         dialog.setOnDismissListener{stop()}
+        draw(initial)
         dialog.show()
         val metrics=a.resources.displayMetrics
         dialog.window?.setLayout(min(metrics.widthPixels-dp(10),dp(1050)),(metrics.heightPixels*.9f).toInt())
-        draw(0)
+    }
+    private fun exitPage(){
+        when(page){
+            10->draw(7)
+            in 6..9->production.leave{dialog.dismiss()}
+            4,5,11->draw(lastTab)
+            else->leave{dialog.dismiss()}
+        }
     }
     private fun frame(n:Int){
         stop();page=n;header.removeAllViews();body.removeAllViews()
         val top=row(header)
-        put(top,text(if(n==0)"Interview review" else "Review   /   "+if(book==saved)"Saved" else "Draft",17,skin.ink,true),2.8f)
+        LiveCoach.placeInHeader(a,dialog.window,top)
+        put(top,text(if(n in 6..10)"Production" else if(n==0)"Interview review" else "Review   /   "+if(book==saved)"Saved" else "Draft",17,skin.ink,true),2.8f)
         if(n in 1..3)action(top,"Save","save",book!=saved){
             val b=book?:return@action
             async(header,"Saving privately…",{InterviewFiles121.save(app,b)}){saved=b;draw(n);tip("Saved on this device")}
         }
-        action(top,if(n>=4)"Back" else "Done","done"){
-            if(n>=4)draw(lastTab) else leave{dialog.dismiss()}
+        action(top,if(n==4 || n==5 || n>=10)"Back" else "Done","done"){
+            exitPage()
         }
         if(n in 1..3){
             lastTab=n
@@ -140,6 +151,7 @@ internal class InterviewDesk121(private val live:InterviewLive27){
             action(tabs,"Takes","library"){leave{book=null;saved=null;draw(0)}}
             listOf("Answers","Reel","Export").forEachIndexed{i,s->action(tabs,s,"tab"+(i+1),n==i+1){draw(i+1)}}
         }
+        if(n in 6..10)production.header(n)
         left=body;right=body
         if(wide){
             val pair=row(body);pair.gravity=Gravity.TOP
@@ -147,11 +159,12 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         }
         scroll.post{scroll.scrollTo(0,0)}
     }
-    private fun draw(n:Int){
+    internal fun draw(n:Int){
         frame(n)
+        if(n in 6..10){production.display(n);return}
         if(n==0){library();return}
         val b=requireNotNull(book)
-        when(n){1->answers(b);2->reel(b);3->export(b)}
+        when(n){1->answers(b);2->reel(b);3->export(b);11->quality(b)}
     }
     private fun enter(b:Book121,persisted:Boolean){
         book=b;saved=if(persisted)b else null;selected=b.cuts.firstOrNull()?.id.orEmpty()
@@ -160,6 +173,9 @@ internal class InterviewDesk121(private val live:InterviewLive27){
     }
     private fun library(){
         val b=card(left,"01   /   OPEN ORIGINAL")
+        action(row(b),"Large type & contrast  "+if(large)"ON" else "OFF","large",large){
+            large=!large;live.prefs.edit().putBoolean("large122",large).apply();draw(0)
+        }
         val state=InterviewMaster116.state(a)
         val id=state.getString("latest",null)
         val source=state.getString("source",null)
@@ -263,6 +279,7 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         }
         action(nav,"★ Only","stars",onlyStars){onlyStars=!onlyStars;chunk=0;draw(1)}
         action(nav,"+ Excerpt","new"){edit(b,null)}
+        action(row(box),"Coverage   /   Speakers & checks","quality"){draw(11)}
         if(query.isNotBlank())line(box,"Matching   /   "+query,14,gold)
         if(c!=null)detail(b,c)
         val list=card(left,"03   /   RESULTS     "+rows.size+" / "+b.cuts.size)
@@ -384,6 +401,7 @@ internal class InterviewDesk121(private val live:InterviewLive27){
             index=i;ended=false;seeking=true;paused=false
             val c=rows[i]
             title.text=(i+1).toString()+" / "+rows.size+"   "+c.caption()
+            time.text="Seeking   /   "+clock27(c.start)
             video.pause()
             if(android.os.Build.VERSION.SDK_INT>=26)engine.seekTo(c.start,android.media.MediaPlayer.SEEK_CLOSEST)
             else video.seekTo(c.start.toInt())
@@ -402,6 +420,17 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         }
         action(nav,"Restart","restart"){seek(0)}
         if(rows.size>1)action(nav,"Next","next"){next()}
+        val rates=row(control)
+        val speed=line(control,"Playback   /   1×",13,accent)
+        for(v in listOf(.75f,1f,1.25f,1.5f))action(rates,"$v×","speed$v"){
+            val engine=mp
+            if(engine!=null && prepared && !seeking && !ended && active()){
+                runCatching{
+                    engine.playbackParams=engine.playbackParams.setSpeed(v)
+                    if(paused)engine.pause()
+                }.onSuccess{speed.text="Playback   /   "+v+"×"}.onFailure{tip("Speed unavailable on this decoder")}
+            }
+        }
         action(row(control),"Loop off","loop"){
             repeat=!repeat
             root.findViewWithTag<TextView>("i121_loop").text=if(repeat)"Loop on" else "Loop off"
@@ -415,6 +444,8 @@ internal class InterviewDesk121(private val live:InterviewLive27){
                 engine.setOnSeekCompleteListener{
                     if(active() && seeking){
                         seeking=false
+                        time.text=clock27(it.currentPosition.toLong())+"     /     "+clock27(rows[index].end)
+                        time.tag="i121_started"
                         if(!paused)video.start()
                     }
                 }
@@ -436,6 +467,32 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         })
     }
 
+    private fun quality(b:Book121){
+        val covered=Delivery122.covered(b.cuts)
+        val box=card(left,"01   /   ORIGINAL COVERAGE")
+        line(box,(covered*100/b.duration).toString()+"%",30,accent,true)
+        timeline(box,b,null)
+        line(box,clock27(covered)+" marked   /   "+clock27(b.duration-covered)+" unmarked",15,skin.ink,true)
+        line(box,"Overlapping ranges count once. Speaker totals use your labels and include pauses.")
+        val people=card(left,"02   /   TIME BY LABEL")
+        for((name,ms) in Delivery122.speakers(b.cuts)){
+            line(people,name+"     /     "+clock27(ms),14,skin.ink)
+            people.addView(ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal).apply{
+                max=1000;progress=(ms*1000/b.duration).toInt();contentDescription=name+" "+clock27(ms)
+            },-1,dp(12))
+        }
+        val issues=Delivery122.issues(b.cuts)
+        val checks=card(right,"03   /   EDIT CHECKS     "+issues.size+" / "+b.cuts.size)
+        line(checks,"Tap a flagged excerpt to review it. Checks cover overlaps, cuts under half a second, missing labels or text and captions over 20 characters per second.")
+        if(issues.isEmpty())line(checks,if(b.cuts.isEmpty())"Add excerpts first." else "No timing or label flags.",14,accent)
+        for((i,pair) in issues.withIndex()){
+            val (c,msg)=pair
+            line(checks,msg,13,gold)
+            action(row(checks),clock27(c.start)+"    "+c.caption().take(55),"flag$i"){
+                selected=c.id;query="";onlyStars=false;chunk=b.cuts.indexOf(c)/8;draw(1)
+            }
+        }
+    }
     private fun export(b:Book121){
         val box=card(left,"01   /   EXPORT RANGE")
         val scope=row(box)
@@ -466,6 +523,12 @@ internal class InterviewDesk121(private val live:InterviewLive27){
         output("pdf","PDF report","application/pdf")
         output("csv","CSV edit list","text/csv")
         output("vtt","WebVTT chapters","text/vtt")
+        output("zip","Verified delivery ZIP","application/zip")
+        if(words){
+            output("txt","Text transcript","text/plain")
+            output("srt","SRT captions","application/x-subrip")
+        }
+        line(d,"ZIP contains PDF, CSV, checksums and optional transcript. Enable interview text for transcript and captions. SRT uses only written answers, timed to the original. Neither text format includes private notes.")
         line(d,"CSV includes source and reel timecodes. Chapters follow original video time and cannot overlap. WebVTT omits private notes. No video or audio is attached.")
         val preview=card(left,"03   /   FIRST EXCERPT")
         val first=rows.first()

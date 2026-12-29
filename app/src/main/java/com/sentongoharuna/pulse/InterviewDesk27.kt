@@ -537,6 +537,10 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         }
     }
     private fun review121(box:LinearLayout){
+        button(row(box),"Production   /   Safety & slate","field122"){
+            if(live.rolling){tip("Available between takes");return@button}
+            close();InterviewDesk121(live).show(6)
+        }
         button(row(box),"Interview review   /   Highlights","review121"){
             if(live.rolling){tip("Review after Stop");return@button}
             close()
@@ -882,6 +886,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         panel.background=a.plate15(skin.page,skin.border,skin.corners)
         panel.setPadding(dp(8),dp(8),dp(8),dp(9))
         val title=row(panel)
+        LiveCoach.placeInHeader(a,dialog.window,title)
         cell(title,label("Interview Intelligence",19,skin.ink,true),3.2f)
         button(title,"Close","close"){close()}
         panel.addView(status,-1,-2);panel.addView(tabs,-1,-2)
