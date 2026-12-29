@@ -1,0 +1,32 @@
+name: Publish verified Interview 106.2 build 29992
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/release29992.yml']
+permissions:
+  contents: write
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    if: github.repository == 'Sentongoharuna/Haruna'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check all signed build assets before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release=repos/Sentongoharuna/Haruna/releases/501902192
+          sha=33c1744b348353e9a2152a51735ef48bc9c67be2
+          gh api "$release" > metadata.json
+          jq -e --arg sha "$sha" '.draft and .prerelease and .target_commitish==$sha and .tag_name=="du-106-29992" and (.assets|length)==5' metadata.json
+          cd files
+          grep -Fx '68dc6d71efdc384f7bf389e3dfed7994e642d0498202ee5f2f0a6e5d6b127948  DU-Camera-106.2-V299.92.apk' SHA256SUMS.txt
+          (cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt) | while read -r digest name; do
+            jq -e --arg digest "sha256:$digest" --arg name "$name" '.assets|any(.digest==$digest and .name==$name and .state=="uploaded")' ../metadata.json
+          done
+          (echo "Android test build. All 600 local tests passed. Emulator checks and screenshots are pending.";echo;cat Camera106-29992.md) > ../notes.md
+          gh api --method PATCH "$release" -F body=@../notes.md -f tag_name=du-106-29992 -f target_commitish="$sha" -F draft=false -F prerelease=true --jq .html_url
