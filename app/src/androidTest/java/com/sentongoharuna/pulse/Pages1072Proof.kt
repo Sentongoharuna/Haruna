@@ -174,7 +174,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         read(R.id.index1072){click(it,R.id.index1072)}
         waitFor{it==Pages1072.INDEX}
         fun turn(k:Int,n:Int){
-            step="turn $n"
+            step="turn $n via ${c.resources.getResourceEntryName(k)}"
             expected=n
             read(R.id.index1072){click(it,k)}
         }
@@ -185,9 +185,18 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         turn(R.id.next108,count)
         turn(R.id.back108,1)
         waitFor{it==Pages1072.INDEX}
+        // Preferences change before asynchronous providers finish posting the
+        // list. Require the directory badge before pressing its primary button.
+        step="pages"
         expected=0
         read(R.id.do108){click(it,R.id.do108)}
         turn(R.id.title108,1)
+        waitFor{it==Pages1072.INDEX}
+        step="pages"
+        expected=0
+        read(R.id.index1072){click(it,R.id.index1072)}
+        waitFor{it==Pages1072.STATUS}
+        turn(R.id.back108,count)
         waitFor{it==Pages1072.INDEX}
         expected=0
         routes[Page108.key(c,id,"go",Pages1072.INDEX)]=Pages1072.INDEX
@@ -262,7 +271,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
     for((number,id) in copies){
         try{checkCopy(number,id)}
         catch(e:Exception){
-            errors.add("$number "+(e.message?:e.javaClass.simpleName).take(90))
+            errors.add("$number "+(e.message?:e.javaClass.simpleName).take(105))
             android.util.Log.e("DUWidget","Page check $number",e)
         }
     }
