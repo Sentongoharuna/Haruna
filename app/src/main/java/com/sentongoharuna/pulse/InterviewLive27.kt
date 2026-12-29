@@ -16,12 +16,16 @@ internal class InterviewLive27(
 ):View(host),Runnable {
     val prefs=host.duSharedPreferences("interview27",Context.MODE_PRIVATE)
     val director=InterviewDirector116(prefs)
+    private val movementHud=MovementHud117(prefs)
+    private var history117:History117?=null
+    val movementOn get()=enabled && prefs.getBoolean("m117on",false)
+    val layer117 get()=movementOn && prefs.getBoolean("m117layer",true)
     private var background116=Background116()
     private var nextTicker=0L
     private var lag116=0L
     private var interval116=0L
     override fun onTouchEvent(e:MotionEvent):Boolean =
-        enabled && current.on("Live preview") && director.on && ready() && sample()!=null &&
+        enabled && current.on("Live preview") && director.on && !layer117 && ready() && sample()!=null &&
         !WorkflowSetup.prefs(host).getBoolean("quiet54",false) && director.touch(e){invalidate()}
     private val executor=Executors.newSingleThreadExecutor()
     private var detector:Motion27?=null
@@ -111,6 +115,7 @@ internal class InterviewLive27(
     private var nextRead=0L
     fun start(){
         InterviewMaster116.capturing=true
+        history117=if(movementOn && prefs.getBoolean("m117keep",false))History117() else null
         turns47.reset(prefs.getString("questions47","").orEmpty())
         spacePreview=Detail28.regular(host,DevelopUgandaCameraPage.INTERVIEW)?.cadence==true
         nextRead=0L
@@ -133,10 +138,12 @@ internal class InterviewLive27(
     fun finish(title:String,marks:List<Long>):Plan27{
         val frozen=take?:Plan27(off=setOf("Burn into video","Local report","Auto bookmarks","Live preview"))
         close50(true)
+        history117?.save(host.applicationContext)
+        history117=null
         take=null
         return frozen.copy(picks=events.toList(),speaker=title,marks=marks,cues47=if(enabled)turns47.finish(duration()) else emptyList())
     }
-    fun abort(){InterviewMaster116.capturing=false;close50(false);take=null;events.clear();turns47.reset("")}
+    fun abort(){history117=null;InterviewMaster116.capturing=false;close50(false);take=null;events.clear();turns47.reset("")}
     fun show(){if(sheet==null)InterviewDesk27(this).also{sheet=it;it.open()}}
     fun sample()=last?.takeIf{SystemClock.elapsedRealtime()-lastFrame<900}
     fun summary():String{
@@ -169,7 +176,7 @@ internal class InterviewLive27(
         interval116=Presets116.budget(heat,if(director.flag("adaptive"))lag116 else 0,rolling)
         val reduced=interval116>=240
         if(rolling && (heat>=2 || lag116>450 && director.flag("adaptive")) && pass50!=null)close50(true)
-        val directing=director.on && current.on("Live preview")
+        val directing=director.on && !layer117 && current.on("Live preview")
         if(directing && !reduced && director.flag("motion") && last!=null && now>=nextTicker){
             nextTicker=now+if(rolling)120L else 76L
             postInvalidateOnAnimation()
@@ -185,6 +192,11 @@ internal class InterviewLive27(
                 val options=current.copy(tint=tint,picks=listOfNotNull(selected))
                 current=options
                 busy=true
+                val lab=if(movementOn)Options117(prefs.getBoolean("m117body",true),prefs.getBoolean("m117hands",true),
+                    current.on("Multi-person") && prefs.getBoolean("m117multi",true),reduced,rolling) else null
+                val saved117=history117
+                val at117=recordedMs50
+                val phase117=turns47.phase117()
                 val pass=pass50
                 val monitor=directing && !reduced && director.flag("monitor")
                 val scan=directing && !reduced && director.flag("background")
@@ -195,7 +207,7 @@ internal class InterviewLive27(
                         val scale=min(1f,(if(reduced)540f else 820f)/max(image.width,image.height))
                         val frame=Bitmap.createScaledBitmap(image,max(1,(image.width*scale).roundToInt()),max(1,(image.height*scale).roundToInt()),true)
                         val engine=detector?:Motion27(host.applicationContext).also{detector=it}
-                        try{engine.read(frame,if(pass==null)now else max(0L,now-pass.start),options).also{
+                        try{engine.read(frame,if(pass==null)now else max(0L,now-pass.start),options,lab=lab).also{
                             pass?.accept(frame,it,options)
                             if(scan)bg=background116.check(frame,it.boxes,now)
                             if(monitor){
@@ -210,6 +222,9 @@ internal class InterviewLive27(
                         busy=false
                         if(id==epoch && !permanent){
                             last=result.getOrNull();lastFrame=SystemClock.elapsedRealtime()
+                            if(saved117!=null && saved117===history117 && rolling){
+                                last?.movement?.people?.forEach{saved117.add(at117,it,phase117)}
+                            }
                             lag116=(lag116*2+lastFrame-now)/3
                             if(directing && director.on)last?.let{
                                 director.accept(it,inset,bg,host.interviewMic116(),host.v242ZoomSnapshot(),reduced,lastFrame)
@@ -231,6 +246,10 @@ internal class InterviewLive27(
         if(!enabled || !current.on("Live preview") || !ready())return
         if(WorkflowSetup.prefs(host).getBoolean("quiet54",false)){
             FaceMarks53.draw(canvas,RectF(0f,0f,width.toFloat(),height.toFloat()),frame,current)
+            return
+        }
+        if(layer117){
+            movementHud.draw(canvas,frame.movement,if(frame.active<0)frame.status else "Tracking unavailable",resources.displayMetrics.density)
             return
         }
         if(director.on){

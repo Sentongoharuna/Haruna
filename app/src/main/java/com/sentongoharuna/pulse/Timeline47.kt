@@ -41,6 +41,11 @@ internal class Turns47{
         return items.getOrNull(n)?.let{"Q${n+1}/${items.size}   "+it.take(125)+"   ·   "+cue}
             ?:if(items.isEmpty())cue else "Questions complete"
     }
+    fun phase117():String?=when(current.size){
+        1->"Q"+(done.size+1)+"   Question"
+        3->"Q"+(done.size+1)+"   Answer"
+        else->null
+    }
     fun hint()=listOf("Start question","End question","Start answer","End answer")[current.size]
     fun tap(ms:Long){
         if(ms<0 || current.isNotEmpty() && ms-current.last()<80)return

@@ -222,9 +222,119 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         }
         button(row(safety),"Home","home116"){step(0)}
     }
+    private var detail117:TextView?=null
+    private var take117:File?=null
+    private var data117:JSONObject?=null
+    private var index117=0
+    private var slice117=0
+    private var mode117="phases"
+    private fun movement117(){
+        val b=group("01   /   Movement tracking",0)
+        fun control(parent:LinearLayout,key:String,s:String,default:Boolean=true){
+            val name="m117$key"
+            val selected=prefs.getBoolean(name,default)
+            button(row(parent),s+if(selected)"    ON" else "    OFF",name,selected){
+                if(!live.enabled && !selected && key=="on"){tip("Enable readings with permission first");return@button}
+                change(true){prefs.edit().putBoolean(name,!selected).apply()}
+            }
+        }
+        control(b,"on","Movement tracking",false)
+        control(b,"layer","Show movement HUD")
+        button(row(b),"Timeline and Q / A","history117"){step(8)}
+        line(b,"Get permission from everyone in frame. The HUD uses Live preview. Turn the HUD off for Director or legacy graphics. Clean video stays unchanged.")
+        if(!live.enabled)access(b)
+        control(b,"keep","Save private summaries",false)
+        line(b,"When enabled before Record, saves local numerical summaries and event times only. Use Start question and Start answer during a take. Clear saved data in Timeline.")
+        val metrics=group("02   /   Live measurements",1)
+        detail117=line(metrics,live.sample()?.movement.details117(),13,skin.ink)
+        line(metrics,"Eye values follow landmark order. Iris offsets are relative to each eye. Brow, mouth and jaw values use face width. Positive scale means the face appears larger. Torso lean needs visible hips.")
+        line(metrics,"Finger bend angles run from thumb to little finger. H means hand, T means guest. A hand can remain unassigned. Near face means image overlap, not confirmed contact.")
+        val layers=group("03   /   Layers and sampling",0)
+        control(layers,"body","Upper body")
+        control(layers,"hands","Hands and fingers")
+        control(layers,"multi","Separate guest tracks")
+        control(layers,"mesh","Precision face mesh")
+        control(layers,"features","Eyes, brows, mouth and jaw")
+        control(layers,"depth","Rotated depth view")
+        control(layers,"trails","Wrist paths")
+        control(layers,"heat","Regional movement heatmap")
+        control(layers,"stats","Angles and blinks")
+        slider(layers,"m117stroke","Stroke",5,26,prefs.getInt("m117stroke",13)," / 10 dp")
+        val quality=group("04   /   Measurement limits",1)
+        line(quality,"Keep faces well lit and in frame. Glasses, shadows and obstructions can hide landmarks. Blink counts are estimates and short blinks can be missed. The rate needs 10 seconds of suitable observations.")
+        line(quality,"Tracking gaps and crossings can start new numbers. Enable Multi-person in Setup for secondary guests. Recording pressure reduces hand and body processing first. A dash means unavailable.")
+        line(quality,"Apparent movement includes camera motion. No reading establishes intent or truthfulness.")
+        button(row(quality),"Reset movement settings","reset117"){
+            change(true){
+                val e=prefs.edit()
+                prefs.all.keys.filter{it.startsWith("m117")}.forEach{e.remove(it)}
+                e.apply()
+            }
+        }
+        button(row(quality),"Return to camera","close117"){close()}
+    }
+    private fun timeline117(){
+        val b=group("Movement   /   Private takes",0)
+        button(row(b),"Tracking settings","settings117"){step(7)}
+        val records=History117.list(a)
+        val chosen=take117
+        if(chosen==null || !chosen.isFile){
+            line(b,"Choose a take. Dates show when each recording ended. Files stay on this device.")
+            if(records.isEmpty())line(b,"No saved tracks yet. Enable tracking and Save private summaries before recording with consent.")
+            for((i,file) in records.withIndex()){
+                val date=android.text.format.DateFormat.format("dd MMM yyyy   HH:mm:ss",file.lastModified())
+                button(row(b),date.toString(),"history117_$i"){
+                    take117=file;index117=0;slice117=0;data117=null;draw(true)
+                    History117.io.execute{
+                        val doc=runCatching{JSONObject(file.readText())}.getOrElse{JSONObject()}
+                        panel.post{if(dialog.isShowing && page==8 && take117==file){data117=doc;draw(true)}}
+                    }
+                }
+            }
+            return
+        }
+        button(row(b),"All takes","all117"){take117=null;data117=null;draw(true)}
+        line(b,android.text.format.DateFormat.format("dd MMM yyyy   HH:mm:ss",chosen.lastModified()).toString())
+        button(row(b),"Delete this summary","delete117"){
+            AlertDialog.Builder(a).setTitle("Delete movement summary?").setMessage("The original video and other reports stay on this phone.")
+                .setPositiveButton("Delete"){_,_->if(!chosen.delete())tip("Unable to delete");take117=null;data117=null;draw(true)}
+                .setNegativeButton("Cancel",null).show()
+        }
+        val doc=data117?:run{line(b,"Loading measurements…");return}
+        val lanes=doc.optJSONArray("lanes")?:run{line(b,"Summary unavailable");return}
+        if(doc.optBoolean("limited"))line(b,"Partial history · reached the summary limit.")
+        val lane=lanes.optJSONObject(index117)?:return
+        val nav=row(b)
+        fun next(delta:Int){index117=(index117+lanes.length()+delta)%lanes.length();slice117=0;draw(true)}
+        button(nav,"‹","prev117"){next(-1)}
+        cell(nav,label("T"+lane.getInt("track")+"   ·   "+(index117+1)+"/"+lanes.length(),14,ink),2f)
+        button(nav,"›","next117"){next(1)}
+        val tabs117=row(b)
+        for((key,title) in listOf("phases" to "Q / A","windows" to "Posture","events" to "Events")){
+            button(tabs117,title,"mode117$key",key==mode117){mode117=key;slice117=0;draw(true)}
+        }
+        line(b,"Angles are in degrees. Motion is estimated in face widths per second. Scale and lip gap are percentages. Compare only similar views and sampling conditions.")
+        line(b,"Each track has its own reference. Posture groups samples into 15-second windows. Event history shows up to 240 entries per track.")
+        val rows=lane.getJSONArray(mode117)
+        val summary=group(when(mode117){"phases"->"Question and answer comparison";"events"->"Observed events";else->"Posture timeline"},1)
+        if(rows.length()==0)line(summary,if(mode117=="phases")"No marked intervals. Use Posture to see recorded samples." else "No observations in this category.")
+        val start=slice117*8
+        for(i in start until min(start+8,rows.length())){
+            if(mode117=="events")line(summary,rows.getString(i),14,skin.ink)
+            else{
+                val item=rows.getJSONObject(i)
+                line(summary,item.getString("name")+"   /   "+clock27(item.getLong("time"))+" – "+clock27(item.getLong("end")),14,ink)
+                line(summary,item.getString("readout"),13,skin.ink)
+            }
+        }
+        val more=row(summary)
+        if(start>0)button(more,"Earlier","early117"){slice117--;draw(true)}
+        if(start+8<rows.length())button(more,"Later","later117"){slice117++;draw(true)}
+    }
     private fun home(){
         val b=group("01   /   Interview Cam",0)
         access(b)
+        button(row(b),"Movement   /   Face & body","movement117",live.movementOn){step(7)}
         button(row(b),"Director   /   Shots & monitors","directorDesk116",live.director.on){step(6)}
         master116(b)
         val state50=InterviewQueue49.state(a)
@@ -523,7 +633,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         }
     }
     private fun clear(){
-        generation++;players.forEach{it.stopPlayback()};players.clear();reads.clear()
+        detail117=null;generation++;players.forEach{it.stopPlayback()};players.clear();reads.clear()
     }
     private fun draw(reset:Boolean){
         clear()
@@ -538,12 +648,13 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             val r=row(main);r.gravity=Gravity.TOP;left=stack();right=stack()
             cell(r,left);cell(r,right)
         }
-        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review();6->director116()}
+        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review();6->director116();7->movement117();8->timeline117()}
         scroll.post{scroll.scrollTo(0,previous)}
         tick()
     }
     private fun tick(){
         val frame=live.sample()
+        detail117?.text=frame?.movement.details117()
         status.text=if(page==5)"Saved on this phone   /   Private review" else live.summary()
         status.setTextColor(ink)
         reads.forEach{(s,v)->v.text=display27(frame?.values?.get(s),s.unit)}

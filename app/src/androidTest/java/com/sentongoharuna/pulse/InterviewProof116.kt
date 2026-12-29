@@ -12,6 +12,10 @@ import androidx.camera.view.PreviewView
 import java.io.File
 
 internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,app)){
+    fun touch117(tag:String){
+        waitFor(tag){find(tag)?.isEnabled==true}
+        ui{check(requireNotNull(find(tag)).performClick())}
+    }
     val dir=File(app.filesDir,"proof116").apply{mkdirs()}
     fun save(name:String,image:Bitmap){
         File(dir,"$name.png").outputStream().use{check(image.compress(Bitmap.CompressFormat.PNG,100,it))}
@@ -54,6 +58,45 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
         render.draw(Canvas(bitmap),2000,false,0,"Q1 / 3    What inspired your first flight?",2.5f)
         save(Presets116.displays[i],bitmap)
     }
+    // Public test images stay in the instrumentation package. Exercise the production model and renderer.
+    val tracker=Motion27(app)
+    val hud=MovementHud117(prefs)
+    val history=History117()
+    fun scene(image:Bitmap,label:String,face:Boolean):Reading117 {
+        tracker.reset()
+        var current:Reading117?=null
+        for(i in 0..2){
+            val f=tracker.read(image,1200L+i*165,Plan27(),lab=Options117())
+            current=f.movement
+            if(face)requireNotNull(current?.primary){"$label · "+f.status}
+            if(face)current?.people?.forEach{history.add(i*165L,it,if(i==0)"Q1   Question" else "Q1   Answer")}
+        }
+        val result=requireNotNull(current)
+        val display=image.copy(Bitmap.Config.ARGB_8888,true)
+        hud.draw(Canvas(display),result,"Keep face in view",minOf(image.width/380f,image.height/590f))
+        save(label,display)
+        return result
+    }
+    val portrait=Bitmap.createScaledBitmap(background,width*1100/height,1100,true)
+    val face=scene(portrait,"Mesh",true)
+    check(requireNotNull(face.primary).face.size==478)
+    check(face.primary?.angles!=null)
+    prefs.edit().putBoolean("m117mesh",false).apply()
+    scene(portrait,"Features",true)
+    val hand=test.context.assets.open("hands117.jpg").use{requireNotNull(BitmapFactory.decodeStream(it))}
+    val hands=scene(hand,"Hands",false)
+    check(hands.hands.any{it.dots.size==21 && it.bends.any{a->a!=null}}){"No measured hand · "+hands.handStatus}
+    val duo=Bitmap.createBitmap(1120,866,Bitmap.Config.ARGB_8888)
+    Canvas(duo).apply{
+        drawColor(0xff0b1322.toInt())
+        for(x in listOf(0f,560f))drawBitmap(portrait,null,RectF(x,-26f,x+560f,918f),Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+    val both=scene(duo,"Tracks",true)
+    check(both.people.size>=2 && both.people.map{it.id}.distinct().size==both.people.size)
+    File(dir,"movement.txt").writeText("478 facial landmarks · "+hands.hands.size+" detected hands · "+both.people.size+" simultaneous face tracks\n"+hands.details117())
+    tracker.close()
+    portrait.recycle();hand.recycle();duo.recycle()
+    history.save(app)
     scaled.recycle();background.recycle()
     prefs.edit().clear().putStringSet("off",setOf("Burn into video","Auto playback","Include brand panel")).commit()
     isolated{
@@ -71,20 +114,31 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             waitFor("Interview camera"){cam.readings27?.enabled==true && cam.studioPreview().previewStreamState.value==PreviewView.StreamState.STREAMING}
             val live=ui{requireNotNull(cam.readings27)}
             ui{live.show()}
-            click("i27_directorDesk116");click("i27_director116")
-            click("i27_d116profile2");check(live.director.which==3)
-            click("i27_d116shot0");click("i27_d116style2")
-            click("i27_protect116")
+            touch117("i27_directorDesk116");touch117("i27_director116")
+            touch117("i27_d116profile2");check(live.director.which==3)
+            touch117("i27_d116shot0");touch117("i27_d116style2")
+            touch117("i27_protect116")
             check(live.director.on && live.director.style==2 && live.director.which==0 && live.director.flag("protect",false))
             shot("Settings")
-            click("i27_close")
+            touch117("i27_page0");touch117("i27_movement117");touch117("i27_m117on")
+            check(live.movementOn && live.layer117)
+            shot("Tracking")
+            touch117("i27_history117")
+            touch117("i27_history117_0")
+            waitFor("History ready"){find("i27_mode117windows")!=null}
+            shot("Compare")
+            touch117("i27_mode117windows");shot("Posture")
+            touch117("i27_settings117")
+            touch117("i27_m117keep")
+            check(prefs.getBoolean("m117keep",false))
+            touch117("i27_close")
             val shutter="gi4_professional_record_tally"
             waitFor("Ready"){find(shutter)?.isEnabled==true && cam.hasWindowFocus()}
             SystemClock.sleep(2200)
-            click(shutter)
+            touch117(shutter)
             waitFor("Recording"){live.rolling && live.recordedMs50>1900}
             shot("Recording")
-            click(shutter)
+            touch117(shutter)
             val state=InterviewMaster116.state(app)
             waitFor("Saved master"){!cam.studioRecording() && state.contains("source")}
             val uri=Uri.parse(state.getString("source",null))
@@ -96,9 +150,10 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             File(dir,"audit.txt").writeText(result+" · verified duplicate "+copy.length()+" bytes")
             ui{live.show()}
             shot("Saved")
-            click("i27_directorDesk116");click("i27_reset116")
+            check(live.movementOn)
+            touch117("i27_directorDesk116");touch117("i27_reset116")
             check(!live.director.on)
-            click("i27_close")
+            touch117("i27_close")
         }finally{finish(cam)}
     }
 }

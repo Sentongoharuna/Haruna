@@ -65,7 +65,7 @@ internal data class Sample27(val ms:Long,val track:Int,val values:Map<Signal27,F
 internal data class Frame27(val ms:Long,val boxes:List<RectF>,val active:Int,val track:Int,
     val dots:List<PointF>,val values:Map<Signal27,Float>,val history:List<Sample27>,
     val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null,
-    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList(),val depth50:FloatArray?=null,val low50:Boolean=false,val lips116:List<Float?> = emptyList(),val eyes116:List<Float?> = emptyList())
+    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList(),val depth50:FloatArray?=null,val low50:Boolean=false,val lips116:List<Float?> = emptyList(),val eyes116:List<Float?> = emptyList(),val movement:Reading117?=null)
 
 /** Single worker owns both Tasks instances. Coordinates are fractions of the upright source frame. */
 internal class Motion27(private val context:Context):AutoCloseable {
@@ -77,7 +77,8 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private val skeleton=lazy { PoseLandmarker.createFromOptions(context.applicationContext,
         PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(model("pose")).setNumPoses(2)
             .setMinPoseDetectionConfidence(.46f).build()) }
-    override fun close(){background.close();if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
+    private val sensors117=InterviewSensors117(context.applicationContext)
+    override fun close(){sensors117.close();background.close();if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
     // Follow the secondary brackets spatially. No appearance vectors or names are retained.
     private val regions47=Regions47()
     private val background=Background51()
@@ -143,7 +144,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var poseDots=listOf<PointF>()
     private var poseScore:Float?=null
     fun reset(){
-        regions47.clear();background.reset()
+        sensors117.clear();regions47.clear();background.reset()
         recent.clear();known=emptyList();guestTime=-1L;speed53=emptyMap();active53=-1
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
@@ -156,7 +157,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private fun blend(p:PointF,q:PointF,a:Float)=PointF(p.x+(q.x-p.x)*a,p.y+(q.y-p.y)*a)
     private fun distance(a:PointF,b:PointF,aspect:Float)=hypot(a.x-b.x,(a.y-b.y)/aspect)
     private fun empty(ms:Long,boxes:List<RectF>,title:String):Frame27 { background.reset();return Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title,guests=known.map{it.first},coverage=coverage(ms,false))}
-    fun read(input:Bitmap,ms:Long,plan:Plan27,boardOnly:Boolean=false):Frame27 {
+    fun read(input:Bitmap,ms:Long,plan:Plan27,boardOnly:Boolean=false,lab:Options117?=null):Frame27 {
         if(ms<lastAt)reset()
         val aspect=input.width.toFloat()/input.height
         val next=plan.picks.lastOrNull{it.ms<=ms}
@@ -206,7 +207,12 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 if(locked)lost=true else {reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms}
             }
             if(lost)return empty(ms,boxes,"Lock lost  /  Tap to reacquire")
-            if(faces.isEmpty())return empty(ms,boxes,"Waiting for a face")
+            if(faces.isEmpty()){
+                val blank=empty(ms,boxes,"Waiting for a face")
+                if(lab==null || !lab.hands || lab.reduced)return blank
+                val handOnly=runCatching{sensors117.sample(frame,ms,lab,-1,plan.baseMs.toLong(),emptyList(),aspect)}.getOrNull()
+                return blank.copy(movement=handOnly)
+            }
             val active=when {
                 lastBox!=null -> {
                     val anchor=requireNotNull(lastBox)
@@ -324,7 +330,9 @@ internal class Motion27(private val context:Context):AutoCloseable {
             }
             if(lastPose<0 || ms-lastPose>=145){
                 poseDots=emptyList();poseScore=null;lastPose=ms
-                val pose=skeleton.value.detect(frame).landmarks().filter{p->
+                val observations=skeleton.value.detect(frame).landmarks()
+                if(lab!=null && !lab.reduced)sensors117.pose(ms,observations,ids,boxes)
+                val pose=observations.filter{p->
                     p.size>24 && boxes[active].contains(p[0].x(),p[0].y()) &&
                         listOf(11,12).all{j->p[j].visibility().orElse(0f)>.55f && p[j].x() in 0f..1f && p[j].y() in 0f..1f}
                 }.singleOrNull()
@@ -392,10 +400,21 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 Bitmap.createBitmap(input,(center.x*input.width-w/2).toInt().coerceIn(0,input.width-w),
                     (center.y*input.height-h/2).toInt().coerceIn(0,input.height-h),w,h)
             }else null
+            // Reuse the detected faces and poses. A missing optional model must not stop capture.
+            val movement=lab?.let{opts->runCatching{
+                val matrices=found.facialTransformationMatrixes().orElse(emptyList())
+                val raw=found.faceLandmarks().mapIndexed{i,landmarks->
+                    val angles=matrices.getOrNull(i)?.takeIf{it.size==16}?.let{m->
+                        Angles117(degrees(-m[2],hypot(m[0],m[1])),degrees(m[6],m[10]),degrees(-m[1],m[0]))
+                    }
+                    Face117(ids[i],landmarks.map{V117(it.x(),it.y(),it.z())},angles,boxes[i].width()*input.width,lift || retry)
+                }
+                sensors117.sample(frame,ms,opts,ids[active],plan.baseMs.toLong(),raw,aspect)
+            }.getOrNull()}
             return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
                 event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true),regions,
                 depth,lift || retry,faces.map{f->if(f.size>291)distance(f[13],f[14],aspect)/distance(f[61],f[291],aspect).coerceAtLeast(.01f) else null},
-                faces.map{f->if(f.size>263)(f[33].y+f[263].y)*.5f else null})
+                faces.map{f->if(f.size>263)(f[33].y+f[263].y)*.5f else null},movement)
         }finally{frame.close()}
     }
 }

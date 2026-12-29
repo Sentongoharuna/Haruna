@@ -39,8 +39,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29990
-        versionName = "299.90-main106.1"
+        versionCode = 29991
+        versionName = "299.91-main106.2"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -49,7 +49,7 @@ android {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
                 applicationIdSuffix = ".camera90"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 106.1"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 106.2"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -161,7 +161,9 @@ dependencies {
 
 fun prepareTrackerAsset(destination: File, temporary: File, url: String, checksum: String) {
     destination.parentFile.mkdirs()
-    for (attempt in 0..3) {
+    val cached = System.getenv("DU_MODEL_CACHE")?.let { File(it, destination.name) }
+    if (cached != null && cached.isFile) cached.copyTo(temporary, overwrite = true)
+    else for (attempt in 0..3) {
         try {
             val connection = URI(url).toURL().openConnection()
             connection.connectTimeout = 15_000
@@ -208,8 +210,14 @@ val prepareTypedTracker by tasks.registering {
 val typedTrackerTestAssets = layout.buildDirectory.dir("generated/typed-tracker/test-assets")
 val prepareTypedTrackerTest by tasks.registering {
     val photo = typedTrackerTestAssets.map { it.file("tracker-bus.jpg") }
-    outputs.file(photo)
+    val poseTest = typedTrackerTestAssets.map { it.file("hands117.jpg") }
+    outputs.files(photo, poseTest)
     doLast {
+        prepareTrackerAsset(
+            poseTest.get().asFile, temporaryDir.resolve("hands117.jpg"),
+            "https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg",
+            "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12",
+        )
         prepareTrackerAsset(
             photo.get().asFile, temporaryDir.resolve("bus.jpg"),
             "https://raw.githubusercontent.com/ultralytics/assets/main/im/bus.jpg",
@@ -229,6 +237,7 @@ val interviewAssets = layout.buildDirectory.dir("generated/interview27/assets")
 val prepareInterviewModels by tasks.registering {
     val assets = listOf(
         Triple("face", "face_landmarker/face_landmarker", "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"),
+        Triple("hand", "hand_landmarker/hand_landmarker", "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"),
         Triple("pose", "pose_landmarker/pose_landmarker_lite", "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a")
     )
     outputs.dir(interviewAssets)
