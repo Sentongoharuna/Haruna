@@ -61,7 +61,7 @@ internal class InterviewLive27(
         val choices=Prompts119.probes(prompt,short)
         val items=choices+listOf(if(t.starred119)"Remove star from current question" else "Star current question","Defer unstarted question")
         android.app.AlertDialog.Builder(host).setTitle("Follow up   /   Q"+(t.index119+1))
-            .setItems(items.toTypedArray()){_,i->
+            .setAdapter(InterviewOptions119(host,items)){_,i->
                 if(rolling && enabled){
                     when(i){
                         3->t.star119()

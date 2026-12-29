@@ -109,3 +109,23 @@ internal class Wave119(context:android.content.Context,section:Section119,warn:I
         }
     }
 }
+
+/** The platform list item can inherit dark text even when the camera dialog is dark. */
+internal class InterviewOptions119(c:android.content.Context,options:List<String>):
+    android.widget.ArrayAdapter<String>(c,android.R.layout.simple_list_item_1,options){
+    private val skin=InterfaceSkin.active(c).forCamera()
+    override fun getView(position:Int,convertView:View?,parent:android.view.ViewGroup):View{
+        val row=convertView as? android.widget.TextView ?:android.widget.TextView(context).apply{
+            setTextColor(skin.ink)
+            setBackgroundResource(android.R.drawable.list_selector_background)
+            typeface=skin.font(false)
+            gravity=android.view.Gravity.CENTER_VERTICAL
+            textSize=16f
+            minHeight=context.px15(50)
+            val pad=context.px15(18)
+            setPadding(pad,context.px15(10),pad,context.px15(10))
+        }
+        row.text=getItem(position)
+        return row
+    }
+}

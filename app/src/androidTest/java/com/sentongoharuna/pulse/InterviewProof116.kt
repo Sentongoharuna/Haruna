@@ -27,6 +27,45 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
         SystemClock.sleep(800)
         save(name,requireNotNull(test.uiAutomation.takeScreenshot()))
     }
+    // An intentionally synthetic stereo sample for non-silent waveform verification.
+    // Never written to the user's recordings, question queue or latest Interview state.
+    val check119=Sound119(8000,2)
+    val random=java.util.Random(119L)
+    for(i in 0 until 108){
+        val data=java.nio.ByteBuffer.allocate(800*4)
+        val gain=when(i){
+            in 21..29,in 63..76->0.0
+            in 44..47->.99
+            else->.008+.43*random.nextDouble()*random.nextDouble()
+        }
+        repeat(800){
+            val sample=(gain*32767*(random.nextDouble()*2-1)).toInt()
+            data.putShort(sample.toShort());data.putShort((sample/2).toShort())
+        }
+        data.rewind()
+        check119.read(data,2,i*100000L)
+    }
+    val sample119=check119.finish().section(0,10800,-42,600)
+    check(sample119.gaps.size==2 && sample119.peak>.95 && sample119.left>sample119.right)
+    val board119=Bitmap.createBitmap(1080,650,Bitmap.Config.ARGB_8888)
+    ui{
+        val c=Canvas(board119)
+        c.drawColor(0xff101c2a.toInt())
+        val text119=Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.create("sans-serif-medium",0)}
+        fun print119(s:String,y:Float,size:Float,color:Int){
+            text119.textSize=size;text119.color=color;c.drawText(s,50f,y,text119)
+        }
+        print119("DU   /   INTERVIEW     +     AUDIO CHECK",68f,29f,0xff00e4bd.toInt())
+        print119("Stereo test signal",145f,54f,Color.WHITE)
+        print119("Synthetic PCM    /    8 kHz    /    10.8 seconds",198f,28f,0xffbbd6ec.toInt())
+        c.save();c.translate(50f,240f)
+        Wave119(app,sample119,-3,-42).apply{layout(0,0,980,192);draw(c)}
+        c.restore()
+        print119("PEAK   "+level119(sample119.peak)+" dBFS        RMS   "+level119(sample119.rms)+" dBFS",503f,36f,Color.WHITE)
+        print119("L   "+level119(sample119.left)+"      R   "+level119(sample119.right)+"       /       "+sample119.gaps.size+" gaps     "+seconds119(sample119.quiet)+" quiet",556f,29f,0xffbbd6ec.toInt())
+        print119("Red peaks above −3 dBFS    /    Gold below −42 dBFS RMS",610f,26f,0xffffb500.toInt())
+    }
+    save("Calibration",board119)
     val fixture=File(app.cacheDir,"guest116.mp4")
     test.context.assets.open("participant-check.mp4").use{data->fixture.outputStream().use{data.copyTo(it)}}
     val reader=MediaMetadataRetriever()

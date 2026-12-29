@@ -29,7 +29,7 @@ internal class Monitor119 {
     fun message(warn:Int)=when{
         current<0->"Mic muted or unavailable"
         db119(current)>=warn->"High peak · lower input"
-        quiet>=1500->"Low for "+seconds119(quiet)+" · check mic"
+        quiet>=1500->"Low "+seconds119(quiet)+" · mic?"
         else->"Peak "+level119(peak)+" dBFS"
     }
 }

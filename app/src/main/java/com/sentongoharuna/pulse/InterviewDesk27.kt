@@ -499,7 +499,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val nav=row(b)
         button(nav,"‹","previousClip119"){clip119=(clip119+parts.size-1)%parts.size;draw(true)}
         button(nav,title,"selectClip119",true,3f){
-            AlertDialog.Builder(a).setTitle("Listen by interval").setItems(parts.map{it.first}.toTypedArray()){_,i->clip119=i;draw(true)}.show()
+            AlertDialog.Builder(a).setTitle("Listen by interval").setAdapter(InterviewOptions119(a,parts.map{it.first})){_,i->clip119=i;draw(true)}.show()
         }
         button(nav,"›","nextClip119"){clip119=(clip119+1)%parts.size;draw(true)}
         line(b,clock27(from)+"   —   "+clock27(to)+"     "+sound.rate+" Hz   ·   "+sound.channels+" ch")
