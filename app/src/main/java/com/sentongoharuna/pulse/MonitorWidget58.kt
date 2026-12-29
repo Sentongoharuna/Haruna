@@ -133,10 +133,10 @@ internal object Panel58{
             v.setContentDescription(key,text)
         }
         val inside=Page108(c,id)
-        fun launch(key:Int,i:Intent){
+        fun launch(key:Int,i:Intent,label:String=mode.title){
             i.setAction(c.packageName+".panelOpen.$id.$key."+cam.name+"."+n).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            v.setOnClickPendingIntent(key,inside.add("field$key",name,mode.name,
-                d.space+"  ·  "+d.time,"Open tool ↗",PendingIntent.getActivity(c,id,i,flags)))
+            v.setOnClickPendingIntent(key,inside.add("field$key",name,label,
+                mode.title+"  ·  "+d.space+"  ·  "+d.time,"Open tool ↗",PendingIntent.getActivity(c,id,i,flags)))
         }
         fun press(key:Int,op:String){
             val i=Intent(c,MonitorWidget58::class.java).setAction(c.packageName+".panel58."+op).putExtra("id",id)
@@ -221,10 +221,10 @@ internal object Panel58{
         val links=Widget60.shortcuts(c,cam,n)
         for((k,stage)in listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review).zip(links)){
             set(k,Field58.steps[stage])
-            if(rolling)press(k,"refresh") else launch(k,Field58.open(c,cam,stage,id))
+            if(rolling)press(k,"refresh") else launch(k,Field58.open(c,cam,stage,id),Field58.steps[stage])
         }
         for((key,step) in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_body to Widget60.stages[n])){
-            if(rolling)press(key,"refresh") else launch(key,Field58.open(c,cam,step,id))
+            if(rolling)press(key,"refresh") else launch(key,Field58.open(c,cam,step,id),Field58.steps[step])
         }
         if(rolling)press(R.id.fm58_launch,"refresh")else launch(R.id.fm58_launch,ModeManager.intent(c,cam,mode))
         if(!rolling)inside.dashboard(21){

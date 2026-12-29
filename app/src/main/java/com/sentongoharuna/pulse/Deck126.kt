@@ -120,7 +120,7 @@ internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link1
             taps(1,item(1))
             val cpu=Dials111.load()
             listOf("$used%","%.1f GB".format(Locale.US,mem.availMem/1e9),cpu).forEachIndexed{i,value->
-                text(value,21+157*i,282,142,24,black,true)
+                text(value,21+157*i,282,142,if(value.length>10)16 else 24,black,true)
                 val fraction=listOf(used,(mem.availMem*100/mem.totalMem.coerceAtLeast(1)).toInt(),Regex("""\d+""").find(cpu)?.value?.toIntOrNull()?:0)[i]
                 rect(21+157*i,306,134,10,0x30000000);rect(21+157*i,306,fraction.coerceIn(0,100)*134/100,10,black)
             }
@@ -201,7 +201,8 @@ internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link1
             text("$hm  /  "+TimeZone.getDefault().id,214,168,268,17,black)
             taps(1,item(0))
             tag(caption(1),40,250,415,gold)
-            text(part(1)?.detail?.ifBlank{caption(2)}?:date,39,280,413,23,white,true)
+            val extra=part(1)?.detail.orEmpty()
+            text(extra.takeIf{it.isNotBlank() && it!=caption(2)}?:link.route+"   /   "+link.status,39,280,413,23,white,true)
             taps(2,item(1));text(caption(2).ifBlank{d.power},24,341,389,19,black,true)
             taps(3,item(2),tools)
         }
@@ -219,7 +220,7 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
     val disk=c.filesDir
     val free=(disk.usableSpace*100/disk.totalSpace.coerceAtLeast(1)).toInt()
     fun item(j:Int)=items.getOrNull(j)?.let{link(it.first,it.second.body)}?:if(j%2==0)sync else tools
-    fun keys(i:Int,y:Int,colors:List<Int>)=choices(i,y,colors,*Array(colors.size){item(it)})
+
     when(number){
         21->{
             tag("Field / $hm",20,26,197)
@@ -230,9 +231,10 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
             text(summary,30,294,439,21,white,true)
             taps(1,main)
             text("Battery    "+status.power,19,348,205,17,green,true)
-            text(detail.ifBlank{status.thermal},248,348,226,17)
+            text(detail.takeUnless{it.isBlank() || it=="—"}?:status.thermal,248,348,226,17)
             taps(2,main)
-            keys(3,400,listOf(white,white,black,white))
+            choices(3,400,listOf(white,white,black,white),item(0),item(1),item(2),
+                link("field"+R.id.fm58_launch,"Camera"))
         }
         22->{
             top();mid(hm,414,36,120,18)
@@ -255,16 +257,18 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
                 mid(s,425,86+42*i,107,if(i%2==0)16 else 20,if(i%2==0)gray else gold)
             taps(1,main,tools)
             rect(11,301,476,76,black,16)
-            text(info.ifBlank{status.space}+"   /   Free storage",29,321,430,18)
+            text("Storage   /   "+info.ifBlank{status.space+" free"},29,321,430,18)
             bar(29,342,439,free)
             taps(2,main)
-            keys(3,417,listOf(white,white,black))
+            choices(3,417,listOf(white,white,black),item(0),item(1),item(2))
         }
         24->{
             top()
             text(hm,415,26,72,16,black)
             for(i in 0..1){
-                val row=Array(4){item(4*i+it)}
+                val row=if(i==0)arrayOf(link("open"+R.id.mode_main),link("open"+R.id.mode_live),
+                    link("open"+R.id.mode_tiktok),link("open"+R.id.mode_status))
+                else arrayOf(link("open"+R.id.mode_interview),main.copy(first="Status"),sync,tools)
                 row.forEachIndexed{j,a->
                     mid(a.first,72+118*j,131+i*112,104,16,if((i==0 && j<2)||(i==1 && j==3))black else white)
                 }
@@ -277,12 +281,13 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
             top()
             val chunks=summary.split(" · ","\n")
             tag(chunks.first(),295,31,181,gold)
-            text(chunks.getOrElse(2){chunks.getOrElse(1){summary}},20,108,458,58,white,true)
+            val estimate=chunks.getOrElse(1){summary}.takeUnless{it=="Estimated recording time"}?:chunks.getOrNull(2).orEmpty()
+            text(estimate,20,108,458,if(estimate.length>15)29 else 58,white,true)
             repeat(66){i->rect(21+7*i,168,5,41,if(i*100<66*free)gold else 0xff394044.toInt(),2)}
             tag("$info free",24,232,218)
             tag("$free% available",290,232,186)
             taps(1,main);taps(2,main)
-            text(chunks.getOrNull(3)?:status.thermal,22,278,436,17,black,true)
+            text(summary.substringAfter("\n",status.thermal),22,278,436,17,black,true)
             choices(3,313,List(3){black},"Run sheet" to item(0).second,main.copy(first="Details"),sync)
         }
         26->{

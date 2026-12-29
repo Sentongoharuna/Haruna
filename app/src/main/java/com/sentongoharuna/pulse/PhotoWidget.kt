@@ -91,7 +91,11 @@ internal object PhotoWidget {
             val intent=Intent(c,target).setAction(c.packageName+".photoDesk."+id+"."+view+"."+m.name+"."+second.page.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if(extra)intent.putExtra(PhotoLab.EXTRA,m.name)
-            remote.setOnClickPendingIntent(view,inside.add("photo$view",active.shortName,title,
+            remote.setOnClickPendingIntent(view,inside.add("photo$view",title,when(view){
+                R.id.still_widget_open -> active.shortName+" photo"
+                R.id.still_widget_other -> second.shortName
+                else -> "Health"
+            },
                 details.joinToString(" · "),"Open camera tool ↗",PendingIntent.getActivity(c,id,intent,flags)))
         }
         val dest=if(m==DevelopUgandaCameraPage.LIVE)DevelopUgandaAllProCameraActivity::class.java else active.destination
