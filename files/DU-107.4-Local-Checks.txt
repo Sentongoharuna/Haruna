@@ -1,0 +1,12 @@
+BUILD SUCCESSFUL in 3s
+app 636 passed
+callserver 45 passed
+PASS: committed-source contracts verified
+31 ARM64 libraries verified
+Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+package: name='com.sentongoharuna.pulse.camera90' versionCode='30007' versionName='300.07-main107.4' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+41 widget previews with distinct layouts and fallback images
+fd10b0dafe28a5729453d62bdf3ecda82120ba5133625313ee01206c8847be11  /dev/shm/du1074/release/DU-Camera-107.4-V300.07.apk
+f38177b8754e49d622de27fcf3b3ff8ca1e97138
+41 packaged picker images identical to checked source resources
+Android permission list unchanged
