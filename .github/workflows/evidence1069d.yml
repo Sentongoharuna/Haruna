@@ -1,0 +1,56 @@
+name: DU 106.9 · verify and publish 41 Android widget screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1069d.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check APK release, Android run and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/releases/502661875 >metadata.json
+          jq -e '(.draft|not) and .prerelease and .tag_name=="du-106-30002" and .target_commitish=="5aa61e6bf184e466ef45399560c30a58139cb3fc" and (.assets|any(.name=="DU-Camera-106.9-V300.02.apk" and .digest=="sha256:4e02bcfa5f5d43ae54be5aac4329f92213e262d0921621e40467e82dd117dedb"))' metadata.json
+          mkdir shots
+          gh api "repos/$GH_REPO/actions/runs/52560667794/jobs" > jobs.json
+          jq -e '.jobs[]|select(.name=="controls (widgets)" and .head_sha=="5aa61e6bf184e466ef45399560c30a58139cb3fc" and .conclusion=="success")|.id' jobs.json
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/52560667794/artifacts?per_page=100" | jq -er '[.artifacts[] | select(.name | startswith("DU-Camera-1069-widgets-"))] | max_by(.id) | .id')
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > widgets.zip
+          unzip -q widgets.zip -d android
+          grep -F 'OK (1 device tests)' android/layout-test.txt
+          cp android/Widgets/preview_*.png shots/
+          cp android/layout-test.txt shots/
+          cd shots
+          python3 - <<'PYTHON'
+          import pathlib,struct,hashlib
+          files=list(pathlib.Path('.').glob('*.png'))
+          assert len(files)==41 and len({hashlib.sha256(f.read_bytes()).hexdigest() for f in files})==41
+          for f in files:
+              png=f.read_bytes()
+              assert png.startswith(bytes.fromhex("89504e470d0a1a0a")) and len(png)>5000
+              assert min(struct.unpack('>II', png[16:24]))>=450
+          PYTHON
+          echo 'Android 15 emulator captures of the 41 widget layouts at 366 dp wide. These include example data and unconfigured states. Measurements, permissions and accounts vary on a real phone.' > About.txt
+          sha256sum *.png > Screenshots-SHA256.txt
+          zip -q -0 DU-106.9-Widgets.zip *.png *.txt
+      - name: Attach and verify the screenshot archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload du-106-30002 shots/DU-106.9-Widgets.zip
+          curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-106-30002/DU-106.9-Widgets.zip" |cmp - shots/DU-106.9-Widgets.zip
