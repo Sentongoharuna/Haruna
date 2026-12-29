@@ -145,6 +145,18 @@ open class Panel111:AppWidgetProvider(){
                 op=="sync"->Sky111.request(c,id,true)
                 op=="next" || op=="prev"->e.putInt("page$id",at+if(op=="next")1 else -1)
                 op=="home"->e.putInt("page$id",0)
+                k==1 && op.startsWith("event")->{
+                    val index=op.removePrefix("event").toIntOrNull()
+                    if(index!=null && index in 0..31){
+                        e.putInt("page$id",index)
+                        Deck104.prefs(c).edit().remove("inside$id").remove("turn$id").remove("parent125.$id").apply()
+                    }
+                }
+                k==3 && op.startsWith("task") && Journal111.safe(c) && p.getBoolean("show$id",false)->{
+                    val index=op.removePrefix("task").toIntOrNull()
+                    if(index!=null && index in Journal111.rows(p,id).indices)
+                        e.putInt("done$id",Journal111.done(p,id) xor (1 shl index))
+                }
                 k==2 && Journal111.safe(c) && op in listOf("add","undo")->
                     e.putInt(key,(p.getInt(key,0)+if(op=="add")1 else -1).coerceIn(0,p.getInt("goal$id",1)))
                 k==3 && op=="check" && Journal111.safe(c) && p.getBoolean("show$id",false)->{

@@ -26,5 +26,5 @@ for receiver in ET.parse(main/'AndroidManifest.xml').iter('receiver'):
         assert signature not in seen, name
         seen.add(signature)
         providers.add(name)
-assert len(providers) == 40
+assert len(providers) == 41
 print(len(providers),'widget previews with distinct layouts and fallback images')

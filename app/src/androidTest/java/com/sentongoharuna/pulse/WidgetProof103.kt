@@ -300,9 +300,9 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         shot("Sizes106")
         val providers=android.appwidget.AppWidgetManager.getInstance(a).installedProviders
             .filter{it.provider.packageName==a.packageName}.sortedBy{it.provider.className}
-        check(providers.size==40)
-        check(providers.map{it.previewImage}.distinct().size==40)
-        check(providers.map{it.previewLayout}.distinct().size==40)
+        check(providers.size==41)
+        check(providers.map{it.previewImage}.distinct().size==41)
+        check(providers.map{it.previewLayout}.distinct().size==41)
         for((ix,items) in providers.chunked(6).withIndex()){
             ui{
                 holder.removeAllViews()

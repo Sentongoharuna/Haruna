@@ -44,6 +44,8 @@ internal class Page108(val c:Context,val id:Int){
     fun feature(line:String,tap:PendingIntent){
         featured+=Ticker113.Entry(line,tap)
     }
+    // Personal panels already bind their own privacy-filtered ticker.
+    fun finishPersonal(main:RemoteViews)=Studio112.finish(c,id,selected(main))
     fun finish(main:RemoteViews):RemoteViews{
         val display=selected(main)
         Ticker113.pages(c,id,display,pages,featured)
@@ -60,6 +62,20 @@ internal class Page108(val c:Context,val id:Int){
         val active=pages.values.elementAt(n)
         val frame=Frame108.read(c,id)
         val r=draw(c,id,active,n+1,pages.size,frame)
+        if(android.os.Build.VERSION.SDK_INT>=31 && frame.h>=200 && frame.w>=175){
+            val entries=listOf(Scroll125.Entry(pages.keys.elementAt(n),active.title+"   ·   ${n+1} / ${pages.size}",
+                listOf(active.body,active.detail).filter{it.isNotBlank()}.joinToString("\n"))) +
+                pages.entries.filterIndexed{i,_ -> i!=n}.map{(dest,item)->
+                    Scroll125.Entry(dest,"›   "+item.title,item.body)
+                }
+            val template=Intent(c,PageReceiver108::class.java).setAction("du.scroll.$id")
+                .putExtra("op","scroll").putExtra("id",id)
+            r.setViewVisibility(R.id.text108,View.GONE)
+            r.setViewVisibility(R.id.sub108,View.GONE)
+            r.setViewVisibility(R.id.list112,View.GONE)
+            Scroll125.bind(c,r,template,entries)
+            return r
+        }
         // Use the same already privacy-filtered sections for the navigation list.
         if(frame.h<236 || frame.w<180 || active.body.length+active.detail.length>frame.w/3 && frame.h<360)return r
         val siblings=pages.entries.filter{it.value.body.isNotBlank() && it.value.body!=active.body}
@@ -110,6 +126,9 @@ internal class Page108(val c:Context,val id:Int){
             val sync=key(c,id,"refresh")
             val pad=c.dp76(if(small)3 else 11)
             r.setViewPadding(R.id.panel108,pad,pad,pad,pad)
+            show(R.id.scroll125,false)
+            show(R.id.list112,false)
+            show(R.id.text108,true)
             show(R.id.top108,!small)
             show(R.id.foot108,!tiny)
             show(R.id.sub108,!small && frame.h>=199 && page.detail.isNotBlank())
@@ -150,8 +169,13 @@ class PageReceiver108:BroadcastReceiver(){
         val dial=owner.className==DialWidget103::class.java.name
         val world=World103.kind(c,id)
         val tile=Tiles106.kind(c,id)
-        fun reset(){edit.remove("inside$id").remove("turn$id")}
+        fun reset(){edit.remove("inside$id").remove("turn$id").remove("parent125.$id").remove("turn125.$id")}
         when(op){
+            "shot125"->if(owner.className==NextShotWidget::class.java.name && !Call76.locked(c)){
+                val store=DevelopUgandaV269StoryDeskStore
+                if(page in store.SHOTS && store.shotListEnabled(c))
+                    store.setShotDone(c,page,!store.isShotDone(c,page))
+            }
             "clock112"->edit.putInt("clock112.$id",(p.getInt("clock112.$id",0)+1)%3)
             "stamp112"->edit.putLong("stamp112.$id",System.currentTimeMillis())
             "torch"->{
@@ -159,9 +183,23 @@ class PageReceiver108:BroadcastReceiver(){
                 else android.widget.Toast.makeText(c,"Unlock the phone and finish recording before using the torch",0).show()
                 return
             }
-            "go"->{reset();edit.putString("inside$id",page)}
+            "scroll","go"->{
+                val dest=if(op=="scroll")i.getStringExtra("destination125")?:return else page
+                val from=p.getString("inside$id",null)
+                reset()
+                if(from!=null){
+                    edit.putString("parent125.$id",from).putInt("turn125.$id",p.getInt("turn$id",0))
+                }
+                edit.putString("inside$id",dest)
+            }
             "next","prev"->edit.putInt("turn$id",p.getInt("turn$id",0)+if(op=="next")1 else -1)
-            "back"->reset()
+            "back"->{
+                reset()
+                p.getString("parent125.$id",null)?.let{parent->
+                    edit.putString("inside$id",parent).putInt("turn$id",p.getInt("turn125.$id",0))
+                }
+                edit.remove("parent125.$id").remove("turn125.$id")
+            }
             "line"->if(dial && !Call76.locked(c)){
                 if(page=="-")edit.remove("sim108.$id")
                 else if(Data76.sims(c).any{it.accountHandle.id==page})edit.putString("sim108.$id",page)
@@ -246,6 +284,10 @@ class PageReceiver108:BroadcastReceiver(){
         }
         edit.apply()
         val reload=op=="refresh" || op=="region" || op=="city"
+        if(op=="refresh" && Personal111.kind(c,id)>=0){
+            c.sendBroadcast(Intent("du.personal111.sync").setComponent(owner).putExtra("id",id))
+            return
+        }
         if(world>=0){
             if(reload)World103.refresh(c,id,world,false) else World103.draw(c,id,world)
         }else{

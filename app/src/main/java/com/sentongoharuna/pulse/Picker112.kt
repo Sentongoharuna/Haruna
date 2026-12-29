@@ -52,6 +52,7 @@ internal object Picker112 {
     fun sample(c:Context,owner:ComponentName,theme:Theme112?=null):Example{
         val name=owner.shortClassName.substringAfterLast('.')
         if(name=="FruitRush124")return Example(FruitRush124.preview(c),472)
+        if(name=="WorldDesk125")return Example(Monitor125(c,-125).view(),505)
         val headlines=listOf("Weather alert for the coast","Public bulletins","Local community updates",
             "World news briefing","Air travel and maritime updates","Regional weather forecast",
             "International media round-up","World news and public alerts","Satellite tracking updates",

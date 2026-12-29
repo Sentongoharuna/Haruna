@@ -17,7 +17,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     check(Build.MODEL.contains("sdk",true) || Build.HARDWARE in listOf("ranchu","goldfish"))
     val manager=AppWidgetManager.getInstance(c)
     val all=manager.installedProviders.filter{it.provider.packageName==c.packageName}
-    check(all.size==40 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
+    check(all.size==41 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
     val root=File(c.filesDir,"picker").apply{mkdirs()}
     t.runOnMainSync{
         val root=FrameLayout(c)
@@ -45,13 +45,16 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         val name=info.provider.shortClassName.substringAfterLast('.')
         val sample=Picker112.sample(c,info.provider)
         val game=name=="FruitRush124"
-        val view=if(game)FruitRush124.turn(c,700124,-1) else sample.view
+        val monitor=name=="WorldDesk125"
+        val view=if(game)FruitRush124.turn(c,700124,-1) else if(monitor)Monitor125(c,700125).view() else sample.view
         val height=sample.height
         val styled=Picker112.sample(c,info.provider,Theme112.samples[2])
         t.runOnMainSync{
             val host=FrameLayout(c)
             val root=styled.view.apply(c,host)
-            if(game){
+            if(monitor){
+                check(root.findViewById<android.widget.ImageView>(R.id.planet125).drawable!=null)
+            }else if(game){
                 check(root.findViewById<android.widget.ImageView>(R.id.fruitBoard124).drawable!=null)
                 check(root.findViewById<View>(R.id.fruitInfo124).contentDescription.contains("Level 1"))
             }else{
@@ -70,7 +73,8 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
                     View.MeasureSpec.makeMeasureSpec(b.height,View.MeasureSpec.EXACTLY))
                 frame.layout(0,0,px(w),b.height)
                 val result=inspect105(frame,name,w)
-                if(game)check(result=="$name,$w,67,"){result}
+                if(game)check(result=="$name,$w,75,"){result}
+                if(monitor)check(result=="$name,$w,20,"){result}
                 report.add(result)
             }
             frame.draw(Canvas(b))

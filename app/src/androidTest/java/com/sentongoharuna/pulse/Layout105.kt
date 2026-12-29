@@ -21,7 +21,7 @@ internal fun inspect105(root:ViewGroup,provider:String,width:Int):String{
             targets++
             if(r.isEmpty || !Rect.intersects(r,Rect(0,0,root.width,root.height)))notes.add("hidden:$key")
         }
-        if(v.id==R.id.fruitBoard124 && v is android.widget.ImageView){
+        if((v.id==R.id.fruitBoard124 || v.id==R.id.planet125) && v is android.widget.ImageView){
             check(v.drawable!=null && !r.isEmpty)
             content.union(r)
         }

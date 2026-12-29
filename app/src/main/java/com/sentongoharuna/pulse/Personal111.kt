@@ -107,14 +107,16 @@ internal object Personal111{
         val title=if(sample)labels[k]+"  ·  Sample" else labels[k]
         var heading=title
         var a="";var b="";var image:Bitmap?=null
+        val pages=Page108(c,id)
+        val details=Page108.key(c,id,"go","personal")
         val config=edit(c,id)
         fun cmd(name:String)=PendingIntent.getBroadcast(c,id,Intent(c,types[k]).setAction("du.personal111.$name").putExtra("id",id),Tiles106.flags)
         var buttons=listOf("‹ Prev" to cmd("prev"),"Refresh" to cmd("sync"),"Next ›" to cmd("next"))
         var body=cmd("next")
         val feed=mutableListOf<Ticker113.Entry>()
         val roomy=!sample && !lean && Ticker113.fits(c,v,f)
-        fun item(line:String,tap:PendingIntent=config){
-            if(roomy)feed+=Ticker113.Entry(line,tap)
+        fun item(line:String,tap:PendingIntent=details){
+            if(!sample)feed+=Ticker113.Entry(line,tap)
         }
         var night=false
         val r=Sky111.region(p,id)
@@ -164,6 +166,11 @@ internal object Personal111{
             1->{
                 val list=if(sample)null else Journal111.events(c,now,Journal111.shift(now,14),visible)
                 item(Journal111.stamp(now,"EEEE, d MMMM")+" · "+(list?.let{"${it.size} appointments in 14 days"}?:"Allow calendar access"))
+                list.orEmpty().take(32).forEachIndexed{index,event->
+                    pages.add("event$index",Journal111.stamp(event.at),event.name.ifBlank{"Appointment"},
+                        listOf(event.place,if(event.allDay)"All day" else "${(event.end-event.at)/60000} min").filter{it.isNotBlank()}.joinToString(" · "),
+                        "Show on widget",cmd("event$index"))
+                }
                 list.orEmpty().take(5).forEach{
                     item(Journal111.stamp(it.at,if(it.allDay)"EEE d MMM · 'All day'" else "EEE d MMM · HH:mm")+
                         (if(it.allDay)"" else " · ${(it.end-it.at)/60000} min")+(if(it.alarm)" · Reminder" else ""))
@@ -216,6 +223,11 @@ internal object Personal111{
                 val done=Journal111.done(p,id)
                 val ix=Math.floorMod(pos,list.size.coerceAtLeast(1))
                 if(visible){
+                    list.forEachIndexed{index,line->
+                        val checked=done and (1 shl index)!=0
+                        pages.add("task$index","Checklist   ·   ${index+1} / ${list.size}",line,
+                            if(checked)"Completed" else "To do",if(checked)"Reopen" else "Complete",cmd("task$index"))
+                    }
                     item("Checklist · ${Integer.bitCount(done)} completed · ${list.size-Integer.bitCount(done)} left")
                     item(if(audio(c,id).exists())"Voice note saved · Tap to review" else "Tap to add a voice note",edit(c,id,true))
                 }else item("Private · Tap to edit note visibility")
@@ -271,6 +283,15 @@ internal object Personal111{
                 }
             }
         }
+        pages.add("personal",heading,a,b,"Refresh",cmd("sync"))
+        if(k==2){
+            pages.add("log","Daily routine",b,"Log one entry for today","+ Log",cmd("add"))
+            pages.add("undo","Daily routine",b,"Remove one entry for today","Undo",cmd("undo"))
+        }
+        feed.forEachIndexed{i,row->
+            pages.add("info$i",heading,row.line,if(k==0)city else title,"Refresh",cmd("sync"))
+        }
+        val settings=pages.settings(config)
         val pad=c.dp76(if(mini)3 else if(style==3)22 else 13)
         v.setViewPadding(R.id.tile_content,pad,c.dp76(7),pad,c.dp76(7))
         if(lean){
@@ -290,8 +311,8 @@ internal object Personal111{
         text(R.id.tile_label,heading,12,color);text(R.id.tile_value,a,if(small)13 else 17)
         text(R.id.tile_detail,b,12);text(R.id.tile_edit,"Edit",12,color)
         v.setInt(R.id.tile_detail,"setMaxLines",if(small)1 else 3)
-        v.setOnClickPendingIntent(R.id.tile_edit,config);v.setOnClickPendingIntent(R.id.tile_label,config)
-        v.setOnClickPendingIntent(R.id.tile_body,body)
+        v.setOnClickPendingIntent(R.id.tile_edit,settings);v.setOnClickPendingIntent(R.id.tile_label,details)
+        v.setOnClickPendingIntent(R.id.tile_body,if(body==config)details else body)
         buttons.forEachIndexed{i,(name,intent)->
             val key=listOf(R.id.tile_btn0,R.id.tile_btn1,R.id.tile_btn2)[i]
             text(key,name,12,if(i==1)color else ink);v.setOnClickPendingIntent(key,intent)
@@ -302,6 +323,6 @@ internal object Personal111{
         v.setOnClickPendingIntent(R.id.signal_lamp,cmd("sync"))
         if(roomy)Ticker113.bind(c,v,feed,Ticker113.moving(c,id))
         else if(!sample)v.setViewVisibility(R.id.band113,View.GONE)
-        return if(lean)v else Studio112.finish(c,id,v)
+        return if(lean || sample)v else pages.finishPersonal(v)
     }
 }

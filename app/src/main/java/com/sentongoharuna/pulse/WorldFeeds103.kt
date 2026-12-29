@@ -12,11 +12,11 @@ import java.util.concurrent.TimeUnit
 
 /** Public read-only subset of the DUWM catalogue. No location, credentials or DU identity. */
 internal data class News103(val title:String,val url:String="",val level:Int=0,
-    val lat:Double?=null,val lon:Double?=null,val published:Long=0,val course:Double?=null){
-    fun json()=JSONObject().put("t",title).put("u",url).put("s",level).put("a",lat).put("o",lon).put("p",published).put("track",course)
+    val lat:Double?=null,val lon:Double?=null,val published:Long=0,val course:Double?=null,val excerpt:String=""){
+    fun json()=JSONObject().put("t",title).put("u",url).put("s",level).put("a",lat).put("o",lon).put("p",published).put("track",course).put("excerpt",excerpt)
     companion object{
         fun from(j:JSONObject)=News103(j.optString("t"),j.optString("u"),j.optInt("s"),
-            j.optDouble("a").takeIf{it.isFinite()},j.optDouble("o").takeIf{it.isFinite()},j.optLong("p"),Tracks115.bearing(j.optDouble("track")))
+            j.optDouble("a").takeIf{it.isFinite()},j.optDouble("o").takeIf{it.isFinite()},j.optLong("p"),Tracks115.bearing(j.optDouble("track")),j.optString("excerpt"))
     }
 }
 internal data class Bulletin103(val source:String,val records:List<News103>,val at:Long,val failed:Boolean)
@@ -144,18 +144,29 @@ internal object WorldFeeds103 {
         val result=mutableListOf<News103>()
         var inside=false
         var title=""
+        var excerpt=""
         var link=""
         var date=0L
         val fmt=java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z",Locale.US)
         while(p.next()!=XmlPullParser.END_DOCUMENT && result.size<40){
             if(p.eventType==XmlPullParser.START_TAG)when(p.name){
-                "item","entry"->{inside=true;title="";link="";date=0}
+                "item","entry"->{inside=true;title="";link="";date=0;excerpt=""}
                 "title"->if(inside)title=p.nextText().trim()
+                "description","summary"->if(inside){
+                    // Read plain feed text only. Ignore markup, links and embedded images.
+                    val depth=p.depth
+                    val text=StringBuilder()
+                    while(p.next()!=XmlPullParser.END_DOCUMENT && !(p.eventType==XmlPullParser.END_TAG && p.depth==depth)){
+                        if(p.eventType==XmlPullParser.TEXT && text.length<1500)text.append(p.text.take(1500))
+                    }
+                    excerpt=text.toString().replace(Regex("<[^>]*>")," ").replace("&amp;","&")
+                        .replace(Regex("\\s+")," ").trim().take(300)
+                }
                 "pubDate"->if(inside){val value=p.nextText();date=runCatching{fmt.parse(value)?.time}.getOrNull()?:0}
                 "link"->if(inside)link=p.getAttributeValue(null,"href")?:p.nextText()
             }
             if(p.eventType==XmlPullParser.END_TAG && (p.name=="item"||p.name=="entry")){
-                if(title.isNotBlank())result.add(News103(title,safe(link),if(warning.containsMatchIn(title))1 else 0,published=date))
+                if(title.isNotBlank())result.add(News103(title,safe(link),if(warning.containsMatchIn(title))1 else 0,published=date,excerpt=excerpt))
                 inside=false
             }
         }

@@ -30,12 +30,12 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
     // Exercise the actual home-screen RemoteViews and restore the move log between taps.
     fun board124(name:String,tap:Int):String{
         val remote=FruitRush124.turn(app,800124,tap)
-        val bitmap=Bitmap.createBitmap(800,1050,Bitmap.Config.ARGB_8888)
+        val bitmap=Bitmap.createBitmap(800,1145,Bitmap.Config.ARGB_8888)
         val info=ui{
             val view=remote.apply(app,FrameLayout(app))
             view.measure(View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1050,View.MeasureSpec.EXACTLY))
-            view.layout(0,0,800,1050)
+                View.MeasureSpec.makeMeasureSpec(1145,View.MeasureSpec.EXACTLY))
+            view.layout(0,0,800,1145)
             check(view.findViewById<View>(R.id.fr124_26).hasOnClickListeners())
             view.draw(Canvas(bitmap))
             view.findViewById<View>(R.id.fruitInfo124).contentDescription.toString()
@@ -45,7 +45,55 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
     }
     check(board124("Fruit",-1).contains("20 moves"))
     check(board124("Selected",26).contains("selected"))
-    check(board124("Cascade",34).contains("19 moves"))
+    check(board124("Cascade",73).contains("19 moves"))
+    check(board124("Timed",68).contains("19 moves"))
+    check(board124("Paused",68).contains("Paused"))
+    val sampleTime=System.currentTimeMillis()
+    val samples=List(5){k->News103("SAMPLE 0${k+1} · Airborne · ${8000+k*450} m · ${720+k*14} km/h",
+        lat=.4+k*.7,lon=32.4-k*1.3,published=sampleTime-k*60000,course=k*50.0)}
+    val fixture=Bulletin103(WorldFeeds103.AIR,samples,sampleTime,false)
+    val desk=Monitor125(app,800125,listOf(fixture))
+    desk.p.edit().clear().apply()
+    fun world(name:String,key:Int){
+        desk.press(key)
+        val remote=desk.view()
+        val bitmap=Bitmap.createBitmap(720,992,Bitmap.Config.ARGB_8888)
+        ui{
+            val host=android.appwidget.AppWidgetHostView(app)
+            val view=remote.apply(app,host)
+            view.measure(View.MeasureSpec.makeMeasureSpec(720,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(992,View.MeasureSpec.EXACTLY))
+            view.layout(0,0,720,992)
+            check(view.findViewById<View>(R.id.desk125_17).hasOnClickListeners())
+            view.draw(Canvas(bitmap))
+        }
+        save(name,bitmap)
+    }
+    world("Globe",16)
+    world("Sections",17)
+    world("Aircraft",0)
+    check(desk.section==0)
+    world("Details",0)
+    check(desk.selected?.n?.title==samples.first().title)
+    desk.press(13)
+    desk.press(12)
+    check(desk.selected==null && desk.saved.size==1)
+    world("SavedWorld",18)
+    world("Options",19)
+    desk.press(16)
+    check(desk.section==Monitor125.HOME)
+    if(android.os.Build.VERSION.SDK_INT>=31){
+        val longer=Monitor125(app,800125,listOf(fixture.copy(records=samples+samples.map{it.copy(title="TEST "+it.title)})))
+        longer.press(8)
+        val view=longer.view()
+        ui{
+            val rows=view.apply(app,android.appwidget.AppWidgetHostView(app)).findViewById<ListView>(R.id.scroll125)
+            check(rows.count==10)
+        }
+        longer.choose("0|"+longer.entries(longer.feeds).last().key)
+        check(longer.selected!=null)
+    }
+    desk.p.edit().clear().apply()
     // An intentionally synthetic stereo sample for non-silent waveform verification.
     // Never written to the user's recordings, question queue or latest Interview state.
     val check119=Sound119(8000,2)

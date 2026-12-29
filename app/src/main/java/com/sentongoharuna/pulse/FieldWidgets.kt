@@ -186,6 +186,12 @@ internal object FieldWidgets {
             FieldWidgetKind.SHOT -> {
                 open(R.id.widget_open, "Shot planner", DevelopUgandaV269SmartStoryDeskActivity::class.java)
                 val desk = DevelopUgandaV269StoryDeskStore
+                if(id>0 && desk.shotListEnabled(c))desk.SHOTS.forEach{shot->
+                    val done=desk.isShotDone(c,shot)
+                    inside.add("shot.$shot","Shot list · ${desk.progress(c)}%",shot,
+                        if(done)"Complete" else "Still to shoot",if(done)"Reopen" else "Mark complete",
+                        Page108.key(c,id,"shot125",shot))
+                }
                 when {
                     id==-500 -> "Shot checklist  ·  Sample"
                     !desk.shotListEnabled(c) -> "Shot checklist is off"
@@ -205,6 +211,10 @@ internal object FieldWidgets {
         WidgetTools21.decorate(c,remote,kind,id,deck,inside)
         remote.setOnClickPendingIntent(R.id.field_widget_title,inside.add("summary",c.getString(kind.title),
             detail.ifBlank{system108.space+" free"},"Battery "+system108.power,"Refresh",Page108.key(c,id,"refresh")))
+        if(kind==FieldWidgetKind.SHOT && id>0 && DevelopUgandaV269StoryDeskStore.shotListEnabled(c)){
+            val shot=DevelopUgandaV269StoryDeskStore.activeShot(c)
+            remote.setOnClickPendingIntent(R.id.field_widget_detail,Page108.key(c,id,"go","shot.$shot"))
+        }
         return inside.finish(remote)
     }
 
