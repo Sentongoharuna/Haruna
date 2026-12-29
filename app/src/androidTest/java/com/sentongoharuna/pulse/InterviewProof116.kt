@@ -51,8 +51,8 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
     val sampleTime=System.currentTimeMillis()
     val samples=List(5){k->News103("SAMPLE 0${k+1} · Airborne · ${8000+k*450} m · ${720+k*14} km/h",
         lat=.4+k*.7,lon=32.4-k*1.3,published=sampleTime-k*60000,course=k*50.0)}
-    val fixture=Bulletin103(WorldFeeds103.AIR,samples,sampleTime,false)
-    val desk=Monitor125(app,800125,listOf(fixture))
+    val airFixture=Bulletin103(WorldFeeds103.AIR,samples,sampleTime,false)
+    val desk=Monitor125(app,800125,listOf(airFixture))
     desk.p.edit().clear().apply()
     fun world(name:String,key:Int){
         desk.press(key)
@@ -83,7 +83,7 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
     desk.press(16)
     check(desk.section==Monitor125.HOME)
     if(android.os.Build.VERSION.SDK_INT>=31){
-        val longer=Monitor125(app,800125,listOf(fixture.copy(records=samples+samples.map{it.copy(title="TEST "+it.title)})))
+        val longer=Monitor125(app,800125,listOf(airFixture.copy(records=samples+samples.map{it.copy(title="TEST "+it.title)})))
         longer.press(8)
         val view=longer.view()
         ui{
