@@ -7,7 +7,9 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.SystemClock
 import android.view.inspector.WindowInspector
-import android.widget.Button
+import android.widget.*
+import android.view.View
+import android.view.ViewGroup
 import androidx.camera.view.PreviewView
 import java.io.File
 
@@ -132,13 +134,47 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             touch117("i27_settings117")
             touch117("i27_m117keep")
             check(prefs.getBoolean("m117keep",false))
+            touch117("i27_page0");touch117("i27_console119")
+            for(option in listOf("audio","guide","keep"))touch117("i27_i119"+option)
+            shot("Sound")
+            touch117("i27_queue119");touch117("i27_set119Accountability")
+            touch117("i27_next119")
+            shot("Questions")
+            touch117("i27_add1190")
+            val script=Prompts119.parse(prefs.getString("questions47","").orEmpty())
+            check(script.size==6 && script[2].contains("records"))
+            touch117("i27_up119");touch117("i27_down119")
             touch117("i27_close")
             val shutter="gi4_professional_record_tally"
             waitFor("Ready"){find(shutter)?.isEnabled==true && cam.hasWindowFocus()}
             SystemClock.sleep(2200)
             touch117(shutter)
             waitFor("Recording"){live.rolling && live.recordedMs50>1900}
+            check(live.strip119.guide && live.strip119.audio)
+            touch117("q47")
             shot("Recording")
+            touch117("q47");SystemClock.sleep(550)
+            touch117("q47")
+            waitFor("Answer clock"){live.turns47.stage119==3 && live.turns47.elapsed119(live.recordedMs50)>600}
+            shot("Answer")
+            touch117("q119")
+            shot("Follow")
+            waitFor("Select live follow-up"){
+                WindowInspector.getGlobalWindowViews().any{w->
+                    val list=w.findViewById<ListView>(android.R.id.list)
+                    list!=null && list.childCount>0 && list.performItemClick(list.getChildAt(0),0,list.adapter.getItemId(0))
+                } || WindowInspector.getGlobalWindowViews().any{w->
+                    fun select(view:View):Boolean{
+                        if(view is ListView && view.childCount>0)return view.performItemClick(view.getChildAt(0),0,view.adapter.getItemId(0))
+                        if(view is ViewGroup)for(i in 0 until view.childCount)if(select(view.getChildAt(i)))return true
+                        return false
+                    }
+                    select(w)
+                }
+            }
+            touch117("q47")
+            check(live.turns47.current119==Prompts119.probes(script.first()).first())
+            check(live.strip119.meter.count>0)
             touch117(shutter)
             val state=InterviewMaster116.state(app)
             waitFor("Saved master"){!cam.studioRecording() && state.contains("source")}
@@ -152,7 +188,21 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             ui{live.show()}
             shot("Saved")
             check(live.movementOn)
-            touch117("i27_directorDesk116");touch117("i27_reset116")
+            touch117("i27_console119");touch117("i27_review119");touch117("i27_scan119")
+            waitFor("Audio review"){find("i27_levels119")!=null && find("i27_response1190")!=null}
+            shot("Audio")
+            touch117("i27_response1190")
+            check(ui{(find("i27_selectClip119") as TextView).text.toString().contains("Answer")})
+            shot("Response")
+            touch117("i27_play119");SystemClock.sleep(400);touch117("i27_stop119")
+            val marks=Review119.load(app,state.getString("latest","").orEmpty()).single()
+            check(marks.a1>marks.a0 && marks.a0>marks.q1 && marks.q1>marks.q0)
+            File(dir,"sound.txt").writeText("CameraX status samples "+live.strip119.meter.count+
+                " · Question "+(marks.q1-marks.q0)+" ms · Wait "+(marks.a0-marks.q1)+" ms · Answer "+(marks.a1-marks.a0)+" ms\n"+
+                ui{(find("i27_levels119") as TextView).text.toString()})
+            touch117("i27_back119");touch117("i27_reset119")
+            check(!prefs.getBoolean("i119audio",false) && prefs.getString("questions47","").orEmpty().contains("records"))
+            touch117("i27_page0");touch117("i27_directorDesk116");touch117("i27_reset116")
             check(!live.director.on)
             touch117("i27_close")
         }finally{finish(cam)}

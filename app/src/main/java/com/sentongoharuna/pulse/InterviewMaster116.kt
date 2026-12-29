@@ -14,7 +14,7 @@ import kotlin.math.abs
 internal object InterviewMaster116 {
     @Volatile var capturing=false
     fun state(c:Context)=c.duSharedPreferences("interview116.masters",0)
-    fun saved(c:Context,uri:Uri,ms:Long,audio:Boolean){
+    fun saved(c:Context,uri:Uri,ms:Long,audio:Boolean,cues:List<Cue47> = emptyList()){
         if(uri==Uri.EMPTY)return
         val prefs=c.duSharedPreferences("interview27",0)
         val verify=prefs.getBoolean("d116verify",true)
@@ -22,6 +22,7 @@ internal object InterviewMaster116 {
         val id=UUID.randomUUID().toString()
         state(c).edit().putString("latest",id).putString("source",uri.toString())
             .putString("check",if(verify || backup)"Checking original…" else "Original saved · checks off").apply()
+        Review119.remember(c.applicationContext,id,cues)
         if(!verify && !backup)return
         val request=OneTimeWorkRequestBuilder<MasterWorker116>().setInputData(workDataOf(
             "source" to uri.toString(),"expected" to ms,"mic" to audio,"backup" to backup,"id" to id)).build()

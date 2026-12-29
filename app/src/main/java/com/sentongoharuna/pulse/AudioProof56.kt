@@ -28,7 +28,10 @@ internal object AudioProof56 {
                 (if(thirds.any{it>=0})"\nPeak by third (dBFS)   "+thirds.joinToString("   /   "){db(it)} else "")
         }
     }
-    fun decode(c:Context,u:Uri,progress:(Int)->Unit={}):Result? {
+    fun decode(c:Context,u:Uri,progress:(Int)->Unit={}):Result? =
+        inspect(c,u,progress,null)
+    fun inspect(c:Context,u:Uri,progress:(Int)->Unit,
+                observer:((java.nio.ByteBuffer,Int,Long,Int,Int)->Unit)?):Result? {
         val source=MediaExtractor()
         var codec:MediaCodec?=null
         try{
@@ -42,6 +45,8 @@ internal object AudioProof56 {
             dec.configure(fmt,null,null,0);dec.start()
             val buffer=MediaCodec.BufferInfo()
             var encoding=AudioFormat.ENCODING_PCM_16BIT
+            var rate=0
+            var channels=0
             var eos=false
             var peak=0.0
             var squares=0.0
@@ -64,6 +69,10 @@ internal object AudioProof56 {
                 val n=dec.dequeueOutputBuffer(buffer,5000)
                 if(n==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
                     val out=dec.outputFormat
+                    if(observer!=null){
+                        rate=out.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        channels=out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    }
                     if(out.containsKey(MediaFormat.KEY_PCM_ENCODING))encoding=out.getInteger(MediaFormat.KEY_PCM_ENCODING)
                     check(encoding==AudioFormat.ENCODING_PCM_16BIT || encoding==AudioFormat.ENCODING_PCM_FLOAT)
                 }
@@ -73,6 +82,7 @@ internal object AudioProof56 {
                     if(buffer.size>0 && buffer.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0){
                         val data=requireNotNull(dec.getOutputBuffer(n)).order(ByteOrder.nativeOrder())
                         val bytes=if(encoding==AudioFormat.ENCODING_PCM_FLOAT)4 else 2
+                        observer?.invoke(data.asReadOnlyBuffer().order(ByteOrder.nativeOrder()),bytes,buffer.presentationTimeUs,rate,channels)
                         var top=0.0
                         while(data.remaining()>=bytes){
                             val x=if(bytes==2)data.short/32768.0 else data.float.toDouble()

@@ -21,5 +21,5 @@ for name in $(adb shell run-as "$app" ls files/proof116|tr -d '\r');do
   adb exec-out run-as "$app" cat "files/proof116/$name" >"proof94/$name"
 done
 grep -F "OK (1 device tests)" proof94/test.txt
-cat proof94/audit.txt proof94/movement.txt
-test "$(ls proof94/*.png|wc -l)" = 16
+cat proof94/audit.txt proof94/movement.txt proof94/sound.txt
+test "$(ls proof94/*.png|wc -l)" = 22

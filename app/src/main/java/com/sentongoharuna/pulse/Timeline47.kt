@@ -33,7 +33,40 @@ internal class Turns47{
     private var script=listOf<String>()
     private val done=mutableListOf<Cue47>()
     private val current=mutableListOf<Long>()
-    fun reset(text:String){script=text.lines().map{it.trim()}.filter{it.isNotBlank()};done.clear();current.clear()}
+    private val stars=mutableSetOf<Int>()
+    val index119 get()=done.size
+    val size119 get()=script.size
+    val stage119 get()=current.size
+    val last119 get()=done.lastOrNull()
+    val current119 get()=script.getOrNull(done.size).orEmpty()
+    val next119 get()=script.getOrNull(done.size+1)
+    fun elapsed119(now:Long)=current.lastOrNull()?.let{(now-it).coerceAtLeast(0L)}?:0L
+    fun star119():Boolean{
+        val n=done.size
+        if(!stars.add(n)){stars.remove(n);return false}
+        return true
+    }
+    val starred119 get()=done.size in stars
+    fun defer119():Boolean{
+        if(current.isNotEmpty() || next119==null)return false
+        val item=current119
+        script=script.toMutableList().apply{removeAt(done.size);add(item)}
+        val pending=stars.filter{it>=done.size}
+        stars.removeAll(pending.toSet())
+        stars.addAll(pending.map{if(it==done.size)script.lastIndex else it-1})
+        return true
+    }
+    fun insert119(text:String){
+        val pos=done.size+if(current.isEmpty())0 else 1
+        val items=script.toMutableList()
+        while(items.size<pos)items.add("")
+        items.add(pos,text)
+        val later=stars.filter{it>=pos}
+        stars.removeAll(later.toSet());stars.addAll(later.map{it+1})
+        script=items
+    }
+    fun review119(end:Long)=finish(end).mapIndexed{i,cue->cue.copy(flag=i in stars)}
+    fun reset(text:String){stars.clear();script=text.lines().map{it.trim()}.filter{it.isNotBlank()};done.clear();current.clear()}
     fun prompt116(text:String,rolling:Boolean):String {
         val items=if(rolling)script else text.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.toList()
         val n=if(rolling)done.size else 0

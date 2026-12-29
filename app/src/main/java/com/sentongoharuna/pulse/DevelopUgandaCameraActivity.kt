@@ -395,6 +395,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var replayDesk: TakeReplayDesk? = null
     private var markRow47: LinearLayout? = null
     private var turnButton47: Button? = null
+    private var probe119: Button? = null
     private var interviewMarkerButton: Button? = null
     private val interviewTakeMarkers = mutableListOf<InterviewTakeMarker>()
     private var interviewStatusAtNs = 0L
@@ -6368,6 +6369,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             turnButton47=deckButton("Start question",Color.WHITE).apply{
                 tag="q47";isAllCaps=false
                 setOnClickListener{WorkflowTouch.action(this);text=readings27?.turn47() ?: "Start question"}
+                markers47.addView(this,LinearLayout.LayoutParams(0,dp(48),1f))
+            }
+            probe119=deckButton("Follow up",Color.WHITE).apply{
+                visibility=View.GONE;tag="q119";isAllCaps=false
+                setOnClickListener{readings27?.probe119()}
                 markers47.addView(this,LinearLayout.LayoutParams(0,dp(48),1f))
             }
             interviewMarkerButton = deckButton("Mark answer", Color.WHITE).apply {
@@ -17561,6 +17567,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 interviewTakeMarkers.clear()
                                 interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
                                 markRow47?.visibility=View.VISIBLE
+                                probe119?.visibility=if(readings27?.strip119?.guide==true)View.VISIBLE else View.GONE
                                 turnButton47?.apply{ text="Start question";visibility=if(readings27?.enabled==true)View.VISIBLE else View.GONE }
                                 interviewMarkerButton?.apply { text = "Mark answer"; visibility = View.VISIBLE }
                                 interviewObservationEngine?.beginRecording(diagnosticName)
@@ -17629,7 +17636,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
                                 recognitionTimeline.update(v255RecordedDurationNs / 1000, recognitionSetting())
                             }
-                            if (isInterviewCamera()) interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
+                            if (isInterviewCamera()) {
+                                interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
+                                readings27?.status119(v255RecordedDurationNs/1000000L,
+                                    event.recordingStats.audioStats.audioAmplitude.takeUnless{studioMuted})
+                            }
                             tabletop?.levels(event.recordingStats.audioStats)
                             f9UpdateAudioTelemetry(event.recordingStats.audioStats.audioAmplitude)
                             captureBrandTelemetry(v255RecordedDurationNs / 1_000_000L)
@@ -17747,7 +17758,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 InterviewMaster116.capturing=false
                                 if(!hadError && !discarded13){
                                     rememberInterview48(cleanUri)
-                                    InterviewMaster116.saved(applicationContext,cleanUri,durationMs,!(mainControlsEnabled() && !mic13))
+                                    InterviewMaster116.saved(applicationContext,cleanUri,durationMs,!(mainControlsEnabled() && !mic13),
+                                        readings27?.cues119(durationMs).orEmpty())
                                 }
                             }
                             if (!hadError) {

@@ -47,6 +47,31 @@ internal class InterviewLive27(
         executor.execute{pass.end(keep)}
     }
     val turns47=Turns47()
+    val strip119=InterviewStrip119(prefs,turns47)
+    fun status119(ms:Long,value:Double?){
+        if(enabled && rolling)strip119.feed(ms,value,this,interval116>=240)
+    }
+    fun cues119(ms:Long)=if(enabled && rolling && strip119.keep)turns47.review119(ms) else emptyList()
+    fun probe119(){
+        if(!rolling || !enabled)return
+        val t=turns47
+        val previous=t.last119?.takeIf{t.stage119==0}
+        val prompt=previous?.question?:t.current119
+        val short=previous?.let{it.a1-it.a0 in 0..4500}==true
+        val choices=Prompts119.probes(prompt,short)
+        val items=choices+listOf(if(t.starred119)"Remove star from current question" else "Star current question","Defer unstarted question")
+        android.app.AlertDialog.Builder(host).setTitle("Follow up   /   Q"+(t.index119+1))
+            .setItems(items.toTypedArray()){_,i->
+                if(rolling && enabled){
+                    when(i){
+                        3->t.star119()
+                        4->if(!t.defer119())android.widget.Toast.makeText(host,"Defer before asking when another question follows",0).show()
+                        else->t.insert119(choices[i])
+                    }
+                    invalidate()
+                }
+            }.setNegativeButton("Back to take",null).show()
+    }
     fun turn47():String{
         if(rolling && enabled)turns47.tap(duration())
         return turns47.hint()
@@ -115,6 +140,7 @@ internal class InterviewLive27(
     private var nextRead=0L
     fun start(){
         InterviewMaster116.capturing=true
+        strip119.begin(enabled)
         history117=if(movementOn && prefs.getBoolean("m117keep",false))History117() else null
         turns47.reset(prefs.getString("questions47","").orEmpty())
         spacePreview=Detail28.regular(host,DevelopUgandaCameraPage.INTERVIEW)?.cadence==true
@@ -242,6 +268,11 @@ internal class InterviewLive27(
         postDelayed(this,if(busy)36 else 65)
     }
     override fun onDraw(canvas:Canvas){
+        drawPrimary119(canvas)
+        if(enabled && rolling && (strip119.audio || strip119.guide) && current.on("Live preview") &&
+            !WorkflowSetup.prefs(host).getBoolean("quiet54",false))strip119.draw(canvas,recordedMs50,resources.displayMetrics.density)
+    }
+    private fun drawPrimary119(canvas:Canvas){
         val frame=sample()?:return
         if(!enabled || !current.on("Live preview") || !ready())return
         if(WorkflowSetup.prefs(host).getBoolean("quiet54",false)){

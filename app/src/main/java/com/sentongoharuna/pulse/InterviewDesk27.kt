@@ -331,9 +331,214 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         if(start>0)button(more,"Earlier","early117"){slice117--;draw(true)}
         if(start+8<rows.length())button(more,"Later","later117"){slice117++;draw(true)}
     }
+    private var selected119=0
+    private var clip119=0
+    private var sound119:Sound119?=null
+    private var cues119=listOf<Cue47>()
+    private var source119=""
+    private var worker119:java.util.concurrent.Future<*>?=null
+    private var player119:android.media.MediaPlayer?=null
+    private fun console119(){
+        val b=group("01   /   Sound & prompts",0)
+        fun toggle119(key:String,title:String){
+            val name="i119$key"
+            val on=prefs.getBoolean(name,false)
+            button(row(b),title+if(on)"     ON" else "     OFF",name,on){
+                if(!live.enabled && !on){tip("Enable readings with permission first");return@button}
+                change{prefs.edit().putBoolean(name,!on).apply()}
+            }
+        }
+        toggle119("audio","Live audio meter")
+        toggle119("guide","Question strip & follow-ups")
+        toggle119("keep","Keep latest Q / A marks")
+        button(row(b),"Build question queue","queue119",true){step(10)}
+        button(row(b),"Review last audio","review119"){if(live.rolling)tip("Finish recording first") else step(11)}
+        line(b,"Get permission from everyone. The preview strip needs Live preview with quiet graphics off. Only the latest opted-in question text, stars and timings are kept for audio review. Existing video and report settings still apply.")
+        val d=group("02   /   Monitoring limits",1)
+        slider(d,"i119warn","High peak",-12,-1,prefs.getInt("i119warn",-3)," dBFS")
+        slider(d,"i119floor","Quiet below",-65,-25,prefs.getInt("i119floor",-42)," dBFS")
+        slider(d,"i119gap","Quiet interval",200,3000,prefs.getInt("i119gap",600)," ms")
+        slider(d,"i119budget","Answer target",10,300,prefs.getInt("i119budget",60)," s")
+        line(d,"The strip shows recorder samples and peak hold. After 1.5 s below the quiet level, check the microphone. The answer clock changes colour near the target and continues into overtime. Alerts never stop recording.")
+        button(row(d),"Reset sound & prompt settings","reset119"){
+            change{val editor=prefs.edit();prefs.all.keys.filter{it.startsWith("i119")}.forEach{editor.remove(it)};editor.apply()}
+        }
+        button(row(d),"Forget latest Q / A marks","forget119"){
+            if(live.rolling)return@button
+            AlertDialog.Builder(a).setTitle("Forget latest audio review marks?").setMessage("Keeps your videos, script and existing reports.")
+                .setPositiveButton("Forget"){_,_->Review119.remember(a.applicationContext,"",emptyList());cues119=emptyList();sound119=null;tip("Marks cleared")}
+                .setNegativeButton("Cancel",null).show()
+        }
+    }
+    private fun queue119(){
+        val list=Prompts119.parse(prefs.getString("questions47","").orEmpty())
+        selected119=selected119.coerceIn(0,max(0,list.lastIndex))
+        val i=selected119
+        val q=list.getOrNull(i).orEmpty()
+        val b=group("01   /   Question queue   ·   "+list.size,0)
+        fun save(items:List<String>,pos:Int){
+            change{selected119=pos;prefs.edit().putString("questions47",items.joinToString("\n")).apply()}
+        }
+        val nav=row(b)
+        button(nav,"‹","prev119"){selected119--;draw(false)}
+        cell(nav,label(if(q.isEmpty())"No script" else "Q"+(i+1)+"   /   "+list.size,15,ink,true),2f)
+        button(nav,"›","next119"){selected119++;draw(false)}
+        line(b,q.ifBlank{"Write your own questions or append a starter set."},18,skin.ink)
+        line(b,Prompts119.coach(q),14,0xffffb800.toInt())
+        button(row(b),"Edit script   /   One question per line","edit119"){
+            if(live.rolling){tip("Use Follow up during recording");return@button}
+            val field=EditText(a).apply{setText(list.joinToString("\n"));minLines=5;maxLines=12}
+            AlertDialog.Builder(a).setTitle("Interview script").setView(field).setPositiveButton("Save"){_,_->save(Prompts119.parse(field.text.toString()),i)}
+                .setNegativeButton("Cancel",null).show()
+        }
+        if(list.isNotEmpty()){
+            val ops=row(b)
+            fun move(target:Int){
+                if(target in list.indices)save(list.toMutableList().apply{add(target,removeAt(i))},target)
+            }
+            button(ops,"Move up","up119"){move(i-1)}
+            button(ops,"Move down","down119"){move(i+1)}
+            button(ops,"Remove","remove119"){
+                AlertDialog.Builder(a).setTitle("Remove question "+(i+1)+"?").setPositiveButton("Remove"){_,_->save(list.filterIndexed{n,_->n!=i},i)}
+                    .setNegativeButton("Cancel",null).show()
+            }
+        }
+        line(b,"Next   /   "+(list.getOrNull(i+1)?:"End of queue"))
+        button(row(b),"Sound & prompts","back119"){step(9)}
+        val d=group("02   /   Suggested follow-ups",1)
+        line(d,"Tap to insert after the selected question. Suggestions use script keywords.")
+        Prompts119.probes(q).forEachIndexed{n,p->
+            button(row(d),p,"add119$n"){val pos=min(i+1,list.size);save(list.toMutableList().apply{add(pos,p)},pos)}
+        }
+        val sets=group("03   /   Append starter set",1)
+        Prompts119.sets.keys.chunked(2).forEach{names->
+            val r=row(sets)
+            names.forEach{name->button(r,name,"set119$name"){save(list+Prompts119.sets.getValue(name),list.size)}}
+        }
+        line(sets,"During a take use Start question, End question, Start answer and End answer. Follow up inserts a prompt, stars the current question or defers an unstarted one. Live edits affect only that take.")
+    }
+    private fun stop119(){
+        player119?.release();player119=null
+    }
+    private fun play119(uri:Uri,from:Long,to:Long){
+        stop119()
+        if(InterviewMaster116.capturing || live.rolling || to<=from)return
+        val player=android.media.MediaPlayer()
+        player119=player
+        fun active()=player119===player && dialog.isShowing && !InterviewMaster116.capturing && !live.rolling
+        fun failed(){if(player119===player){stop119();tip("Audio playback unavailable")}}
+        val guard=object:Runnable{
+            override fun run(){
+                if(player119!==player)return
+                if(!active() || runCatching{player.currentPosition>=to}.getOrDefault(true))stop119()
+                else panel.postDelayed(this,50)
+            }
+        }
+        fun start(){if(active())runCatching{player.start();panel.post(guard)}.onFailure{failed()} else stop119()}
+        runCatching{
+            player.setDataSource(a,uri)
+            player.setOnCompletionListener{if(player119===player)stop119()}
+            player.setOnErrorListener{_,_,_->failed();true}
+            player.setOnSeekCompleteListener{if(player119===player)start()}
+            player.setOnPreparedListener{
+                if(active())runCatching{
+                    if(from==0L)start()
+                    else if(Build.VERSION.SDK_INT>=26)player.seekTo(from,android.media.MediaPlayer.SEEK_CLOSEST)
+                    else player.seekTo(from.toInt())
+                }.onFailure{failed()}
+            }
+            player.prepareAsync()
+        }.onFailure{failed()}
+    }
+    private fun soundReview119(){
+        val b=group("01   /   Original audio",0)
+        val state=InterviewMaster116.state(a)
+        val id=state.getString("latest","").orEmpty()
+        val uri=Uri.parse(state.getString("source","").orEmpty())
+        if(source119!=id){source119=id;sound119=null;cues119=emptyList();clip119=0}
+        val sound=sound119
+        if(sound==null){
+            button(row(b),"Sound & prompts","back119"){step(9)}
+            if(id.isBlank() || uri==Uri.EMPTY){line(b,"Record an Interview with microphone audio to review the latest take.");return}
+            val status119=line(b,"Analyze the latest original on this device with permission. The source stays unchanged. Audio measurements are held only while this desk is open. Limit 4 hours.")
+            val version=generation
+            val app=a.applicationContext
+            button(row(b),"Analyze saved audio","scan119",true){
+                if(live.rolling || InterviewMaster116.capturing || worker119?.isDone==false)return@button
+                status119.text="Opening audio…"
+                worker119=Review119.executor.submit{
+                    val result=runCatching{Review119.analyze(app,uri){pc->panel.post{if(version==generation)status119.text="Reading audio   $pc%"}}}
+                    val cues=Review119.load(app,id)
+                    panel.post{
+                        if(version==generation && dialog.isShowing){
+                            if(state.getString("latest","")!=id){draw(true);return@post}
+                            if(result.isSuccess){sound119=result.getOrNull();cues119=cues;draw(true)}
+                            else status119.text=when(val e=result.exceptionOrNull()){
+                                is InterruptedException->"Review paused for recording. Try again after Stop."
+                                else->if(e?.message=="No audio track")"This take has no audio track." else "Audio unreadable. Check the original and the four-hour limit."
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+        val end=sound.windows.last().end
+        val parts=mutableListOf(Triple("Full take",0L,end))
+        cues119.forEachIndexed{i,t->
+            val name=(if(t.flag)"★ " else "")+"Q"+(i+1)
+            if(t.q1>t.q0)parts+=Triple("$name  Question",t.q0,t.q1)
+            if(t.a0>=0 && t.a1>t.a0)parts+=Triple("$name  Answer",t.a0,t.a1)
+        }
+        clip119=clip119.coerceIn(0,parts.lastIndex)
+        val (title,from,to)=parts[clip119]
+        val floor=prefs.getInt("i119floor",-42)
+        val warn=prefs.getInt("i119warn",-3)
+        val section=sound.section(from,to,floor,prefs.getInt("i119gap",600))
+        val nav=row(b)
+        button(nav,"‹","previousClip119"){clip119=(clip119+parts.size-1)%parts.size;draw(true)}
+        button(nav,title,"selectClip119",true,3f){
+            AlertDialog.Builder(a).setTitle("Listen by interval").setItems(parts.map{it.first}.toTypedArray()){_,i->clip119=i;draw(true)}.show()
+        }
+        button(nav,"›","nextClip119"){clip119=(clip119+1)%parts.size;draw(true)}
+        line(b,clock27(from)+"   —   "+clock27(to)+"     "+sound.rate+" Hz   ·   "+sound.channels+" ch")
+        if(section.data.isNotEmpty()){
+            b.addView(Wave119(a,section,warn,floor),-1,dp(78))
+            line(b,"PEAK   "+level119(section.peak)+"     RMS   "+level119(section.rms)+"   dBFS",16,skin.ink).tag="i27_levels119"
+            line(b,section.advice(warn),14,ink)
+            val controls=row(b)
+            button(controls,"Listen","play119",true){play119(uri,from,to)}
+            button(controls,"Stop","stop119"){stop119()}
+        }else line(b,"Interval too short or no matching audio samples.")
+        button(row(b),"Sound & prompts","back119"){step(9)}
+        val d=group("02   /   Level & pause report",1)
+        if(section.data.isNotEmpty()){
+            val margin=if(section.peak>0)"%.1f dB".format(Locale.US,-db119(section.peak)) else "—"
+            line(d,"Headroom   $margin    ·    Near full scale   "+section.hot+" frames")
+            if(sound.channels==2)line(d,"L   "+level119(section.left)+"     R   "+level119(section.right)+"   dBFS RMS")
+            line(d,"Quiet intervals   "+section.gaps.size+"    ·    "+seconds119(section.quiet)+" total",15,skin.ink)
+            section.longest?.let{gap->
+                button(row(d),"Listen near longest pause   "+seconds119(gap.end-gap.start),"pause119"){
+                    play119(uri,max(from,gap.start-1000),min(to,gap.end+1000))
+                }
+            }
+            for(gap in section.gaps.take(5))line(d,clock27(gap.start)+"   /   "+seconds119(gap.end-gap.start))
+        }
+        line(d,"Gold below $floor dBFS RMS, red at $warn dBFS peak. Quiet audio can include pauses, mute or room tone. Near full scale is a warning, not proof of clipping. Timing resolution is about 100 ms.")
+        val q=group("03   /   Marked responses",1)
+        if(cues119.isEmpty())line(q,"Enable Keep latest Q / A marks before a take and use the question and answer controls.")
+        cues119.forEachIndexed{i,t->
+            val answer=t.a0>=0 && t.a1>=t.a0
+            val info=if(answer)"Wait "+seconds119(t.a0-t.q1)+"   ·   Answer "+seconds119(t.a1-t.a0) else "No answer marked"
+            val pos=parts.indexOfFirst{it.second==(if(answer)t.a0 else t.q0) && it.third>it.second}
+            line(q,(if(t.flag)"★  " else "")+"Q"+(i+1)+"    "+t.question,14,skin.ink)
+            if(pos>=0)button(row(q),info,"response119$i",pos==clip119){clip119=pos;draw(true)} else line(q,info)
+        }
+    }
     private fun home(){
         val b=group("01   /   Interview Cam",0)
         access(b)
+        button(row(b),"Sound & prompts","console119"){step(9)}
         button(row(b),"Movement   /   Face & body","movement117",live.movementOn){step(7)}
         button(row(b),"Director   /   Shots & monitors","directorDesk116",live.director.on){step(6)}
         master116(b)
@@ -633,6 +838,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         }
     }
     private fun clear(){
+        stop119();worker119?.cancel(true);worker119=null
         detail117=null;generation++;players.forEach{it.stopPlayback()};players.clear();reads.clear()
     }
     private fun draw(reset:Boolean){
@@ -648,7 +854,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             val r=row(main);r.gravity=Gravity.TOP;left=stack();right=stack()
             cell(r,left);cell(r,right)
         }
-        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review();6->director116();7->movement117();8->timeline117()}
+        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review();6->director116();7->movement117();8->timeline117();9->console119();10->queue119();11->soundReview119()}
         scroll.post{scroll.scrollTo(0,previous)}
         tick()
     }
