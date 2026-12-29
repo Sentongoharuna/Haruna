@@ -245,7 +245,8 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         }
         // Defer refresh, paging, timer and other provider controls until after
         // all directory snapshots. A feed refresh can change another list.
-        val excluded=listOf("liveOn","liveOff","torch","seal","retry").map{Page108.key(c,id,it)}
+        val excluded=listOf("torch","seal","retry").map{Page108.key(c,id,it)}
+        val watch=Page108.key(c,id,"liveOn")
         fun remaining(pair:Pair<View,PendingIntent>):Boolean{
             val (v,pi)=pair
             return pi.isBroadcast && pi !in routes && pi !in style && pi !in excluded &&
@@ -259,9 +260,14 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             for(button in home+actions){
                 val prior=Delivery1071.read(id)
                 button.send()
-                val until=SystemClock.elapsedRealtime()+2000
-                while(Delivery1071.read(id)===prior && SystemClock.elapsedRealtime()<until)SystemClock.sleep(20)
-                if(Delivery1071.read(id)!==prior && Delivery1071.read(id)?.accepted==true)updates++
+                // A large multi-size view can be rejected before its compact
+                // retry succeeds. Never count a rejection as a completed tap.
+                val until=SystemClock.elapsedRealtime()+9000
+                fun delivered()=Delivery1071.read(id)?.let{it!==prior && it.accepted}==true
+                while(!delivered() && SystemClock.elapsedRealtime()<until)SystemClock.sleep(25)
+                if(button==watch)c.stopService(android.content.Intent(c,LiveLink105::class.java))
+                check(delivered()){"Widget $number button $updates of ${home.size}+${actions.size} missing refresh"}
+                updates++
             }
             buttons.appendText("$row,${home.size},${actions.size},$updates,pass\n")
         }

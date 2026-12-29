@@ -21,7 +21,8 @@ class DeskWidget86:AppWidgetProvider(){
             // dashboard variants here used to discard a destination absent at 44 dp.
             if(Deck104.prefs(c).contains("inside$id")){
                 m.post112(id){render(c,2,0,id)}
-            }else if(Build.VERSION.SDK_INT>=31 && Glass93.on(c)){
+            }else if(Build.VERSION.SDK_INT>=31 && Glass93.on(c) && !Frame108.fixed(o)
+                && !Deck104.prefs(c).getBoolean("tools126.$id",false)){
                 val variants=linkedMapOf<android.util.SizeF,RemoteViews>()
                 for((width,height) in listOf(44 to 44,100 to 44,100 to 98,210 to 98,210 to 153,210 to 236)){
                     val (size,style)=Order09.widget(width,height)
@@ -150,11 +151,28 @@ class DeskWidget86:AppWidgetProvider(){
             r.setTextViewText(R.id.signal89,if(missed>0)"● "+missed else signal)
             r.setTextColor(R.id.signal89,if(missed>0||route=="Offline")warm76 else mint76)
             r.setViewVisibility(R.id.signal89,if(!timer&&Island89.prefs(c).getBoolean("widget89",true))View.VISIBLE else View.GONE)
+            if(!live && id>0){
+                inside.add("desk1073","Calls & messages",status,
+                    "$missed missed · ${history.length()} DU call records\n$route · "+Link104.read(c).signal,
+                    "Refresh",Page108.key(c,id,"refresh"))
+                inside.network()
+            }
             fun bind(id:Int,k:String){
                 val i=launch(c,k).setAction("com.sentongoharuna.du.desk."+k)
                 val target=PendingIntent.getActivity(c,id,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                r.setOnClickPendingIntent(id,if(live && k=="active")target else inside.add("entry$id","DU Phone",k.replaceFirstChar{it.uppercase()},
-                    status+"  ·  "+route,"Phone tool ↗",target))
+                r.setOnClickPendingIntent(id,if(live && k=="active")target else inside.add("entry$id",when(k){
+                    "home"->"Messages"
+                    "log"->"Recent DU calls"
+                    "phone"->"Phone history"
+                    "tools"->"Communication tools"
+                    else->k.replaceFirstChar{it.uppercase()}
+                },when(k){
+                    "log"->"${history.length()} calls · $missed missed"
+                    "network"->Link104.read(c).signal
+                    "contacts"->"${Pulse87.fav(c).size} favourites"
+                    "active"->if(live)status else "No active call"
+                    else->status
+                },route,"Phone tool ↗",target))
             }
             bind(R.id.signal89,if(missed>0)"log" else "network")
             bind(R.id.clock89,"active")

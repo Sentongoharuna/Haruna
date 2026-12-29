@@ -66,6 +66,7 @@ internal object Pages1072 {
             key.startsWith("article") || key in setOf("report","licence","map")->listOf("sources","region")
             key in setOf("overview","visible112","add112")->listOf("agenda1071","time5","network")
             key=="networkTools"->listOf("network")
+            key.startsWith("entry")->listOf("desk1073","network")
             else->listOfNotNull(keys.firstOrNull{it.startsWith("plan1072.")},"personal","activity","network","layout")
         }
         return choices.firstOrNull{it!=key && it in keys}?:STATUS

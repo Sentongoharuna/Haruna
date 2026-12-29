@@ -18,6 +18,17 @@ internal data class Frame108(val w:Int,val h:Int){
     val dashboard get()=w>=245 && h>=253
     fun small(density:Int)=w<235 || h<184 || density<2
     companion object{
+        // A fixed-size host only needs one panel bitmap. Keep the full set
+        // for launchers that can rotate or switch between several sizes.
+        fun fixed(o:android.os.Bundle):Boolean{
+            val w=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            val h=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            if(w<=0 || h<=0 || w!=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+                || h!=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))return false
+            @Suppress("DEPRECATION")
+            return android.os.Build.VERSION.SDK_INT<31 ||
+                o.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().size<=1
+        }
         fun read(c:Context,id:Int):Frame108{
             if(id<=0)return Frame108(0,0)
             val o=AppWidgetManager.getInstance(c).getAppWidgetOptions(id)

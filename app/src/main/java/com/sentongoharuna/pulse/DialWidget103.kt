@@ -389,6 +389,11 @@ class DialWidget103 : AppWidgetProvider() {
                 }
             }
             if(!inCall){
+                if(n.isBlank()){
+                    route126(R.id.d103call,pages.add("call1073","Review call","Enter a number on the keypad",
+                        "Use Back to enter digits, or choose a recent number. No call has been placed.",
+                        "Recent calls",dial(3)))
+                }
                 val matches=suggestions[id]?.takeIf{eligible(c,id)}.orEmpty()
                 val match=matches.firstOrNull()
                 val hint=if(n.isEmpty())"Browse previous calls" else if(match!=null)"T9 · "+match.first else if(!skin.names)"Private · names hidden" else "Matching contacts"
