@@ -60,9 +60,12 @@ internal class InterviewSensors117(private val app:Context):AutoCloseable {
     }
     fun sample(image:MPImage,t:Long,opts:Options117,active:Int,base:Long,faces:List<Face117>,aspect:Float):Reading117{
         val visible=faces.filter{(opts.multi || it.id==active) && it.dots.size>=478 && it.widthPixels>=46f}
-        val ids=visible.map{it.id}.toSet()
+        val byId=visible.associateBy{it.id}
+        val ids=byId.keys
         tracks.keys.retainAll(ids)
-        val bodies=if(!opts.reduced && (opts.body || opts.hands) && t-poseAt in 0..350)poses.filterKeys{it in ids} else emptyMap()
+        val bodies=if(!opts.reduced && (opts.body || opts.hands) && t-poseAt in 0..350){
+            poses.filter{(id,points)->byId[id]?.let{Geometry117.plausiblePose(it,points,aspect)}==true}
+        } else emptyMap()
         val scan=opts.hands && !opts.reduced && !unavailable &&
             (scanned<0 || t-scanned>=if(opts.recording)320L else 190L)
         if(t-scanned>550 || opts.reduced || !opts.hands){held=emptyList();trail.clear()}
@@ -75,6 +78,7 @@ internal class InterviewSensors117(private val app:Context):AutoCloseable {
             !opts.hands->"Hands off"
             unavailable->"Hand model unavailable"
             held.isEmpty()->"Hands outside view"
+            held.size==1->"1 hand"
             else->held.size.toString()+" hands"
         }
         return Reading117(visible.map{f->

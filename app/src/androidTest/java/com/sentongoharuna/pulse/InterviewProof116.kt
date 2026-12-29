@@ -86,6 +86,7 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
     val hand=test.context.assets.open("hands117.jpg").use{requireNotNull(BitmapFactory.decodeStream(it))}
     val hands=scene(hand,"Hands",false)
     check(hands.hands.any{it.dots.size==21 && it.bends.any{a->a!=null}}){"No measured hand · "+hands.handStatus}
+    check(hands.primary?.slope==null){"Unreliable shoulder estimate visible through occlusion"}
     val duo=Bitmap.createBitmap(1120,866,Bitmap.Config.ARGB_8888)
     Canvas(duo).apply{
         drawColor(0xff0b1322.toInt())

@@ -50,6 +50,19 @@ internal class BlinkClock117 {
 }
 internal object Geometry117 {
     fun degrees(y:Float,x:Float)=Math.toDegrees(atan2(y,x).toDouble()).toFloat()
+    // Pose can return confident joints on a small occluding hand. Require an upright,
+    // face-scale shoulder pair before using the pose to assign wrists or compute posture.
+    fun plausiblePose(face:Face117,points:Map<Int,V117>,aspect:Float):Boolean{
+        val a=points[11]?:return false
+        val b=points[12]?:return false
+        val nose=face.dots[1]
+        val width=face.dots[234].distance(face.dots[454],aspect)
+        if(width<.01f || !a.valid || !b.valid || !nose.valid)return false
+        val center=a.mix(b,.5f)
+        return a.distance(b,aspect)/width in .85f..5f &&
+            (center.y-nose.y)/aspect/width in .42f..3.5f &&
+            abs(center.x-nose.x)<width*1.8f && abs(slope(a,b,aspect))<=55f
+    }
     fun slope(a:V117,b:V117,aspect:Float):Float{
         val (l,r)=if(a.x<=b.x)a to b else b to a
         return degrees((r.y-l.y)/aspect,r.x-l.x)

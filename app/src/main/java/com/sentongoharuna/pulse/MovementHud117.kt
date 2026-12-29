@@ -166,7 +166,8 @@ internal class MovementHud117(private val prefs:SharedPreferences) {
                 }
                 if(on("heat")){
                     val rw=span/6
-                    val y=h*.655f
+                    // Keep the instrument strip clear of tracked hands where space allows.
+                    val y=if(reading.hands.any{hand->hand.dots.any{it.y in .63f..(.68f+40/h)}})h*.758f else h*.655f
                     panel(pad,y,span,40f)
                     for(i in 0..5){
                         val x=pad+i*rw+5;val v=p.heat[i]
@@ -184,11 +185,13 @@ internal class MovementHud117(private val prefs:SharedPreferences) {
             if(on("hands"))reading?.hands?.forEach{hand(it,w,h,weight)}
             panel(pad,top,span,38f)
             drawCircle(pad+12,top+12,2.7f,pen(if(p==null || p.warning.isNotBlank())amber else mint))
-            label("MOTION   /   "+(p?.let{"T"+it.id+"    ·    "+reading.people.size+" tracks"}?:"STANDBY"),pad+21,top+16,11f,span*.53f,cyan,true)
+            label("MOTION   /   "+(p?.let{"T"+it.id+"    ·    "+reading.people.size+if(reading.people.size==1)" track" else " tracks"}?:"STANDBY"),pad+21,top+16,11f,span*.53f,cyan,true)
             val notice=when{
                 p==null->status
                 p.near==true->"Hand near face"
                 p.warning.isNotBlank()->p.warning
+                reading.reduced->"Recording priority"
+                on("body") && p.slope==null->"Show both shoulders"
                 else->"Face tracked"
             }
             label(notice,pad+10,top+31,11f,span*.53f,ice)

@@ -83,4 +83,23 @@ class Kinematics117Test {
         turns.tap(500);assertNull(turns.phase117());turns.tap(600);assertEquals("Q1   Answer",turns.phase117())
         turns.tap(2000);assertNull(turns.phase117())
     }
+    @Test fun excludeFaceSizePoseArtifacts(){
+        val face=fake(1)
+        fun valid(a:V117,b:V117)=Geometry117.plausiblePose(face,mapOf(11 to a,12 to b),1f)
+        assertTrue(valid(V117(.34f,.74f),V117(.66f,.78f)))
+        assertFalse(valid(V117(.49f,.51f),V117(.51f,.54f)))
+        assertFalse(valid(V117(.34f,.51f),V117(.66f,.52f)))
+        assertFalse(valid(V117(.44f,.56f),V117(.56f,.94f)))
+    }
+    @Test fun changingHandTracksDoesNotInventMotion(){
+        val track=Track117()
+        fun sample(t:Long,id:Int,x:Float):Float?{
+            val h=Finger117(id,1,List(21){V117(x,.65f)},emptyList(),emptyList())
+            return track.measure(t,fake(1),emptyMap(),listOf(h),1f,100).heat[5]
+        }
+        assertNull(sample(100,2,.05f))
+        assertNull(sample(400,1,.9f))
+        assertEquals(0f,sample(700,1,.9f)!!,.01f)
+        assertTrue(sample(1000,1,.8f)!!>0f)
+    }
 }
