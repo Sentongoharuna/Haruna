@@ -24,11 +24,11 @@ jobs:
         run: |
           set -euo pipefail
           gh api repos/$GH_REPO/releases/503121926 >metadata.json
-          jq -e '.draft and .prerelease and .tag_name=="du-1073-30006" and .target_commitish=="e1b17b362f8c6082e5a6961170bab5701a16ce8f" and (.assets|any(.name=="DU-Camera-107.3-V300.06.apk" and .digest=="sha256:64bc80923b90c97aaaf4b2e289f10119be2ceaf2999f9dac20e66ed3a23277e5"))' metadata.json
+          jq -e '.draft and .prerelease and .tag_name=="du-1073-30006" and .target_commitish=="c9fef07512c6d8b65c66343fb569854f805f70ff" and (.assets|any(.name=="DU-Camera-107.3-V300.06.apk" and .digest=="sha256:0efe2100b2259fc073fe892501c4bbb8c6d5d6585b2eda411a965fdcd8a38fc1"))' metadata.json
           mkdir shots
-          gh api "repos/$GH_REPO/actions/runs/52626525018/jobs" > jobs.json
-          jq -e '.jobs[]|select(.name=="controls (widgets)" and .head_sha=="e1b17b362f8c6082e5a6961170bab5701a16ce8f" and .conclusion=="success")|.id' jobs.json
-          artifact=$(gh api "repos/$GH_REPO/actions/runs/52626525018/artifacts?per_page=100" | jq -er '[.artifacts[] | select(.name | startswith("DU-Camera-1073-widgets-"))] | max_by(.id) | .id')
+          gh api "repos/$GH_REPO/actions/runs/52629503731/jobs" > jobs.json
+          jq -e '.jobs[]|select(.name=="controls (widgets)" and .head_sha=="c9fef07512c6d8b65c66343fb569854f805f70ff" and .conclusion=="success")|.id' jobs.json
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/52629503731/artifacts?per_page=100" | jq -er '[.artifacts[] | select(.name | startswith("DU-Camera-1073-widgets-"))] | max_by(.id) | .id')
           gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > widgets.zip
           unzip -q widgets.zip -d android
           grep -F 'OK (1 device tests)' android/layout-test.txt
