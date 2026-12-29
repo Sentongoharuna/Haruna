@@ -34,6 +34,7 @@ class WorldDesk125:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray)=dispatch(c,ids,-1)
     override fun onDeleted(c:Context,ids:IntArray){
         for(id in ids){
+            Delivery1071.clear(id)
             Monitor125.prefs(c,id).edit().clear().apply()
             WorkManager.getInstance(c).cancelAllWorkByTag("monitor125.$id")
             MonitorData125.picture(c,id).delete()
@@ -111,7 +112,7 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
                 .setInputData(workDataOf("widget" to id,"periodic" to true))
                 .setInitialDelay(60,TimeUnit.MINUTES).addTag(name).build())
     }
-    private fun refresh(){
+    fun refresh(){
         if(preview || fixtures!=null || section==SAVED || section==OPTIONS || section==MENU)return
         val token=System.currentTimeMillis()
         p.edit().putLong("pending",token).remove("error").apply()

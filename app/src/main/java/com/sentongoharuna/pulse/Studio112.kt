@@ -42,6 +42,11 @@ internal object Studio112 {
         return true
     }
     fun forget(c:Context,ids:IntArray){
+        Deck104.prefs(c).edit().also{e->ids.forEach{
+            Trail1071.clear(e,it)
+            e.remove("tools126.$it")
+            Delivery1071.clear(it)
+        }}.apply()
         prefs(c).edit().also{e->ids.forEach{e.remove("copy$it")}}.apply()
         clean(c)
     }
@@ -252,11 +257,13 @@ internal fun RemoteViews.putImage112(view:Int,bitmap:Bitmap?){
     }
 }
 internal fun AppWidgetManager.post112(id:Int,make:()->RemoteViews){
+    Delivery1071.send(id){
     val full=make()
     try{updateAppWidget(id,full)}
     catch(e:IllegalArgumentException){
         if(e.message?.contains("bitmap",true)!=true)throw e
         lean112.set(true)
         try{updateAppWidget(id,make())}finally{lean112.remove()}
+    }
     }
 }

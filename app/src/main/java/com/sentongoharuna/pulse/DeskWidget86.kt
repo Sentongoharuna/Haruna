@@ -26,7 +26,7 @@ class DeskWidget86:AppWidgetProvider(){
                 // Android charges every size against one per-widget bitmap budget.
                 // Some launchers have a smaller limit even on high-density screens.
                 try {
-                    m.updateAppWidget(id,RemoteViews(variants))
+                    Delivery1071.send(id){m.updateAppWidget(id,RemoteViews(variants))}
                 } catch (e:IllegalArgumentException) {
                     if(e.message?.contains("bitmap",ignoreCase=true)!=true)throw e
                     val (size,style)=Order09.widget(w,h)

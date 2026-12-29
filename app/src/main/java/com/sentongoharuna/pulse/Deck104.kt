@@ -437,7 +437,10 @@ internal object Deck104 {
                         row(2,"Recent calls",desk("phone"),"History")
                         row(3,"Manage privacy",edit,"Edit")
                     }
-                    data.drop(slots(data.size)).take(4).forEachIndexed{j,(h,p)->
+                    // Advance by the three visible portraits on the full favourites dashboard.
+                    val batch=if(k==0 && frame.w>=205 && frame.h>=170 && fmt==Format108() &&
+                        Studio112.saved(c,id)==null && !prefs(c).getBoolean("tools126.$id",false))3 else 4
+                    data.drop(slots(data.size,batch)).take(batch).forEachIndexed{j,(h,p)->
                         if(p!=null){
                             val dial=desk("keypad").putExtra("number",p.phone)
                             val contactNumber=p.phone.filter{it.isDigit() || it=='+'}
@@ -488,7 +491,11 @@ internal object Deck104 {
                         row(3,"Message filters",edit,"Edit")
                     }
                     val linked=if(chats.isNotEmpty() && s.icons)Contact110.linked(c) else emptyMap()
-                    chats.drop(slots(chats.size)).take(4).forEachIndexed{j,(msg,h)->
+                    // Keep two neighbouring threads available even on the last page.
+                    val inbox=k==1 && frame.w>=205 && frame.h>=170 && fmt==Format108() &&
+                        Studio112.saved(c,id)==null && !prefs(c).getBoolean("tools126.$id",false)
+                    val start=if(inbox && chats.isNotEmpty())Math.floorMod(page,chats.size) else slots(chats.size)
+                    (if(inbox)chats.drop(start)+chats.take(start) else chats.drop(start)).take(4).forEachIndexed{j,(msg,h)->
                         val count=Mail86.unread90(user,h)
                         val name=h.duName86()
                         val state=Contact110.status(h)
@@ -604,6 +611,22 @@ internal object Deck104 {
                 row(2,"Calls",desk("phone"),"Messages",desk("home"))
                 row(3,"Main camera",Intent(c,DevelopUgandaModeProfiles.all().first().destination),"Shots",planner)
                 }
+            }
+        }
+        if(mode==2){
+            val cities1071=listOf(zone,"Europe/London","Asia/Dubai","Asia/Tokyo","America/New_York").distinct().take(3)
+            cities1071.forEachIndexed{i,z->
+                val tz=java.util.TimeZone.getTimeZone(z)
+                val name=z.substringAfterLast('/').replace('_',' ')
+                val at=System.currentTimeMillis()
+                val time=Journal111.stamp(at,"EEE, d MMM · HH:mm:ss",tz)
+                val delta=(tz.getOffset(at)-java.util.TimeZone.getDefault().getOffset(at))/60000
+                val difference=when{
+                    delta==0->"Same as local time"
+                    else->"%d h %02d min".format(java.util.Locale.ROOT,kotlin.math.abs(delta)/60,kotlin.math.abs(delta)%60)+
+                        (if(delta>0)" ahead" else " behind")
+                }
+                pages108.add("zone1071$i",name,time,"$difference · Time at refresh","Refresh",Page108.key(c,id,"refresh"))
             }
         }
         if(mode==2 || mode==6){

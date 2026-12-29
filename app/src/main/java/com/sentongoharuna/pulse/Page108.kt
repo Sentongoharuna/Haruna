@@ -104,11 +104,31 @@ internal class Page108(val c:Context,val id:Int){
         val k=p.getString("inside$id",null)?:return main
         val offset=p.getInt("turn$id",0)
         val ix=pages.keys.indexOf(k)
-        if(ix<0)return main
+        if(ix<0){
+            // A source, account or permission can remove a previously selected row.
+            // Never reopen it automatically if that data returns later.
+            if(p.getString("inside$id",null)==k)p.edit().also{Trail1071.clear(it,id)}.apply()
+            return main
+        }
         val n=Math.floorMod(ix+offset,pages.size)
         val active=pages.values.elementAt(n)
         val frame=Frame108.read(c,id)
         val r=draw(c,id,active,n+1,pages.size,frame)
+        // Use the actual destination key. An inserted feed row cannot change the
+        // selected page during refresh and Back pops one level at a time.
+        fun step(by:Int)=key(c,id,"switch1071",pages.keys.elementAt(Math.floorMod(n+by,pages.size)))
+        r.setOnClickPendingIntent(R.id.next108,step(1))
+        if(!frame.rail){
+            r.setOnClickPendingIntent(R.id.prev108,step(-1))
+            r.setOnClickPendingIntent(R.id.title108,step(1))
+            if(active.target==null)r.setOnClickPendingIntent(R.id.do108,step(1))
+            if(frame.w>=180 && frame.h>=145)r.setOnClickPendingIntent(R.id.text108,step(1))
+            r.setViewVisibility(R.id.home1071,if(frame.w>=234)View.VISIBLE else View.GONE)
+            r.setViewVisibility(R.id.check1071,if(frame.w>=300)View.VISIBLE else View.GONE)
+            r.setOnClickPendingIntent(R.id.home1071,key(c,id,"home126"))
+            r.setOnClickPendingIntent(R.id.check1071,Instrument108.open(c,id,1071,
+                Intent(c,WidgetControl1071Activity::class.java).putExtra("id",id)))
+        }
         if(android.os.Build.VERSION.SDK_INT>=31 && frame.h>=200 && frame.w>=175){
             val entries=listOf(Scroll125.Entry(pages.keys.elementAt(n),active.title+"   ·   ${n+1} / ${pages.size}",
                 listOf(active.body,active.detail).filter{it.isNotBlank()}.joinToString("\n"))) +
@@ -216,7 +236,7 @@ class PageReceiver108:BroadcastReceiver(){
         val dial=owner.className==DialWidget103::class.java.name
         val world=World103.kind(c,id)
         val tile=Tiles106.kind(c,id)
-        fun reset(){edit.remove("inside$id").remove("turn$id").remove("parent125.$id").remove("turn125.$id")}
+        fun reset()=Trail1071.clear(edit,id)
         when(op){
             "tools126","home126"->{
                 reset()
@@ -235,23 +255,13 @@ class PageReceiver108:BroadcastReceiver(){
                 else android.widget.Toast.makeText(c,"Unlock the phone and finish recording before using the torch",0).show()
                 return
             }
-            "scroll","go"->{
+            "scroll","go","switch1071"->{
                 val dest=if(op=="scroll")i.getStringExtra("destination125")?:return else page
-                val from=p.getString("inside$id",null)
-                reset()
-                if(from!=null){
-                    edit.putString("parent125.$id",from).putInt("turn125.$id",p.getInt("turn$id",0))
-                }
-                edit.putString("inside$id",dest)
+                if(dest.isEmpty() || dest.length>1024)return
+                Trail1071.navigate(p,edit,id,op,dest)
             }
             "next","prev"->edit.putInt("turn$id",p.getInt("turn$id",0)+if(op=="next")1 else -1)
-            "back"->{
-                reset()
-                p.getString("parent125.$id",null)?.let{parent->
-                    edit.putString("inside$id",parent).putInt("turn$id",p.getInt("turn125.$id",0))
-                }
-                edit.remove("parent125.$id").remove("turn125.$id")
-            }
+            "back"->Trail1071.navigate(p,edit,id,op)
             "line"->if(dial && !Call76.locked(c)){
                 if(page=="-")edit.remove("sim108.$id")
                 else if(Data76.sims(c).any{it.accountHandle.id==page})edit.putString("sim108.$id",page)

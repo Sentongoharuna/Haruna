@@ -27,6 +27,19 @@ if [ "$1" = phone ];then
   done
   test "$(find proof94/Widgets -name '*.png' | wc -l)" -eq 41
   if [ "${2:-}" = widgets ];then
+    # Only the disposable emulator grants the host permission. The app never
+    # requests BIND_APPWIDGET in its manifest or on a customer's phone.
+    adb shell appwidget grantbind --package "$app"
+    trap 'adb shell appwidget revokebind --package "$app" || true' EXIT
+    timeout 300s adb shell am instrument -w -e duCheck widgets1071 "$runner" | tee proof94/controls-test.txt
+    if ! grep -F "OK (1 device tests)" proof94/controls-test.txt; then
+      echo "::error::$(grep -m3 -E 'Exception|Error|FAIL|crash|WidgetProof1071.kt' proof94/controls-test.txt | cut -c1-220 | tr '\n' ' ')"
+      exit 1
+    fi
+    adb exec-out run-as "$app" cat files/control1071/actions.txt >proof94/actions.txt
+    adb exec-out run-as "$app" cat files/control1071/Control-centre.png >proof94/Control-centre.png
+    test "$(grep -c 'accepted$' proof94/actions.txt)" = 41
+    test "$(stat -c %s proof94/Control-centre.png)" -gt 1024
     # Disposable emulator. Exercise launcher onboarding with a missing permission.
     adb shell pm revoke "$app" android.permission.READ_CALENDAR
     adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/com.sentongoharuna.pulse.DevelopUgandaGeneralHubActivity"

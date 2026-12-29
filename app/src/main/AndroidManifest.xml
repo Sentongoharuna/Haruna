@@ -90,6 +90,7 @@
         </activity>
         <activity android:name=".Unlock110Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.reply" android:excludeFromRecents="true" android:exported="false"/>
         <activity android:name=".ReplyDesk104Activity" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" android:taskAffinity="${applicationId}.reply" android:excludeFromRecents="true" android:label="DU Quick Reply" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".WidgetControl1071Activity" android:label="Widget control centre" android:exported="false"/>
         <activity android:name=".WidgetAccess107Activity" android:label="DU Widget Access" android:exported="false"/>
         <activity android:name=".WidgetStudio104Activity" android:label="DU Widget Studio" android:exported="false"/>
         <service android:name=".WorldAudio125" android:exported="false" android:foregroundServiceType="mediaPlayback"/>

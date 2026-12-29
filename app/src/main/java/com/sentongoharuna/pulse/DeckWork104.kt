@@ -20,7 +20,7 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
             }
             for(city in skins.map{it.city}.distinct().filter{it>0}){
                 if(isStopped || Load104.busy())return Result.retry()
-                runCatching{fetch(c,city)}
+                runCatching{fetch(c,city)}.onFailure{Deck104.prefs(c).edit().putBoolean("weatherFailed.$city",true).apply()}
             }
         }
         for((id,_) in installed){
@@ -48,6 +48,7 @@ class DeckWork104(c:Context,params:WorkerParameters):Worker(c,params){
                     current.optInt("relative_humidity_2m",-1).takeIf{it in 0..100}?.let{"Humidity $it%"},
                     current.optDouble("precipitation").takeIf{it in 0.0..999.0}?.let{"Rain $it mm"}
                 ).joinToString(" · "))
+                .putLong("weatherAt.$city",stamp).remove("weatherFailed.$city")
                 .putString("conditions$city",Instruments104.conditions(current)).apply()
         }
     }

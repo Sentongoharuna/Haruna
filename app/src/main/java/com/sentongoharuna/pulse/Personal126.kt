@@ -8,7 +8,7 @@ import android.view.View
 import java.util.*
 import kotlin.math.*
 
-internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,actions:Map<Int,PendingIntent>,chart:Bitmap?,sample:Boolean,tile:(String)->PendingIntent){
+internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,actions:Map<Int,PendingIntent>,chart:Bitmap?,sample:Boolean,scope:String,events:List<Journal111.Entry>,tile:(String)->PendingIntent){
     val value=labels[R.id.tile_value].orEmpty()
     val detail=labels[R.id.tile_detail].orEmpty()
     val title=labels[R.id.tile_label].orEmpty()
@@ -79,7 +79,6 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
             taps(3,*times.map{link("time$it")}.toTypedArray())
         }
         else->{
-            val scope=title.substringBefore("  ·")
             val month=scope=="Month"
             val day=scope=="Day"
             val today=Calendar.getInstance()
@@ -93,9 +92,6 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
                 val offset=if(month)Calendar106Model.index(date,pref.monday) else 0
                 val start=date.clone() as Calendar
                 start.add(Calendar.DATE,-offset)
-                val end=date.clone() as Calendar
-                end.add(if(month)Calendar.MONTH else Calendar.DATE,if(month)1 else 7)
-                val events=if(!sample && pref.counts)Journal111.events(c,date.timeInMillis,end.timeInMillis,false).orEmpty() else emptyList()
                 val weeks=if(month)(date.getActualMaximum(Calendar.DAY_OF_MONTH)+offset+6)/7 else 1
                 for(i in 0 until weeks*7){
                     val x=52+i%7*66;val y=143+(i/7*2+1)*110/weeks
@@ -129,7 +125,7 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
                 rect(x-55,445,110,47,if(scope==s)rust else 0xffe7e2d4.toInt(),12)
                 mid(s,x,469,104,17,if(scope==s)white else black)
             }
-            taps(3,"Day" to tile("day107"),"Week" to tile("week107"),"Month" to tile("month107"),"Agenda" to info)
+            taps(3,"Day" to tile("day107"),"Week" to tile("week107"),"Month" to tile("month107"),link("agenda1071","Agenda"))
         }
     }
 }
@@ -208,7 +204,7 @@ internal fun Face126.journalFace(k:Int,title:String,value:String,detail:String,i
                 text(label,62,134+44*i,397,19,black)
                 taps(2+i,if(e==null)info else link(e.first))
             }
-            choices(6,354,List(3){black},*actions.map{if(it.first=="Edit")"Settings" to more else it}.toTypedArray())
+            choices(6,354,List(3){black},*actions.toTypedArray())
         }
         else->{
             tag(date,29,42,296,white)

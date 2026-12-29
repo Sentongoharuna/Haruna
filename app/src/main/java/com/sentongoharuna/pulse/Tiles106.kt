@@ -216,6 +216,8 @@ internal object Tiles106{
         show(R.id.tile_detail,s.detail)
         show(R.id.tile_value,true);show(R.id.tile_timer,false);show(R.id.tile_figure,false)
         var eventDate=now
+        var visibleEvents=emptyList<Journal111.Entry>()
+        var scope1071=""
         var lamp=accent
         when(k){
             0->{
@@ -339,6 +341,7 @@ internal object Tiles106{
                 } else Calendar106Model.anchor(today,month,p.monday,p.offset)
                 val stop=(date.clone() as Calendar).apply{if(month)add(Calendar.MONTH,1) else add(Calendar.DATE,if(daily)1 else 7)}
                 val agenda=if(p.counts && !sample)Journal111.events(c,date.timeInMillis,stop.timeInMillis,false) else null
+                visibleEvents=agenda.orEmpty()
                 val fmt=SimpleDateFormat("MMMM yyyy",Locale.getDefault())
                 val label=if(daily)Journal111.stamp(date.timeInMillis,"EEEE, d MMM") else if(month || p.offset!=0)fmt.format(date.time) else fmt.format(today.time)
                 eventDate=if(p.offset==0)now else date.timeInMillis
@@ -347,6 +350,7 @@ internal object Tiles106{
                 val calendar=Intent(Intent.ACTION_VIEW,Uri.parse("content://com.android.calendar/time/"+(if(p.offset==0)now else date.timeInMillis)))
                 val open=if(calendar.resolveActivity(c.packageManager)!=null)launch(calendar) else edit
                 val scope=when{daily->"Day";month->"Month";else->"Week"}
+                scope1071=scope
                 text(R.id.tile_label,if(s.wide)"$scope  ·  $label  ▾" else label,13,accent)
                 val grid=!daily && s.chart && (sample || s.width>=200 || s.height>=160)
                 val value=when{
@@ -376,7 +380,23 @@ internal object Tiles106{
                 }
                 val dayHint="Day "+date.get(Calendar.DAY_OF_YEAR)+"  ·  Week "+date.get(Calendar.WEEK_OF_YEAR)+"  ·  "+if(Calendar112.weekend(date.get(Calendar.DAY_OF_WEEK)))"Weekend" else "Weekday"
                 inside.feature("$label · $dayHint",op("view"))
-                inside.feature(status,edit)
+                val granted=c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==PackageManager.PERMISSION_GRANTED
+                val access=Instrument108.open(c,id,1072,Intent(c,WidgetAccess107Activity::class.java).putExtra("number",36))
+                val schedule=inside.add("agenda1071","Agenda · "+label,when{
+                    !granted->"Allow calendar access to see your schedule"
+                    !p.counts->"Event counts are hidden"
+                    count==null->"Calendar unavailable"
+                    count==0->"No events in this $scope"
+                    else->"$count events · "+period
+                },if(count!=null && count>0)"Times and reminders only · Scroll for appointments" else status,
+                    when{!granted->"Review access";!p.counts->"Calendar settings";else->"Refresh"},
+                    when{!granted->access;!p.counts->edit;else->Page108.key(c,id,"refresh")})
+                inside.feature(status,schedule)
+                visibleEvents.take(32).forEachIndexed{i,event->
+                    val whenText=if(event.allDay)"All day" else Journal111.stamp(event.at,"HH:mm")+" – "+Journal111.stamp(event.end,"HH:mm")
+                    inside.add("busy1071$i",Journal111.stamp(event.at,"EEE d MMM"),whenText,
+                        if(event.alarm)"Reminder set" else "Busy","Agenda",schedule)
+                }
                 agenda.orEmpty().take(3).forEach{event->
                     val time=if(event.allDay)"All day" else Journal111.stamp(event.at,"HH:mm")+"–"+Journal111.stamp(event.end,"HH:mm")
                     inside.feature(Journal111.stamp(event.at,"EEE, d MMM")+" · "+time+if(event.alarm)" · Reminder" else "",op("view"))
@@ -398,7 +418,7 @@ internal object Tiles106{
                 "Start",Page108.key(c,id,"minutes",minutes.toString()))
         }
         if(p.theme==0 && !p.photo111)inside.dashboard(listOf(28,35,36)[k]){
-            tileFace(k,p,labels108,taps108,graphic126,sample){op(it)}
+            tileFace(k,p,labels108,taps108,graphic126,sample,scope1071,visibleEvents){op(it)}
         }
         val config=inside.settings(edit)
         tap(R.id.tile_label,info);tap(R.id.tile_edit,config)

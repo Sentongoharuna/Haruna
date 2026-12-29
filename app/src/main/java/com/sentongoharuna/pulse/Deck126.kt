@@ -41,17 +41,17 @@ internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link1
             photos[0]?.let{art(it,17,15,64,64)}?:icon(Mark107.CHAT,22,26,47,black)
             text(thread?.title?:"DU Messages",91,33,270,23,black,true)
             text(thread?.detail?:link.route,92,63,263,16,black)
-            taps(0,tools,link("act0"),item(3))
+            taps(0,tools,if(thread!=null)link("read0") else link("act0"),if(thread!=null)first else item(3))
             text(thread?.body?:caption(0),22,121,451,20,black,true)
             text(caption(1),107,178,301,19,white,true)
-            taps(1,first);taps(2,item(1))
+            taps(1,first);taps(2,if("thread1" in pages)link("thread1") else if(part(1)!=null)item(1) else first)
             icon(Mark107.FILE,30,253,53,gold)
-            lines(part(1)?.detail?:caption(2),101,260,356,2,20)
+            lines(pages["thread2"]?.detail?:if(thread!=null)thread.detail else part(1)?.detail?:caption(2),101,260,356,2,20)
             text(caption(2),34,332,421,17,gray)
-            taps(3,item(2))
+            taps(3,if("thread2" in pages)link("thread2") else if(thread!=null)first else item(2))
             mid("‹",42,401,66,37,black);mid("›",444,401,68,37,black)
             mid(if(thread==null)"Inbox" else "Reply",265,401,225,19,black)
-            taps(4,prev,first,next)
+            if(thread==null)taps(4,item(3),first,item(1)) else taps(4,prev,first,next)
         }
         19->{
             tag("DU CAM  /  COVER",27,39,276)
@@ -190,7 +190,8 @@ internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link1
                     v.setViewVisibility(key,android.view.View.VISIBLE)
                 }
             }
-            taps(5,prev,next,tools);taps(6,prev,next,tools)
+            val cityActions=zones.mapIndexed{i,z->link("zone1071$i",z.substringAfterLast('/').replace('_',' '))}
+            taps(5,*cityActions.toTypedArray());taps(6,*cityActions.toTypedArray())
         }
         else->{
             top()

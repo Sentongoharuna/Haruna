@@ -102,7 +102,7 @@ internal object Panel58{
             val opts=m.getAppWidgetOptions(id)
             card(size(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))
         }
-        try{m.updateAppWidget(id,remote)}catch(e:IllegalArgumentException){
+        try{Delivery1071.send(id){m.updateAppWidget(id,remote)}}catch(e:IllegalArgumentException){
             if(e.message?.contains("bitmap",true)==true){
                 val frame=Frame108.read(c,id)
                 m.post112(id){card(size(frame.w,frame.h))}

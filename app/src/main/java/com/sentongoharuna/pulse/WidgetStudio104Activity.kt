@@ -257,6 +257,7 @@ class WidgetStudio104Activity:Activity(){
             },-1,42)
         }
         box.add76(type76("Widget Studio",26,ice76,true),-1,48)
+        buttons("Widget control centre   ·   Diagnostics" to {startActivity(Intent(this,WidgetControl1071Activity::class.java))})
         buttons("Widget access   ·   All 41" to {startActivity(Intent(this,WidgetAccess107Activity::class.java))})
         buttons("Design a widget" to {
             val copies=manager.installedProviders.filter{it.provider.packageName==packageName}.flatMap{info->

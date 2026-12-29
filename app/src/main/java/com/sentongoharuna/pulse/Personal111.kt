@@ -27,7 +27,7 @@ internal object Personal111{
         val v=render(c,id,k)
         if(kind(c,id)==k){
             val m=AppWidgetManager.getInstance(c)
-            try{m.updateAppWidget(id,v)}catch(ex:IllegalArgumentException){
+            try{Delivery1071.send(id){m.updateAppWidget(id,v)}}catch(ex:IllegalArgumentException){
                 if(ex.message?.contains("bitmap",true)!=true)return
                 // Keep the actual labels and buttons, even on a low-memory widget host.
                 m.post112(id){render(c,id,k,lean=true)}

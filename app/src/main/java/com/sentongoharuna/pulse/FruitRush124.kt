@@ -249,6 +249,7 @@ class FruitRush124 : AppWidgetProvider() {
                 val manager=AppWidgetManager.getInstance(c)
                 for(id in ids){
                     if(remove){
+                        Delivery1071.clear(id)
                         alarm(c,id,RushClock125())
                         val e=prefs(c).edit()
                         for(k in listOf("selected","level","swaps","mode","left","since","epoch","alarm","audio","fx"))e.remove(k+id)

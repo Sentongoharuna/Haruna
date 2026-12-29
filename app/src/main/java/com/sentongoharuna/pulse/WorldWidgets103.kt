@@ -403,7 +403,7 @@ internal object World103 {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),flags)
         val inside=Page108(c,id)
         val place=if(n?.lat!=null && n.lon!=null)String.format(Locale.US,"%.3f°, %.3f°",n.lat,n.lon) else ""
-        val report=inside.add("report",name,story,listOf(fetch,age,place).filter{it.isNotBlank()}.joinToString("  ·  "),
+        val report=inside.add("report",name,story,listOf(n?.excerpt.orEmpty().take(600),fetch,age,place).filter{it.isNotBlank()}.joinToString("  ·  "),
             if(url.isNotBlank())"Source ↗" else "",link.takeIf{url.isNotBlank()})
         if(n!=null && b!=null){
             inside.add("summary","Report check",Atlas110.category(n)+" · "+Atlas110.summary(n,b,data),
@@ -411,7 +411,7 @@ internal object World103 {
         }
         rows.drop(ix+1).plus(rows.take(ix)).take(8).forEachIndexed{j,(article,feed,_)->
             val source=WorldFeeds103.safe(article.url)
-            val articlePage=inside.add("article$j",feed.source,article.title,Readings104.age(article.published,now),"Source ↗",
+            val articlePage=inside.add("article$j",feed.source,article.title,listOf(article.excerpt.take(400),Readings104.age(article.published,now)).filter{it.isNotBlank()}.joinToString("\n"),"Source ↗",
                 source.takeIf{it.isNotBlank()}?.let{Instrument108.open(c,id,500+j,Intent(Intent.ACTION_VIEW,Uri.parse(it)))})
             if(rolling && j<5){
                 val wire=RemoteViews(c.packageName,R.layout.ticker110)

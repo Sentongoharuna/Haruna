@@ -11,6 +11,7 @@ for el in tree.iter('activity'):
     label=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',re.sub(r'V?\d+', '', key.replace('DevelopUganda','').replace('Activity','')))
     pages[key]=label
 rules=[
+('WidgetControl1071','Check each home-screen copy. Refresh to request new readings. Repair returns to the first page and keeps saved settings.'),
 ('WidgetAccess107','Review access for your widgets. Android asks for each permission group separately. You can change access later in Widget Studio.'),
 ('Studio112Activity','Select a look and adjust Colour, Frame, Type or Signal. Apply updates this copy. Check new copies to set the picker theme. Reset returns to original styling. Save designs in Library.'),
 ('JournalEditor111','Set a personal widget name and appearance. Save to update that copy. Enable personal text only on a trusted screen.'),

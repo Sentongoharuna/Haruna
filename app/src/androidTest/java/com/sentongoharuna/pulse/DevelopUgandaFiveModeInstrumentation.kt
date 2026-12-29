@@ -276,6 +276,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
             else if(grid55=="heat9713")listOf<Pair<String,()->Unit>>(Pair("heat9713",{heatProof9713(this,app)}))
             else if(grid55=="director116")listOf<Pair<String,()->Unit>>(Pair("director116",{proof116(this,app)}))
+            else if(grid55=="widgets1071")listOf<Pair<String,()->Unit>>(Pair("widgets1071",{widgetProof1071(this,app)}))
             else if(grid55=="picker104")listOf<Pair<String,()->Unit>>(Pair("picker104",{capturePickers104(this,app)}))
             else if(grid55=="vpn107")listOf<Pair<String,()->Unit>>(Pair("vpn107",{vpnProof107(this,app)}))
             else if(grid55=="cinema99")listOf<Pair<String,()->Unit>>(Pair("cinema99",{proveCinema94(this,app,true)}))
@@ -393,6 +394,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // The full folded run includes 70+ screenshots and software encoding.
                         // Keep each camera deadline and the 1190 s external watchdog.
                         else if(name=="cinema94") future.get(1100L,TimeUnit.SECONDS)
+                        else if(name=="widgets1071") future.get(280L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)
