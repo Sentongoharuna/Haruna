@@ -205,7 +205,7 @@ internal object Studio112 {
         val pad=c.dp76(if(w<140 || h<100)min(t.inset,2) else t.inset)
         outer.setViewPadding(R.id.slot112,pad,pad,pad,pad)
         val root=when(r.layoutId){
-            R.layout.face126->R.id.plate126
+            in Grids107.layouts->R.id.plate126
             R.layout.page108,R.layout.page_strip109->R.id.panel108
             R.layout.du_photo_widget->R.id.still_widget_card
             R.layout.du_field_widget->R.id.field_widget_card
@@ -219,7 +219,7 @@ internal object Studio112 {
             R.layout.strip109,R.layout.instrument108->R.id.face108
             else->R.id.signal_edge
         }
-        if(r.layoutId!=R.layout.face126)r.setViewVisibility(bg,View.GONE)
+        if(r.layoutId !in Grids107.layouts)r.setViewVisibility(bg,View.GONE)
         r.setInt(root,"setBackgroundResource",0)
         for(l in labels(c,r.layoutId)){
             r.setTextColor(l.id,rgb(if(l.heading)t.edge else t.ink))
@@ -228,7 +228,7 @@ internal object Studio112 {
                 r.setTextViewTextSize(l.id,TypedValue.COMPLEX_UNIT_SP,(l.sp*scale/100f).coerceIn(10f,27f))
             }
         }
-        if(t.lamp>0 && r.layoutId!=R.layout.face126){
+        if(t.lamp>0 && r.layoutId !in Grids107.layouts){
             r.setViewVisibility(R.id.alienTrack105,View.GONE)
             r.setViewVisibility(R.id.alienLamp105,View.GONE)
             r.setViewVisibility(R.id.lamp_pulse,View.GONE)

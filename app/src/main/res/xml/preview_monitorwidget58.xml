@@ -1,5 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="242dp" android:minHeight="160dp"
+    android:minWidth="268dp" android:minHeight="232dp"
     android:minResizeWidth="224dp" android:minResizeHeight="108dp"
     android:targetCellWidth="4" android:targetCellHeight="3"
     android:previewImage="@drawable/preview_monitorwidget58" android:previewLayout="@layout/preview_monitorwidget58"

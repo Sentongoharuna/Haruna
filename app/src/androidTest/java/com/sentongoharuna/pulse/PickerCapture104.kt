@@ -48,13 +48,13 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         val monitor=name=="WorldDesk125"
         val view=if(game)FruitRush124.turn(c,700124,-1) else if(monitor)Monitor125(c,700125).view() else sample.view
         val height=sample.height
-        if(!game && !monitor)check(view.layoutId==R.layout.face126){"Missing dashboard for $name"}
+        if(!game)check(view.layoutId==Grids107.layouts[Ids126.providers.indexOf(name)+1]){"Missing dashboard for $name"}
         val styled=Picker112.sample(c,info.provider,Theme112.samples[2])
         t.runOnMainSync{
             val host=FrameLayout(c)
             val root=styled.view.apply(c,host)
             if(monitor){
-                check(root.findViewById<android.widget.ImageView>(R.id.planet125).drawable!=null)
+                check(root.findViewById<android.widget.ImageView>(R.id.plate126).drawable!=null)
             }else if(game){
                 check(root.findViewById<android.widget.ImageView>(R.id.fruitBoard124).drawable!=null)
                 check(root.findViewById<View>(R.id.fruitInfo124).contentDescription.contains("Level 1"))
@@ -68,12 +68,12 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         t.runOnMainSync{
             val frame=FrameLayout(c)
             val widget=view.apply(c,frame)
-            if(!game && !monitor){
+            if(!game){
                 check(widget.findViewById<android.widget.ImageView>(R.id.plate126).drawable!=null)
-                val count=if(name=="DialWidget103")10 else 7
-                for(i in 0 until count){
-                    val hit=widget.findViewById<View>(Ids126.hits[i][0])
-                    check(hit.hasOnClickListeners() && hit.visibility==View.VISIBLE){"Missing action in $name row $i"}
+                val counts=Grids107.cells[Grids107.layouts.indexOf(view.layoutId)]
+                for(i in counts.indices)for(j in 0 until counts[i]){
+                    val hit=widget.findViewById<View>(Ids126.hits[i][j])
+                    check(hit.hasOnClickListeners() && !hit.contentDescription.isNullOrBlank() && hit.visibility==View.VISIBLE){"Missing action in $name row $i"}
                 }
             }
             frame.addView(widget,FrameLayout.LayoutParams(-1,-1))
@@ -83,17 +83,16 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
                 frame.layout(0,0,px(w),b.height)
                 val result=inspect105(frame,name,w)
                 if(game)check(result=="$name,$w,75,"){result}
-                if(monitor)check(result=="$name,$w,20,"){result}
+                if(!game)check(result=="$name,$w,${Grids107.cells[Grids107.layouts.indexOf(view.layoutId)].sum()},"){result}
                 report.add(result)
             }
             frame.draw(Canvas(b))
             if(name=="Clock104Widget"){
-                // Verify the left halves of both time rows, excluding the labels.
-                // TextClock.text can be non-empty even when off-window drawing fails.
-                for(band in 2..3){
+                // Require ink in both the main clock and a city time.
+                for(band in listOf(110 to 188,355 to 401)){
                     var ink=0
-                    for(y in band*b.height/7 until (band+1)*b.height/7 step 2){
-                        for(x in b.width/20 until b.width*46/100 step 2){
+                    for(y in band.first*b.height/427 until band.second*b.height/427 step 2){
+                        for(x in (if(band.first==110)b.width/20 else b.width*36/100) until (if(band.first==110)b.width*41/100 else b.width*64/100) step 2){
                             val pixel=b.getPixel(x,y)
                             if(android.graphics.Color.red(pixel)>200 && android.graphics.Color.blue(pixel)>200)ink++
                         }

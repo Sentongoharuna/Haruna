@@ -64,7 +64,8 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             view.measure(View.MeasureSpec.makeMeasureSpec(720,View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(992,View.MeasureSpec.EXACTLY))
             view.layout(0,0,720,992)
-            check(view.findViewById<View>(R.id.desk125_17).hasOnClickListeners())
+            val menu=if(remote.layoutId==R.layout.panel107_1)R.id.hit126_0_2 else R.id.desk125_17
+            check(view.findViewById<View>(menu).hasOnClickListeners())
             view.draw(Canvas(bitmap))
         }
         save(name,bitmap)

@@ -45,6 +45,7 @@ open class TileProvider106:AppWidgetProvider(){
             val s=Tiles106.size(c,id,old)
             val op=i.action.orEmpty().substringAfterLast('.')
             val next=when{
+                k==2 && op in listOf("day107","week107","month107")->old.copy(view111=listOf("day107","week107","month107").indexOf(op)+1,offset=0)
                 k==2 && op=="view"->Calendar112.cycle(old,s.month)
                 k==2 && op=="today"->old.copy(offset=0)
                 k==2 && op in listOf("prev","next")->old.move(if(op=="prev")-1 else 1,old.view111==3 || old.view111==0 && s.month)
@@ -91,7 +92,7 @@ internal object Tiles106{
         return TilePrefs106(p.getInt("theme$id",0).coerceIn(themes.indices),p.getInt("scale$id",0).coerceIn(fonts.indices),
             p.getInt("layout$id",0).coerceIn(layouts.indices),p.getBoolean("light$id",true),p.getBoolean("pulse$id",true),
             p.getString("caption$id","").orEmpty(),p.getLong("start$id",0),p.getLong("end$id",0),
-            p.getBoolean("mon$id",true),p.getBoolean("counts$id",false),p.getInt("offset$id",0),p.getBoolean("dots$id",true),p.getInt("repeat$id",0),p.getInt("view$id",0),p.getBoolean("photo$id",false),p.getLong("pause112$id",0),p.getLong("span112$id",0))
+            p.getBoolean("mon$id",true),p.getBoolean("counts$id",WidgetAccess107Activity.counts(c)),p.getInt("offset$id",0),p.getBoolean("dots$id",true),p.getInt("repeat$id",0),p.getInt("view$id",0),p.getBoolean("photo$id",false),p.getLong("pause112$id",0),p.getLong("span112$id",0))
     }
     fun store(c:Context,id:Int,p:TilePrefs106){
         prefs(c).edit().putInt("theme$id",p.theme).putInt("scale$id",p.scale).putInt("layout$id",p.layout)
@@ -330,7 +331,7 @@ internal object Tiles106{
 
             }
             else->{
-                val month=p.view111==3 || p.view111==0 && s.month
+                val month=p.view111==3 || p.view111==0 && (s.month || sample)
                 val daily=p.view111==1
                 val date=if(daily)(today.clone() as Calendar).apply{
                     set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)
@@ -397,7 +398,7 @@ internal object Tiles106{
                 "Start",Page108.key(c,id,"minutes",minutes.toString()))
         }
         if(p.theme==0 && !p.photo111)inside.dashboard(listOf(28,35,36)[k]){
-            tileFace(k,p,labels108,taps108,graphic126,sample)
+            tileFace(k,p,labels108,taps108,graphic126,sample){op(it)}
         }
         val config=inside.settings(edit)
         tap(R.id.tile_label,info);tap(R.id.tile_edit,config)

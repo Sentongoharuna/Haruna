@@ -1,0 +1,26 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/plate126" android:scaleType="fitXY" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:layoutDirection="ltr">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="83" android:orientation="horizontal">
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="336" android:id="@+id/hit126_0_0" />
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="164" android:id="@+id/hit126_0_1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="84" android:orientation="horizontal">
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="500" android:id="@+id/hit126_1_0" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="87" android:orientation="horizontal">
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="133" android:id="@+id/hit126_2_0" />
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="117" android:id="@+id/hit126_2_1" />
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="117" android:id="@+id/hit126_2_2" />
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="133" android:id="@+id/hit126_2_3" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="77" android:orientation="horizontal">
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="500" android:id="@+id/hit126_3_0" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="66" android:orientation="horizontal">
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="174" android:id="@+id/hit126_4_0" />
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="236" android:id="@+id/hit126_4_1" />
+      <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="90" android:id="@+id/hit126_4_2" />
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

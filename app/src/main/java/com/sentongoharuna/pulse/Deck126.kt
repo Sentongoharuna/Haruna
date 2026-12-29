@@ -7,218 +7,317 @@ import java.util.*
 import kotlin.math.*
 
 internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link104,photos:Map<Int,Bitmap>){
-    val mark=if(k==7)Mark107.STACK else Orbit107.deck[mode]
-    start(Ids126.names[number-1],mark,if(k==7)Deck104.titles[mode] else link.route,if(link.status=="Online")green else gray)
     fun change(cmd:String)=Deck104.button(c,id,k,cmd)
-    val next=change("next")
-    val now=System.currentTimeMillis()
-    val stamp=Journal111.stamp(now,"EEE, d MMM")
-    fun show(i:Int,band:Int){
-        val e=part(i)
-        if(e!=null)row(band,e.body,e.detail,go("row$i"))
-        else row(band,"Widget settings","Choose content and privacy",go("layout"),gray)
-    }
-    when(mode){
-        0->{
-            val count=(0..3).count{part(it)!=null}.coerceAtLeast(1)
-            val w=520/count
-            val cards=Array(count){i->
-                val l=i*w+if(i==0)18 else 5
-                val width=w-if(i==0 || i==count-1)23 else 10
-                rect(l,70,width,231)
-                val b=photos[i]
-                if(b!=null)art(b,l+(width-88)/2,89,88,88)
-                else icon(Mark107.CONTACT,l+(width-78)/2,94,78)
-                val item=part(i)
-                text(item?.body?:"Contacts",l+5,205,width-10,20,white,true,true)
-                text(item?.detail.orEmpty(),l+5,237,width-10,16,gray,false,true)
-                text("Details  ›",l+5,273,width-10,17,accent,true,true)
-                item?.body.orEmpty() to go("row$i")
-            }
-            for(i in 1..4)taps(i,*cards)
-            row(5,"Contact actions","Call, message and video options",go(pages.keys.firstOrNull{it.startsWith("person") || it.startsWith("du0")}?: "row0"))
-        }
-        1->{
-            val first=pages["thread0"]
-            buttons(1,0,"Inbox" to go("row0"),"Privacy" to go("shield"),"Refresh" to refresh)
-            for(i in 0..3){
-                val thread=pages["thread$i"]
-                val name=thread?.title?:part(i)?.body
-                if(name==null){
-                    if(i==1)row(i+2,"Messages hidden or unavailable","Check your privacy settings",go("shield"))
-                    continue
-                }
-                val y=128+64*i
-                photos[i]?.let{art(it,21,y+5,52,52)}?:icon(Mark107.CHAT,24,y+9,46)
-                text(name,85,y+20,310,21,white,true)
-                val sub=thread?.detail?:part(i)?.detail.orEmpty()
-                text(sub,85,y+45,310,16,gray)
-                text(if(thread!=null)"Reply" else "›",410,y+31,80,17,accent,true,true)
-                val read=go(if(thread!=null)"thread$i" else "row$i")
-                taps(i+2,name to read,sub to read,"Details" to read,(thread?.label?:"More") to (thread?.target?:read))
-            }
-            if(first!=null && k!=7){
-                foot(1,"‹ Prev" to change("prev"),"Quick reply" to (first.target?:go("thread0")),"Next ›" to next)
-                return
-            }
-        }
-        2->{
-            val here=TimeZone.getDefault().id
-            val label=Clock112.labels[Deck104.prefs(c).getInt("clock112.$id",0).coerceIn(0,2)]
-            row(1,stamp,"$label · Tap to change format",op("clock112"))
-            for((i,z)in listOf(here,zone).withIndex()){
-                val y=128+i*64
-                text(z.substringAfterLast('/').replace('_',' '),283,y+30,201,24,if(i==0)white else accent,true)
-                taps(2+i,"Time · $z" to op("clock112"),"Next zone" to if(k==7)change("more") else next)
-                clock(i+2,z)
-            }
-            if(skin.city==0)row(4,Journal111.stamp(now,"EEEE, d MMMM yyyy"),"Calendar  ·  View date",go("row2")) else show(1,4)
-            row(5,part(3)?.body?:Instruments104.daylight(zone),"Tap to mark milliseconds",op("stamp112"))
-            if(k!=7){
-                foot(1,"Zone  ›" to next,"Mark ms" to op("stamp112"),"Format" to op("clock112"))
-                return
-            }
-        }
-        3->{
-            val d=SignalLights.read(c)
-            metrics(1,"Battery" to d.power,"Free" to d.space,"Thermal" to d.thermal)
-            for(i in 0..3)show(i,i+2)
-        }
-        4->{
-            val desk=DevelopUgandaV269StoryDeskStore
-            val n=desk.progress(c)
-            metrics(1,"Shots" to "${desk.SHOTS.count{desk.isShotDone(c,it)}} / ${desk.SHOTS.size}","Clips" to desk.clipCount(c).toString(),"Selected" to desk.bestCount(c).toString())
-            bar(24,145,473,n)
-            text("$n% complete",24,177,465,18,accent,true)
+    val next="Next" to change("next")
+    val prev="Previous" to change("prev")
+    fun item(i:Int)=link("row$i",part(i)?.body?:"More controls")
+    fun caption(i:Int)=part(i)?.body.orEmpty()
+    val date=Journal111.stamp(time,"EEE, d MMM")
+    val d=SignalLights.read(c)
+    when(number){
+        17->{
+            top()
             for(i in 0..2){
-                if(part(i)!=null)show(i,i+3) else if(i==2)row(5,"Shoot controls","Plan and capture",more)
+                val x=13+i*159
+                val photo=photos[i]
+                rect(x+3,80,149,201,0xff252a2e.toInt(),22)
+                if(photo==null)icon(Mark107.CONTACT,x+37,109,81,gold)
+                else art(photo,x+10,85,135,129)
+                text(caption(i).ifBlank{"Add person"},x+12,232,131,20,white,true)
+                text(part(i)?.detail?:"Favourites",x+12,259,131,15,gray)
             }
-            touch(1,"Production log",go("row0"));touch(2,"Production progress",go("row1"))
+            taps(1,item(0),item(1),item(2))
+            tag(caption(0).ifBlank{"Contacts"},22,315,286,black)
+            text("More people  ›",337,315,149,17,black,true)
+            taps(2,next)
+            taps(3,*Array(3){j->
+                val key=listOf("person0-$j","du0-"+listOf(1,0,2)[j],"row0").firstOrNull{it in pages}
+                link(key.orEmpty(),listOf("Call","Message","Video")[j])
+            })
         }
-        5->{
-            val d=SignalLights.read(c)
+        18->{
+            val thread=pages["thread0"]
+            val first=link(if(thread!=null)"thread0" else "row0")
+            photos[0]?.let{art(it,17,15,64,64)}?:icon(Mark107.CHAT,22,26,47,black)
+            text(thread?.title?:"DU Messages",91,33,270,23,black,true)
+            text(thread?.detail?:link.route,92,63,263,16,black)
+            taps(0,tools,link("act0"),item(3))
+            text(thread?.body?:caption(0),22,121,451,20,black,true)
+            text(caption(1),107,178,301,19,white,true)
+            taps(1,first);taps(2,item(1))
+            icon(Mark107.FILE,30,253,53,gold)
+            lines(part(1)?.detail?:caption(2),101,260,356,2,20)
+            text(caption(2),34,332,421,17,gray)
+            taps(3,item(2))
+            mid("‹",42,401,66,37,black);mid("›",444,401,68,37,black)
+            mid(if(thread==null)"Inbox" else "Reply",265,401,225,19,black)
+            taps(4,prev,first,next)
+        }
+        19->{
+            tag("DU CAM  /  COVER",27,39,276)
+            tag(d.power,360,42,116,gold)
+            text(d.space,348,98,140,20,white,true)
+            text(d.thermal,348,146,139,17,gold)
+            text(link.route,348,199,132,17)
+            rect(19,210,301,40,0x99000000.toInt(),8)
+            text(caption(0),28,230,282,20,white,true)
+            top();taps(1,item(0),link("network"))
+            repeat(3){i->mid(caption(i).ifBlank{"More"},68+105*i,291,97,17,if(i==0)gold else white)}
+            taps(2,item(0),item(1),item(2),item(3),tools)
+        }
+        20->{
+            val desk=DevelopUgandaV269StoryDeskStore
+            top()
+            tag("Production  /  $date",20,102,402,black)
+            text(caption(0).ifBlank{"Shot list"},18,139,462,33,black,true)
+            taps(1,item(0))
+            val stats=listOf("Shot list" to "${desk.progress(c)}%","Clips" to desk.clipCount(c).toString(),
+                "Selected" to desk.bestCount(c).toString(),"Shots" to ("${desk.SHOTS.count{desk.isShotDone(c,it)}}/${desk.SHOTS.size}"))
+            stats.forEachIndexed{i,s->tag(s.first,20+118*i,190,108,black);text(s.second,20+118*i,223,109,32,black,true)}
+            taps(2,item(0),item(1),item(2),item(3))
+            rect(20,271,460,8,0x24000000);rect(20,271,(460*desk.progress(c)/100).coerceIn(0,460),8,black)
+            text(caption(1),20,309,455,21,black,true)
+            taps(3,item(1))
+            mid("Details",102,358,99,18);mid("Production",316,358,166,18,black)
+            taps(4,item(0),item(2),tools)
+        }
+        29->{
+            top()
+            text(link.route,413,30,71,17,cyan,true)
+            val samples=if(id>0)Dials111.history() else emptyList()
+            val last=samples.lastOrNull()
+            val down=last?.let{Link104.volume(it[0])+"/s"}?:link.down
+            val up=last?.let{Link104.volume(it[1])+"/s"}?:link.up
+            for(i in 0..80){
+                p.color=if(i<ln(1+link.downK.coerceAtLeast(0).toDouble())*80/ln(1000001.0))cyan else 0xff46515a.toInt()
+                p.strokeWidth=if(i%8==0)5f else 3f
+                g.save();g.rotate(-115f+i*230/80f,250f,211f)
+                g.drawLine(250f,64f,250f,if(i%8==0)92f else 79f,p);g.restore()
+            }
+            mid(down,250,213,236,39)
+            mid(if(last==null)"Link estimate" else "Last sample",250,263,226,17,cyan)
+            mid(up,87,344,147,19)
+            rect(170,299,129,32,black,6)
+            mid("Network",240,317,130,16,gray);mid(link.status,240,344,140)
+            mid(link.signal,409,344,147,16)
+            taps(1,link("network"));taps(2,item(0),link("network"),item(1))
+            mid("History",110,401,97,18);mid("Traffic",370,401,166,19,black)
+            taps(3,tools,link("network"))
+        }
+        30->{
+            top()
+            text(d.power,380,30,104,15,black,true)
             val disk=StatFs(c.filesDir.absolutePath)
             val used=100-(disk.availableBytes*100/disk.totalBytes.coerceAtLeast(1)).toInt()
-            for((i,n) in listOf(d.percent?:-1,used).withIndex()){
-                val x=139+i*241
-                val color=if(i==0)green else gold
-                rect(x-112,66,225,177)
-                g.save()
-                repeat(51){j->
-                    p.strokeWidth=if(j%5==0)3f else 1.5f
-                    p.color=if(j*2<=n)color else 0x44ffffff
-                    g.save();g.rotate(-100f+4*j,x.toFloat(),172f)
-                    g.drawLine(x.toFloat(),82f,x.toFloat(),if(j%5==0)98f else 90f,p);g.restore()
-                }
-                if(n>=0){
-                    g.rotate(-100f+2*n,x.toFloat(),172f)
-                    p.color=color;p.strokeWidth=3f;g.drawLine(x.toFloat(),172f,x.toFloat(),104f,p)
-                }
-                g.restore();rect(x-6,166,12,12,color,6)
-                text((if(i==0)"Battery" else "Storage")+"   "+if(n<0)"—" else "$n%",x-100,213,200,21,color,true,true)
-            }
-            for(j in 1..3)taps(j,"Battery" to go("row1"),"Storage" to go("row2"))
             val mem=ActivityManager.MemoryInfo()
             c.getSystemService(ActivityManager::class.java).getMemoryInfo(mem)
-            metrics(4,"Free RAM" to "%.1f GB".format(Locale.US,mem.availMem/1e9),"Free disk" to d.space,"Heat" to d.thermal)
-            row(5,Dials111.battery(c),"Process · "+Dials111.load(),go("row0"))
-        }
-        6->{
-            tag(stamp,24,86,471)
-            text(part(0)?.body.orEmpty(),24,116,475,25,white,true)
-            touch(1,"Weather information",go("row0"))
-            val week=Calendar.getInstance()
-            val today=week.get(Calendar.DAY_OF_WEEK)
-            week.add(Calendar.DATE,-Math.floorMod(today-2,7))
-            for(j in 0..6){
-                val x=22+j*69
-                val selected=week.get(Calendar.DAY_OF_WEEK)==today
-                rect(x,140,60,92,if(selected)gold else 0x10ffffff,13)
-                val col=if(selected)black else if(j>4)gold else white
-                text(Journal111.stamp(week.timeInMillis,"EEE"),x,164,60,17,col,false,true)
-                text(week.get(Calendar.DATE).toString(),x,203,60,24,col,true,true)
-                week.add(Calendar.DATE,1)
+            val battery=d.percent
+            text(battery?.let{"$it%"}?:"—",26,112,217,72,black,true)
+            text(Dials111.battery(c),31,173,230,17,black)
+            text(d.thermal,31,201,222,18,black)
+            repeat(10){i->rect(265+i*18,86,14,78,if(i*10<(battery?:0))0xff00794a.toInt() else 0x26000000,3)}
+            mid(d.space,356,199,182,18,black)
+            taps(1,item(1))
+            val cpu=Dials111.load()
+            listOf("$used%","%.1f GB".format(Locale.US,mem.availMem/1e9),cpu).forEachIndexed{i,value->
+                text(value,21+157*i,282,142,24,black,true)
+                val fraction=listOf(used,(mem.availMem*100/mem.totalMem.coerceAtLeast(1)).toInt(),Regex("""\d+""").find(cpu)?.value?.toIntOrNull()?:0)[i]
+                rect(21+157*i,306,134,10,0x30000000);rect(21+157*i,306,fraction.coerceIn(0,100)*134/100,10,black)
             }
-            for(i in 2..3)touch(i,stamp,go("row0"))
-            show(1,4);show(2,5)
+            taps(2,item(2),item(0),item(0))
+            mid("Power",110,363,86,17,black);mid("Storage",258,363,99,17,black)
+            taps(3,item(1),item(2),sync)
         }
-        11->{
-            val history=if(id>0)Dials111.history() else emptyList()
-            val last=history.lastOrNull()
-            metrics(1,"↓ Download" to (last?.let{Link104.volume(it[0])+"/s"}?:link.down),
-                "↑ Upload" to (last?.let{Link104.volume(it[1])+"/s"}?:link.up))
-            if(history.size>=2)art(Dials111.graph(history),20,135,480,113)
-            else{
-                rect(20,132,480,117)
-                icon(Mark107.WIFI,34,152,72,accent)
-                text(link.signal,120,165,360,22,white,true)
-                text("Link estimates · tap for live traffic",120,206,360,18,gray)
+        31->{
+            top()
+            mid(Deck104.titles[mode],389,30,176,18)
+            for(i in 0..2){
+                text(caption(i).ifBlank{if(i==2)d.space else date},41,82+i*55,389,20,black,true)
+                taps(i+1,item(i))
             }
-            for(i in 1..3)touch(i,"Network and live measurements",go("network"))
-            row(4,link.status+"   ·   "+link.billing,link.policy,go("network"))
-            show(0,5)
+            tag(date,29,247,331,black)
+            liveClock(185,292,303,50,color=black)
+            text(d.power,374,247,111,16,black,true)
+            text(caption(3).ifBlank{Deck104.titles[mode]},85,369,379,21,white,true)
+            text(part(3)?.detail?:link.route,85,394,368,16,gray)
+            taps(4,"More" to change("more"),prev,next);taps(5,item(3))
+        }
+        32->{
+            top()
+            val here=TimeZone.getDefault().id
+            text(here.substringAfterLast('/').replace('_',' '),23,92,194,24,white,true)
+            liveClock(110,149,207,37)
+            val last=Deck104.prefs(c).getLong("stamp112.$id",0)
+            text(if(last==0L)"Tap to mark ms" else Journal111.stamp(last,"HH:mm:ss.SSS"),24,207,186,18,gold)
+            text(date,24,237,189,18)
+            val fmt=Deck104.prefs(c).getInt("clock112.$id",0)
+            rect(18,256,144,42,black)
+            val is24=Clock112.pattern(fmt,android.text.format.DateFormat.is24HourFormat(c)).startsWith("HH")
+            for(i in 0..1){
+                val lit=(i==1)==is24
+                rect(23+i*73,262,68,34,if(lit)gold else 0xff353538.toInt())
+                mid(listOf("12h","24h")[i],57+i*73,279,62,17,if(lit)black else white)
+            }
+            val dt=Calendar.getInstance()
+            val minutes=dt.get(Calendar.MINUTE)
+            val hour=dt.get(Calendar.HOUR)
+            val x=353f;val y=164f
+            ring(353,164,121,100*(hour*60+minutes)/720,gold)
+            for(i in 0..59){
+                p.color=if(i%5==0)white else gray;p.strokeWidth=if(i%5==0)3f else 1f
+                g.save();g.rotate(i*6f,x,y);g.drawLine(x,y-105,x,y-99,p);g.restore()
+                if(i%5==0)mid((if(i==0)12 else i/5).toString(),(x+83*sin(i*PI/30)).toInt(),(y-83*cos(i*PI/30)).toInt(),34,16)
+            }
+            for(i in 0..1){
+                p.color=if(i==0)white else gold;p.strokeWidth=if(i==0)7f else 4f
+                g.save();g.rotate(if(i==0)hour*30f+minutes*.5f else minutes*6f,x,y)
+                g.drawLine(x,y,x,y-if(i==0)48 else 75,p);g.restore()
+            }
+            val toggle="Format" to op("clock112")
+            taps(1,toggle,sync);taps(2,toggle,sync);taps(3,"Mark ms" to op("stamp112"),sync);taps(4,"12 hours" to op("clock12"),"24 hours" to op("clock24"),sync)
+            val zones=(listOf(zone,"Europe/London","Asia/Dubai","Asia/Tokyo","America/New_York").distinct()).take(3)
+            zones.forEachIndexed{i,z->
+                val col=if(i==0)black else white
+                text(z.substringAfterLast('/').replace('_',' '),31+i*158,344,116,17,col,true)
+                val pattern=if(is24)"HH:mm" else "h:mm a"
+                if(id<0)mid(java.text.SimpleDateFormat(pattern,Locale.US).apply{timeZone=TimeZone.getTimeZone(z)}.format(Date(time)),90+i*158,382,135,28,col)
+                else{
+                    val key=listOf(R.id.city107_0,R.id.city107_1,R.id.city107_2)[i]
+                    v.setString(key,"setTimeZone",z)
+                    v.setCharSequence(key,"setFormat12Hour",pattern)
+                    v.setCharSequence(key,"setFormat24Hour",pattern)
+                    v.setTextViewTextSize(key,android.util.TypedValue.COMPLEX_UNIT_DIP,min(frame.w/17f,frame.h/12f).coerceIn(10f,28f))
+                    v.setViewVisibility(key,android.view.View.VISIBLE)
+                }
+            }
+            taps(5,prev,next,tools);taps(6,prev,next,tools)
+        }
+        else->{
+            top()
+            tag("Today   /   "+Journal111.stamp(time,"MMM yyyy"),24,29,322,black)
+            text(caption(0),332,29,150,19,black,true)
+            mid(Journal111.stamp(time,"dd"),103,126,181,116,black)
+            text(Journal111.stamp(time,"EEEE"),210,118,272,44,black,true)
+            text("$hm  /  "+TimeZone.getDefault().id,214,168,268,17,black)
+            taps(1,item(0))
+            tag(caption(1),40,250,415,gold)
+            text(part(1)?.detail?.ifBlank{caption(2)}?:date,39,280,413,23,white,true)
+            taps(2,item(1));text(caption(2).ifBlank{d.power},24,341,389,19,black,true)
+            taps(3,item(2),tools)
         }
     }
-    if(k==7)foot(1,"‹ Prev" to change("prev"),"More" to change("more"),"Next ›" to next)
-    else foot(1,"‹ Prev" to change("prev"),"Refresh" to refresh,"Next ›" to next)
 }
 
 internal fun Face126.productionFace(summary:String,info:String,detail:String){
     val status=SignalLights.read(c)
-    val mark=when(number){
-        21->Mark107.MONITOR;22->Mark107.SLATE;23->Mark107.PHOTO;24->Mark107.CAMERA
-        25->Mark107.DISK;26->Mark107.READY;else->Mark107.TARGET
-    }
-    start(Ids126.names[number-1],mark,Journal111.stamp(System.currentTimeMillis(),"HH:mm"),accent)
-    val items=pages.filterKeys{it.startsWith("open") || it.startsWith("quick") || it.startsWith("mode") || it.startsWith("field") || it.startsWith("photo") || it.startsWith("shot.")}.toList()
+    val items=pages.filterKeys{key->listOf("open","quick","mode","field","photo").any{key.startsWith(it)}}.toList()
     val first=if("summary" in pages)"summary" else items.firstOrNull()?.first.orEmpty()
     val store=DevelopUgandaV269StoryDeskStore
     val active=if(number==27 && id>0 && store.shotListEnabled(c))"shot."+store.activeShot(c) else first
     val selected=pages[active]?:pages[first]
-    if(number==24){
-        for(i in 0..1){
-            val group=items.drop(3*i).take(3)
-            if(group.isEmpty())break
-            val width=520/group.size
-            val buttons=group.mapIndexed{j,(key,s)->
-                val x=j*width+11;val y=71+i*128
-                rect(x,y,width-22,115,if(i+j==0)accent else 0x14ffffff)
-                val tint=if(i+j==0)black else white
-                icon(listOf(Mark107.CAMERA,Mark107.VIDEO,Mark107.MEDIA,Mark107.PULSE,Mark107.CHAT,Mark107.PHOTO)[3*i+j],j*width+width/2-21,y+14,42,if(tint==black)black else accent)
-                text(s.body,x+6,y+84,width-34,19,tint,true,true)
-                s.body to go(key)
-            }.toTypedArray()
-            for(z in 0..1)taps(1+i*2+z,*buttons)
+    val main=link(active,summary)
+    val disk=c.filesDir
+    val free=(disk.usableSpace*100/disk.totalSpace.coerceAtLeast(1)).toInt()
+    fun item(j:Int)=items.getOrNull(j)?.let{link(it.first,it.second.body)}?:if(j%2==0)sync else tools
+    fun keys(i:Int,y:Int,colors:List<Int>)=choices(i,y,colors,*Array(colors.size){item(it)})
+    when(number){
+        21->{
+            tag("Field / $hm",20,26,197)
+            mid("Cover",288,26,119,18,gold)
+            mid(status.space,421,26,119,16)
+            taps(0,sync,main,tools)
+            rect(19,273,462,42,0xb0000000.toInt(),7)
+            text(summary,30,294,439,21,white,true)
+            taps(1,main)
+            text("Battery    "+status.power,19,348,205,17,green,true)
+            text(detail.ifBlank{status.thermal},248,348,226,17)
+            taps(2,main)
+            keys(3,400,listOf(white,white,black,white))
         }
-        metrics(5,"Storage" to info,"Battery" to detail,"Thermal" to status.thermal)
-    }else{
-        val disk=c.filesDir
-        val percent=when(number){
-            27->store.progress(c)
-            25->(100*disk.usableSpace/disk.totalSpace.coerceAtLeast(1)).toInt()
-            else->status.percent?:-1
+        22->{
+            top();mid(hm,414,36,120,18)
+            tag("Mode   /   $hm",33,91,266,green)
+            lines(summary,34,129,317,2,27)
+            text(info,34,181,324,17,gray)
+            taps(1,main)
+            mid(status.power,109,283,93,21)
+            listOf(status.space,status.thermal,detail).forEachIndexed{i,s->text(s,211,230+29*i,267,18,black,true)}
+            taps(2,item(0),item(1))
+            mid("Controls",365,332,162,18)
+            taps(3,item(0),tools)
         }
-        rect(18,67,484,179)
-        if(percent>=0){
-            ring(104,153,62,percent)
-            text("$percent%",40,143,128,29,white,true,true)
-            text(when(number){25->"FREE";27->"SHOT LIST";else->"BATTERY"},40,177,128,15,gray,true,true)
-        }else icon(mark,58,108,88)
-        lines(summary.ifBlank{selected?.body?:status.thermal},193,107,295,4,21)
-        for(i in 1..3)touch(i,summary,go(active))
-        metrics(4,"Free disk" to status.space,"Battery" to status.power,"Thermal" to status.thermal)
-        val row=when(number){
-            27->selected?.detail
-            22->"$info  ·  $detail"
-            21->"$info  ·  $detail"
-            else->selected?.body
+        23->{
+            top()
+            tag("Cover   /   $hm",297,29,177)
+            rect(21,236,316,47,0xad000000.toInt(),10)
+            text(summary,28,259,304,18,white,true)
+            for((i,s) in listOf("Battery",status.power,"Free",status.space,status.thermal).withIndex())
+                mid(s,425,86+42*i,107,if(i%2==0)16 else 20,if(i%2==0)gray else gold)
+            taps(1,main,tools)
+            rect(11,301,476,76,black,16)
+            text(info.ifBlank{status.space}+"   /   Free storage",29,321,430,18)
+            bar(29,342,439,free)
+            taps(2,main)
+            keys(3,417,listOf(white,white,black))
         }
-        val tools=items.filter{it.first.startsWith("quick") || number in 21..23}
-            .distinctBy{it.second.body}.take(3)
-        if(tools.size>1 && number!=27){
-            buttons(5,-1,*tools.map{(code,item)->item.body to go(code)}.toTypedArray())
-        }else row(5,row.orEmpty().ifBlank{"Details"},selected?.label.orEmpty(),go(active))
+        24->{
+            top()
+            text(hm,415,26,72,16,black)
+            for(i in 0..1){
+                val row=Array(4){item(4*i+it)}
+                row.forEachIndexed{j,a->
+                    mid(a.first,72+118*j,131+i*112,104,16,if((i==0 && j<2)||(i==1 && j==3))black else white)
+                }
+                taps(i+1,*row)
+            }
+            tag("$info free   /   Battery $detail",50,301,423,black)
+            taps(3,main)
+        }
+        25->{
+            top()
+            val chunks=summary.split(" · ","\n")
+            tag(chunks.first(),295,31,181,gold)
+            text(chunks.getOrElse(2){chunks.getOrElse(1){summary}},20,108,458,58,white,true)
+            repeat(66){i->rect(21+7*i,168,5,41,if(i*100<66*free)gold else 0xff394044.toInt(),2)}
+            tag("$info free",24,232,218)
+            tag("$free% available",290,232,186)
+            taps(1,main);taps(2,main)
+            text(chunks.getOrNull(3)?:status.thermal,22,278,436,17,black,true)
+            choices(3,313,List(3){black},"Run sheet" to item(0).second,main.copy(first="Details"),sync)
+        }
+        26->{
+            top();mid(hm,413,32,122,18)
+            val fields=summary.split(" · ","\n")
+            val readiness=Regex("""Ready (\d+)%""").find(summary)?.groupValues?.get(1)?.toIntOrNull()
+            ring(132,163,100,readiness?:0,green)
+            mid(readiness?.let{"$it%"}?:"—",132,154,158,44)
+            val shown=(fields+listOf("Power · "+status.power,"Storage · "+status.space,status.thermal)).distinct().take(6)
+            shown.forEachIndexed{i,s->
+                rect(267,79+34*i,8,8,if(i==0)gold else gray,4)
+                text(s,289,84+34*i,194,18)
+            }
+            taps(1,main,item(0))
+            text("Camera health",29,335,379,23,black,true)
+            text(status.thermal+"   /   "+status.space,29,364,369,17,black)
+            mid("›",449,345,55,38,black)
+            taps(2,item(0))
+        }
+        27->{
+            top()
+            tag("Next shot   /   "+store.progress(c)+"%",22,41,298,black)
+            mid(hm,426,41,108,17,black)
+            tag("Eye line",267,108,141,black)
+            mid("Framing",410,235,107,15)
+            taps(1,main)
+            tag(selected?.title?:"Shot list",20,297,467,black)
+            lines(summary,20,328,459,2,21,black)
+            taps(2,main)
+            val shots=pages.keys.filter{it.startsWith("shot.")}
+            fun step(by:Int)=if(shots.size>1)link(shots[Math.floorMod(shots.indexOf(active)+by,shots.size)]) else main
+            val action=if(active.startsWith("shot."))selected?.target else null
+            val label=if(action==null)"Shot planner" else selected?.label.orEmpty()
+            mid(label,208,409,167,18,black);mid("Edit",388,409,64,16)
+            taps(3,step(-1),label to (action?:item(0).second),item(0),step(1))
+        }
     }
-    val action=if(number==27 && active.startsWith("shot."))selected?.target else null
-    foot(1,"Refresh" to refresh,(if(action!=null)selected?.label.orEmpty() else "Details") to (action?:go(active)),"Controls" to more)
 }

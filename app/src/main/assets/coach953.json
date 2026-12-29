@@ -8,6 +8,7 @@
   "PhoneLauncher104Activity": "Phone Launcher • Check voice or video, microphone route and notification access. Test both directions on a locked phone.",
   "Unlock110Activity": "Unlock • Use a biometric or screen lock to restore this widget. Cancelling keeps this copy hidden.",
   "ReplyDesk104Activity": "Reply Desk • Confirm the person and DU address before tapping Send. Messages can remain queued while offline.",
+  "WidgetAccess107Activity": "Widget Access • Review access for your widgets. Android asks for each permission group separately. You can change access later in Widget Studio.",
   "WidgetStudio104Activity": "Widget Studio • Choose a widget to preview. Pin a copy, then tap Edit on the installed widget to personalise it.",
   "Network104Activity": "Network • The status light follows Android network checks. Compare the link estimates with current traffic across all interfaces.",
   "Vpn107Activity": "Vpn • Import your provider’s WireGuard profile once and approve the Android VPN prompt. Tap the widget to switch DU VPN on or off. Check for a recent peer handshake.",

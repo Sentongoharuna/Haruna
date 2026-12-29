@@ -26,7 +26,16 @@ if [ "$1" = phone ];then
     test "$(stat -c %s "proof94/Widgets/$png")" -gt 1024
   done
   test "$(find proof94/Widgets -name '*.png' | wc -l)" -eq 41
-  if [ "${2:-}" = widgets ];then exit 0;fi
+  if [ "${2:-}" = widgets ];then
+    # Disposable emulator. Exercise launcher onboarding with a missing permission.
+    adb shell pm revoke "$app" android.permission.READ_CALENDAR
+    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/com.sentongoharuna.pulse.DevelopUgandaGeneralHubActivity"
+    sleep 4
+    adb exec-out screencap -p >proof94/Widget-access.png
+    adb shell dumpsys activity activities >proof94/first-launch.txt
+    grep -E 'ResumedActivity.*WidgetAccess107Activity|topResumedActivity.*WidgetAccess107Activity' proof94/first-launch.txt
+    exit 0
+  fi
 fi
 timeout 940s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 DU98 Film961 Recorder |tail -80

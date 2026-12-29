@@ -36,6 +36,8 @@ internal class Page108(val c:Context,val id:Int){
         type("digits","Numerals",listOf("Standard","Monospaced")[p.mono])
         type("heading","Heading",listOf("Original","Uppercase","Strong")[p.heading])
         if(target!=null)add("advanced","Customise","Advanced options","Edit this copy in the separate settings workspace.","Settings ↗",target)
+        if(id>0)add("permissions107","Widget access","Review access for all 41 widgets","Android controls permission grants. Private details stay hidden until enabled.","Review access ↗",
+            Instrument108.open(c,id,891,Intent(c,WidgetAccess107Activity::class.java)))
         if(id>0)add("studio112","Widget Studio","Design this widget","Preview colours, rings and saved looks. Other copies keep their appearance.","Studio ↗",
             Instrument108.open(c,id,890,Studio112.intent(c,id)))
         return tap
@@ -225,6 +227,7 @@ class PageReceiver108:BroadcastReceiver(){
                 if(page in store.SHOTS && store.shotListEnabled(c))
                     store.setShotDone(c,page,!store.isShotDone(c,page))
             }
+            "clock12","clock24"->edit.putInt("clock112.$id",if(op=="clock12")1 else 2)
             "clock112"->edit.putInt("clock112.$id",(p.getInt("clock112.$id",0)+1)%3)
             "stamp112"->edit.putLong("stamp112.$id",System.currentTimeMillis())
             "torch"->{

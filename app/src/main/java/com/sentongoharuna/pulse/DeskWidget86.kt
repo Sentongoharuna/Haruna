@@ -171,14 +171,24 @@ class DeskWidget86:AppWidgetProvider(){
                 else bindFavourite90(c,r,b,i,h,names,inside)
             }
             if(!live)inside.dashboard(16){
-                start("Calls & Messages",Mark107.CALLS,route,if(missed>0)red else gray)
-                metrics(1,"Missed" to "$missed","DU calls" to history.length().toString(),"Pinned" to fav.size.toString())
-                touch(1,status,go("entry"+buttons[5]))
-                row(2,"Recent calls",status,go("entry"+buttons[5]))
-                row(3,"Messages","Conversations and shared files",go("entry"+buttons[2]),pink)
-                row(4,"Meetings","Schedule and review invitations",go("entry"+buttons[7]),violet)
-                row(5,"Favourites","$route   ·   Contacts and video calls",go("entry"+buttons[4]),green)
-                foot(1,"Calls" to go("entry"+buttons[0]),"Inbox" to go("entry"+buttons[2]),"Keypad" to go("entry"+buttons[3]))
+                top();mid(hm,420,32,112,19,black)
+                fun entry(i:Int)=link("entry"+buttons[i])
+                val unread=if(id>0 && Phone108.personal(c) && Cloud84.me.isNotBlank() && !Private93.hidden(c,Cloud84.me,""))
+                    runCatching{Mail86.init(c);Mail86.recent110(Cloud84.me).count{it.str("from")!=Cloud84.me && !it.optBoolean("seen")}}.getOrNull() else null
+                listOf(missed,unread,null).forEachIndexed{i,v->
+                    val digits=v?.coerceAtMost(99)?.toString()?.padStart(2,'0')?:"––"
+                    repeat(2){mid(digits[it].toString(),70+153*i+47*it,101,40,49,if(i==0 && missed>0)red else white)}
+                }
+                taps(1,entry(5),entry(2),entry(7))
+                listOf("Recent calls" to status,"Messages" to (unread?.let{"$it unread"}?:"Conversations and files"),"Meetings" to "Invitations and scheduled calls").forEachIndexed{i,pair->
+                    val y=201+i*65
+                    icon(listOf(Mark107.PHONE,Mark107.CHAT,Mark107.CAL)[i],28,y-6,39,black)
+                    text(pair.first,88,y,328,21,black,true)
+                    text(pair.second,88,y+25,343,17,black)
+                    mid("›",445,y+9,46,31,black)
+                    taps(2+i,entry(listOf(5,2,7)[i]))
+                }
+                choices(5,414,listOf(black,black,black),"Calls" to entry(0).second,"Inbox" to entry(2).second,"Keypad" to entry(3).second)
             }
             if(live)r.setTextViewText(buttons[0],"Controls")
             if(stage==IslandAppCallState.Stage.ACTIVE||stage==IslandAppCallState.Stage.RINGING){

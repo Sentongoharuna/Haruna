@@ -410,30 +410,29 @@ class DialWidget103 : AppWidgetProvider() {
             }
             if(!inCall && !speed && size108==0 && fmt.tint==0 && Phone108.option(c,"colour")==0){
                 pages.dashboard(15,10){
-                    start("DU Phone",Mark107.PHONE,Link104.read(c).signal,Link104.read(c).light().second)
-                    val lines=lineList.take(2).mapIndexed{i,l->"SIM ${i+1}   "+l.label.toString()}
-                    text(lines.getOrNull(0)?:"SIM lines  ›",22,91,233,18,white,true)
-                    text(lines.getOrNull(1)?:"Network  ›",268,91,227,18,gray,false,true)
-                    taps(1,"SIM lines" to sim,"Network" to net)
+                    tag("DU Phone  /  "+Link104.read(c).route,24,32,350,black)
+                    taps(0,tools,"Recents" to dial(3),"Contacts" to dial(2))
                     val show=masked.ifBlank{"Enter number"}
-                    text("+",20,158,60,30,green,true,true)
-                    text(show,84,158,352,30,white,true,true)
-                    text("⌫",440,158,60,26,white,true,true)
-                    val lookup=taps126.getValue(R.id.d103number)
-                    taps(2,"Plus" to taps126.getValue(R.id.d103plus),show to lookup,show to lookup,"Delete" to taps126.getValue(R.id.d103del))
-                    buttons(3,0,(if(suggestion==null)"Keypad" else "T9") to (if(suggestion==null)localKeys else lookup),
-                        "Recents" to dial(3),"Contacts" to dial(2),"Speed" to taps126.getValue(R.id.phone_fast))
+                    text(show,29,99,380,35,black,true)
+                    text(lineList.take(2).joinToString("    /    "){it.label.toString()}.ifBlank{Link104.read(c).signal},31,144,424,16,black)
+                    taps(1,show to taps126.getValue(R.id.d103number),"Delete" to taps126.getValue(R.id.d103del))
                     for(i in 0..3){
-                        val groupKeys=(3*i until 3*i+3).map{j->
-                            labels["123456789*0#".indexOf(order[j])] to taps126.getValue(keys[j])
+                        val group=(3*i until 3*i+3).map{j->
+                            val key=order[j].toString()
+                            val x=16+157*(j%3);val y=181+i*66
+                            if(key==pressed && Phone108.copyOption(c,id,"feedback")!=2)rect(x,y,151,60,gold,14)
+                            val label=labels["123456789*0#".indexOf(order[j])]
+                            mid(key,x+43,y+30,58,38,black)
+                            mid(if(key=="0")"+" else label.substringAfter("  ",""),x+107,y+31,72,17,black)
+                            label to taps126.getValue(keys[j])
                         }
-                        val lit=(0..2).firstOrNull{order[3*i+it].toString()==pressed && Phone108.copyOption(c,id,"feedback")!=2}?:-1
-                        buttons(i+4,lit,*groupKeys.toTypedArray())
+                        taps(2+i,*group.toTypedArray())
                     }
                     fun line(i:Int)=if(lineList.size>i)("SIM ${i+1}" + if(preferred==lineList[i].accountHandle.id)" ✓" else "") to op("go","line$i")
                         else if(i==0)"SIM" to sim else "Clear" to taps126.getValue(R.id.d103clear)
-                    buttons(8,1,line(0),(if(n.isEmpty())"Dial" else "Review call") to taps126.getValue(R.id.d103call),line(1))
-                    foot(-1,"Messages" to dial(4),"DU calls" to taps126.getValue(R.id.du110),"Favourites" to dial(1))
+                    mid(line(0).first,63,479,84,16);mid(line(1).first,438,479,80,16,black)
+                    taps(6,line(0),"Review call" to taps126.getValue(R.id.d103call),line(1))
+                    taps(7,"Messages" to dial(4),"DU calls" to taps126.getValue(R.id.du110),"Favourites" to dial(1))
                 }
             }
             return pages.finish(r)

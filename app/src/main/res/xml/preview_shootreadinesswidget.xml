@@ -1,3 +1,3 @@
 <?xml version='1.0' encoding='utf-8'?>
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="130dp" android:updatePeriodMillis="1800000" android:previewImage="@drawable/preview_shootreadinesswidget" android:previewLayout="@layout/preview_shootreadinesswidget"
-    android:initialLayout="@layout/du_field_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/field_readiness_description" />
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="268dp" android:minResizeWidth="180dp" android:minHeight="214dp" android:minResizeHeight="130dp" android:updatePeriodMillis="1800000" android:previewImage="@drawable/preview_shootreadinesswidget" android:previewLayout="@layout/preview_shootreadinesswidget"
+    android:initialLayout="@layout/du_field_widget" android:targetCellWidth="4" android:targetCellHeight="3" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/field_readiness_description" />

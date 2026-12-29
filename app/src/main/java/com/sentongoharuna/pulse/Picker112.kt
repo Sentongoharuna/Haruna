@@ -11,7 +11,7 @@ internal object Picker112 {
         Thread(r,"DU picker").apply{priority=Thread.MIN_PRIORITY}
     }
     private val ui=Handler(Looper.getMainLooper())
-    private const val revision="106.9-3"
+    private const val revision="107-1"
     private var scheduled=false
     fun schedule(c:Context,selected:ComponentName?=null){
         if(Build.VERSION.SDK_INT<35)return
@@ -52,7 +52,7 @@ internal object Picker112 {
     fun sample(c:Context,owner:ComponentName,theme:Theme112?=null):Example{
         val name=owner.shortClassName.substringAfterLast('.')
         if(name=="FruitRush124")return Example(FruitRush124.preview(c),472)
-        if(name=="WorldDesk125")return Example(Monitor125(c,-125).view(),505)
+        if(name=="WorldDesk125")return Example(Monitor125(c,-125).view(),331)
         val headlines=listOf("Weather alert for the coast","Public bulletins","Local community updates",
             "World news briefing","Air travel and maritime updates","Regional weather forecast",
             "International media round-up","World news and public alerts","Satellite tracking updates",
@@ -91,8 +91,7 @@ internal object Picker112 {
             else->error(name)
         }
         val height=when{
-            view.layoutId==R.layout.face126 && k==8->450
-            view.layoutId==R.layout.face126->315
+            view.layoutId in Grids107.layouts->366*Grids107.height[Grids107.layouts.indexOf(view.layoutId)]/500
             tile>=0->h
             k==8->416
             k==2->274

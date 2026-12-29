@@ -17,7 +17,7 @@ class WorldDesk125:AppWidgetProvider(){
         val parts=i.data?.pathSegments?:return
         val id=parts.getOrNull(0)?.toIntOrNull()?:return
         val key=parts.getOrNull(1)?.toIntOrNull()?:return
-        if(key in 0..20)dispatch(c,intArrayOf(id),key,i.getStringExtra("destination125"))
+        if(key in 0..21)dispatch(c,intArrayOf(id),key,i.getStringExtra("destination125"))
     }
     private fun dispatch(c:Context,ids:IntArray,key:Int,dest:String?=null){
         val pending=goAsync()
@@ -169,6 +169,7 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
                     else->page(HOME)
                 }
                 current==HOME->when(key){
+                    21->entries(feeds).firstOrNull()?.let{open(it)}?:refresh()
                     12,15->e.putInt("lon",Math.floorMod(longitude+180+(if(key==12)-30 else 30),360)-180).putInt("map",0).apply()
                     13->refresh()
                     14->e.putInt("map",(map+1)%3).apply()
@@ -192,7 +193,8 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
             }
         }
     }
-    fun view():RemoteViews=WorldFace125(this).render()
+    fun view():RemoteViews=if(section==HOME && selected==null && map==0 && !busy())
+        runCatching{cover107()}.getOrElse{if(preview)throw it else WorldFace125(this).render()} else WorldFace125(this).render()
     fun draw(){
         if(installed(c,id))AppWidgetManager.getInstance(c).post112(id){view()}
     }

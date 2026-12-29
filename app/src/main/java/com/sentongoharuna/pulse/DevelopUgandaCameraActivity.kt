@@ -2204,7 +2204,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             InterviewQueue49.restore(this)
             showInterviewConsentIfNeeded()
         }
-        requestPermissionsAndStart()
+        if (intent.getBooleanExtra("reviewed107", false)) {
+            intent.removeExtra("reviewed107")
+            afterCameraPermissions107()
+        } else requestPermissionsAndStart()
         v262EnsureRemoteServerState()
         v257UpdateHomeMotionLoop()
         showRecordingRecoveryNoticeIfNeeded()
@@ -12100,6 +12103,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val needed = arrayOf(
             Manifest.permission.CAMERA,
             Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_FINE_LOCATION
         )
 
@@ -12136,6 +12140,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
         if(requestCode!=173 || !cameraUiReady || isFinishing || isDestroyed)return
+        afterCameraPermissions107()
+    }
+
+    private fun afterCameraPermissions107() {
         startEverything()
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
