@@ -23,13 +23,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/$GH_REPO/releases/501941958 >metadata.json
-          jq -e '(.draft|not) and .prerelease and .tag_name=="du-106-29993" and .target_commitish=="389d6e2a7a8a264b400f18639c1062833150a753" and (.assets|any(.name=="DU-Camera-106.3-V299.93.apk" and .digest=="sha256:eb3876c27b6fa91526372318fe166728c90d9258ff3bab288a38576d99575cbf"))' metadata.json
+          gh api repos/$GH_REPO/releases/501971292 >metadata.json
+          jq -e '(.draft|not) and .prerelease and .tag_name=="du-106-29994" and .target_commitish=="5cad3e3f5683f90c7510600d723e183ae29b06fd" and (.assets|any(.name=="DU-Camera-106.3-V299.94.apk" and .digest=="sha256:3612f3f60268abb6b3a37f1d4b01885a098c89765c6768ec12fc34c848d4244c"))' metadata.json
           mkdir shots
-          gh api "repos/$GH_REPO/actions/runs/52462894951/jobs" > jobs.json
+          gh api "repos/$GH_REPO/actions/runs/52465374731/jobs" > jobs.json
           for kind in interviewphone interviewfold; do
-            run=52462894951
-            jq -e --arg name "controls ($kind)" '.jobs[]|select(.name==$name and .head_sha=="389d6e2a7a8a264b400f18639c1062833150a753" and .conclusion=="success")|.id' jobs.json
+            run=52465374731
+            jq -e --arg name "controls ($kind)" '.jobs[]|select(.name==$name and .head_sha=="5cad3e3f5683f90c7510600d723e183ae29b06fd" and .conclusion=="success")|.id' jobs.json
             gh run download "$run" --pattern "DU-Camera-1063-$kind-*" --dir "$kind"
             d=$(dirname "$(find "$kind" -name 'Recording.png' -print -quit)")
             grep -F 'OK (1 device tests)' "$d/test.txt"
@@ -39,7 +39,7 @@ jobs:
             cp "$d/audit.txt" "shots/$label-Verification.txt"
             cp "$d/movement.txt" "shots/$label-Movement.txt"
             cp "$d/sound.txt" "shots/$label-Sound.txt"
-            for f in Clean Broadcast Scientific Documentary Night Alien Settings Recording Saved Tracking Mesh Features Hands Tracks Compare Posture Sound Questions Answer Follow Audio Response;do
+            for f in Clean Broadcast Scientific Documentary Night Alien Settings Recording Saved Tracking Mesh Features Hands Tracks Compare Posture Sound Questions Answer Follow Audio Response Calibration;do
               test -s "$d/$f.png"
               cp "$d/$f.png" "shots/$label-$f.png"
             done
@@ -48,13 +48,13 @@ jobs:
           python3 - <<'PYTHON'
           import pathlib,struct
           files=list(pathlib.Path('.').glob('*.png'))
-          assert len(files)==44
+          assert len(files)==46
           for f in files:
               png=f.read_bytes()
               assert png.startswith(bytes.fromhex("89504e470d0a1a0a")) and len(png)>12000
               assert min(struct.unpack('>II', png[16:24]))>=550
           PYTHON
-          echo 'Sound, Questions, Answer, Follow, Audio, Response, Settings, Tracking, Compare, Posture, Recording and Saved show the emulator. Comparison intervals contain test measurements from repeated stills. The overlays use Android models and the app renderer on a NASA portrait and a MediaPipe hand photo. Tracks repeats the portrait to test two faces.' >Readme.txt
+          echo 'Calibration uses synthetic stereo PCM on Android. Sound, Questions, Answer, Follow, Audio, Response, Settings, Tracking, Compare, Posture, Recording and Saved show the emulator. Comparison intervals contain test measurements from repeated stills. The overlays use Android models and the app renderer on a NASA portrait and a MediaPipe hand photo. Tracks repeats the portrait to test two faces.' >Readme.txt
           sha256sum *.png > Screenshots-SHA256.txt
           zip -q -0 DU-106.3-Screenshots.zip *.png *.txt
       - name: Attach screenshots and compare every public download
@@ -62,11 +62,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload du-106-29993 shots/*.zip shots/*.png
+          gh release upload du-106-29994 shots/*.zip shots/*.png
           for f in shots/*.zip shots/*.png;do
-            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-106-29993/${f##*/}" |cmp - "$f"
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-106-29994/${f##*/}" |cmp - "$f"
           done
-          cp files/Camera106-29993.md description.md
+          cp files/Camera106-29994.md description.md
           echo >>description.md
           echo 'Tests passed for 612 local checks plus Android phone and unfolded Interview recording, track verification and private safety copies. The unfolded Interview test used a simulated severe thermal warning.' >>description.md
-          gh api --method PATCH -F body=@description.md repos/Sentongoharuna/Haruna/releases/501941958 -f tag_name=du-106-29993 -f target_commitish=389d6e2a7a8a264b400f18639c1062833150a753 -F draft=false -F prerelease=true --jq .html_url
+          gh api --method PATCH -F body=@description.md repos/Sentongoharuna/Haruna/releases/501971292 -f tag_name=du-106-29994 -f target_commitish=5cad3e3f5683f90c7510600d723e183ae29b06fd -F draft=false -F prerelease=true --jq .html_url
