@@ -339,7 +339,7 @@ internal object Deck104 {
             text(R.id.deck_prev,"");text(R.id.deck_next,"")
             v.setViewVisibility(R.id.deck_prev,View.GONE);v.setViewVisibility(R.id.deck_next,View.GONE)
         }
-        if(safe){row(0,"Data unavailable",edit,"Edit");return v}
+        if(safe){row(0,"Data unavailable",edit,"Edit");return pages108.finish(v)}
         val busy=Load104.busy()
         val visible=!sample && !safe && visible108(c,s)
         val air=prefs(c).getString("air112"+s.city,"").orEmpty()

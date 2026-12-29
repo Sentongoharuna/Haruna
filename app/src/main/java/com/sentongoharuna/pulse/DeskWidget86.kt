@@ -17,7 +17,11 @@ class DeskWidget86:AppWidgetProvider(){
             val h=o.getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,195)
             val w=o.getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,276)
             val compact=if(w<100)1 else if(h<98)2 else if(w<210)4 else 0
-            if(Build.VERSION.SDK_INT>=31 && Glass93.on(c)){
+            // Build a single, complete page directory. Rendering all six adaptive
+            // dashboard variants here used to discard a destination absent at 44 dp.
+            if(Deck104.prefs(c).contains("inside$id")){
+                m.post112(id){render(c,2,0,id)}
+            }else if(Build.VERSION.SDK_INT>=31 && Glass93.on(c)){
                 val variants=linkedMapOf<android.util.SizeF,RemoteViews>()
                 for((width,height) in listOf(44 to 44,100 to 44,100 to 98,210 to 98,210 to 153,210 to 236)){
                     val (size,style)=Order09.widget(width,height)
@@ -131,7 +135,7 @@ class DeskWidget86:AppWidgetProvider(){
                         val dest=if(live)"active" else "tools"
                         r.setTextViewText(b,if(live)"Return" else if(index==3)"More" else "+ Add")
                         val open108=Instrument108.open(c,id,b,launch(c,dest))
-                        r.setOnClickPendingIntent(b,if(live)open108 else inside.add("desk$b","DU Phone",status,Link104.read(c).route,"Phone tools ↗",open108))
+                        r.setOnClickPendingIntent(b,if(live)open108 else Page108.key(c,id,"go",Pages1072.INDEX))
                     }
                 }
                 return inside.finish(r)

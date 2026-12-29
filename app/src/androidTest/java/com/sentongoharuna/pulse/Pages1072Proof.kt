@@ -26,7 +26,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         test.runOnMainSync{try{body()}catch(t:Throwable){error=t}}
         error?.let{throw it}
     }
-    for((number,id) in copies){
+    fun checkCopy(number:Int,id:Int){
         val label=Ids126.names[number-1]
         var step="home"
         fun read(key:Int,block:(View)->Unit){
@@ -103,4 +103,13 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         read(R.id.pages1072){}
         csv.appendText("$number,$label,$count,$scrolled,ok,ok,ok\n")
     }
+    val errors=mutableListOf<String>()
+    for((number,id) in copies){
+        try{checkCopy(number,id)}
+        catch(e:Exception){
+            errors.add("$number "+(e.message?:e.javaClass.simpleName).take(90))
+            android.util.Log.e("DUWidget","Page check $number",e)
+        }
+    }
+    check(errors.isEmpty()){errors.joinToString(" / ")}
 }

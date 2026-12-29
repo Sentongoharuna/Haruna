@@ -96,7 +96,11 @@ internal object Panel58{
     fun update(c:Context,m:AppWidgetManager,id:Int){
         val cam=camera(c,id);val n=page(c,id);val data=Field58.read(c,cam)
         fun card(s:Int)=views(c,id,cam,n,s,data)
-        val remote=if(Build.VERSION.SDK_INT>=31 && Studio112.saved(c,id)==null){
+        val remote=if(Deck104.prefs(c).contains("inside$id")){
+            // The scrolling layout adapts to the bound size without a separate map.
+            val frame=Frame108.read(c,id)
+            card(size(frame.w,frame.h))
+        }else if(Build.VERSION.SDK_INT>=31 && Studio112.saved(c,id)==null){
             RemoteViews(mapOf(SizeF(224f,108f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2),SizeF(350f,335f) to card(4)))
         }else{
             val opts=m.getAppWidgetOptions(id)
