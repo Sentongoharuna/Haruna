@@ -536,12 +536,20 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             if(pos>=0)button(row(q),info,"response119$i",pos==clip119){clip119=pos;draw(true)} else line(q,info)
         }
     }
+    private fun review121(box:LinearLayout){
+        button(row(box),"Interview review   /   Highlights","review121"){
+            if(live.rolling){tip("Review after Stop");return@button}
+            close()
+            InterviewDesk121(live).show()
+        }
+    }
     private fun home(){
         val b=group("01   /   Interview Cam",0)
         access(b)
         button(row(b),"Sound & prompts","console119"){step(9)}
         button(row(b),"Movement   /   Face & body","movement117",live.movementOn){step(7)}
         button(row(b),"Director   /   Shots & monitors","directorDesk116",live.director.on){step(6)}
+        review121(b)
         master116(b)
         val state50=InterviewQueue49.state(a)
         val key=state50.getString("latest",null)
@@ -703,6 +711,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val all=archive.all.filterKeys{it!="last"}.values.mapNotNull{runCatching{JSONObject(it.toString())}.getOrNull()}.sortedByDescending{it.optLong("time")}
         val item=all.firstOrNull{it.optString("uri")==opened}?:all.firstOrNull()
         val b=group("01   /   Movement replay",0)
+        review121(b)
         if(item==null){
             line(b,"No annotated takes yet. Enable permanent graphics before recording or choose an existing video.")
             button(row(b),"Burn into saved video","recover48",true){close();a.pickInterview48()}

@@ -255,7 +255,60 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             check(!prefs.getBoolean("i119audio",false) && prefs.getString("questions47","").orEmpty().contains("records"))
             touch117("i27_page0");touch117("i27_directorDesk116");touch117("i27_reset116")
             check(!live.director.on)
-            touch117("i27_close")
+            touch117("i27_page0");touch117("i27_review121")
+            shot("Library")
+            touch117("i121_latest")
+            waitFor("Imported cue"){find("i121_item0")!=null}
+            touch117("i121_edit")
+            ui{
+                (find("i121_speaker") as EditText).setText("Guest 01")
+                (find("i121_tags") as EditText).setText("Budget  •  Public works")
+                (find("i121_note") as EditText).setText("Verify against the project brief")
+            }
+            shot("Trim")
+            touch117("i121_apply")
+            if(ui{find("i121_star")?.isSelected==false})touch117("i121_star")
+            if(ui{find("i121_toggle")?.isSelected==false})touch117("i121_toggle")
+            shot("Index")
+            touch117("i121_play")
+            waitFor("Source replay"){
+                (find("i121_video") as? VideoView)?.let{it.isPlaying || it.currentPosition.toLong()>=marks.a0}==true
+            }
+            shot("Replay")
+            touch117("i121_stop");touch117("i121_new")
+            ui{
+                (find("i121_out") as SeekBar).progress=minOf(marks.a0,1600L).toInt()
+                (find("i121_prompt") as EditText).setText("Opening   /   Room tone")
+            }
+            touch117("i121_apply");touch117("i121_toggle")
+            touch117("i121_tab2");touch117("i121_up1");shot("Reel")
+            touch117("i121_save")
+            waitFor("Private review saved"){find("i121_save")?.isSelected==false}
+            touch117("i121_tab3");touch117("i121_ordered")
+            check(ui{find("i121_words")?.isSelected==false && find("i121_notes")?.isSelected==false})
+            shot("Exports")
+            val data121=InterviewFiles121.library(app).first().ordered()
+            check(data121.size==2 && data121.first().start==0L && data121.last().marked)
+            val pdf121=InterviewFiles121.export(app,data121,"pdf",true,false)
+            val csv121=InterviewFiles121.export(app,data121,"csv",false,false)
+            val vtt121=InterviewFiles121.export(app,data121,"vtt",true,false)
+            check(!csv121.readText().contains("Guest 01") && !csv121.readText().contains("brief"))
+            check(vtt121.readText().contains("Opening") && !vtt121.readText().contains("brief"))
+            val share121=androidx.core.content.FileProvider.getUriForFile(app,app.packageName+".camera.report",pdf121)
+            android.graphics.pdf.PdfRenderer(requireNotNull(app.contentResolver.openFileDescriptor(share121,"r"))).use{doc->
+                check(doc.pageCount>0)
+                doc.openPage(0).use{page->
+                    val bmp=Bitmap.createBitmap(1190,1684,Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(Color.WHITE)
+                    page.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    save("Report",bmp)
+                }
+            }
+            File(dir,"review.txt").writeText("Two excerpts saved and reordered. PDF "+pdf121.length()+
+                " bytes, time-only CSV "+csv121.length()+" bytes, WebVTT "+vtt121.length()+" bytes")
+            touch117("i121_library");touch117("i121_saved0")
+            waitFor("Reopened edits"){find("i121_item1")!=null}
+            touch117("i121_done")
         }finally{finish(cam)}
     }
 }
