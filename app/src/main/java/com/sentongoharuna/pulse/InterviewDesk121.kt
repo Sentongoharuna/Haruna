@@ -20,6 +20,7 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
     internal val accent=0xff34e6bf.toInt()
     internal val gold=0xffffbd26.toInt()
     private val production by lazy{InterviewProduction122(this)}
+    private val media by lazy{InterviewMedia123(this)}
     private var large=live.prefs.getBoolean("large122",false)
     private val dim get()=if(large)Color.WHITE else 0xffb4c5d9.toInt()
     private val dialog=Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar)
@@ -99,6 +100,37 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
             }
         }
     }
+    internal fun <T> process123(box:LinearLayout,label:String,cancel:()->Unit,task:((String)->Unit)->T,done:(T)->Unit){
+        if(blocked() || job?.isDone==false)return
+        val token=serial
+        box.removeAllViews()
+        val status=line(box,label,17,accent,true).apply{tag="i121_work"}
+        val hint=line(box,"Stay on this page. Back cancels unfinished work. The original stays unchanged.")
+        action(row(box),"Cancel","cancelWork"){cancel()}
+        job=Review119.executor.submit{
+            val result=runCatching{task{msg->
+                root.post{if(token==serial && job!=null)status.text=msg}
+            }}
+            root.post{
+                if(token==serial && dialog.isShowing){
+                    job=null
+                    if(blocked()){status.text="Stopped for recording";return@post}
+                    result.onSuccess{box.removeAllViews();done(it)}.onFailure{e->
+                        val reason=e.message.orEmpty()
+                        status.text=if(listOf("No speech","No decodable","Audio format","Free ","Speech model","Trim each").any{reason.startsWith(it)})reason
+                            else if(e is java.net.UnknownHostException || e is java.net.SocketTimeoutException)"Model download interrupted. Check your connection."
+                            else "Could not complete this job. Check the source, codec support and free space."
+                        status.setTextColor(gold);status.tag="i121_problem"
+                        hint.text="Choose Cancel to change settings or retry."
+                    }
+                }
+            }
+        }
+    }
+    internal fun apply123(updated:Book121){
+        book=updated;query="";onlyStars=false;chunk=0;selected=updated.cuts.firstOrNull()?.id.orEmpty()
+        draw(1)
+    }
     private fun leave(next:()->Unit){
         if(book==saved){next();return}
         AlertDialog.Builder(a).setTitle("Discard unsaved edits?").setMessage("Your original stays intact.")
@@ -129,7 +161,8 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
         when(page){
             10->draw(7)
             in 6..9->production.leave{dialog.dismiss()}
-            4,5,11->draw(lastTab)
+            4,5,11,12,13->draw(lastTab)
+            14->draw(0)
             else->leave{dialog.dismiss()}
         }
     }
@@ -163,8 +196,9 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
         frame(n)
         if(n in 6..10){production.display(n);return}
         if(n==0){library();return}
+        if(n==14){media.videos();return}
         val b=requireNotNull(book)
-        when(n){1->answers(b);2->reel(b);3->export(b);11->quality(b)}
+        when(n){1->answers(b);2->reel(b);3->export(b);11->quality(b);12->media.speech(b);13->media.render(b)}
     }
     private fun enter(b:Book121,persisted:Boolean){
         book=b;saved=if(persisted)b else null;selected=b.cuts.firstOrNull()?.id.orEmpty()
@@ -183,9 +217,13 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
             action(row(b),"Latest interview","latest",true){
                 async(b,"Reading original…",{
                     InterviewFiles121.open(app,source,Review119.load(app,id))
-                }){enter(it,false)}
+                }){
+                        enter(it,false)
+                        if(live.prefs.getBoolean("auto123",false))media.auto(it)
+                    }
             }
         }else line(b,"Record an interview first or reopen a saved review.")
+        action(row(b),"Rendered highlights   /   MP4","videos"){draw(14)}
         line(b,"Use the latest Q / A marks or add excerpts manually. Only review footage you have permission to use.")
         val list=card(right,"02   /   SAVED REVIEWS")
         val archive=card(left,"03   /   ANNOTATED TAKES")
@@ -279,7 +317,9 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
         }
         action(nav,"★ Only","stars",onlyStars){onlyStars=!onlyStars;chunk=0;draw(1)}
         action(nav,"+ Excerpt","new"){edit(b,null)}
-        action(row(box),"Coverage   /   Speakers & checks","quality"){draw(11)}
+        val tools=row(box)
+        action(tools,"Transcribe","speech",true){draw(12)}
+        action(tools,"Coverage & checks","quality"){draw(11)}
         if(query.isNotBlank())line(box,"Matching   /   "+query,14,gold)
         if(c!=null)detail(b,c)
         val list=card(left,"03   /   RESULTS     "+rows.size+" / "+b.cuts.size)
@@ -358,7 +398,8 @@ internal class InterviewDesk121(internal val live:InterviewLive27){
         action(r,"+ Starred","addStars"){
             book=b.copy(reel=(b.reel+b.cuts.filter{it.marked}.map{it.id}).distinct());draw(2)
         }
-        line(box,"This playlist uses the original video. You can export its edit list. Playback boundaries depend on the device decoder.")
+        if(rows.isNotEmpty())action(row(box),"Render highlights   /   MP4","render",true){draw(13)}
+        line(box,"Play uses your original. Render makes a new video in the order below. Boundaries may vary by a frame.")
         if(rows.isEmpty())line(box,"Use Add to reel under Answers to select clips.",14,gold)
         var offset=0L
         rows.forEachIndexed{i,c->

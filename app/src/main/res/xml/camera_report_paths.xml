@@ -6,4 +6,5 @@
     <files-path name="cinema" path="cinema94/" />
     <files-path name="motion" path="motion/" />
     <files-path name="interview" path="interview-originals/" />
+    <files-path name="interview_reels" path="interview-reels/" />
 </paths>

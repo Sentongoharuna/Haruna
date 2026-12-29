@@ -39,8 +39,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29996
-        versionName = "299.96-main106.5"
+        versionCode = 29997
+        versionName = "299.97-main106.6"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -49,7 +49,7 @@ android {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
                 applicationIdSuffix = ".camera90"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 106.5"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 106.6"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -252,3 +252,18 @@ val prepareInterviewModels by tasks.registering {
 }
 android.sourceSets.getByName("main").assets.srcDir(interviewAssets)
 tasks.named("preBuild") { dependsOn(prepareInterviewModels) }
+
+// On-device Interview transcription. The model archive is unchanged and pinned.
+val speechAssets123 = layout.buildDirectory.dir("generated/interview123/assets")
+val prepareInterviewSpeech by tasks.registering {
+    val english = speechAssets123.map { it.file("interview-en123.zip") }
+    val sha = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+    inputs.property("englishSha256",sha)
+    outputs.file(english)
+    doLast {
+        prepareTrackerAsset(english.get().asFile, temporaryDir.resolve("model.zip"),
+            "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",sha)
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(speechAssets123)
+tasks.named("preBuild") { dependsOn(prepareInterviewSpeech) }

@@ -17,9 +17,9 @@ trap 'adb shell cmd thermalservice reset; adb logcat -d -s AndroidRuntime DU_DES
 if [ "$1" = fold ];then adb shell cmd thermalservice override-status 3;fi
 timeout 750s adb shell am instrument -w -e duCheck director116 "$runner" |tee proof94/test.txt
 for name in $(adb shell run-as "$app" ls files/proof116|tr -d '\r');do
-  [[ "$name" =~ ^[A-Za-z]+\.(png|txt)$ ]] || exit 1
+  [[ "$name" = "Example.mp4" || "$name" =~ ^[A-Za-z]+\.(png|txt)$ ]] || exit 1
   adb exec-out run-as "$app" cat "files/proof116/$name" >"proof94/$name"
 done
 grep -F "OK (1 device tests)" proof94/test.txt
-cat proof94/audit.txt proof94/movement.txt proof94/sound.txt proof94/review.txt
-test "$(ls proof94/*.png|wc -l)" = 36
+cat proof94/audit.txt proof94/movement.txt proof94/sound.txt proof94/review.txt proof94/results.txt
+test "$(ls proof94/*.png|wc -l)" = 42

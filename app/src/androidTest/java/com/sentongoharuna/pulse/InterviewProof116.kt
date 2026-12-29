@@ -357,6 +357,66 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             check(prefs.getString("questions47","").orEmpty().contains("records"))
             File(dir,"review.txt").appendText("\nOriginal SHA-256 matches backup, saved take rating reopened, SRT timing verified, timing-only ZIP "+kit.length()+" bytes")
             touch117("i121_done")
+            // Only the generated two-colour speech fixture is used for the public example.
+            val source123=File(app.filesDir,"fixture123.mp4")
+            test.context.assets.open("interview123.mp4").use{input->source123.outputStream().use{input.copyTo(it)}}
+            val first123=Cut121(start=250,end=2850,prompt="Counting")
+            val last123=Cut121(start=4250,end=6300,prompt="Closing")
+            val book123=InterviewFiles121.open(app,Uri.fromFile(source123).toString(),emptyList())
+                .copy(cuts=listOf(first123,last123),reel=listOf(last123.id,first123.id))
+            InterviewFiles121.save(app,book123)
+            fun until123(tag:String){
+                val limit=SystemClock.elapsedRealtime()+180000
+                while(!ui{find(tag)!=null}){
+                    val error=ui{(find("i121_problem") as? TextView)?.text}
+                    check(error==null && SystemClock.elapsedRealtime()<limit){"$tag   $error   "+ui{(find("i121_work") as? TextView)?.text}}
+                    SystemClock.sleep(300)
+                }
+            }
+            fun capture123(name:String){SystemClock.sleep(1450);shot(name)}
+            ui{live.show()}
+            touch117("i27_review121");touch117("i121_saved0")
+            touch117("i121_speech");capture123("Speech")
+            touch117("i121_recognize");until123("i121_recognized")
+            capture123("Transcript")
+            touch117("i121_separate");until123("i121_separateSaved")
+            val automatic=InterviewFiles121.library(app).first()
+            val words123=automatic.cuts.joinToString(" "){it.answer}
+            check(automatic.source==book123.source && words123.split(" ").size>=3 &&
+                listOf("one","two","three","four","five","interview","thank").any{it in words123}){"Speech result: $words123"}
+            check(Delivery122.captions(automatic.cuts).contains("-->"))
+            touch117("i121_fill");touch117("i121_save")
+            waitFor("Saved filled marks"){find("i121_save")?.isSelected==false}
+            val filled123=InterviewFiles121.load(app,book123.id)
+            check(filled123.reel==book123.reel && filled123.cuts.any{it.answer.isNotEmpty()})
+            capture123("Captioned")
+            touch117("i121_tab2");touch117("i121_render");capture123("Render")
+            touch117("i121_encode");until123("i121_ready")
+            capture123("Rendered")
+            val reel123=InterviewReel123.list(app).first()
+            val checked123=InterviewMaster116.audit(app,Uri.fromFile(reel123),4650,true)
+            val access123=androidx.core.content.FileProvider.getUriForFile(app,app.packageName+".camera.report",reel123)
+            val frames123=MediaMetadataRetriever()
+            try{
+                frames123.setDataSource(app,access123)
+                val length=requireNotNull(frames123.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)).toLong()
+                check(kotlin.math.abs(length-4650)<350){"Reel duration $length"}
+                fun blue(t:Long):Boolean{
+                    val bmp=requireNotNull(frames123.getFrameAtTime(t,MediaMetadataRetriever.OPTION_CLOSEST))
+                    val rgb=bmp.getPixel(bmp.width/2,bmp.height/2)
+                    bmp.recycle()
+                    return Color.blue(rgb)>Color.red(rgb)
+                }
+                check(blue(800000) && !blue(3300000)){"Incorrect clip order"}
+            }finally{frames123.release()}
+            check(requireNotNull(AudioProof56.decode(app,access123)).peak>0.01)
+            touch117("i121_gallery0");until123("i121_published")
+            touch117("i121_done");touch117("i121_library");touch117("i121_videos")
+            until123("i121_movie0");capture123("Highlights")
+            check(reel123.length()>0)
+            reel123.copyTo(File(dir,"Example.mp4"),overwrite=true)
+            File(dir,"results.txt").writeText("Offline speech: $words123\n$checked123 · verified blue then red · decoded sound · Gallery copy saved · "+reel123.length()+" bytes")
+            touch117("i121_done")
         }finally{finish(cam)}
     }
 }
