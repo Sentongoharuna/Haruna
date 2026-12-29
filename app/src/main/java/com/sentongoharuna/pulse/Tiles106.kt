@@ -248,10 +248,12 @@ internal object Tiles106{
                 if(s.width>=204 && s.height>=146){
                     val verified=state.active && state.verified
                     val caption=when{verified->"ON";state.active->"WAIT";else->"OFF"}
-                    val bg=when{verified->R.drawable.vpn114_on;state.active->R.drawable.vpn114_wait;else->R.drawable.vpn114_off}
                     show(R.id.vpn114,true)
                     show(R.id.vpnTrack126,true)
-                    v.setImageViewResource(R.id.vpnPaint126,bg)
+                    // AppCompat overrides the resource setters without RemoteViews annotations.
+                    show(R.id.vpnPaint126,!state.active)
+                    show(R.id.vpnWait126,state.active && !verified)
+                    show(R.id.vpnOn126,verified)
                     v.setViewPadding(R.id.vpn114,if(state.active)0 else c.dp76(25),0,if(state.active)c.dp76(25) else 0,0)
                     v.setTextViewText(R.id.vpn114,caption)
                     v.setTextColor(R.id.vpn114,android.graphics.Color.WHITE)

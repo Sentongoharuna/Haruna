@@ -58,6 +58,7 @@ PersistentKeepalive = 5
             val panel=Tiles106.render(host,-608,0,TilePrefs106(),TileSize106(366,214)).apply(host,FrameLayout(host))
             val toggle=panel.findViewById<android.widget.TextView>(R.id.vpn114)
             val label=if(Vpn107.reading.active)"ON" else "OFF"
+            check(panel.findViewById<View>(if(Vpn107.reading.active)R.id.vpnOn126 else R.id.vpnPaint126).visibility==View.VISIBLE)
             check(toggle.visibility==View.VISIBLE && toggle.text.toString()==label)
             check(panel.findViewById<View>(R.id.tile_btn1).hasOnClickListeners())
             val d=host.resources.displayMetrics.density
