@@ -138,6 +138,28 @@ class FruitRush124 : AppWidgetProvider() {
         private fun render(c:Context,id:Int,g:Orchard124,first:Int,second:Int,status:String,
                            clock:RushClock125=RushClock125(),fx:Boolean=true,audio:Boolean=false,
                            changed:List<Int> = emptyList(),frame:((Bitmap)->Unit)?=null):RemoteViews {
+            fun action(i:Int):PendingIntent{
+                val intent=Intent(c,FruitRush124::class.java).setAction(TAP).setData(Uri.parse("dufruit://board/$id/$i"))
+                return PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            }
+            if(id>0 && Deck104.prefs(c).contains("inside$id")){
+                val pages=Page108(c,id)
+                val back=Page108.key(c,id,"home126")
+                pages.add("round","Level ${g.level}","Score ${g.score}   ·   ${g.moves} moves left",
+                    g.goals().joinToString("\n"){"${it.name}   ${minOf(it.progress,it.target)} / ${it.target}"}, "Play",back)
+                pages.add("play","How to play","Tap a fruit and then an adjacent fruit or a direction.",
+                    "Match at least three. Gold marks crates, blue marks frost and amber marks nectar. Use Hint for a possible swap.","Back to board",back)
+                pages.add("timer","Time limit",RushClock125.labels[clock.mode],
+                    if(clock.running)"Pause before changing the mode" else "Free · Standard · Relaxed · Sprint",
+                    if(clock.running)"Pause" else "Change mode",action(if(clock.running)68 else 67))
+                if(clock.mode!=0)pages.add("clock","Game clock",Rules76.clock(clock.left),
+                    "The timer continues while browsing pages.",if(clock.running)"Pause" else "Start",action(68))
+                pages.add("motion","Animations",if(fx)"On" else "Off","Effects pause during recording and power saving.",
+                    if(fx)"Turn off" else "Turn on",action(69))
+                pages.add("audio","Sound effects",if(audio)"On" else "Muted","Follows the device volume.",
+                    if(audio)"Mute" else "Enable sound",action(70))
+                pages.browser()?.let{return it}
+            }
             val v=RemoteViews(c.packageName,R.layout.fruit124)
             val image=Bitmap.createBitmap(640,916,Bitmap.Config.ARGB_8888)
             val canvas=Canvas(image)
@@ -175,8 +197,7 @@ class FruitRush124 : AppWidgetProvider() {
                 val target=c.resources.getIdentifier("fr124_$i","id",c.packageName)
                 v.setContentDescription(target,desc)
                 if(id<0)return
-                val intent=Intent(c,FruitRush124::class.java).setAction(TAP).setData(Uri.parse("dufruit://board/$id/$i"))
-                v.setOnClickPendingIntent(target,PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                v.setOnClickPendingIntent(target,action(i))
             }
             for(i in 0..63){
                 val x=i%8*80f;val y=116f+i/8*80
@@ -238,7 +259,7 @@ class FruitRush124 : AppWidgetProvider() {
                 }
             }
             v.putImage112(R.id.fruitBoard124,image)
-            return v
+            return Pages1072.dock(c,id,v)
         }
     }
 
@@ -249,7 +270,7 @@ class FruitRush124 : AppWidgetProvider() {
                 val manager=AppWidgetManager.getInstance(c)
                 for(id in ids){
                     if(remove){
-                        Delivery1071.clear(id)
+                        Studio112.forget(c,intArrayOf(id))
                         alarm(c,id,RushClock125())
                         val e=prefs(c).edit()
                         for(k in listOf("selected","level","swaps","mode","left","since","epoch","alarm","audio","fx"))e.remove(k+id)

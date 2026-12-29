@@ -54,12 +54,16 @@ internal class Page108(val c:Context,val id:Int){
             Face126(c,id,number,rows,frame,pages).apply(draw).result()
         }
     }
+    fun browser()=Pages1072.screen(c,id,pages)
     private fun surface(main:RemoteViews,personal:Boolean):RemoteViews{
-        val active=selected(main)
+        browser()?.let{return it}
+        return Pages1072.dock(c,id,dashboardView(main,personal))
+    }
+    private fun dashboardView(active:RemoteViews,personal:Boolean):RemoteViews{
         if(!personal)Ticker113.pages(c,id,active,pages,featured)
         val original=Studio112.finish(c,id,active)
         val paint=face?:return original
-        if(active!==main || id<=0 && id!=-500 || Load104.busy() || InterviewMaster116.capturing)return original
+        if(id<=0 && id!=-500 || Load104.busy() || InterviewMaster116.capturing)return original
         if(id>0){
             val frame=Frame108.read(c,id)
             if(!frame.known || frame.w<205 || frame.h<170 || Format108.read(c,id)!=Format108() ||
@@ -97,72 +101,6 @@ internal class Page108(val c:Context,val id:Int){
     }
     fun finish(main:RemoteViews):RemoteViews{
         return surface(main,false)
-    }
-    private fun selected(main:RemoteViews):RemoteViews{
-        if(id<=0 || pages.isEmpty())return main
-        val p=Deck104.prefs(c)
-        val k=p.getString("inside$id",null)?:return main
-        val offset=p.getInt("turn$id",0)
-        val ix=pages.keys.indexOf(k)
-        if(ix<0){
-            // A source, account or permission can remove a previously selected row.
-            // Never reopen it automatically if that data returns later.
-            if(p.getString("inside$id",null)==k)p.edit().also{Trail1071.clear(it,id)}.apply()
-            return main
-        }
-        val n=Math.floorMod(ix+offset,pages.size)
-        val active=pages.values.elementAt(n)
-        val frame=Frame108.read(c,id)
-        val r=draw(c,id,active,n+1,pages.size,frame)
-        // Use the actual destination key. An inserted feed row cannot change the
-        // selected page during refresh and Back pops one level at a time.
-        fun step(by:Int)=key(c,id,"switch1071",pages.keys.elementAt(Math.floorMod(n+by,pages.size)))
-        r.setOnClickPendingIntent(R.id.next108,step(1))
-        if(!frame.rail){
-            r.setOnClickPendingIntent(R.id.prev108,step(-1))
-            r.setOnClickPendingIntent(R.id.title108,step(1))
-            if(active.target==null)r.setOnClickPendingIntent(R.id.do108,step(1))
-            if(frame.w>=180 && frame.h>=145)r.setOnClickPendingIntent(R.id.text108,step(1))
-            r.setViewVisibility(R.id.home1071,if(frame.w>=234)View.VISIBLE else View.GONE)
-            r.setViewVisibility(R.id.check1071,if(frame.w>=300)View.VISIBLE else View.GONE)
-            r.setOnClickPendingIntent(R.id.home1071,key(c,id,"home126"))
-            r.setOnClickPendingIntent(R.id.check1071,Instrument108.open(c,id,1071,
-                Intent(c,WidgetControl1071Activity::class.java).putExtra("id",id)))
-        }
-        if(android.os.Build.VERSION.SDK_INT>=31 && frame.h>=200 && frame.w>=175){
-            val entries=listOf(Scroll125.Entry(pages.keys.elementAt(n),active.title+"   ·   ${n+1} / ${pages.size}",
-                listOf(active.body,active.detail).filter{it.isNotBlank()}.joinToString("\n"))) +
-                pages.entries.filterIndexed{i,_ -> i!=n}.map{(dest,item)->
-                    Scroll125.Entry(dest,"›   "+item.title,item.body)
-                }
-            val template=Intent(c,PageReceiver108::class.java).setAction("du.scroll.$id")
-                .putExtra("op","scroll").putExtra("id",id)
-            r.setViewVisibility(R.id.text108,View.GONE)
-            r.setViewVisibility(R.id.sub108,View.GONE)
-            r.setViewVisibility(R.id.list112,View.GONE)
-            Scroll125.bind(c,r,template,entries)
-            return r
-        }
-        // Use the same already privacy-filtered sections for the navigation list.
-        if(frame.h<236 || frame.w<180 || active.body.length+active.detail.length>frame.w/3 && frame.h<360)return r
-        val siblings=pages.entries.filter{it.value.body.isNotBlank() && it.value.body!=active.body}
-            .distinctBy{it.value.body}.take(((frame.h-150-(if(Ticker113.fits(c,r,frame))46 else 0))/50).coerceIn(1,6))
-        if(siblings.isEmpty())return r
-        val fmt=Format108.read(c,id)
-        val views=intArrayOf(R.id.more112a,R.id.more112b,R.id.more112c,R.id.more112d,R.id.more112e,R.id.more112f)
-        val intro=listOf(active.body,active.detail).filter{it.isNotBlank()}.joinToString("\n")
-        r.setViewVisibility(R.id.sub108,View.GONE)
-        fmt.put(r,R.id.text108,intro,if(frame.h>=360)16 else 13,true)
-        r.setViewVisibility(R.id.list112,View.VISIBLE)
-        siblings.forEachIndexed{i,(dest,item)->
-            val cell=views[i]
-            r.setViewVisibility(cell,View.VISIBLE)
-            val line=if(item.title==active.title || item.title==item.body)item.body else item.title+"   ·   "+item.body
-            val note=if(item.detail.isNotBlank() && line.length<frame.w/7)"\n"+item.detail else ""
-            fmt.put(r,cell,"›   "+line+note,13)
-            r.setOnClickPendingIntent(cell,key(c,id,"go",dest))
-        }
-        return r
     }
     companion object{
         fun key(c:Context,id:Int,op:String,page:String=""):PendingIntent{
@@ -230,6 +168,12 @@ class PageReceiver108:BroadcastReceiver(){
         val m=AppWidgetManager.getInstance(c)
         val owner=m.getAppWidgetInfo(id)?.provider?.takeIf{it.packageName==c.packageName}?:return
         val op=i.getStringExtra("op")?:return
+        if(op=="refresh" && owner.className==WorldDesk125::class.java.name){
+            if(!Monitor125.busy())Monitor125.queue.execute{
+                if(Monitor125.installed(c,id))Monitor125(c,id).apply{refresh();draw()}
+            }
+            return
+        }
         val page=i.getStringExtra("page").orEmpty()
         val p=Deck104.prefs(c)
         val edit=p.edit()

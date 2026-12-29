@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/browser1072">
+    <TextView android:id="@+id/back108" style="@style/Nav1072" android:layout_width="32dp" android:text="‹" android:contentDescription="Back" android:textSize="22sp"/>
+    <ListView android:id="@+id/scroll125" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:divider="#0B1017" android:dividerHeight="3dp" android:scrollbars="vertical"/>
+    <TextView android:id="@+id/prev108" style="@style/Nav1072" android:layout_width="32dp" android:text="‹" android:contentDescription="Previous page" android:textSize="20sp"/>
+    <TextView android:id="@+id/do108" style="@style/Nav1072" android:layout_width="64dp" android:textSize="11sp" android:maxLines="3" android:background="@drawable/route1072"/>
+    <TextView android:id="@+id/next108" style="@style/Nav1072" android:layout_width="32dp" android:text="›" android:contentDescription="Next page" android:textSize="20sp"/>
+</LinearLayout>

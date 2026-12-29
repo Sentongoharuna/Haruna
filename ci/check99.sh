@@ -33,13 +33,18 @@ if [ "$1" = phone ];then
     trap 'adb shell appwidget revokebind --package "$app" || true' EXIT
     timeout 300s adb shell am instrument -w -e duCheck widgets1071 "$runner" | tee proof94/controls-test.txt
     if ! grep -F "OK (1 device tests)" proof94/controls-test.txt; then
-      echo "::error::$(grep -m3 -E 'Exception|Error|FAIL|crash|WidgetProof1071.kt' proof94/controls-test.txt | cut -c1-220 | tr '\n' ' ')"
+      echo "::error::$(grep -m3 -E 'Exception|Error|FAIL|crash|WidgetProof1071.kt|Pages1072Proof.kt' proof94/controls-test.txt | cut -c1-220 | tr '\n' ' ')"
       exit 1
     fi
     adb exec-out run-as "$app" cat files/control1071/actions.txt >proof94/actions.txt
     adb exec-out run-as "$app" cat files/control1071/Control-centre.png >proof94/Control-centre.png
     test "$(grep -c 'accepted$' proof94/actions.txt)" = 41
     test "$(stat -c %s proof94/Control-centre.png)" -gt 1024
+    adb exec-out run-as "$app" cat files/control1071/pages.csv >proof94/pages.csv
+    test "$(grep -c 'ok,ok,ok$' proof94/pages.csv)" = 41
+    mkdir -p proof94/Pages
+    adb exec-out run-as "$app" tar cf - -C files/control1071/Pages . | tar xf - -C proof94/Pages
+    test "$(find proof94/Pages -name '*.png' | wc -l)" = 123
     # Disposable emulator. Exercise launcher onboarding with a missing permission.
     adb shell pm revoke "$app" android.permission.READ_CALENDAR
     adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/com.sentongoharuna.pulse.DevelopUgandaGeneralHubActivity"

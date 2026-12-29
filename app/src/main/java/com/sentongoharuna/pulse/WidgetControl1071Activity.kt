@@ -105,7 +105,7 @@ class WidgetControl1071Activity:Activity(){
         val flagged=placed.filter{it.attention}
         val focused=placed.find{it.copy.id==selected}
         if(placed.isEmpty())filter=2
-        column.add76(type76("DU   /   WIDGET STUDIO    ·    107.1",13,gold,true).apply{
+        column.add76(type76("DU   /   WIDGET STUDIO    ·    107.2",13,gold,true).apply{
             typeface=Typeface.MONOSPACE;pad76(4,4)
         })
         column.note("Widget control centre",25,ice76)

@@ -278,18 +278,23 @@ internal object Deck104 {
                 open(photos[n],i)
             }
             v.setTextColor(keys[n],accent)
-            val handoff=Instrument108.open(c,id,301+n,i)
+            fun tool(slot:Int,intent:Intent):PendingIntent{
+                if(intent.component?.className==DevelopUgandaGeneralHubActivity::class.java.name)
+                    return Page108.key(c,id,"go","plan1072."+DevelopUgandaModeProfiles.selected(c).page.name)
+                return Instrument108.open(c,id,slot,intent)
+            }
+            val handoff=tool(301+n,i)
             val load=if(k==8 && mode in listOf(0,9,10) && visible108(c,s))
                 i.getStringExtra("number")?.let{DialWidget103.choose108(c,id,it)} else null
             val primary=pages108.add("row$n",titles[mode],label,detail,
-                if(load==null)"Open tool ↗" else "Load on keypad",load?:handoff)
+                if(load!=null)"Load on keypad" else if(label=="Workflow")"Run sheet" else action.ifBlank{"Tools"}+" ↗",load?:handoff)
             if(mode in listOf(2,5,6,11))pages108.feature(
                 listOf(action,label,detail).filter{it.isNotBlank()}.distinct().joinToString("  ·  "),primary)
             v.setOnClickPendingIntent(rows[n],primary)
             if(mode !in listOf(0,9,10) || !visible108(c,s)){
                 v.setOnClickPendingIntent(photos[n],primary)
                 v.setOnClickPendingIntent(keys[n],pages108.add("act$n",action.ifBlank{titles[mode]},label,detail,
-                    (action.ifBlank{"Open"})+" ↗",Instrument108.open(c,id,311+n,target)))
+                    if(label=="Workflow")"Run sheet" else (action.ifBlank{"Open"})+" ↗",tool(311+n,target)))
             }
         }
         fun footer(label:String){
@@ -491,6 +496,18 @@ internal object Deck104 {
                         row(3,"Message filters",edit,"Edit")
                     }
                     val linked=if(chats.isNotEmpty() && s.icons)Contact110.linked(c) else emptyMap()
+                    if(prefs(c).contains("inside$id")){
+                        // Use the same account, room, name, snippet and unread filters as the dashboard.
+                        chats.take(48).forEachIndexed{j,(msg,h)->
+                            val count=Mail86.unread90(user,h)
+                            val seen=Contact110.delivery(msg,user,h)
+                            val stamp=Data76.stamp(msg.optLong("time"))
+                            val snippet=if(s.snippets)msg.str("text").take(480) else ""
+                            pages108.add("conversation1072$j",h.duName86(),snippet.ifBlank{"$count unread · $stamp"},
+                                "$seen · $stamp\n$count unread · "+Contact110.status(h),"Reply ↗",
+                                Instrument108.open(c,id,7300+j,ReplyDesk104Activity.launch(c,id,user,h)))
+                        }
+                    }
                     // Keep two neighbouring threads available even on the last page.
                     val inbox=k==1 && frame.w>=205 && frame.h>=170 && fmt==Format108() &&
                         Studio112.saved(c,id)==null && !prefs(c).getBoolean("tools126.$id",false)

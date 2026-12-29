@@ -60,12 +60,12 @@ internal object WidgetChecks1071 {
     }
     fun relevant(c:Context,n:Int)=permissions(n,Build.VERSION.SDK_INT,
         c.getSystemService(TelecomManager::class.java)?.defaultDialerPackage==c.packageName)
-    fun scan(c:Context):List<Report>{
+    fun scan(c:Context,only:Copy?=null):List<Report>{
         val net=c.getSystemService(ConnectivityManager::class.java)
         val online=net?.getNetworkCapabilities(net.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
         val now=System.currentTimeMillis()
         val cache=mutableMapOf<String,Bulletin103>()
-        return copies(c).map{copy->
+        return (only?.let{listOf(it)}?:copies(c)).map{copy->
             val n=copy.number
             val id=copy.id
             if(id<=0)return@map Report(copy,emptyList(),emptyList(),Frame108(0,0))

@@ -1,0 +1,158 @@
+package com.sentongoharuna.pulse
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
+import com.sentongoharuna.pulse.Page108.Section
+import com.sentongoharuna.pulse.Scroll125.Entry
+
+/** All navigation is addressed to the bound copy. Only a labelled action may leave the widget. */
+internal object Pages1072 {
+    const val INDEX="pages1072"
+    const val STATUS="health1072"
+
+    fun preview(c:Context,base:RemoteViews)=RemoteViews(c.packageName,R.layout.dock1072).apply{
+        removeAllViews(R.id.slot1072)
+        addView(R.id.slot1072,base)
+    }
+
+    fun dock(c:Context,id:Int,base:RemoteViews):RemoteViews {
+        if(id<=0 || Monitor125.busy())return base
+        if(AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?.packageName!=c.packageName)return base
+        val f=Frame108.read(c,id)
+        val short=f.known && f.h<186
+        return RemoteViews(c.packageName,if(short)R.layout.short_dock1072 else R.layout.dock1072).apply{
+            removeAllViews(R.id.slot1072)
+            addView(R.id.slot1072,base)
+            setOnClickPendingIntent(R.id.pages1072,Page108.key(c,id,"go",INDEX))
+            if(!short){
+                setOnClickPendingIntent(R.id.status1072,Page108.key(c,id,"go",STATUS))
+                setOnClickPendingIntent(R.id.reload1072,Page108.key(c,id,"refresh"))
+                if(f.w<205){
+                    setViewVisibility(R.id.status1072,View.GONE)
+                    setTextViewText(R.id.pages1072,"Pages")
+                    setTextViewText(R.id.reload1072,"↻")
+                    setContentDescription(R.id.reload1072,"Refresh")
+                }
+            }
+        }
+    }
+
+    fun rows(pages:Map<String,Section>,at:Int):List<Entry> = buildList{
+        if(at>=0){
+            val (key,s)=pages.entries.elementAt(at)
+            val reading=listOf(s.body,s.detail).filter{it.isNotBlank()}.distinct().joinToString("\n")
+            add(Entry(key,s.title,reading.ifBlank{s.label}))
+        }
+        pages.entries.forEachIndexed{i,(key,s)->
+            if(i!=at){
+                val text=if(s.body.isBlank() || s.body==s.title)s.detail.ifBlank{s.label} else s.body
+                val snippet=text.replace('\n',' ').trim()
+                add(Entry(key,"${(i+1).toString().padStart(2,'0')}    ${s.title}    ›",
+                    if(snippet.length>112)snippet.take(111)+"…" else snippet))
+            }
+        }
+    }
+
+    fun screen(c:Context,id:Int,pages:LinkedHashMap<String,Section>):RemoteViews? {
+        if(id<=0)return null
+        val prefs=Deck104.prefs(c)
+        val selected=prefs.getString("inside$id",null)?:return null
+        val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?:return null
+        if(owner.packageName!=c.packageName)return null
+        val number=Ids126.providers.indexOf(owner.className.substringAfterLast('.'))+1
+        if(number==0)return null
+        val copy=WidgetChecks1071.Copy(number,owner,id)
+        fun op(action:String,key:String="")=Page108.key(c,id,action,key)
+        val frame=Frame108.read(c,id)
+        val busy=Monitor125.busy()
+        // Detail-only readings. No camera session or microphone is opened by these commands.
+        if(!busy && number in 19..27){
+            val plans=linkedMapOf<String,Section>()
+            val store=DevelopUgandaV269StoryDeskStore
+            val selectedMode=DevelopUgandaModeProfiles.selected(c)
+            val modes=DevelopUgandaModeProfiles.all().sortedByDescending{it.page==selectedMode.page}
+            for(mode in modes){
+                val plan=ProductionRunSheet.estimate(c,mode.page)
+                val photo=PhotoSettings.read(c,mode.page)
+                val rate=plan.manualRate.takeIf{it>0}?:plan.target
+                val details=listOfNotNull(
+                    "Storage reserve   ${plan.reserve} GB  ·  Copies   ${plan.copies}",
+                    rate?.let{"Planning bitrate   $it Mbps"},
+                    plan.margin,
+                    "Photo   ${photo.title} · ${PhotoSettings.looks[photo.look]}"+if(photo.raw)" · RAW" else "")
+                plans["plan1072."+mode.page.name]=Section(mode.shortName+"  /  Run sheet",
+                    plan.reading,details.joinToString("\n"),"Refresh",op("refresh"))
+            }
+            if(store.shotListEnabled(c) && !Call76.locked(c)){
+                val done=store.SHOTS.count{store.isShotDone(c,it)}
+                plans["progress1072"]=Section("Production","${store.progress(c)}% complete",
+                    "$done of ${store.SHOTS.size} shots · ${store.clipCount(c)} clips\n"+
+                    "${store.bestCount(c)} best · ${store.interviewCount(c)} interviews\n"+
+                    Rules76.clock(store.totalDurationMs(c))+" recorded","Refresh",op("refresh"))
+            }
+            val original=pages.toMap()
+            pages.clear()
+            pages.putAll(plans)
+            pages.putAll(original)
+        }
+        if(!busy && selected==STATUS){
+            val report=runCatching{WidgetChecks1071.scan(c,copy).single()}.getOrNull()
+            pages[STATUS]=Section("Status · "+copy.name,
+                report?.issues?.joinToString("\n")?.ifBlank{"No setup issues detected"}?:"Could not read status",
+                report?.info?.joinToString("\n").orEmpty(),"Refresh",op("refresh"))
+        }else pages[STATUS]=Section("Widget status",copy.name,"Check data sources and permissions","Refresh",op("refresh"))
+        val keys=pages.keys.toList()
+        val index=keys.indexOf(selected)
+        if(selected!=INDEX && index<0){
+            if(prefs.getString("inside$id",null)==selected)prefs.edit().also{Trail1071.clear(it,id)}.apply()
+            return null
+        }
+        val at=if(index<0)-1 else Math.floorMod(index+prefs.getInt("turn$id",0),keys.size)
+        val page=if(at<0)null else pages.getValue(keys[at])
+        val previous=op("switch1071",keys[if(at<=0)keys.lastIndex else at-1])
+        val next=op("switch1071",keys[(at+1)%keys.size])
+        val openIndex=op("go",INDEX)
+        val short=frame.known && frame.h<151
+        val narrow=frame.known && frame.w<237
+        val view=RemoteViews(c.packageName,if(short)R.layout.browse_short1072 else R.layout.browse1072)
+        with(view){
+            fun tap(k:Int,p:PendingIntent)=setOnClickPendingIntent(k,p)
+            tap(R.id.back108,op("back"))
+            tap(R.id.next108,next)
+            tap(R.id.prev108,previous)
+            tap(R.id.do108,page?.target?:if(page==null)op("go",keys.first()) else openIndex)
+            val action=when{
+                page==null->"Open first"
+                page.target==null->"All pages"
+                Build.VERSION.SDK_INT>=31 && page.target.isActivity && "↗" !in page.label->page.label+" ↗"
+                else->page.label
+            }
+            setTextViewText(R.id.do108,action)
+            if(!short){
+                setTextViewText(R.id.title108,if(at<0)copy.name else page?.title)
+                setTextViewText(R.id.index1072,if(at<0)"${keys.size} pages" else "${at+1} / ${keys.size}")
+                tap(R.id.title108,openIndex)
+                tap(R.id.home1071,op("home126"))
+                tap(R.id.refresh108,op("refresh"))
+                tap(R.id.index1072,if(page==null)op("refresh") else openIndex)
+                if(narrow){
+                    setViewVisibility(R.id.index1072,View.GONE)
+                    setViewVisibility(R.id.refresh108,View.GONE)
+                    setTextViewText(R.id.back108,"‹")
+                }
+            }else if(narrow){
+                setViewVisibility(R.id.prev108,View.GONE)
+                setViewVisibility(R.id.next108,View.GONE)
+            }
+        }
+        val template=Intent(c,PageReceiver108::class.java).setAction("du.scroll.$id")
+            .putExtra("op","scroll").putExtra("id",id)
+        Scroll125.bind(c,view,template,rows(pages,at),id)
+        return view
+    }
+}

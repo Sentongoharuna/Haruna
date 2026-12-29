@@ -136,6 +136,18 @@ internal object Personal111{
                 val hours=data?.optJSONObject("hourly")
                 val i=if(hours==null)-1 else Sky111.hour(hours,now)
                 fun n(key:String,units:String)=Sky111.value(hours?.optJSONArray(key)?.optDouble(i)?:Double.NaN,units)
+                if(hours!=null && i>=0 && !sample && Deck104.prefs(c).contains("inside$id")){
+                    for(j in i until i+24){
+                        val at=hours.optJSONArray("time")?.optLong(j)?:0L
+                        if(at<=0L)continue
+                        fun reading(key:String,unit:String)=Sky111.value(hours.optJSONArray(key)?.optDouble(j)?:Double.NaN,unit)
+                        pages.add("forecast1072$at",Journal111.stamp(at*1000,"EEE HH:mm",zone)+"  ·  "+city,
+                            reading("temperature_2m","°C")+"    Rain "+reading("precipitation_probability","%"),
+                            "Wind "+reading("wind_speed_10m"," km/h")+" · Clouds "+reading("cloud_cover","%")+"\n"+
+                            "Humidity "+reading("relative_humidity_2m","%")+" · UV "+reading("uv_index","")+"\n"+
+                            "Open-Meteo · "+tag+sampleDate,"Refresh",cmd("sync"))
+                    }
+                }
                 if(roomy){
                     item("$city · $weather · $tag$sampleDate",cmd("next"))
                     if(hours!=null && i>=0)for(j in i..i+4){
@@ -323,9 +335,9 @@ internal object Personal111{
         v.setOnClickPendingIntent(R.id.signal_lamp,cmd("sync"))
         if(roomy)Ticker113.bind(c,v,feed,Ticker113.moving(c,id))
         else if(!sample)v.setViewVisibility(R.id.band113,View.GONE)
-        if(style==0)pages.dashboard(listOf(34,37,38,39,40)[k]){
+        if(style==0 && !lean)pages.dashboard(listOf(34,37,38,39,40)[k]){
             journalFace(k,heading,a,b,image,feed,buttons,if(body==config)details else body,cmd("sync"),data,pos,weather)
         }
-        return if(lean)v else pages.finishPersonal(v,feed)
+        return pages.finishPersonal(v,if(lean)emptyList() else feed)
     }
 }

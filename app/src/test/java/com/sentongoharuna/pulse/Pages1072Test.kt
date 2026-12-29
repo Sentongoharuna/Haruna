@@ -1,0 +1,33 @@
+package com.sentongoharuna.pulse
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class Pages1072Test {
+    private val sample=linkedMapOf(
+        "weather" to Page108.Section("Weather","26°C","Wind 8 km/h","Refresh",null),
+        "article" to Page108.Section("Report","Headline","Complete story".repeat(45),"",null),
+        "agenda" to Page108.Section("Calendar","No events","No events","",null)
+    )
+    @Test fun indexIsCompactAndStable(){
+        val rows=Pages1072.rows(sample,-1)
+        assertEquals(sample.keys.toList(),rows.map{it.key})
+        assertEquals("Headline",rows[1].text)
+        assertTrue(rows.none{it.text.contains("Complete story")})
+    }
+    @Test fun detailIncludesCompleteTextAndKeepsEveryDestination(){
+        for(i in sample.keys.indices){
+            val rows=Pages1072.rows(sample,i)
+            assertEquals(sample.keys,rows.map{it.key}.toSet())
+            assertEquals(sample.size,rows.size)
+            assertEquals(sample.keys.elementAt(i),rows.first().key)
+        }
+        assertEquals("Headline\n"+"Complete story".repeat(45),Pages1072.rows(sample,1).first().text)
+        assertEquals("No events",Pages1072.rows(sample,2).first().text)
+    }
+    @Test fun backAfterChangingSiblingsReturnsToDirectory(){
+        val trail=Trail1071.push(emptyList(),Trail1071.Stop(Pages1072.INDEX),"article")
+        assertEquals(Pages1072.INDEX,trail.single().key)
+        assertEquals(trail,Trail1071.push(trail,Trail1071.Stop("weather"),"weather"))
+    }
+}

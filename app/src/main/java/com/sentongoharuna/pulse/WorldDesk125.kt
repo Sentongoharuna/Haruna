@@ -17,7 +17,7 @@ class WorldDesk125:AppWidgetProvider(){
         val parts=i.data?.pathSegments?:return
         val id=parts.getOrNull(0)?.toIntOrNull()?:return
         val key=parts.getOrNull(1)?.toIntOrNull()?:return
-        if(key in 0..21)dispatch(c,intArrayOf(id),key,i.getStringExtra("destination125"))
+        if(key in 0..33)dispatch(c,intArrayOf(id),key,i.getStringExtra("destination125"))
     }
     private fun dispatch(c:Context,ids:IntArray,key:Int,dest:String?=null){
         val pending=goAsync()
@@ -34,7 +34,7 @@ class WorldDesk125:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray)=dispatch(c,ids,-1)
     override fun onDeleted(c:Context,ids:IntArray){
         for(id in ids){
-            Delivery1071.clear(id)
+            Studio112.forget(c,intArrayOf(id))
             Monitor125.prefs(c,id).edit().clear().apply()
             WorkManager.getInstance(c).cancelAllWorkByTag("monitor125.$id")
             MonitorData125.picture(c,id).delete()
@@ -139,6 +139,10 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
             entries(feeds).firstOrNull{"$section|"+it.key==dest}?.let{open(it)}
     }
     fun press(key:Int){
+        if(key in 22..33 || key in 16..19){
+            Deck104.prefs(c).edit().also{Trail1071.clear(it,id)}.apply()
+            if(key>=22){page(key-22);return}
+        }
         val current=section
         val row=selected
         val e=p.edit()
@@ -194,7 +198,34 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
             }
         }
     }
-    fun view():RemoteViews=if(section==HOME && selected==null && map==0 && !busy())
+    fun view():RemoteViews{
+        if(preview)return dashboard()
+        if(Deck104.prefs(c).contains("inside$id")){
+            val pages=Page108(c,id)
+            fun go(i:Int)=PendingIntent.getBroadcast(c,0,Intent(c,WorldDesk125::class.java).setAction(ACTION)
+                .setData(Uri.parse("duworld://desk/$id/$i")),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val cache=mutableMapOf<String,Bulletin103>()
+            MonitorData125.names.forEachIndexed{i,title->
+                val names=MonitorData125.sources(i,region)
+                val data=if(busy())emptyList() else names.map{cache.getOrPut(it){WorldFeeds103.read(c,it)}}
+                val count=data.sumOf{it.records.size}
+                val newest=data.maxOfOrNull{it.at}?:0L
+                val summary=when{
+                    busy()->"Updates paused during recording or calls"
+                    newest==0L->"No cached reports · Open to load"
+                    else->"$count records · "+Journal111.stamp(newest,"d MMM, HH:mm")
+                }
+                pages.add("world$i",title,summary,data.joinToString("\n"){it.source+"  ·  "+Atlas110.status(it,System.currentTimeMillis())},
+                    "View "+title,go(22+i))
+            }
+            pages.add("saved","Saved reports","${saved.size} bookmarks","Available offline","View saved",go(18))
+            pages.add("options","Region & feeds",WorldFeeds103.regions[region],"Sort by "+sortNames[sort],"Options",go(19))
+            pages.add("globe","World map","Global overview","Map, globe and regional controls","Monitor home",go(16))
+            pages.browser()?.let{return it}
+        }
+        return Pages1072.dock(c,id,dashboard())
+    }
+    private fun dashboard():RemoteViews=if(section==HOME && selected==null && map==0 && !busy())
         runCatching{cover107()}.getOrElse{if(preview)throw it else WorldFace125(this).render()} else WorldFace125(this).render()
     fun draw(){
         if(installed(c,id))AppWidgetManager.getInstance(c).post112(id){view()}

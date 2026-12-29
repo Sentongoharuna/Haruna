@@ -11,7 +11,7 @@ internal object Picker112 {
         Thread(r,"DU picker").apply{priority=Thread.MIN_PRIORITY}
     }
     private val ui=Handler(Looper.getMainLooper())
-    private const val revision="107-1"
+    private const val revision="107-2"
     private var scheduled=false
     fun schedule(c:Context,selected:ComponentName?=null){
         if(Build.VERSION.SDK_INT<35)return
@@ -35,7 +35,7 @@ internal object Picker112 {
                         if(p.getString(key,null)==tag)continue
                         runCatching{
                             val preview=sample(app,owner,style)
-                            if(mgr.setWidgetPreview(owner,AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,preview.view))
+                            if(mgr.setWidgetPreview(owner,AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,Pages1072.preview(app,preview.view)))
                                 p.edit().putString(key,tag).apply()
                         }
                     }
@@ -46,7 +46,7 @@ internal object Picker112 {
     }
     fun pin(c:Context,owner:ComponentName):Bundle?=runCatching{
         val v=sample(c,owner,Studio112.default(c,owner.className)?.copy(photo="")).view
-        Bundle().apply{putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,v)}
+        Bundle().apply{putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,Pages1072.preview(c,v))}
     }.getOrNull()
     data class Example(val view:RemoteViews,val height:Int)
     fun sample(c:Context,owner:ComponentName,theme:Theme112?=null):Example{

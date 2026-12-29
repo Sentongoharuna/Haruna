@@ -204,7 +204,7 @@ internal class WorldFace125(private val d:Monitor125){
         val index=Math.floorMod(d.offset,pages)
         val title=MonitorData125.names.getOrNull(section)?:"Saved snapshots"
         header(title,"${items.size} items   ·   Page ${index+1} / $pages   ·   Tap for details")
-        if(android.os.Build.VERSION.SDK_INT>=31 && items.size>6){
+        if(items.size>6){
             val rows=items.drop(index*6).take(60).map{row->
                 val b=Bulletin103(row.source,emptyList(),row.at,row.failed)
                 Scroll125.Entry("$section|"+row.key,row.source+" · "+Atlas110.status(b,now)+" · "+
@@ -213,7 +213,7 @@ internal class WorldFace125(private val d:Monitor125){
             val intent=Intent(d.c,WorldDesk125::class.java).setAction(Monitor125.ACTION)
                 .setData(Uri.parse("duworld://desk/${d.id}/20"))
             view.setViewVisibility(R.id.window125,android.view.View.VISIBLE)
-            Scroll125.bind(d.c,view,intent,rows)
+            Scroll125.bind(d.c,view,intent,rows,d.id)
         }else for(i in 0..5){
             val y=100+i*118
             val row=items.getOrNull(index*6+i)

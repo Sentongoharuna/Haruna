@@ -185,7 +185,11 @@ class DialWidget103 : AppWidgetProvider() {
             })
             val groupPage=Phone108.group(c,id)
             val group=pages.add("group","Speed dial",Phone108.groups[groupPage],"Nine slots per group","Next group",Page108.key(c,id,"group"))
-            val menu=pages.add("phone","DU Phone","Dialler and contacts","Open the keypad, go to recent calls or check your SIM lines.","Keypad ↗",desk108(61,"keypad"))
+            val menu=pages.add("phone","DU Phone","Dialler and contacts","Open the keypad, go to recent calls or check your SIM lines.","Keypad",Page108.key(c,id,"dial","0"))
+            listOf("Favourites","Contacts","Recent calls","Messages").forEachIndexed{index,title->
+                pages.add("browse1072$index",title,"DU Phone · "+title,
+                    "Use the arrows to move through this copy’s records.","Show "+title,Page108.key(c,id,"dial",(index+1).toString()))
+            }
             val inspecting=Deck104.prefs(c).contains("inside$id")
             val lineList=if(f.known)lines(c,inspecting) else emptyList()
             val account=if(inspecting)lineList else emptyList()

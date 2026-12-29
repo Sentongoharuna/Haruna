@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/panel108"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="6dp" android:background="@drawable/browser1072">
+    <LinearLayout android:id="@+id/top108" android:layout_width="match_parent" android:layout_height="44dp">
+        <TextView android:id="@+id/back108" style="@style/Nav1072" android:text="‹ Back"/>
+        <TextView android:id="@+id/title108" style="@style/NavFlex1072" android:textColor="#FFBD00" android:textSize="15sp"/>
+        <TextView android:id="@+id/home1071" style="@style/Nav1072" android:text="Home" android:textColor="#67E4BE"/>
+        <TextView android:id="@+id/refresh108" style="@style/Nav1072" android:text="↻" android:textSize="23sp" android:contentDescription="Refresh"/>
+    </LinearLayout>
+    <ListView android:id="@+id/scroll125" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:divider="#0B1017" android:dividerHeight="4dp" android:scrollbars="vertical"
+        android:fadeScrollbars="false" android:scrollbarStyle="insideOverlay"/>
+    <LinearLayout android:id="@+id/foot108" android:layout_width="match_parent" android:layout_height="44dp" android:paddingTop="3dp">
+        <TextView android:id="@+id/prev108" style="@style/Nav1072" android:text="‹" android:contentDescription="Previous page" android:textSize="24sp"/>
+        <TextView android:id="@+id/index1072" style="@style/Nav1072" android:layout_width="66dp" android:textColor="#FFBD00"/>
+        <TextView android:id="@+id/do108" style="@style/NavFlex1072" android:background="@drawable/route1072"/>
+        <TextView android:id="@+id/next108" style="@style/Nav1072" android:text="›" android:contentDescription="Next page" android:textSize="24sp"/>
+    </LinearLayout>
+</LinearLayout>

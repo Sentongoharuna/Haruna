@@ -46,6 +46,7 @@ internal object Studio112 {
             Trail1071.clear(e,it)
             e.remove("tools126.$it")
             Delivery1071.clear(it)
+            Scroll125.legacy.remove(it)
         }}.apply()
         prefs(c).edit().also{e->ids.forEach{e.remove("copy$it")}}.apply()
         clean(c)

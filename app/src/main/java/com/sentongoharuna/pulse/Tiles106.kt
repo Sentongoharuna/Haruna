@@ -56,6 +56,7 @@ open class TileProvider106:AppWidgetProvider(){
                 k==1->old.timer(op,System.currentTimeMillis())
                 else->old
             }
+            if(k==2 && op in listOf("day107","week107","month107"))Deck104.prefs(c).edit().also{Trail1071.clear(it,id)}.apply()
             if(next!=old)Tiles106.store(c,id,next)
             Tiles106.update(c,id)
         }
@@ -410,6 +411,14 @@ internal object Tiles106{
         }
         val summary108=labels108[R.id.tile_value]?:labels108[R.id.tile_detail].orEmpty()
         val extra108=labels108[R.id.tile_detail].orEmpty()
+        if(k==1 || k==0){
+            val label=labels108[btn[1]].orEmpty()
+            inside.add("power1072",titles[k],summary108,extra108,label,taps108[btn[1]])
+        }
+        if(k==2){
+            for((j,name) in listOf("Day","Week","Month").withIndex())
+                inside.add("view1072$j",name+" view",summary108,extra108,"Show "+name,op(listOf("day107","week107","month107")[j]))
+        }
         val info=inside.add("overview",titles[k],summary108,extra108,
             if(k==0)"Profile ↗" else if(k==1)"Set date ↗" else "Calendar ↗",
             taps108[if(k==0)btn[0] else R.id.tile_body])

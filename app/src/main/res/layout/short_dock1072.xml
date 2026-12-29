@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/slot1072" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+    <TextView android:id="@+id/pages1072" style="@style/Nav1072" android:textColor="#FFBD00" android:text="☰"
+        android:contentDescription="Widget pages" android:textSize="21sp" android:background="@drawable/browser1072"/>
+</LinearLayout>
