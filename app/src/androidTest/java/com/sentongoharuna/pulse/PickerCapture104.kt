@@ -44,16 +44,20 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     for(info in all){
         val name=info.provider.shortClassName.substringAfterLast('.')
         val sample=Picker112.sample(c,info.provider)
-        val view=sample.view
+        val game=name=="FruitRush124"
+        val view=if(game)FruitRush124.turn(c,700124,-1) else sample.view
         val height=sample.height
-        if(name!="FruitRush124"){
         val styled=Picker112.sample(c,info.provider,Theme112.samples[2])
         t.runOnMainSync{
             val host=FrameLayout(c)
             val root=styled.view.apply(c,host)
-            check(root.findViewById<FrameLayout>(R.id.slot112).childCount==1)
-            check(root.findViewById<android.widget.ImageView>(R.id.art112).drawable!=null)
-        }
+            if(game){
+                check(root.findViewById<android.widget.ImageView>(R.id.fruitBoard124).drawable!=null)
+                check(root.findViewById<View>(R.id.fruitInfo124).contentDescription.contains("Level 1"))
+            }else{
+                check(root.findViewById<FrameLayout>(R.id.slot112).childCount==1)
+                check(root.findViewById<android.widget.ImageView>(R.id.art112).drawable!=null)
+            }
         }
         fun px(dp:Int)=(dp*c.resources.displayMetrics.density).toInt()
         val b=Bitmap.createBitmap(px(366),px(height),Bitmap.Config.ARGB_8888)
@@ -65,7 +69,9 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
                 frame.measure(View.MeasureSpec.makeMeasureSpec(px(w),View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(b.height,View.MeasureSpec.EXACTLY))
                 frame.layout(0,0,px(w),b.height)
-                report.add(inspect105(frame,name,w))
+                val result=inspect105(frame,name,w)
+                if(game)check(result=="$name,$w,67,"){result}
+                report.add(result)
             }
             frame.draw(Canvas(b))
         }
@@ -86,6 +92,6 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         File(root,"accepted.txt").writeText("$accepted of ${all.size} previews registered")
         check(accepted>0)
     }
-    check(report.size==118)
+    check(report.size==1+3*all.size)
     File(root,"layout105.csv").writeText(report.joinToString("\n",postfix="\n"))
 }

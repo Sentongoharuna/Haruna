@@ -14,10 +14,11 @@ test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 if [ "$1" = phone ];then
+  trap 'adb logcat -d -b crash |tail -50' EXIT
   timeout 200s adb shell am instrument -w -e duCheck picker104 "$runner" | tee proof94/layout-test.txt
   grep -F "OK (1 device tests)" proof94/layout-test.txt
   adb exec-out run-as "$app" cat files/picker/layout105.csv | tee proof94/layout105.csv
-  test "$(wc -l <proof94/layout105.csv)" = 118
+  test "$(wc -l <proof94/layout105.csv)" = 121
   adb exec-out run-as "$app" cat files/picker/accepted.txt
 fi
 timeout 940s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt

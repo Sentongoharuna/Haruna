@@ -21,6 +21,10 @@ internal fun inspect105(root:ViewGroup,provider:String,width:Int):String{
             targets++
             if(r.isEmpty || !Rect.intersects(r,Rect(0,0,root.width,root.height)))notes.add("hidden:$key")
         }
+        if(v.id==R.id.fruitBoard124 && v is android.widget.ImageView){
+            check(v.drawable!=null && !r.isEmpty)
+            content.union(r)
+        }
         if(v is TextView && v.text.isNotBlank()){
             content.union(r)
             if(r.isEmpty || r.top<0 || r.left<0 || r.bottom>root.height || r.right>root.width)notes.add("clip:$key")
