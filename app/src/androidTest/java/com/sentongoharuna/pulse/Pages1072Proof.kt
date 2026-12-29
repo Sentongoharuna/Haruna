@@ -132,7 +132,16 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             expected=i+1
             val before=prefs.getString("inside$id","")
             ui{
-                val child=list.adapter.getView(i,null,list)
+                // The Android collection handler walks from the clicked child
+                // up to its AdapterView to obtain the broadcast template.
+                list.setSelectionFromTop(i,0)
+                list.requestLayout()
+                list.measure(exact(list.width),exact(list.height))
+                list.layout(list.left,list.top,list.right,list.bottom)
+                val child=requireNotNull(list.getChildAt(i-list.firstVisiblePosition)){
+                    "$label could not bring row $i into view"
+                }
+                check(child.parent===list && list.getPositionForView(child)==i)
                 check(list.performItemClick(child,i,list.adapter.getItemId(i))){"$label row $i unbound"}
             }
             waitFor{it.isNotEmpty() && it!=before && it!=Pages1072.INDEX}
