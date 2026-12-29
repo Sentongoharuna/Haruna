@@ -137,6 +137,13 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
         val seed=java.text.SimpleDateFormat(pattern,Locale.getDefault()).apply{
             timeZone=java.util.TimeZone.getTimeZone(zone)
         }.format(java.util.Date())
+        // Picker snapshots can be drawn off-window without TextView's pre-draw
+        // scroll pass. Place the snapshot directly on the preview artboard.
+        if(id==-500){
+            text(seed,20,i*64+31,235,34,white,true,true)
+            v.setContentDescription(Ids126.hits[i][0],"$zone · $seed")
+            return
+        }
         v.setTextViewText(key,seed)
         v.setViewVisibility(key,View.VISIBLE)
         v.setTextViewTextSize(key,android.util.TypedValue.COMPLEX_UNIT_DIP,min(frame.w/15f,frame.h/rows*.72f).coerceIn(12f,36f))

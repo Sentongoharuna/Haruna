@@ -70,12 +70,6 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
             val widget=view.apply(c,frame)
             if(!game && !monitor){
                 check(widget.findViewById<android.widget.ImageView>(R.id.plate126).drawable!=null)
-                if(name=="Clock104Widget"){
-                    for(key in listOf(R.id.time126_2,R.id.time126_3)){
-                        val clock=widget.findViewById<android.widget.TextClock>(key)
-                        check(clock.visibility==View.VISIBLE && clock.text.contains(":"))
-                    }
-                }
                 val count=if(name=="DialWidget103")10 else 7
                 for(i in 0 until count){
                     val hit=widget.findViewById<View>(Ids126.hits[i][0])
@@ -93,6 +87,20 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
                 report.add(result)
             }
             frame.draw(Canvas(b))
+            if(name=="Clock104Widget"){
+                // Verify the left halves of both time rows, excluding the labels.
+                // TextClock.text can be non-empty even when off-window drawing fails.
+                for(band in 2..3){
+                    var ink=0
+                    for(y in band*b.height/7 until (band+1)*b.height/7 step 2){
+                        for(x in b.width/20 until b.width*46/100 step 2){
+                            val pixel=b.getPixel(x,y)
+                            if(android.graphics.Color.red(pixel)>200 && android.graphics.Color.blue(pixel)>200)ink++
+                        }
+                    }
+                    check(ink>70){"Blank world clock preview in band $band"}
+                }
+            }
         }
         File(root,"preview_"+name.lowercase(Locale.ROOT)+".png").outputStream().use{
             check(b.compress(Bitmap.CompressFormat.PNG,100,it))

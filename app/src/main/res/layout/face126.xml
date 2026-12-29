@@ -15,8 +15,8 @@
         </LinearLayout>
         <LinearLayout android:id="@+id/band126_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:layoutDirection="ltr">
             <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-                <TextClock android:id="@+id/time126_2" android:textColor="#ffffff" android:gravity="center" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:singleLine="true"/>
-                <Chronometer android:id="@+id/timer126" android:textColor="#ffffff" android:gravity="end|center_vertical" android:paddingEnd="18dp" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:singleLine="true"/>
+                <TextClock android:id="@+id/time126_2" android:textColor="#ffffff" android:gravity="center" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+                <Chronometer android:id="@+id/timer126" android:textColor="#ffffff" android:gravity="end|center_vertical" android:paddingEnd="18dp" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
                 <TextView android:id="@+id/hit126_2_0" android:layout_width="match_parent" android:layout_height="match_parent"/>
             </FrameLayout>
             <TextView android:id="@+id/hit126_2_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
@@ -25,7 +25,7 @@
         </LinearLayout>
         <LinearLayout android:id="@+id/band126_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:layoutDirection="ltr">
             <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
-                <TextClock android:id="@+id/time126_3" android:textColor="#ffffff" android:gravity="center" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:singleLine="true"/>
+                <TextClock android:id="@+id/time126_3" android:textColor="#ffffff" android:gravity="center" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
                 <TextView android:id="@+id/hit126_3_0" android:layout_width="match_parent" android:layout_height="match_parent"/>
             </FrameLayout>
             <TextView android:id="@+id/hit126_3_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
