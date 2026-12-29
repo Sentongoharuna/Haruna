@@ -1,0 +1,71 @@
+name: DU 106.2 · verify and publish Interview screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1062.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check APK release, Android run and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/releases/501890481 >metadata.json
+          jq -e '(.draft|not) and .prerelease and .tag_name=="du-106-29991" and .target_commitish=="17b09d267194182cba34ea033b519703d7af0667" and (.assets|any(.name=="DU-Camera-106.2-V299.91.apk" and .digest=="sha256:870aca3f142a2395034cd1c919906dbb8a05e3782ec62594fb7b9dce2f5d338c"))' metadata.json
+          mkdir shots
+          gh api "repos/$GH_REPO/actions/runs/52452674831/jobs" > jobs.json
+          for kind in interviewphone interviewfold; do
+            run=52452674831
+            jq -e --arg name "controls ($kind)" '.jobs[]|select(.name==$name and .head_sha=="17b09d267194182cba34ea033b519703d7af0667" and .conclusion=="success")|.id' jobs.json
+            gh run download "$run" --pattern "DU-Camera-1062-$kind-*" --dir "$kind"
+            d=$(dirname "$(find "$kind" -name 'Recording.png' -print -quit)")
+            grep -F 'OK (1 device tests)' "$d/test.txt"
+            grep -F 'verified duplicate' "$d/audit.txt"
+            label=Phone
+            if [ "$kind" = interviewfold ];then label=Fold;fi
+            cp "$d/audit.txt" "shots/$label-Verification.txt"
+            cp "$d/movement.txt" "shots/$label-Movement.txt"
+            for f in Clean Broadcast Scientific Documentary Night Alien Settings Recording Saved Tracking Mesh Features Hands Tracks Compare Posture;do
+              test -s "$d/$f.png"
+              cp "$d/$f.png" "shots/$label-$f.png"
+            done
+          done
+          cd shots
+          python3 - <<'PYTHON'
+          import pathlib,struct
+          files=list(pathlib.Path('.').glob('*.png'))
+          assert len(files)==32
+          for f in files:
+              png=f.read_bytes()
+              assert png.startswith(bytes.fromhex("89504e470d0a1a0a")) and len(png)>12000
+              assert min(struct.unpack('>II', png[16:24]))>=550
+          PYTHON
+          echo 'Settings, Tracking, Compare, Posture, Recording and Saved show the emulator. Comparison intervals contain test measurements from repeated stills. The overlays use Android models and the app renderer on a NASA portrait and a MediaPipe hand photo. Tracks repeats the portrait to test two faces.' >Readme.txt
+          sha256sum *.png > Screenshots-SHA256.txt
+          zip -q -0 DU-106.2-Screenshots.zip *.png *.txt
+      - name: Attach screenshots and compare every public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload du-106-29991 shots/*.zip shots/*.png
+          for f in shots/*.zip shots/*.png;do
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-106-29991/${f##*/}" |cmp - "$f"
+          done
+          cp files/Camera106-29991.md description.md
+          echo >>description.md
+          echo 'Tests passed for 598 local checks plus Android phone and unfolded Interview recording, track verification and private safety copies. The unfolded Interview test used a simulated severe thermal warning.' >>description.md
+          gh api --method PATCH -F body=@description.md repos/Sentongoharuna/Haruna/releases/501890481 -f tag_name=du-106-29991 -f target_commitish=17b09d267194182cba34ea033b519703d7af0667 -F draft=false -F prerelease=true --jq .html_url
