@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 internal object InterviewReel123{
     private fun root(c:Context)=File(c.filesDir,"interview-reels")
     fun list(c:Context)=root(c).listFiles().orEmpty().filter{it.extension=="mp4"}.sortedByDescending{it.lastModified()}
-    fun render(c:Context,b:Book121,hd:Boolean,progress:(String)->Unit):File{
+    fun render(c:Context,b:Book121,hd:Boolean,cues:List<Subtitle124>,progress:(String)->Unit):File{
         InterviewSafety122.checkpoint()
         val rows=b.ordered()
         require(rows.isNotEmpty())
@@ -55,6 +55,10 @@ internal object InterviewReel123{
         }
         val sequence=if(audio)EditedMediaItemSequence.withAudioAndVideoFrom(items) else EditedMediaItemSequence.withVideoFrom(items)
         val composition=Composition.Builder(sequence)
+            .apply{
+                if(cues.isNotEmpty())setEffects(Effects(emptyList(),listOf(
+                    androidx.media3.effect.OverlayEffect(listOf(InterviewOverlay124(cues))))))
+            }
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
         val name="DU-Highlights-"+System.currentTimeMillis()+"-"+UUID.randomUUID().toString().take(6)
         val tmp=File(folder,"$name.partial")

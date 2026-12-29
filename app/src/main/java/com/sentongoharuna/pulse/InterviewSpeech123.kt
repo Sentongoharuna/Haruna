@@ -21,6 +21,7 @@ internal object InterviewSpeech123{
         Pack("Indian English","en-in-0.4","20663dcac4d5cb783a579c54d98339344a688e4ec6e1b4a4b059fd1235454cc7"),
         Pack("Français","fr-0.22","cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad"),
         Pack("Español","es-0.42","09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f"))
+    private val voices=Pack("Voice matching","spk-0.4","a74d8f51144484813e16af689bb0f916b7a111e2347f467c4933c1166097b5a7")
     private fun checkpoint()=InterviewSafety122.checkpoint()
     private fun prepare(c:Context,p:Pack,progress:(String)->Unit):File{
         val dir=p.folder(c)
@@ -29,7 +30,7 @@ internal object InterviewSpeech123{
         val zip=File(c.cacheDir,"asr-"+UUID.randomUUID()+".zip")
         val tmp=File(c.noBackupFilesDir,"asr-"+UUID.randomUUID())
         try{
-            val input=if(p==packs.first()){
+            val input=if(p==voices)c.assets.open("interview-speaker124.zip") else if(p==packs.first()){
                 progress("Preparing offline English…")
                 c.assets.open("interview-en123.zip")
             }else{
@@ -67,19 +68,23 @@ internal object InterviewSpeech123{
                     }
                 }
             }
-            check(File(tmp,"am/final.mdl").isFile && tmp.renameTo(dir))
+            check(File(tmp,if(p==voices)"final.ext.raw" else "am/final.mdl").isFile && tmp.renameTo(dir))
             return dir
         }finally{zip.delete();tmp.deleteRecursively()}
     }
-    fun recognize(c:Context,book:Book121,pack:Pack,progress:(String)->Unit):Script123{
+    fun recognize(c:Context,book:Book121,pack:Pack,identify:Boolean,progress:(String)->Unit):Script123{
         checkpoint()
         val dir=prepare(c,pack,progress)
+        val speakerDir=if(identify)prepare(c,voices,progress) else null
+        val groups=InterviewVoice124()
         progress("Loading "+pack.name+"…")
         val model=Model(dir.absolutePath)
         val words=ArrayList<Word123>()
         try{
             checkpoint()
-            val decoder=Recognizer(model,16000f)
+            val speaker=speakerDir?.let{org.vosk.SpeakerModel(it.absolutePath)}
+            try{
+            val decoder=if(speaker==null)Recognizer(model,16000f) else Recognizer(model,16000f,speaker)
             try{
                 decoder.setWords(true)
                 var mono:Mono123?=null
@@ -94,13 +99,17 @@ internal object InterviewSpeech123{
                     return (ms-anchor.first+anchor.second).coerceIn(0,book.duration)
                 }
                 fun read(json:String){
-                    val list=JSONObject(json).optJSONArray("result")?:return
+                    val segment=JSONObject(json)
+                    val list=segment.optJSONArray("result")?:return
+                    val vector=segment.optJSONArray("spk")
+                    val label=if(vector==null)"" else groups.label(
+                        DoubleArray(vector.length()){vector.optDouble(it)},segment.optInt("spk_frames"))
                     for(i in 0 until list.length()){
                         val w=list.getJSONObject(i)
                         val text=w.optString("word").trim()
                         val start=maxOf(words.lastOrNull()?.end?:0,source((w.getDouble("start")*1000).roundToLong()))
                         val end=source((w.getDouble("end")*1000).roundToLong())
-                        if(text.isNotEmpty() && end>start)words.add(Word123(start,end,text,w.optDouble("conf",0.0)<.75))
+                        if(text.isNotEmpty() && end>start)words.add(Word123(start,end,text,w.optDouble("conf",0.0)<.75,label))
                     }
                 }
                 val result=AudioProof56.inspect(c,Uri.parse(book.source),{pc->
@@ -120,6 +129,7 @@ internal object InterviewSpeech123{
                 checkpoint()
                 read(decoder.finalResult)
             }finally{decoder.close()}
+            }finally{speaker?.close()}
         }finally{model.close()}
         check(words.isNotEmpty()){"No speech recognized. Check language and audio."}
         return Script123(words)

@@ -39,8 +39,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29997
-        versionName = "299.97-main106.6"
+        versionCode = 29998
+        versionName = "299.98-main106.7"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -49,7 +49,7 @@ android {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
                 applicationIdSuffix = ".camera90"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 106.6"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 106.7"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -259,8 +259,14 @@ val prepareInterviewSpeech by tasks.registering {
     val english = speechAssets123.map { it.file("interview-en123.zip") }
     val sha = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
     inputs.property("englishSha256",sha)
+    val speaker = speechAssets123.map { it.file("interview-speaker124.zip") }
+    val speakerSha = "a74d8f51144484813e16af689bb0f916b7a111e2347f467c4933c1166097b5a7"
+    inputs.property("speakerSha256",speakerSha)
+    outputs.file(speaker)
     outputs.file(english)
     doLast {
+        prepareTrackerAsset(speaker.get().asFile, temporaryDir.resolve("speaker.zip"),
+            "https://alphacephei.com/vosk/models/vosk-model-spk-0.4.zip",speakerSha)
         prepareTrackerAsset(english.get().asFile, temporaryDir.resolve("model.zip"),
             "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",sha)
     }

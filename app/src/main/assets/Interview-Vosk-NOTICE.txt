@@ -1,4 +1,5 @@
 Vosk small US English speech model 0.15
+Vosk speaker model 0.4 (vosk-model-spk-0.4.zip)
 Copyright 2020 Alpha Cephei Inc
 https://alphacephei.com/vosk/models
 Redistributed unmodified under the Apache License, Version 2.0.

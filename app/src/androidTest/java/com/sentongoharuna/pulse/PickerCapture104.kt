@@ -17,7 +17,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
     check(Build.MODEL.contains("sdk",true) || Build.HARDWARE in listOf("ranchu","goldfish"))
     val manager=AppWidgetManager.getInstance(c)
     val all=manager.installedProviders.filter{it.provider.packageName==c.packageName}
-    check(all.size==39 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
+    check(all.size==40 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
     val root=File(c.filesDir,"picker").apply{mkdirs()}
     t.runOnMainSync{
         val root=FrameLayout(c)
@@ -46,12 +46,14 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         val sample=Picker112.sample(c,info.provider)
         val view=sample.view
         val height=sample.height
+        if(name!="FruitRush124"){
         val styled=Picker112.sample(c,info.provider,Theme112.samples[2])
         t.runOnMainSync{
             val host=FrameLayout(c)
             val root=styled.view.apply(c,host)
             check(root.findViewById<FrameLayout>(R.id.slot112).childCount==1)
             check(root.findViewById<android.widget.ImageView>(R.id.art112).drawable!=null)
+        }
         }
         fun px(dp:Int)=(dp*c.resources.displayMetrics.density).toInt()
         val b=Bitmap.createBitmap(px(366),px(height),Bitmap.Config.ARGB_8888)

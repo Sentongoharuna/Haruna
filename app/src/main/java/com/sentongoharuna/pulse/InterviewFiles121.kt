@@ -28,7 +28,11 @@ internal object InterviewFiles121 {
         val entries=JSONArray()
         for(x in b.cuts)entries.put(JSONObject().put("id",x.id).put("in",x.start).put("out",x.end)
             .put("question",x.prompt).put("answer",x.answer).put("speaker",x.speaker).put("tags",x.tags)
-            .put("note",x.note).put("lead",x.lead).put("questionMs",x.questionMs).put("wait",x.waitMs).put("marked",x.marked))
+            .put("note",x.note).put("lead",x.lead).put("questionMs",x.questionMs).put("wait",x.waitMs).put("marked",x.marked)
+            .put("times",JSONArray().apply{
+                if(x.timing.joinToString(" "){it.text}==x.answer)
+                    for(w in x.timing)put(JSONArray().put(w.start).put(w.end))
+            }))
         val data=JSONObject().put("source",b.source).put("duration",b.duration).put("created",b.created)
             .put("cuts",entries).put("reel",JSONArray(b.reel)).toString().toByteArray()
         val target=file(c,b.id)
@@ -41,7 +45,13 @@ internal object InterviewFiles121 {
             fun ms(key:String)=x.optLong(key,-1).takeIf{it>=0}
             Cut121(x.getString("id"),x.getLong("in"),x.getLong("out"),x.optString("question"),
                 x.optString("answer"),x.optString("speaker"),x.optString("tags"),x.optString("note"),
-                ms("lead"),ms("questionMs"),ms("wait"),x.optBoolean("marked"))
+                ms("lead"),ms("questionMs"),ms("wait"),x.optBoolean("marked"),x.optJSONArray("times")?.let{times->
+                    val tokens=x.optString("answer").split(" ")
+                    if(tokens.size!=times.length())emptyList() else tokens.mapIndexed{i,word->
+                        val pair=times.getJSONArray(i)
+                        Word123(pair.getLong(0),pair.getLong(1),word)
+                    }
+                }.orEmpty())
         }
         val order=doc.getJSONArray("reel")
         return Book121(id,doc.getString("source"),doc.getLong("duration"),doc.getLong("created"),list,

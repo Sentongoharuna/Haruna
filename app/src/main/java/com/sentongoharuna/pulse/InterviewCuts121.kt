@@ -7,7 +7,7 @@ import java.util.UUID
 internal data class Cut121(
     val id:String=UUID.randomUUID().toString(),val start:Long,val end:Long,
     val prompt:String="",val answer:String="",val speaker:String="",val tags:String="",val note:String="",
-    val lead:Long?=null,val questionMs:Long?=null,val waitMs:Long?=null,val marked:Boolean=false
+    val lead:Long?=null,val questionMs:Long?=null,val waitMs:Long?=null,val marked:Boolean=false,val timing:List<Word123> = emptyList()
 ){
     val length get()=end-start
     fun matches(query:String):Boolean{

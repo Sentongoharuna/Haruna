@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/preview_fruitrush124" android:previewImage="@drawable/preview_fruitrush124" android:previewLayout="@layout/preview_fruitrush124"
+    android:minWidth="276dp" android:minHeight="360dp" android:minResizeWidth="250dp" android:minResizeHeight="336dp"
+    android:targetCellWidth="5" android:targetCellHeight="6" android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0" android:widgetCategory="home_screen"/>

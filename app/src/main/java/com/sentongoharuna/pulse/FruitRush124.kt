@@ -1,0 +1,166 @@
+package com.sentongoharuna.pulse
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.*
+import android.graphics.*
+import android.net.Uri
+import android.widget.RemoteViews
+import java.util.concurrent.Executors
+
+/** No activity, timer or game service. Each tap is a serialized, bounded turn. */
+class FruitRush124 : AppWidgetProvider() {
+    companion object {
+        private const val TAP="com.sentongoharuna.pulse.FRUIT_TAP"
+        private val queue=Executors.newSingleThreadExecutor { r -> Thread(r,"Fruit Rush").apply{priority=Thread.MIN_PRIORITY} }
+        private fun prefs(c:Context)=c.duSharedPreferences("orchard124",Context.MODE_PRIVATE)
+        private fun load(c:Context,n:Int):Orchard124 {
+            val bytes=ByteArray(116)
+            java.io.DataInputStream(c.assets.open("fruit124.bin")).use{
+                check(it.skipBytes((n-1)*116)==(n-1)*116)
+                it.readFully(bytes)
+            }
+            return Orchard124(n,bytes)
+        }
+        internal fun preview(c:Context)=render(c,-1,load(c,1),-1,-1,"Tap two neighbours to match three")
+        internal fun turn(c:Context,id:Int,tap:Int):RemoteViews {
+            val p=prefs(c)
+            var game=load(c,p.getInt("level$id",1))
+            for(pair in p.getString("swaps$id","").orEmpty().split(',')){
+                val move=pair.toIntOrNull()?:continue
+                if(!game.play(move/64,move%64))break
+            }
+            var first=p.getInt("selected$id",-1)
+            var second=-1
+            var status="Tap two neighbours to match three"
+            val ended=game.won || game.moves==0
+            when {
+                tap==66 && game.won && game.level<10000->{game=load(c,game.level+1);first=-1}
+                tap==66 && (ended || first == -2)->{game=load(c,game.level);first=-1}
+                tap==66->{first=-2;status="Tap Confirm to restart this level"}
+                tap==65 && !ended->{
+                    val pair=game.hint()
+                    if(pair!=null){first=pair.first;second=pair.second;status="Tap the mint fruit to swap"}
+                }
+                tap==64->{first=-1;status="Gold crate • Ice frost • Amber nectar"}
+                tap in 0..63 && !ended->{
+                    when {
+                        tap==first->first=-1
+                        first<0 || !Orchard124.adjacent(first,tap)->{
+                            first=tap;status=Orchard124.fruit[game.board[tap] and 15]+" selected  ·  Tap a neighbour"
+                        }
+                        else->{
+                            val before=game.score
+                            status=if(game.play(first,tap))"+${game.score-before} points  ·  ${game.combo}× cascade"
+                                else "No match  ·  No move spent"
+                            first=-1
+                        }
+                    }
+                }
+            }
+            if(game.won)status="Level clear   "+ "★".repeat(when{game.moves>=6->3;game.moves>=3->2;else->1})
+            else if(game.moves==0)status="Out of moves  ·  Try again"
+            p.edit().putInt("level$id",game.level).putInt("selected$id",first)
+                .putString("swaps$id",game.history.joinToString(",")).apply()
+            return render(c,id,game,first,second,status)
+        }
+
+        private fun render(c:Context,id:Int,g:Orchard124,first:Int,second:Int,status:String):RemoteViews {
+            val v=RemoteViews(c.packageName,R.layout.fruit124)
+            val image=Bitmap.createBitmap(640,840,Bitmap.Config.ARGB_8888)
+            val canvas=Canvas(image)
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val gold=0xffffc842.toInt()
+            val mint=0xff62efbe.toInt()
+            val cream=0xfffff7df.toInt()
+            fun rect(x:Float,y:Float,w:Float,h:Float,r:Float,color:Int){
+                paint.color=color;canvas.drawRoundRect(x,y,x+w,y+h,r,r,paint)
+            }
+            fun text(s:String,x:Float,y:Float,size:Float,color:Int,width:Float){
+                paint.apply{this.color=color;textSize=size;textAlign=Paint.Align.CENTER;typeface=Typeface.DEFAULT_BOLD}
+                if(paint.measureText(s)>width)paint.textSize*=width/paint.measureText(s)
+                canvas.drawText(s,x,y,paint)
+            }
+            rect(0f,0f,640f,840f,36f,0xff0c2524.toInt())
+            val goals=g.goals().joinToString("    •    "){"${it.name} ${minOf(it.progress,it.target)}/${it.target}"}
+            val info="Fruit Rush  ·  Level ${g.level}  ·  ${g.score} pts  ·  ${g.moves} moves"
+            v.setContentDescription(R.id.fruitInfo124,"$info. $goals. $status")
+            text("Fruit Rush",106f,42f,34f,gold,184f)
+            text("Lv ${g.level}   /   ${g.score} pts   /   ${g.moves} moves",411f,41f,26f,cream,411f)
+            text(goals,320f,77f,25f,mint,612f)
+            text(status,320f,107f,22f,cream,608f)
+            val sheet=BitmapFactory.decodeResource(c.resources,R.drawable.fruit_orchard124,
+                BitmapFactory.Options().apply{inSampleSize=2})
+            val sx=intArrayOf(0,306,615,922,1226,1536)
+            val sy=intArrayOf(0,324,669)
+            fun bind(i:Int,desc:String){
+                val target=c.resources.getIdentifier("fr124_$i","id",c.packageName)
+                v.setContentDescription(target,desc)
+                if(id<0)return
+                val intent=Intent(c,FruitRush124::class.java).setAction(TAP).setData(Uri.parse("dufruit://board/$id/$i"))
+                v.setOnClickPendingIntent(target,PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
+            for(i in 0..63){
+                val x=i%8*80f;val y=116f+i/8*80
+                val fruit=g.board[i] and 15
+                val col=fruit%5;val row=fruit/5
+                val cell=when(g.terrain[i]){
+                    1->0xffa96a21.toInt()
+                    2->0xff227fb1.toInt()
+                    3->0xff73cffa.toInt()
+                    4->0xffd84c12.toInt()
+                    else->if((i+i/8)%2==0)0xff204442.toInt() else 0xff183938.toInt()
+                }
+                rect(x+2,y+2,76f,76f,15f,when(i){first->gold;second->mint;else->cell})
+                paint.color=Color.WHITE
+                canvas.drawBitmap(sheet,Rect(sx[col]/2,sy[row]/2,sx[col+1]/2,sy[row+1]/2),RectF(x+4,y+4,x+76,y+76),paint)
+                val badge=when(g.board[i] and 48){16->"+";32->"✦";48->"★";else->""}
+                if(badge!=""){rect(x+49,y+46,30f,30f,14f,gold);text(badge,x+64,y+70,24f,Color.BLACK,28f)}
+                val terrain=listOf("","crate","frost","double frost","nectar")[g.terrain[i]]
+                bind(i,"Row ${i/8+1}, column ${i%8+1}, ${Orchard124.fruit[fruit]} $terrain $badge"+if(first==i)" selected" else "")
+            }
+            sheet.recycle()
+            val end=when{
+                g.won && g.level<10000->"Next level"
+                g.moves==0 || g.won->"Retry"
+                first== -2->"Confirm"
+                else->"Restart"
+            }
+            listOf(if(first== -2)"Cancel" else "Guide","Hint",end).forEachIndexed{index,s->
+                val x=213f*index+107
+                rect(x-98,766f,196f,60f,24f,if(index==2)gold else 0xff28504b.toInt())
+                text(s,x,805f,26f,if(index==2)Color.BLACK else cream,180f)
+                bind(64+index,s)
+            }
+            v.setImageViewBitmap(R.id.fruitBoard124,image)
+            return v
+        }
+    }
+
+    private fun dispatch(c:Context,ids:IntArray,tap:Int= -1,remove:Boolean=false){
+        val result=goAsync()
+        queue.execute{
+            try{
+                val manager=AppWidgetManager.getInstance(c)
+                for(id in ids){
+                    if(remove){
+                        prefs(c).edit().remove("selected$id").remove("level$id").remove("swaps$id").apply()
+                    }else if(manager.getAppWidgetInfo(id)?.provider==ComponentName(c,FruitRush124::class.java)){
+                        if(tap>=0 && (Load104.busy() || InterviewMaster116.capturing))continue
+                        manager.updateAppWidget(id,turn(c,id,tap))
+                    }
+                }
+            }finally{result.finish()}
+        }
+    }
+    override fun onReceive(c:Context,intent:Intent){
+        if(intent.action!=TAP){super.onReceive(c,intent);return}
+        val path=intent.data?.pathSegments?:return
+        val id=path.getOrNull(0)?.toIntOrNull()?:return
+        val tap=path.getOrNull(1)?.toIntOrNull()?:return
+        if(tap in 0..66)dispatch(c,intArrayOf(id),tap)
+    }
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray)=dispatch(c,ids)
+    override fun onDeleted(c:Context,ids:IntArray)=dispatch(c,ids,remove=true)
+}

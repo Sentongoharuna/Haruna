@@ -22,4 +22,4 @@ for name in $(adb shell run-as "$app" ls files/proof116|tr -d '\r');do
 done
 grep -F "OK (1 device tests)" proof94/test.txt
 cat proof94/audit.txt proof94/movement.txt proof94/sound.txt proof94/review.txt proof94/results.txt
-test "$(ls proof94/*.png|wc -l)" = 42
+test "$(ls proof94/*.png|wc -l)" = 47
