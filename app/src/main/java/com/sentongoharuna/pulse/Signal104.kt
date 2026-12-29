@@ -309,7 +309,7 @@ internal object Signal104{
             val work=WorkManager.getInstance(app)
             Return105.arm(app,any && Rings104.read(app).automatic)
             if(!any){
-                if(LiveLink105.running)app.stopService(Intent(app,LiveLink105::class.java))
+                LiveLink105.request(app,false)
                 work.cancelUniqueWork("du.signal104")
                 work.cancelUniqueWork(RETURN_JOB)
                 synchronized(this){

@@ -43,9 +43,7 @@ class Network104Activity:Activity(){
         lateinit var live:TextView
         fun label()=if(LiveLink105.running)"Stop live signals" else "Start live signals"
         live=btn76(label()){
-            val intent=Intent(this,LiveLink105::class.java)
-            if(LiveLink105.running)stopService(intent)
-            else runCatching{androidx.core.content.ContextCompat.startForegroundService(this,intent.setAction(LiveLink105.START))}
+            runCatching{LiveLink105.request(this,!LiveLink105.running)}
                 .onFailure{Toast.makeText(this,"Could not start live signals",Toast.LENGTH_SHORT).show()}
             live.postDelayed({live.text=label()},650)
         }

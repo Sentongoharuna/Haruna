@@ -291,7 +291,11 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 val until=SystemClock.elapsedRealtime()+9000
                 fun delivered()=Delivery1071.read(id)?.let{it!==prior && it.accepted}==true
                 while(!delivered() && SystemClock.elapsedRealtime()<until)SystemClock.sleep(25)
-                if(button==watch)c.stopService(android.content.Intent(c,LiveLink105::class.java))
+                if(button==watch){
+                    await1074("Live signals failed to start for $number"){LiveLink105.running}
+                    Page108.key(c,id,"liveOff").send()
+                    await1074("Live signals failed to stop for $number"){!LiveLink105.running}
+                }
                 check(delivered()){"Widget $number button $updates of ${home.size}+${actions.size} missing refresh"}
                 updates++
             }
@@ -310,5 +314,15 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
     check(errors.isEmpty()){errors.joinToString(" / ")}
     check(tools.size>=259){"Only ${tools.size} tool actions"}
     if(launch)proveLaunch1074(test,c,tools,dir)
-    else deferred.forEach{it()}
+    else {
+        val owner=test.startActivitySync(android.content.Intent(c,WidgetControl1071Activity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        try{
+            // Exercise a quick cancellation before the service has been promoted.
+            ui{LiveLink105.request(c,true);LiveLink105.request(c,false)}
+            SystemClock.sleep(1000)
+            check(!LiveLink105.running)
+            deferred.forEach{it()}
+        }finally{ui{owner.finish()}}
+    }
 }

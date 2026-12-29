@@ -271,11 +271,7 @@ class PageReceiver108:BroadcastReceiver(){
                 q.edit().putInt("region$id",(q.getInt("region$id",0)+1)%WorldFeeds103.regions.size).putInt("page$id",0).apply()
             }
             "liveOn","liveOff"->{
-                val service=Intent(c,LiveLink105::class.java)
-                runCatching{
-                    if(op=="liveOff")c.stopService(service)
-                    else androidx.core.content.ContextCompat.startForegroundService(c,service.setAction(LiveLink105.START))
-                }.onFailure{android.widget.Toast.makeText(c,"Live signals unavailable",0).show()}
+                runCatching{LiveLink105.request(c,op=="liveOn")}.onFailure{android.widget.Toast.makeText(c,"Live signals unavailable",0).show()}
                 val pending=goAsync()
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                     try{

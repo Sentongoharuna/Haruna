@@ -70,8 +70,14 @@ internal object LiveCoach {
         val help = badge(activity, root)
         help.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                for (i in root.childCount - 1 downTo 0) {
-                    if (root.getChildAt(i).tag == badgeTag) root.removeViewAt(i)
+                // Field Monitor can finish loading its header during the first
+                // decor traversal. Removing a sibling while Android iterates
+                // that child array can crash dispatchAttachedToWindow.
+                root.post {
+                    if (!v.isAttachedToWindow || v.rootView !== root.rootView) return@post
+                    for (i in root.childCount - 1 downTo 0) {
+                        if (root.getChildAt(i).tag == badgeTag) root.removeViewAt(i)
+                    }
                 }
                 observeWindow(activity, root)
             }

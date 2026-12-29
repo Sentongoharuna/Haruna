@@ -12,6 +12,37 @@ class LiveLink105:Service(){
     companion object{
         @Volatile var running=false
             private set
+        // A second tap can arrive before Android calls onStartCommand. Stopping
+        // at that point violates the foreground-service promotion deadline.
+        @Volatile private var starting=false
+        private var stopAfterStart=false
+        @Synchronized fun request(c:Context,on:Boolean){
+            val service=Intent(c,LiveLink105::class.java)
+            if(starting){
+                stopAfterStart=!on
+                return
+            }
+            if(!on){
+                if(running)c.stopService(service)
+                return
+            }
+            if(running)return
+            starting=true
+            stopAfterStart=false
+            try{androidx.core.content.ContextCompat.startForegroundService(c,service.setAction(START))
+                ?: error("Live signal service unavailable")
+            }catch(e:Exception){starting=false;throw e}
+        }
+        @Synchronized private fun promoted():Boolean{
+            starting=false
+            running=!stopAfterStart
+            return running
+        }
+        @Synchronized private fun stopped(){
+            running=false
+            starting=false
+            stopAfterStart=false
+        }
         const val START="du.live105.start"
         const val END="du.live105.stop"
     }
@@ -45,13 +76,17 @@ class LiveLink105:Service(){
             startForeground(10580,NotificationCompat.Builder(this,name).setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
                 .setContentTitle("DU live widget signals").setContentText("Watching Android network changes")
                 .setContentIntent(open).addAction(0,"Stop",stop).setOngoing(true).setOnlyAlertOnce(true).build())
-            running=true;ui.removeCallbacks(tick);ui.post(tick)
+            if(!promoted()){
+                stopSelf(id)
+                return START_NOT_STICKY
+            }
+            ui.removeCallbacks(tick);ui.post(tick)
             Signal104.observe(applicationContext,Link104.read(this))
             Signal104.changed(applicationContext,true)
         }catch(_:Exception){stopSelf()}
         return START_NOT_STICKY
     }
-    override fun onDestroy(){running=false;ui.removeCallbacks(tick);super.onDestroy()}
+    override fun onDestroy(){stopped();ui.removeCallbacks(tick);super.onDestroy()}
 }
 
 /** A PendingIntent lets Android wake a cached process for a newly validated route. */
