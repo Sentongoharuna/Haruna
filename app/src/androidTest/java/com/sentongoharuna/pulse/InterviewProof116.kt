@@ -150,12 +150,16 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             SystemClock.sleep(2200)
             touch117(shutter)
             waitFor("Recording"){live.rolling && live.recordedMs50>1900}
-            check(live.strip119.guide && live.strip119.audio)
+            check(live.strip119.guide && live.strip119.audio && live.continuous50)
+            val before119=InterviewMaster116.state(app).getString("latest",null)
             touch117("q47")
             shot("Recording")
             touch117("q47");SystemClock.sleep(550)
             touch117("q47")
             waitFor("Answer clock"){live.turns47.stage119==3 && live.turns47.elapsed119(live.recordedMs50)>600}
+            waitFor("Continuous clean take across 15 s"){live.recordedMs50>=16000L}
+            check(InterviewMaster116.state(app).getString("latest",null)==before119)
+            check(live.turns47.stage119==3)
             shot("Answer")
             touch117("q119")
             shot("Follow")
@@ -180,7 +184,11 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             waitFor("Saved master"){!cam.studioRecording() && state.contains("source")}
             val uri=Uri.parse(state.getString("source",null))
             val result=InterviewMaster116.audit(app,uri,0,true)
-            waitFor("Safety copy"){state.getString("check","").orEmpty().contains("safety copy saved")}
+            val deadline119=SystemClock.elapsedRealtime()+90000
+            while(!state.getString("check","").orEmpty().contains("safety copy saved")){
+                check(SystemClock.elapsedRealtime()<deadline119){"Safety copy: "+state.getString("check","")}
+                SystemClock.sleep(250)
+            }
             val copy=File(app.filesDir,"interview-safety/"+state.getString("latest",null)+".mp4")
             check(copy.exists() && copy.length()>0)
             check(InterviewMaster116.audit(app,Uri.fromFile(copy),0,true)==result)
@@ -189,7 +197,11 @@ internal fun proof116(test:Instrumentation,app:Context)=with(GuideChecks(test,ap
             shot("Saved")
             check(live.movementOn)
             touch117("i27_console119");touch117("i27_review119");touch117("i27_scan119")
-            waitFor("Audio review"){find("i27_levels119")!=null && find("i27_response1190")!=null}
+            val limit119=SystemClock.elapsedRealtime()+120000
+            while(!ui{find("i27_levels119")!=null && find("i27_response1190")!=null}){
+                check(SystemClock.elapsedRealtime()<limit119){"Audio review: "+ui{(find("i27_scanStatus119") as? TextView)?.text}+" marks "+Review119.load(app,state.getString("latest","").orEmpty()).size}
+                SystemClock.sleep(300)
+            }
             shot("Audio")
             touch117("i27_response1190")
             check(ui{(find("i27_selectClip119") as TextView).text.toString().contains("Answer")})

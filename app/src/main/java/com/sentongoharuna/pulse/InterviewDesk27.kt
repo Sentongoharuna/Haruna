@@ -461,6 +461,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             button(row(b),"Sound & prompts","back119"){step(9)}
             if(id.isBlank() || uri==Uri.EMPTY){line(b,"Record an Interview with microphone audio to review the latest take.");return}
             val status119=line(b,"Analyze the latest original on this device with permission. The source stays unchanged. Audio measurements are held only while this desk is open. Limit 4 hours.")
+            status119.tag="i27_scanStatus119"
             val version=generation
             val app=a.applicationContext
             button(row(b),"Analyze saved audio","scan119",true){
