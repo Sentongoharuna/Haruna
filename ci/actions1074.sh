@@ -34,6 +34,8 @@ collect(){
         echo "::error::$(adb logcat -d -b crash |tail -14|tr '\n' ' '|cut -c1-1400)"
         echo "::error::$(adb shell dumpsys window|grep -m2 -E 'mCurrentFocus|mFocusedApp'|tr '\n' ' ')"
         adb logcat -d -s DU1074 DUWidget |tail -30
+        adb logcat -d -b crash |tail -60
+        adb logcat -d -s BiometricPrompt AuthContainerView AuthCredentialView AuthCredentialPinView AndroidRuntime |tail -40
     fi
 }
 trap collect EXIT

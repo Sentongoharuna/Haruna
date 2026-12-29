@@ -24,7 +24,11 @@ internal fun privacy1074(t:Instrumentation,c:Context){
     val host=AppWidgetHost(c,1074)
     val dir=File(c.filesDir,"control1071").apply{mkdirs()}
     val file=File(dir,"privacy.csv").apply{writeText("widget,hidden,staleTapBlocked,isolated,cancelled,authenticated,restored\n")}
-    val owner=t.startActivitySync(Intent(c,WidgetControl1071Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun foreground()=t.startActivitySync(Intent(c,WidgetControl1071Activity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+    var owner=foreground()
+    fun active()=t.uiAutomation.rootInActiveWindow?.packageName?.toString()
+    fun credential()=active() in setOf("com.android.systemui","com.android.settings")
     val prefs=Deck104.prefs(c)
     val catalog=WidgetChecks1071.copies(c)
     val params=Bundle().apply{
@@ -83,27 +87,38 @@ internal fun privacy1074(t:Instrumentation,c:Context){
             await1074("Refresh $n"){Delivery1071.read(id)!==previous}
             check(!prefs.contains("inside$id") && !Contact110.sealed(c,other))
             read(other,R.id.pages1072)
-            fun prompt(){
+            fun prompt():Activity{
+                if(!owner.hasWindowFocus())owner=foreground()
                 await1074("Foreground $n"){owner.hasWindowFocus()}
-                read(id,R.id.private1074,click=true)
-                await1074("No system PIN for $n"){
-                    val root=t.uiAutomation.rootInActiveWindow
-                    root?.packageName?.toString() in setOf("com.android.systemui","com.android.settings")
-                }
-                SystemClock.sleep(650)
+                val monitor=t.addMonitor(Unlock110Activity::class.java.name,null,false)
+                val auth=try{
+                    read(id,R.id.private1074,click=true)
+                    requireNotNull(t.waitForMonitorWithTimeout(monitor,8000)){"No unlock activity $n"}
+                }finally{t.removeMonitor(monitor)}
+                await1074("No system PIN for $n"){credential()}
+                SystemClock.sleep(950)
+                return auth
             }
-            prompt()
-            t.key1074(KeyEvent.KEYCODE_BACK)
-            await1074("Cancel $n"){owner.hasWindowFocus()}
+            val cancel=prompt()
+            // Back can dismiss just the IME. Only send the next Back if Android
+            // still owns the prompt. The launcher may resume instead of our host.
+            for(attempt in 1..3){
+                if(cancel.isDestroyed || cancel.isFinishing || !credential())break
+                t.key1074(KeyEvent.KEYCODE_BACK)
+                SystemClock.sleep(750)
+            }
+            await1074("Cancel $n focus=${active()}"){cancel.isDestroyed || cancel.isFinishing}
             check(Contact110.sealed(c,id))
             read(id,R.id.private1074)
-            prompt()
+            val unlock=prompt()
+            check(credential())
             for(digit in "7391"){
                 t.key1074(KeyEvent.KEYCODE_0+digit.digitToInt())
-                SystemClock.sleep(90)
+                SystemClock.sleep(125)
             }
             t.key1074(KeyEvent.KEYCODE_ENTER)
-            await1074("Restore $n"){!Contact110.sealed(c,id)}
+            SystemClock.sleep(1000)
+            await1074("Restore $n focus=${active()} finishing=${unlock.isFinishing}"){!Contact110.sealed(c,id)}
             read(id,R.id.pages1072,"$n-restored")
             check(!prefs.contains("inside$id") && !Contact110.sealed(c,other))
             file.appendText("$n,ok,ok,ok,ok,ok,ok\n")

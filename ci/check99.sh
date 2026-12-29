@@ -33,6 +33,9 @@ if [ "$1" = phone ];then
     trap 'adb shell appwidget revokebind --package "$app" || true' EXIT
     timeout 1200s adb shell am instrument -w -e duCheck widgets1071 "$runner" | tee proof94/controls-test.txt
     if ! grep -F "OK (1 device tests)" proof94/controls-test.txt; then
+      adb logcat -d -b crash | tail -50
+      adb logcat -d -s DU1074 DUWidget AndroidRuntime | tail -50
+      adb exec-out run-as "$app" cat files/control1071/step.txt || true
       echo "::error::$(grep -m3 -E 'Exception|Error|FAIL|crash|WidgetProof1071.kt|Pages1072Proof.kt' proof94/controls-test.txt | cut -c1-2000 | tr '\n' ' ')"
       exit 1
     fi

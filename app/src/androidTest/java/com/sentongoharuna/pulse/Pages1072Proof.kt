@@ -45,6 +45,8 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
     val deferred=mutableListOf<()->Unit>()
     fun checkCopy(number:Int,id:Int){
         val label=Ids126.names[number-1]
+        File(dir,"step.txt").writeText("Widget $number $label")
+        android.util.Log.i("DU1074","Starting widget $number")
         var step="home"
         val dashboard=mutableListOf<Pair<View,PendingIntent>>()
         var expected=0
@@ -179,7 +181,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                     val menu=panel.findViewById<ListView>(R.id.scroll125)
                     check(menu.count>=3 && menu.childCount>0 && launchButton.height>0)
                     if(handoffs==1)capture(panel,number.toString().padStart(2,'0')+"-tools")
-                    tools.add(Launch1074(number,id,key,launchButton))
+                    tools.add(Launch1074(number,id,key,token(launchButton)))
                     val back=panel.findViewById<View>(R.id.back108)
                     check(token(back).isBroadcast && back.performClick())
                 }

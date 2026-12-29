@@ -7,7 +7,7 @@ import android.view.View
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-internal data class Launch1074(val number:Int,val id:Int,val key:String,val button:View)
+internal data class Launch1074(val number:Int,val id:Int,val key:String,val button:PendingIntent)
 
 internal fun await1074(label:String,timeout:Long=9000,condition:()->Boolean){
     val until=SystemClock.elapsedRealtime()+timeout
@@ -49,7 +49,7 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
                 await1074("No foreground for $label"){base.hasWindowFocus()}
                 seen.clear()
                 File(dir,"step.txt").writeText(label)
-                test.runOnMainSync{check(e.button.performClick())}
+                e.button.send(base,0,null,null,null,null,ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle())
                 var os:String?=null
                 val start=SystemClock.elapsedRealtime()
                 await1074("$label no activity"){
