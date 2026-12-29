@@ -50,7 +50,7 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
                 v.setViewVisibility(R.id.timer126,View.VISIBLE)
                 v.setChronometerCountDown(R.id.timer126,true)
                 v.setChronometer(R.id.timer126,SystemClock.elapsedRealtime()+left,null,true)
-                v.setTextViewTextSize(R.id.timer126,TypedValue.COMPLEX_UNIT_DIP,min(frame.w/11f,frame.h/rows*.73f).coerceIn(14f,42f))
+                v.setTextViewTextSize(R.id.timer126,TypedValue.COMPLEX_UNIT_DIP,min(frame.w/13f,frame.h/rows*.73f).coerceIn(14f,42f))
             }else{
                 v.setChronometer(R.id.timer126,SystemClock.elapsedRealtime(),null,false)
                 text(value,252,160,245,47,white,true,true)
@@ -112,4 +112,3 @@ internal fun Face126.journalFace(k:Int,title:String,value:String,detail:String,i
         label to intent
     }.toTypedArray())
 }
-

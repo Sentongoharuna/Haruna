@@ -161,4 +161,3 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
     }
     fun result():RemoteViews{v.putImage112(R.id.plate126,bitmap);return v}
 }
-

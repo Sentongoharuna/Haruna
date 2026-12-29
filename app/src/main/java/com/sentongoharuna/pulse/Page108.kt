@@ -60,7 +60,7 @@ internal class Page108(val c:Context,val id:Int){
         if(active!==main || id<=0 && id!=-500 || Load104.busy() || InterviewMaster116.capturing)return original
         if(id>0){
             val frame=Frame108.read(c,id)
-            if(frame.known && (frame.w<205 || frame.h<170) || Format108.read(c,id)!=Format108() ||
+            if(!frame.known || frame.w<205 || frame.h<170 || Format108.read(c,id)!=Format108() ||
                 Studio112.saved(c,id)!=null)return original
             if(Deck104.prefs(c).getBoolean("tools126.$id",false)){
                 return RemoteViews(c.packageName,R.layout.controls126).apply{

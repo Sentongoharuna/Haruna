@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [phone, fold, viewphone, viewfold, interviewphone, interviewfold]
+        kind: [widgets, phone, fold, viewphone, viewfold, interviewphone, interviewfold]
     needs: build-and-test
     runs-on: ubuntu-latest
     timeout-minutes: 49

@@ -218,4 +218,3 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
     val action=if(number==27 && active.startsWith("shot."))selected?.target else null
     foot(1,"Refresh" to refresh,(if(action!=null)selected?.label.orEmpty() else "Details") to (action?:go(active)),"Controls" to more)
 }
-

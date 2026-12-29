@@ -138,4 +138,3 @@ internal fun Face126.newsFace(name:String,state:String,story:String,fetch:String
     }
     foot(1,"‹ Prev" to command("prev"),(if(number==11)"Sources" else "Details") to (if(number==11)sources else report),"Refresh" to command("refresh"),"Next ›" to command("next"))
 }
-

@@ -26,6 +26,7 @@ if [ "$1" = phone ];then
     test "$(stat -c %s "proof94/Widgets/$png")" -gt 1024
   done
   test "$(find proof94/Widgets -name '*.png' | wc -l)" -eq 41
+  if [ "${2:-}" = widgets ];then exit 0;fi
 fi
 timeout 940s adb shell am instrument -w -e duCheck cinema99 "$runner" | tee proof94/preview.txt
 adb logcat -d -s AndroidRuntime Cinema94 DU98 Film961 Recorder |tail -80

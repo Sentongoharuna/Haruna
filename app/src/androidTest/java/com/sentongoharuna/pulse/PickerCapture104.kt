@@ -48,6 +48,7 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         val monitor=name=="WorldDesk125"
         val view=if(game)FruitRush124.turn(c,700124,-1) else if(monitor)Monitor125(c,700125).view() else sample.view
         val height=sample.height
+        if(!game && !monitor)check(view.layoutId==R.layout.face126){"Missing dashboard for $name"}
         val styled=Picker112.sample(c,info.provider,Theme112.samples[2])
         t.runOnMainSync{
             val host=FrameLayout(c)
@@ -67,6 +68,14 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
         t.runOnMainSync{
             val frame=FrameLayout(c)
             val widget=view.apply(c,frame)
+            if(!game && !monitor){
+                check(widget.findViewById<android.widget.ImageView>(R.id.plate126).drawable!=null)
+                val count=if(name=="DialWidget103")10 else 7
+                for(i in 0 until count){
+                    val hit=widget.findViewById<View>(Ids126.hits[i][0])
+                    check(hit.hasOnClickListeners() && hit.visibility==View.VISIBLE){"Missing action in $name row $i"}
+                }
+            }
             frame.addView(widget,FrameLayout.LayoutParams(-1,-1))
             for(w in listOf(282,450,366)){
                 frame.measure(View.MeasureSpec.makeMeasureSpec(px(w),View.MeasureSpec.EXACTLY),
