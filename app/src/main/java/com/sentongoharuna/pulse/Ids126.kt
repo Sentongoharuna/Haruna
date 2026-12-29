@@ -89,7 +89,7 @@ internal object Ids126 {
     val hits=arrayOf(
         intArrayOf(R.id.hit126_0_0,R.id.hit126_0_1,R.id.hit126_0_2,R.id.hit126_0_3),
         intArrayOf(R.id.hit126_1_0,R.id.hit126_1_1,R.id.hit126_1_2,R.id.hit126_1_3),
-        intArrayOf(R.id.hit126_2_0,R.id.hit126_2_1,R.id.hit126_2_2,R.id.hit126_2_3),
+        intArrayOf(R.id.hit126_2_0,R.id.hit126_2_1,R.id.hit126_2_2,R.id.hit126_2_3,R.id.hit126_2_4),
         intArrayOf(R.id.hit126_3_0,R.id.hit126_3_1,R.id.hit126_3_2,R.id.hit126_3_3),
         intArrayOf(R.id.hit126_4_0,R.id.hit126_4_1,R.id.hit126_4_2,R.id.hit126_4_3),
         intArrayOf(R.id.hit126_5_0,R.id.hit126_5_1,R.id.hit126_5_2,R.id.hit126_5_3),
