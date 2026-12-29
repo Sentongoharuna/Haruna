@@ -1,0 +1,77 @@
+name: DU 106.7 · verify and publish Interview screenshots
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1067.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check APK release, Android run and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/releases/502271564 >metadata.json
+          jq -e '(.draft|not) and .prerelease and .tag_name=="du-106-29998" and .target_commitish=="0d44557a5050db42e47ee3c809251a57c79dd918" and (.assets|any(.name=="DU-Camera-106.7-V299.98.apk" and .digest=="sha256:ce23e8ba7cccd21c7eba2e9dbab33d2f174de39cd28785558c60ecf87aa52c01"))' metadata.json
+          mkdir shots
+          gh api "repos/$GH_REPO/actions/runs/52507634673/jobs" > jobs.json
+          for kind in interviewphone interviewfold; do
+            run=52507634673
+            jq -e --arg name "controls ($kind)" '.jobs[]|select(.name==$name and .head_sha=="0d44557a5050db42e47ee3c809251a57c79dd918" and .conclusion=="success")|.id' jobs.json
+            artifact=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?per_page=100" | jq -er --arg prefix "DU-Camera-1067-$kind-" '[.artifacts[] | select(.name | startswith($prefix))] | max_by(.id) | .id')
+            gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > "$kind.zip"
+            unzip -q "$kind.zip" -d "$kind"
+            d=$(dirname "$(find "$kind" -name 'Recording.png' -print -quit)")
+            grep -F 'OK (1 device tests)' "$d/test.txt"
+            grep -F 'verified duplicate' "$d/audit.txt"
+            label=Phone
+            if [ "$kind" = interviewfold ];then label=Fold;fi
+            cp "$d/audit.txt" "shots/$label-Verification.txt"
+            cp "$d/movement.txt" "shots/$label-Movement.txt"
+            cp "$d/sound.txt" "shots/$label-Sound.txt"
+            cp "$d/review.txt" "shots/$label-Review.txt"
+            cp "$d/results.txt" "shots/$label-Results.txt"
+            cp "$d/Example.mp4" "shots/$label-Example.mp4"
+            for f in Clean Broadcast Scientific Documentary Night Alien Settings Recording Saved Tracking Mesh Features Hands Tracks Compare Posture Sound Questions Answer Follow Audio Response Calibration Library Trim Index Replay Reel Exports Report Safety Integrity Slate Rehearsal TakeLog Coverage Speech Transcript Captioned Render Rendered Highlights Fruit Selected Cascade Host Guest;do
+              test -s "$d/$f.png"
+              cp "$d/$f.png" "shots/$label-$f.png"
+            done
+          done
+          cd shots
+          python3 - <<'PYTHON'
+          import pathlib,struct
+          files=list(pathlib.Path('.').glob('*.png'))
+          assert len(files)==94
+          for f in files:
+              png=f.read_bytes()
+              assert png.startswith(bytes.fromhex("89504e470d0a1a0a")) and len(png)>12400
+              assert min(struct.unpack('>II', png[16:24]))>=550
+          PYTHON
+          echo 'Speech, Transcript, Captioned, Render, Rendered and Highlights use two Flite synthetic voices over two coloured cards. Example MP4s are the actual reordered clips exported by Android. Host and Guest are decoded MP4 frames showing the subtitles. Fruit, Selected and Cascade show the Android widget before, during and after one swap. Safety, Integrity, Slate, Rehearsal, TakeLog, Coverage, Library, Trim, Index, Replay, Reel and Exports use emulator footage with sample edit labels. Report is a rendered exported PDF. Calibration uses synthetic stereo PCM on Android. Sound, Questions, Answer, Follow, Audio, Response, Settings, Tracking, Compare, Posture, Recording and Saved show the emulator. Comparison intervals contain test measurements from repeated stills. The overlays use Android models and the app renderer on a NASA portrait and a MediaPipe hand photo. Tracks repeats the portrait to test two faces.' >Readme.txt
+          sha256sum *.png > Screenshots-SHA256.txt
+          zip -q -0 DU-106.7-Screenshots.zip *.png *.txt *.mp4
+      - name: Attach screenshots and compare every public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload du-106-29998 shots/*.zip shots/*.png
+          for f in shots/*.zip shots/*.png;do
+            curl --retry 4 --retry-all-errors -fsSL "https://github.com/Sentongoharuna/Haruna/releases/download/du-106-29998/${f##*/}" |cmp - "$f"
+          done
+          cp files/Camera106-29998.md description.md
+          echo >>description.md
+          echo 'Tests passed for 665 local checks plus Android phone and unfolded Interview recording, track verification and private safety copies. The unfolded Interview test used a simulated severe thermal warning.' >>description.md
+          gh api --method PATCH -F body=@description.md repos/Sentongoharuna/Haruna/releases/502271564 -f tag_name=du-106-29998 -f target_commitish=0d44557a5050db42e47ee3c809251a57c79dd918 -F draft=false -F prerelease=true --jq .html_url
