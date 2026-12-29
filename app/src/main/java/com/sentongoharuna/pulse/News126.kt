@@ -124,6 +124,10 @@ internal fun Face126.newsFace(name:String,state:String,story:String,fetch:String
                 else if(i<=data.size){
                     val f=data[i-1]
                     row(i+2,f.source,Atlas110.status(f,now)+"   ·   ${f.records.size} reports",go("feed${i-1}"),gray)
+                }else when(i){
+                    1->row(3,"Source status","$usable of ${data.size} feeds available",sources)
+                    2->row(4,"Region",area,go("region"))
+                    else->row(5,"Check for updates",fetch,command("refresh"))
                 }
             }
         }

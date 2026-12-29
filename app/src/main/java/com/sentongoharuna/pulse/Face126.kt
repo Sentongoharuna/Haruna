@@ -76,6 +76,7 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
         if(b==null)return
         val scale=min(w.toFloat()/b.width,h.toFloat()/b.height)
         val dx=(w-scale*b.width)/2;val dy=(h-scale*b.height)/2
+        p.alpha=255
         g.drawBitmap(b,null,RectF(x+dx,y+dy,x+w-dx,y+h-dy),p)
     }
     fun icon(mark:Mark107,x:Int,y:Int,size:Int=30,color:Int=accent)=art(Orbit107.emblem(mark,color,false),x,y,size,size)
@@ -130,8 +131,15 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
         val key=if(i==2)R.id.time126_2 else R.id.time126_3
         Clock112.setup(c,id,v,key,true)
         v.setString(key,"setTimeZone",zone)
+        // A launcher may draw the picker before TextClock attaches and starts its ticker.
+        val mode=Deck104.prefs(c).getInt("clock112.$id",0)
+        val pattern=Clock112.pattern(mode,android.text.format.DateFormat.is24HourFormat(c))
+        val seed=java.text.SimpleDateFormat(pattern,Locale.getDefault()).apply{
+            timeZone=java.util.TimeZone.getTimeZone(zone)
+        }.format(java.util.Date())
+        v.setTextViewText(key,seed)
         v.setViewVisibility(key,View.VISIBLE)
-        v.setTextViewTextSize(key,android.util.TypedValue.COMPLEX_UNIT_DIP,min(frame.w/13f,frame.h/rows*.72f).coerceIn(12f,36f))
+        v.setTextViewTextSize(key,android.util.TypedValue.COMPLEX_UNIT_DIP,min(frame.w/15f,frame.h/rows*.72f).coerceIn(12f,36f))
     }
     fun start(label:String,mark:Mark107,status:String="",lamp:Int=gray){
         val area=RectF(1f,1f,519f,height-1f)

@@ -70,6 +70,12 @@ internal fun capturePickers104(t:Instrumentation,c:Context){
             val widget=view.apply(c,frame)
             if(!game && !monitor){
                 check(widget.findViewById<android.widget.ImageView>(R.id.plate126).drawable!=null)
+                if(name=="Clock104Widget"){
+                    for(key in listOf(R.id.time126_2,R.id.time126_3)){
+                        val clock=widget.findViewById<android.widget.TextClock>(key)
+                        check(clock.visibility==View.VISIBLE && clock.text.contains(":"))
+                    }
+                }
                 val count=if(name=="DialWidget103")10 else 7
                 for(i in 0 until count){
                     val hit=widget.findViewById<View>(Ids126.hits[i][0])

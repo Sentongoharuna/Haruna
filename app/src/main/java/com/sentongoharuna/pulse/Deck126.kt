@@ -40,12 +40,12 @@ internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link1
         }
         1->{
             val first=pages["thread0"]
-            buttons(1,0,"Inbox" to go("row0"),"Privacy" to go("layout"),"Refresh" to refresh)
+            buttons(1,0,"Inbox" to go("row0"),"Privacy" to go("shield"),"Refresh" to refresh)
             for(i in 0..3){
                 val thread=pages["thread$i"]
                 val name=thread?.title?:part(i)?.body
                 if(name==null){
-                    if(i==1)row(i+2,"Messages hidden or unavailable","Check your privacy settings",go("layout"))
+                    if(i==1)row(i+2,"Messages hidden or unavailable","Check your privacy settings",go("shield"))
                     continue
                 }
                 val y=128+64*i
@@ -72,7 +72,7 @@ internal fun Face126.deckFace(k:Int,mode:Int,skin:Skin104,zone:String,link:Link1
                 taps(2+i,"Time · $z" to op("clock112"),"Next zone" to if(k==7)change("more") else next)
                 clock(i+2,z)
             }
-            show(1,4)
+            if(skin.city==0)row(4,Journal111.stamp(now,"EEEE, d MMMM yyyy"),"Calendar  ·  View date",go("row2")) else show(1,4)
             row(5,part(3)?.body?:Instruments104.daylight(zone),"Tap to mark milliseconds",op("stamp112"))
             if(k!=7){
                 foot(1,"Zone  ›" to next,"Mark ms" to op("stamp112"),"Format" to op("clock112"))
@@ -170,7 +170,7 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
         25->Mark107.DISK;26->Mark107.READY;else->Mark107.TARGET
     }
     start(Ids126.names[number-1],mark,Journal111.stamp(System.currentTimeMillis(),"HH:mm"),accent)
-    val items=pages.filterKeys{it.startsWith("open") || it.startsWith("mode") || it.startsWith("field") || it.startsWith("photo") || it.startsWith("shot.")}.toList()
+    val items=pages.filterKeys{it.startsWith("open") || it.startsWith("quick") || it.startsWith("mode") || it.startsWith("field") || it.startsWith("photo") || it.startsWith("shot.")}.toList()
     val first=if("summary" in pages)"summary" else items.firstOrNull()?.first.orEmpty()
     val store=DevelopUgandaV269StoryDeskStore
     val active=if(number==27 && id>0 && store.shotListEnabled(c))"shot."+store.activeShot(c) else first
@@ -213,7 +213,11 @@ internal fun Face126.productionFace(summary:String,info:String,detail:String){
             21->"$info  ·  $detail"
             else->selected?.body
         }
-        row(5,row.orEmpty().ifBlank{"Details"},selected?.label.orEmpty(),go(active))
+        val tools=items.filter{it.first.startsWith("quick") || number in 21..23}
+            .distinctBy{it.second.body}.take(3)
+        if(tools.size>1 && number!=27){
+            buttons(5,-1,*tools.map{(code,item)->item.body to go(code)}.toTypedArray())
+        }else row(5,row.orEmpty().ifBlank{"Details"},selected?.label.orEmpty(),go(active))
     }
     val action=if(number==27 && active.startsWith("shot."))selected?.target else null
     foot(1,"Refresh" to refresh,(if(action!=null)selected?.label.orEmpty() else "Details") to (action?:go(active)),"Controls" to more)
