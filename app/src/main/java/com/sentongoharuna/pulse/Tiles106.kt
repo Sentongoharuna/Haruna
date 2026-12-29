@@ -209,6 +209,7 @@ internal object Tiles106{
         if(small)v.setContentDescription(R.id.tile_label,titles[k]+". Edit widget")
         v.setContentDescription(R.id.tile_edit,"Edit "+titles[k])
         show(R.id.vpn114,false)
+        show(R.id.vpnTrack126,false)
         show(R.id.vpn_power114,false)
         show(R.id.tile_actions,showActions)
         show(R.id.tile_detail,s.detail)
@@ -249,7 +250,8 @@ internal object Tiles106{
                     val caption=when{verified->"ON";state.active->"WAIT";else->"OFF"}
                     val bg=when{verified->R.drawable.vpn114_on;state.active->R.drawable.vpn114_wait;else->R.drawable.vpn114_off}
                     show(R.id.vpn114,true)
-                    v.setInt(R.id.vpn114,"setBackgroundResource",bg)
+                    show(R.id.vpnTrack126,true)
+                    v.setImageViewResource(R.id.vpnPaint126,bg)
                     v.setViewPadding(R.id.vpn114,if(state.active)0 else c.dp76(25),0,if(state.active)c.dp76(25) else 0,0)
                     v.setTextViewText(R.id.vpn114,caption)
                     v.setTextColor(R.id.vpn114,android.graphics.Color.WHITE)

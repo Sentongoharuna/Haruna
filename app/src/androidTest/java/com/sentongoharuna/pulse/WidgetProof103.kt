@@ -278,6 +278,7 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         ui{
             holder.removeAllViews()
             val vpn=card(Tiles106.render(a,-51,0,TilePrefs106(),TileSize106(366,205),true),205,-177)
+            check(vpn.findViewById<ImageView>(R.id.vpnPaint126).drawable!=null)
             check(vpn.findViewById<View>(R.id.tile_body).hasOnClickListeners())
             val timer=card(Tiles106.render(a,-52,1,demoTime,TileSize106(366,192),true),192,30)
             check(timer.findViewById<View>(R.id.tile_timer).visibility==View.VISIBLE)
@@ -290,6 +291,7 @@ internal fun widgetProof103(a:Activity,ui:(()->Unit)->Unit,shot:(String)->Unit){
         ui{
             holder.removeAllViews()
             val vpn=card(Tiles106.render(a,-51,0,TilePrefs106(theme=6),TileSize106(366,80),true),80,-222)
+            check(vpn.findViewById<ImageView>(R.id.vpnPaint126).drawable!=null)
             check(vpn.findViewById<View>(R.id.tile_actions).visibility==View.GONE)
             card(Tiles106.render(a,-52,1,demoTime.copy(theme=2),TileSize106(366,130),true),130,-107)
             val cal=card(Tiles106.render(a,-53,2,TilePrefs106(theme=3,monday=false),TileSize106(366,312),true),312,124)
