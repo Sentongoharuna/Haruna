@@ -41,7 +41,7 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
     val more=Page108.key(c,id,"tools126")
     val refresh=Page108.key(c,id,"refresh")
     fun op(action:String,arg:String="")=Page108.key(c,id,action,arg)
-    fun go(dest:String):PendingIntent=if(dest in pages)op("go",dest) else more
+    fun go(dest:String):PendingIntent=if(dest in pages)op("go",dest) else op("go",Pages1072.INDEX)
     fun part(i:Int)=pages["row$i"]
     fun dim(color:Int,alpha:Int)=(color and 0xffffff) or (alpha shl 24)
     fun rect(x:Int,y:Int,w:Int,h:Int,color:Int=0x10ffffff,r:Int=16){
@@ -97,7 +97,12 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
         require(bound.add(row))
         cells.forEachIndexed{j,cell->
             val key=Ids126.hits[row][j]
-            v.setOnClickPendingIntent(key,cell.second)
+            // Route editor shortcuts through their matching detail, preserving direct VPN consent.
+            val action=if(number!=28 && android.os.Build.VERSION.SDK_INT>=31 && cell.second.isActivity){
+                val match=pages.entries.firstOrNull{it.value.target==cell.second}
+                match?.let{op("go",it.key)}?:cell.second
+            }else cell.second
+            v.setOnClickPendingIntent(key,action)
             v.setContentDescription(key,cell.first.ifBlank{Ids126.names[number-1]})
         }
     }

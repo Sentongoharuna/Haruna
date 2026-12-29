@@ -31,7 +31,7 @@ if [ "$1" = phone ];then
     # requests BIND_APPWIDGET in its manifest or on a customer's phone.
     adb shell appwidget grantbind --package "$app"
     trap 'adb shell appwidget revokebind --package "$app" || true' EXIT
-    timeout 300s adb shell am instrument -w -e duCheck widgets1071 "$runner" | tee proof94/controls-test.txt
+    timeout 1200s adb shell am instrument -w -e duCheck widgets1071 "$runner" | tee proof94/controls-test.txt
     if ! grep -F "OK (1 device tests)" proof94/controls-test.txt; then
       echo "::error::$(grep -m3 -E 'Exception|Error|FAIL|crash|WidgetProof1071.kt|Pages1072Proof.kt' proof94/controls-test.txt | cut -c1-220 | tr '\n' ' ')"
       exit 1
@@ -42,6 +42,8 @@ if [ "$1" = phone ];then
     test "$(stat -c %s proof94/Control-centre.png)" -gt 1024
     adb exec-out run-as "$app" cat files/control1071/pages.csv >proof94/pages.csv
     test "$(grep -c 'ok,ok,ok$' proof94/pages.csv)" = 41
+    adb exec-out run-as "$app" cat files/control1071/buttons.csv >proof94/buttons.csv
+    test "$(grep -c ,pass$ proof94/buttons.csv)" = 41
     mkdir -p proof94/Pages
     adb exec-out run-as "$app" tar cf - -C files/control1071/Pages . | tar xf - -C proof94/Pages
     test "$(find proof94/Pages -name '*.png' | wc -l)" = 123

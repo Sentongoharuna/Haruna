@@ -1,6 +1,8 @@
 package com.sentongoharuna.pulse
 
 import android.app.Instrumentation
+import android.app.PendingIntent
+import android.view.ViewGroup
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -17,6 +19,18 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
     val manager=AppWidgetManager.getInstance(c)
     val shots=File(dir,"Pages").apply{mkdirs()}
     val csv=File(dir,"pages.csv").apply{writeText("number,widget,rows,scrolled,detail,back,home\n")}
+    val buttons=File(dir,"buttons.csv").apply{
+        writeText("number,widget,homeBindings,homeClicks,rowClicks,primaryBindings,primaryClicks,externalActions,navClicks,homeDispatches,primaryDispatches,updatesObserved,result\n")
+    }
+    // Android 15 RemoteViews stores each click token on its target view. Inspect
+    // the posted token rather than inferring its type from a translated label.
+    val tag=c.resources.getIdentifier("pending_intent_tag","id","android")
+    check(tag!=0){"Android 15 click tag unavailable"}
+    fun token(v:View):PendingIntent{
+        val pi=requireNotNull(v.getTag(tag) as? PendingIntent){"Missing click token ${v.id}"}
+        check(pi.creatorPackage==c.packageName && v.hasOnClickListeners() && v.isEnabled)
+        return pi
+    }
     val prefs=Deck104.prefs(c)
     val w=c.dp76(366)
     val h=c.dp76(385)
@@ -26,9 +40,21 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         test.runOnMainSync{try{body()}catch(t:Throwable){error=t}}
         error?.let{throw it}
     }
+    val deferred=mutableListOf<()->Unit>()
     fun checkCopy(number:Int,id:Int){
         val label=Ids126.names[number-1]
         var step="home"
+        val dashboard=mutableListOf<Pair<View,PendingIntent>>()
+        var expected=0
+        var homeClicks=0
+        var navClicks=0
+        var primaryClicks=0
+        var handoffs=0
+        fun collect(v:View){
+            if(v.visibility!=View.VISIBLE)return
+            if(v.hasOnClickListeners() && v.getTag(tag) is PendingIntent)dashboard.add(v to token(v))
+            if(v is ViewGroup)for(j in 0 until v.childCount)collect(v.getChildAt(j))
+        }
         fun read(key:Int,block:(View)->Unit){
             val until=SystemClock.elapsedRealtime()+6000
             var found=false
@@ -40,24 +66,27 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                     val badge=view.findViewById<TextView>(R.id.index1072)?.text?.toString().orEmpty()
                     val ready=when(step){
                         "pages","back" -> badge.endsWith("pages")
-                        "detail" -> badge.startsWith("1 /")
-                        else -> true
+                        else -> expected==0 || badge.startsWith("$expected /")
                     }
                     if(ready && view.findViewById<View>(key)!=null){
                         found=true
                         block(view)
                     }
                 }
-                check(found || SystemClock.elapsedRealtime()<until){"$number $label missing $step"}
-                if(!found)SystemClock.sleep(100)
+                check(found || SystemClock.elapsedRealtime()<until){"$number $label missing $step $expected"}
+                if(!found)SystemClock.sleep(30)
             }
         }
-        fun click(v:View,key:Int){check(v.findViewById<View>(key).performClick()){"$label $step unbound"}}
+        fun click(v:View,key:Int){
+            val button=v.findViewById<View>(key)
+            check(token(button).isBroadcast && button.performClick()){"$label $step unbound"}
+            navClicks++
+        }
         fun waitFor(condition:(String)->Boolean){
             val until=SystemClock.elapsedRealtime()+5000
             while(!condition(prefs.getString("inside$id","").orEmpty())){
                 check(SystemClock.elapsedRealtime()<until){"$number $label $step did not navigate"}
-                SystemClock.sleep(50)
+                SystemClock.sleep(15)
             }
         }
         fun capture(v:View,name:String){
@@ -68,40 +97,156 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         }
         read(R.id.pages1072){
             if(number==34 || number in 37..40)check(it.findViewById<View>(R.id.plate126)!=null){"$label lost its dashboard"}
+            collect(it)
+            check(dashboard.size>3){"$label no controls"}
             capture(it,number.toString().padStart(2,'0')+"-home")
             click(it,R.id.pages1072)
+            homeClicks++
         }
         step="pages"
         waitFor{it==Pages1072.INDEX}
+        lateinit var index:View
+        lateinit var list:ListView
         var count=0
         var scrolled=false
         read(R.id.scroll125){view->
-            val list=view.findViewById<ListView>(R.id.scroll125)
+            index=view
+            list=view.findViewById(R.id.scroll125)
             count=list.count
             check(count>=2 && list.childCount>0){"$label empty list ($count)"}
             capture(view,number.toString().padStart(2,'0')+"-pages")
-            val first=list.getChildAt(0)
-            check(list.performItemClick(first,0,list.adapter.getItemId(0))){"$label row unbound"}
             if(list.canScrollVertically(1)){
-                val y=first.top
+                val y=list.getChildAt(0).top
                 list.scrollListBy(c.dp76(100))
                 scrolled=list.firstVisiblePosition>0 || list.getChildAt(0).top<y
                 check(scrolled){"$label did not scroll"}
             }
         }
-        step="detail"
-        waitFor{it.isNotEmpty() && it!=Pages1072.INDEX}
-        read(R.id.index1072){v->
-            check(v.findViewById<TextView>(R.id.index1072).text.startsWith("1 /")){"$label detail"}
-            capture(v,number.toString().padStart(2,'0')+"-detail")
-            click(v,R.id.back108)
+        // Use every real fill-in intent from this directory snapshot, including
+        // rows initially below the fold. Read the posted result after each tap.
+        val routes=mutableMapOf<PendingIntent,String>()
+        val seen=mutableSetOf<String>()
+        val local=mutableListOf<Pair<View,PendingIntent>>()
+        for(i in 0 until count){
+            step="row ${i+1}"
+            expected=i+1
+            val before=prefs.getString("inside$id","")
+            ui{
+                val child=list.adapter.getView(i,null,list)
+                check(list.performItemClick(child,i,list.adapter.getItemId(i))){"$label row $i unbound"}
+            }
+            waitFor{it.isNotEmpty() && it!=before && it!=Pages1072.INDEX}
+            read(R.id.index1072){v->
+                val key=requireNotNull(prefs.getString("inside$id",null))
+                check(seen.add(key)){"$label duplicate row $i"}
+                routes[Page108.key(c,id,"go",key)]=key
+                for(k in listOf(R.id.back108,R.id.title108,R.id.home1071,R.id.refresh108,
+                        R.id.prev108,R.id.index1072,R.id.next108,R.id.do108)){
+                    val b=v.findViewById<View>(k)
+                    check(b.width>0 && b.height>0 && token(b).isBroadcast){"$label row $i invalid control $k"}
+                }
+                val primary=v.findViewById<TextView>(R.id.do108)
+                check(primary.text.isNotBlank())
+                local.add(primary to token(primary))
+                val ext=v.findViewById<View>(R.id.leave1073)
+                if(ext.visibility==View.VISIBLE){
+                    check(token(ext).isActivity && ext.contentDescription.isNotBlank())
+                    handoffs++
+                }
+                if(i==0){
+                    capture(v,number.toString().padStart(2,'0')+"-detail")
+                    click(v,R.id.back108)
+                }
+            }
+            if(i==0)waitFor{it==Pages1072.INDEX}
+        }
+        check(seen.last()==Pages1072.STATUS)
+        step="index counter"
+        read(R.id.index1072){click(it,R.id.index1072)}
+        waitFor{it==Pages1072.INDEX}
+        fun turn(k:Int,n:Int){
+            step="turn $n"
+            expected=n
+            read(R.id.index1072){click(it,k)}
         }
         step="back"
+        expected=0
+        read(R.id.next108){click(it,R.id.next108)}
+        turn(R.id.prev108,1)
+        turn(R.id.next108,count)
+        turn(R.id.back108,1)
         waitFor{it==Pages1072.INDEX}
-        read(R.id.home1071){click(it,R.id.home1071)}
+        expected=0
+        read(R.id.do108){click(it,R.id.do108)}
+        turn(R.id.title108,1)
+        waitFor{it==Pages1072.INDEX}
+        expected=0
+        routes[Page108.key(c,id,"go",Pages1072.INDEX)]=Pages1072.INDEX
+        // Replay only navigational destinations and reversible appearance
+        // settings. Never send a message, open a camera, or approve a VPN.
+        val style=mutableSetOf<PendingIntent>()
+        for(op in listOf("density","tint","point"))style.add(Page108.key(c,id,op))
+        for(k in listOf("weight","digits","spacing","heading"))style.add(Page108.key(c,id,"format",k))
+        val original=prefs.getString("format108.$id",null)
+        fun navigate(v:View,pi:PendingIntent):Boolean{
+            val to=routes[pi]?:return false
+            step="local route"
+            val prior=Delivery1071.read(id)
+            ui{check(v.performClick())}
+            waitFor{it==to && Delivery1071.read(id)!==prior}
+            return true
+        }
+        for((v,pi) in local){
+            if(navigate(v,pi))primaryClicks++
+            else if(pi in style){
+                step="appearance"
+                val old=Format108.read(c,id)
+                ui{check(v.performClick())}
+                waitFor{Format108.read(c,id)!=old}
+                primaryClicks++
+            }
+        }
+        prefs.edit().putString("format108.$id",original).apply()
+        for((v,pi) in dashboard){
+            if(v.id!=R.id.pages1072 && navigate(v,pi))homeClicks++
+        }
         step="return"
+        ui{click(index,R.id.home1071)}
         waitFor{it.isEmpty()}
         read(R.id.pages1072){}
+        if(number==41){
+            val cells=dashboard.filter{c.resources.getResourceEntryName(it.first.id).startsWith("fr124_")}
+            check(cells.size==75){"Fruit Rush controls ${cells.size}"}
+            for((v,pi) in cells){
+                step="game"
+                val prior=Delivery1071.read(id)
+                ui{check(pi.isBroadcast && v.performClick())}
+                waitFor{Delivery1071.read(id)!==prior}
+                homeClicks++
+            }
+        }
+        // Defer refresh, paging, timer and other provider controls until after
+        // all directory snapshots. A feed refresh can change another list.
+        val excluded=listOf("liveOn","liveOff","torch","seal","retry").map{Page108.key(c,id,it)}
+        fun remaining(pair:Pair<View,PendingIntent>):Boolean{
+            val (v,pi)=pair
+            return pi.isBroadcast && pi !in routes && pi !in style && pi !in excluded &&
+                !(number==41 && c.resources.getResourceEntryName(v.id).startsWith("fr124_"))
+        }
+        val home=dashboard.filter(::remaining).map{it.second}
+        val actions=local.filter(::remaining).map{it.second}
+        val row="$number,$label,${dashboard.size},$homeClicks,$count,${local.size},$primaryClicks,$handoffs,$navClicks"
+        deferred.add{
+            var updates=0
+            for(button in home+actions){
+                val prior=Delivery1071.read(id)
+                button.send()
+                val until=SystemClock.elapsedRealtime()+2000
+                while(Delivery1071.read(id)===prior && SystemClock.elapsedRealtime()<until)SystemClock.sleep(20)
+                if(Delivery1071.read(id)!==prior && Delivery1071.read(id)?.accepted==true)updates++
+            }
+            buttons.appendText("$row,${home.size},${actions.size},$updates,pass\n")
+        }
         csv.appendText("$number,$label,$count,$scrolled,ok,ok,ok\n")
     }
     val errors=mutableListOf<String>()
@@ -113,4 +258,5 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         }
     }
     check(errors.isEmpty()){errors.joinToString(" / ")}
+    deferred.forEach{it()}
 }

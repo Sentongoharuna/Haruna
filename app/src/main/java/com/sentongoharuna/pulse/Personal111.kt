@@ -303,6 +303,14 @@ internal object Personal111{
         feed.forEachIndexed{i,row->
             pages.add("info$i",heading,row.line,if(k==0)city else title,"Refresh",cmd("sync"))
         }
+        buttons=buttons.map{(name,tap)->
+            when{
+                tap==config -> name to pages.add("editor1073",name,heading,b,"Edit ↗",tap)
+                name=="Voice" -> name to pages.add("voice1073","Voice note",heading,
+                    "Recording needs microphone access. Finish camera recording first.","Voice ↗",tap)
+                else -> name to tap
+            }
+        }
         val settings=pages.settings(config)
         val pad=c.dp76(if(mini)3 else if(style==3)22 else 13)
         v.setViewPadding(R.id.tile_content,pad,c.dp76(7),pad,c.dp76(7))

@@ -131,6 +131,19 @@ internal object ModeFaces {
         val inside=Page108(c,id)
         val reading=SignalLights.read(c)
         fun route(v:Int,which:String,mode:ShootMode?=null){
+            if(mode==null && id>0 && !here){
+                val available=ShootMode.entries.filter{s.getBoolean("strip4.$camera.$it",true)}
+                val destination=when(which){
+                    "review"->inside.add("review","Last take · $name",
+                        if(Call76.locked(c))"Unlock to review" else file?:"No saved take",
+                        reading.space+" free","Refresh",Page108.key(c,id,"refresh"))
+                    "settings"->inside.settings()
+                    else->inside.add("modes","$name · Modes",available.joinToString("  ·  "){it.title},
+                        "Enabled shortcuts · Lens support varies","Run sheet",Page108.key(c,id,"go","plan1072."+camera.name))
+                }
+                remote.setOnClickPendingIntent(v,destination)
+                return
+            }
             val launch=if(mode!=null)ModeManager.intent(c,camera,mode)
             else Intent(c,DevelopUgandaGeneralHubActivity::class.java).putExtra(PAGE,camera.name).putExtra(ACTION,which)
             launch.action=c.packageName+".modeGo.$id.$v.$which."+camera.name+"."+mode?.name

@@ -17,7 +17,7 @@ class WorldDesk125:AppWidgetProvider(){
         val parts=i.data?.pathSegments?:return
         val id=parts.getOrNull(0)?.toIntOrNull()?:return
         val key=parts.getOrNull(1)?.toIntOrNull()?:return
-        if(key in 0..33)dispatch(c,intArrayOf(id),key,i.getStringExtra("destination125"))
+        if(key in 0..34)dispatch(c,intArrayOf(id),key,i.getStringExtra("destination125"))
     }
     private fun dispatch(c:Context,ids:IntArray,key:Int,dest:String?=null){
         val pending=goAsync()
@@ -139,7 +139,13 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
             entries(feeds).firstOrNull{"$section|"+it.key==dest}?.let{open(it)}
     }
     fun press(key:Int){
-        if(key in 22..33 || key in 16..19){
+        if(key in 22..34 || key in 16..19){
+            if(key==34){
+                Deck104.prefs(c).edit().also{Trail1071.clear(it,id)}.apply()
+                page(HOME)
+                p.edit().putInt("map",1).apply()
+                return
+            }
             Deck104.prefs(c).edit().also{Trail1071.clear(it,id)}.apply()
             if(key>=22){page(key-22);return}
         }
@@ -220,7 +226,7 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
             }
             pages.add("saved","Saved reports","${saved.size} bookmarks","Available offline","View saved",go(18))
             pages.add("options","Region & feeds",WorldFeeds103.regions[region],"Sort by "+sortNames[sort],"Options",go(19))
-            pages.add("globe","World map","Global overview","Map, globe and regional controls","Monitor home",go(16))
+            pages.add("globe","World map","Global overview","Map, globe and regional controls","Show map",go(34))
             pages.browser()?.let{return it}
         }
         return Pages1072.dock(c,id,dashboard())

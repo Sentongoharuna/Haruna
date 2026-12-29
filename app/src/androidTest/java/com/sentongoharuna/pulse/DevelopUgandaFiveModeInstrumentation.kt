@@ -394,7 +394,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // The full folded run includes 70+ screenshots and software encoding.
                         // Keep each camera deadline and the 1190 s external watchdog.
                         else if(name=="cinema94") future.get(1100L,TimeUnit.SECONDS)
-                        else if(name=="widgets1071") future.get(280L,TimeUnit.SECONDS)
+                        else if(name=="widgets1071") future.get(1150L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)

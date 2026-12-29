@@ -11,7 +11,7 @@ internal object Picker112 {
         Thread(r,"DU picker").apply{priority=Thread.MIN_PRIORITY}
     }
     private val ui=Handler(Looper.getMainLooper())
-    private const val revision="107-2"
+    private const val revision="107-3"
     private var scheduled=false
     fun schedule(c:Context,selected:ComponentName?=null){
         if(Build.VERSION.SDK_INT<35)return

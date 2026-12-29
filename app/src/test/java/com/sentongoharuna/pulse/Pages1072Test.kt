@@ -30,4 +30,12 @@ class Pages1072Test {
         assertEquals(Pages1072.INDEX,trail.single().key)
         assertEquals(trail,Trail1071.push(trail,Trail1071.Stop("weather"),"weather"))
     }
+    @Test fun toolLinksAlwaysStayWithinThisDirectory(){
+        val keys=listOf("report","sources","advanced","layout","add112","agenda1071",Pages1072.STATUS)
+        assertEquals("sources",Pages1072.related("report",keys))
+        assertEquals("layout",Pages1072.related("advanced",keys))
+        assertEquals("agenda1071",Pages1072.related("add112",keys))
+        assertEquals(Pages1072.STATUS,Pages1072.related("unknown",keys.takeLast(1)))
+        for(key in keys.dropLast(1))assertTrue(Pages1072.related(key,keys) in keys-key)
+    }
 }

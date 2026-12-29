@@ -58,6 +58,19 @@ internal object Pages1072 {
         }
     }
 
+    // Keep a useful next step inside this copy even when an optional tool needs an Activity.
+    fun related(key:String,keys:List<String>):String{
+        val choices=when{
+            key in setOf("studio112","advanced","editor1073")->listOf("layout","colour")
+            key=="permissions107"->listOf(STATUS)
+            key.startsWith("article") || key in setOf("report","licence","map")->listOf("sources","region")
+            key in setOf("overview","visible112","add112")->listOf("agenda1071","time5","network")
+            key=="networkTools"->listOf("network")
+            else->listOfNotNull(keys.firstOrNull{it.startsWith("plan1072.")},"personal","activity","network","layout")
+        }
+        return choices.firstOrNull{it!=key && it in keys}?:STATUS
+    }
+
     fun screen(c:Context,id:Int,pages:LinkedHashMap<String,Section>):RemoteViews? {
         if(id<=0)return null
         val prefs=Deck104.prefs(c)
@@ -114,45 +127,65 @@ internal object Pages1072 {
         }
         val at=if(index<0)-1 else Math.floorMod(index+prefs.getInt("turn$id",0),keys.size)
         val page=if(at<0)null else pages.getValue(keys[at])
-        val previous=op("switch1071",keys[if(at<=0)keys.lastIndex else at-1])
-        val next=op("switch1071",keys[(at+1)%keys.size])
+        // Entering from the index pushes it once. Sibling turns replace only the leaf.
+        val turn=if(at<0)"go" else "switch1071"
+        val previous=op(turn,keys[if(at<=0)keys.lastIndex else at-1])
+        val next=op(turn,keys[(at+1)%keys.size])
         val openIndex=op("go",INDEX)
         val short=frame.known && frame.h<151
         val narrow=frame.known && frame.w<237
+        val outside=page?.target!=null && if(Build.VERSION.SDK_INT>=31)page.target.isActivity else "↗" in page.label
+        val related=if(outside)related(keys[at],keys) else null
         val view=RemoteViews(c.packageName,if(short)R.layout.browse_short1072 else R.layout.browse1072)
         with(view){
             fun tap(k:Int,p:PendingIntent)=setOnClickPendingIntent(k,p)
             tap(R.id.back108,op("back"))
             tap(R.id.next108,next)
             tap(R.id.prev108,previous)
-            tap(R.id.do108,page?.target?:if(page==null)op("go",keys.first()) else openIndex)
+            val primary=when{
+                page==null -> next
+                related!=null -> op("go",related)
+                outside -> openIndex
+                else -> page.target?:openIndex
+            }
+            tap(R.id.do108,primary)
             val action=when{
                 page==null->"Open first"
-                page.target==null->"All pages"
-                Build.VERSION.SDK_INT>=31 && page.target.isActivity && "↗" !in page.label->page.label+" ↗"
-                else->page.label
+                related!=null->pages.getValue(related).title.substringBefore(" · ")
+                outside || page.target==null->"All pages"
+                else->page.label.ifBlank{"Update"}
             }
             setTextViewText(R.id.do108,action)
+            setContentDescription(R.id.do108,action)
+            setViewVisibility(R.id.leave1073,if(outside)View.VISIBLE else View.GONE)
+            setOnClickPendingIntent(R.id.leave1073,if(outside)page?.target else null)
+            if(outside)setContentDescription(R.id.leave1073,"Open separately · "+page?.label)
             if(!short){
                 setTextViewText(R.id.title108,if(at<0)copy.name else page?.title)
                 setTextViewText(R.id.index1072,if(at<0)"${keys.size} pages" else "${at+1} / ${keys.size}")
-                tap(R.id.title108,openIndex)
+                tap(R.id.title108,if(at<0)op("home126") else openIndex)
                 tap(R.id.home1071,op("home126"))
                 tap(R.id.refresh108,op("refresh"))
-                tap(R.id.index1072,if(page==null)op("refresh") else openIndex)
+                tap(R.id.index1072,if(page==null)op("go",STATUS) else openIndex)
                 if(narrow){
                     setViewVisibility(R.id.index1072,View.GONE)
                     setViewVisibility(R.id.refresh108,View.GONE)
                     setTextViewText(R.id.back108,"‹")
                 }
-            }else if(narrow){
-                setViewVisibility(R.id.prev108,View.GONE)
-                setViewVisibility(R.id.next108,View.GONE)
+            }else{
+                tap(R.id.home1071,op("home126"))
+                if(frame.w<178)setViewVisibility(R.id.home1071,View.GONE)
             }
         }
         val template=Intent(c,PageReceiver108::class.java).setAction("du.scroll.$id")
             .putExtra("op","scroll").putExtra("id",id)
-        Scroll125.bind(c,view,template,rows(pages,at),id)
+        val content=rows(pages,at).toMutableList()
+        if(at>=0){
+            val first=content.first()
+            val note=if(outside)"\n↗  "+page!!.label.replace("↗","").trim()+" · opens separately" else ""
+            content[0]=first.copy(key=INDEX,text=first.text+note)
+        }
+        Scroll125.bind(c,view,template,content,id)
         return view
     }
 }

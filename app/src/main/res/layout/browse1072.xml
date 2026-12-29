@@ -14,6 +14,7 @@
         <TextView android:id="@+id/prev108" style="@style/Nav1072" android:text="‹" android:contentDescription="Previous page" android:textSize="24sp"/>
         <TextView android:id="@+id/index1072" style="@style/Nav1072" android:layout_width="66dp" android:textColor="#FFBD00"/>
         <TextView android:id="@+id/do108" style="@style/NavFlex1072" android:background="@drawable/route1072"/>
+        <TextView android:id="@+id/leave1073" style="@style/Nav1072" android:visibility="gone" android:text="↗" android:textColor="#FFBD00" android:textSize="21sp"/>
         <TextView android:id="@+id/next108" style="@style/Nav1072" android:text="›" android:contentDescription="Next page" android:textSize="24sp"/>
     </LinearLayout>
 </LinearLayout>

@@ -132,6 +132,7 @@ internal fun widgetProof1071(test:Instrumentation,c:Context){
         finally{Load104.cinema(busy,false)}
         check(Monitor125(c,wm).section==Monitor125.MENU)
         log.appendText("World Monitor menu, Fruit Rush selection and recording priority passed\n")
+        Monitor125(c,wm).apply{press(16);draw()}
         provePages1072(test,c,host,copies,dir)
         val activity=test.startActivitySync(Intent(c,WidgetControl1071Activity::class.java)
             .putExtra("id",clock).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
