@@ -1,17 +1,17 @@
-BUILD SUCCESSFUL in 5m 55s
-app 648 passed
+BUILD SUCCESSFUL in 5m
+app 653 passed
 callserver 45 passed
 PASS: committed-source contracts verified
 31 ARM64 libraries verified
 Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
-package: name='com.sentongoharuna.pulse.camera90' versionCode='30011' versionName='300.11-main107.8' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+package: name='com.sentongoharuna.pulse.camera90' versionCode='30012' versionName='300.12-main108.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 41 widget previews with distinct layouts and fallback images
-1ebcae69884d88b63c682bc39c0071658d5f6bffc6ec22113877794e669560ff  /dev/shm/du1078/release/DU-Camera-107.8-V300.11.apk
-02e2b4886e9c023e8b1404d6ce36ee9e9a67c8ac
+e5a0e8d51b6a757df0bb346776b51c13db1cbda9142b7c35f396c2326c32c54f  /dev/shm/du1080/release/DU-Camera-108.0-V300.12.apk
+88c25dde3fe56dfe7bc5440e00288ba404316351
 41 packaged picker images identical to checked source resources
 uses-permission: name='android.permission.READ_SMS'
 uses-permission: name='android.permission.PACKAGE_USAGE_STATS'
 uses-permission: name='com.google.android.gm.permission.READ_CONTENT_PROVIDER'
-Three additional optional source permissions checked
+Phone source permissions retained from 107.8
 Counter({'internal': 856, 'tools': 259, 'focus': 227, 'home': 41, 'pages1072': 41}) 1424
 84 packaged instruments files checked against sources
