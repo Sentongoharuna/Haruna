@@ -1,4 +1,4 @@
-name: Publish signed DU 107.6 test assets
+name: Publish signed DU 107.7 test assets
 on:
   push:
     branches: [codex/du91-test-assets]
@@ -15,13 +15,13 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /.github/upgrade138.zst
+            /.github/upgrade139.zst
             /files/
       - name: Reassemble local test build and verify artifacts
         run: |
-          curl -fsSL --retry 4 https://github.com/Sentongoharuna/Haruna/releases/download/du-1075-30008/DU-Camera-107.5-V300.08.apk -o base.apk
-          echo "ea71d54b83c1a554466313818afdbaa1dc18ad7a587515e4d25442883afa1895  base.apk" | sha256sum -c -
-          zstd -d --long=29 --patch-from=base.apk .github/upgrade138.zst -o files/DU-Camera-107.6-V300.09.apk
+          curl -fsSL --retry 4 https://github.com/Sentongoharuna/Haruna/releases/download/du-1076-30009/DU-Camera-107.6-V300.09.apk -o base.apk
+          echo "bf7546ae380ccb27b7740af5b95e784e4ec9b602a7c4024d025610ada0420b6b  base.apk" | sha256sum -c -
+          zstd -d --long=29 --patch-from=base.apk .github/upgrade139.zst -o files/DU-Camera-107.7-V300.10.apk
           cd files
           sha256sum -c SHA256SUMS.txt
           for apk in *.apk; do
@@ -32,5 +32,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/503659783 | jq -e '.draft and .tag_name=="du-1076-30009" and .target_commitish=="943b581583bc012bf709698360c41d7a2893ef7d"'
-          gh release upload du-1076-30009 files/* --repo Sentongoharuna/Haruna --clobber
+          gh api repos/Sentongoharuna/Haruna/releases/503882052 | jq -e '.draft and .tag_name=="du-1077-30010" and .target_commitish=="9c35f486c33da4374e4ef003cf894601c935b918"'
+          gh release upload du-1077-30010 files/* --repo Sentongoharuna/Haruna --clobber
