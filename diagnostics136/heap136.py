@@ -64,7 +64,7 @@ for c in classes:
 links={};labels={};targets=[]
 for o,c,p in instances:
  labels[o]=c
- if name(c).endswith('DevelopUgandaAllProCameraActivity'):targets.append(o)
+ if name(c).endswith(('DevelopUgandaAllProCameraActivity','DevelopUgandaLiveActivity','DevelopUgandaStatusCameraActivity','DevelopUgandaTikTokCameraActivity','DevelopUgandaInterviewCameraActivity')):targets.append(o)
  links[o]=[(q,k) for off,k in fields.get(c,[]) if (q:=i(p+off))]
 for o,p,n in arrays:links[o]=[(q,0) for j in range(p,p+n*4,4) if (q:=i(j))]
 for c,(_,refs,_) in classes.items():links[c]=refs
@@ -81,35 +81,12 @@ def paths(excluded):
  found=collections.Counter()
  for o in targets:
   if o not in prev:continue
-  path=[]
+  path=[label(o)]
   while prev[o][0]:
    o,k=prev[o];path.append(label(o)+'.'+strings[k])
   found[roots[o]+' '+' > '.join(reversed(path))]+=1
  for k,n in found.most_common(12):print(n,k[:2200])
 paths(set())
 paths({'0x1','0x2','0x3','0x4','0x6','0x8','0x8e'})
-# Show next strong paths after removing each already identified static retention edge.
-for _ in range(5):
- prev={o:(0,0) for o in roots if roots[o]=='0x5'}
- q=collections.deque(prev)
- while q:
-  o=q.popleft()
-  for child,k in links.get(o,()):
-   if child not in prev:
-    prev[child]=(o,k);q.append(child)
- edge=set()
- for o in targets:
-  if o not in prev:continue
-  path=[]
-  while prev[o][0]:
-   o,k=prev[o];path.append(label(o)+'.'+strings[k])
-  if (o,k) in edge:continue
-  edge.add((o,k))
-  print('static',' > '.join(reversed(path))[:1800])
- if not edge:break
- for o,k in edge:links[o]=[(v,j) for v,j in links[o] if j!=k]
-for o in list(links):
- if label(o).endswith(('CameraLayout21$Mark','PowerManager$3')):links[o]=[]
-print('Other paths')
-paths(set())
-paths({'0x1','0x2','0x3','0x4','0x6','0x8','0x8e'})
+for o in targets:
+ print('Camera incoming',label(o),[(label(k),strings[field]) for k,v in links.items() for q,field in v if q==o and not label(k).startswith(('android.view','android.widget'))][:15])

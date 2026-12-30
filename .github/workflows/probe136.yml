@@ -18,8 +18,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52643564961
-          name: DU91-test-runner-52643564961
+          run-id: 52697009276
+          name: DU91-test-runner-52697009276
           path: runner
       - name: Enable KVM for the bounded device gate
         run: |
@@ -42,5 +42,4 @@ jobs:
           script: bash diagnostics136/probe136.sh
       - name: Identify additional owners in the standard HPROF format
         run: |
-          hprof-conv du.hprof standard.hprof || "$ANDROID_HOME/platform-tools/hprof-conv" du.hprof standard.hprof || cp du.hprof standard.hprof
-          python3 diagnostics136/heap136.py du.hprof || python3 diagnostics136/heap136.py standard.hprof
+          python3 diagnostics136/heap136.py du.hprof
