@@ -94,6 +94,7 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         waitFor("import"){a.surface.edit!=null && a.surface.photo?.width==1080 && find("Preview")!=null}
         ui{
             val e=requireNotNull(a.surface.edit)
+            check(e.kind=="Receipt"){"Unexpected document type "+e.kind}
             check(e.page.area in .45f.. .75f){"Page area ${e.page.area}"}
             check(e.page.q[0].x in .10f.. .20f)
             check(e.page.q[0].y in .02f.. .12f)

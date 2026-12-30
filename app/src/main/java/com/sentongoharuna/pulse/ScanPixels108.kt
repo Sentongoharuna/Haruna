@@ -154,11 +154,46 @@ internal object ScanPixels108{
         out.recycle()
         return rotated
     }
+    /** Repeated short, right-aligned price fields separated from the item description.
+     * Use this layout hint if OCR returns no class on a low-resolution page. */
+    fun receiptLayout(page:Bitmap):Boolean{
+        val w=page.width;val h=page.height
+        if(w>h || w<180)return false
+        val pixels=IntArray(w)
+        val bands=mutableListOf<Int>()
+        var streak=0;var end=0
+        fun closeBand(){
+            if(streak in max(2,h/220)..max(6,h/20))bands+=end
+            streak=0;end=0
+        }
+        for(y in h/4 until h*4/5){
+            page.getPixels(pixels,0,w,0,y,w,1)
+            var left=0;var space=0;var right=0;var last=0
+            for(x in w/20 until w*97/100){
+                val rgb=pixels[x]
+                if((rgb shr 8 and 255)>138)continue
+                when{
+                    x<w*55/100->left++
+                    x in w*68/100 until w*75/100->space++
+                    x>=w*75/100->{right++;last=x}
+                }
+            }
+            if(left>w/80 && right>=w/120 && space<=1 && last>=w*83/100){
+                streak++;end=max(end,last)
+            }else closeBand()
+        }
+        closeBand()
+        return bands.any{x->bands.count{abs(it-x)<w/35}>=3}
+    }
+
     // Recognition is local and temporary. Only the suggested type and angles survive.
     fun identify(src:Bitmap,initial:Correction108):Correction108{
         val small=correct(src,initial,950)
-        val client=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        var best=initial.copy(kind=Sheet108.kind("",initial.aspect(src)))
+        val layout=if(receiptLayout(small))"Receipt" else Sheet108.kind("",initial.aspect(src))
+        var best=initial.copy(kind=layout)
+        val client=runCatching{TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)}.getOrElse{
+            small.recycle();return best
+        }
         var score=0
         try{
             for(angle in listOf(0,180,90,270)){
@@ -175,9 +210,13 @@ internal object ScanPixels108{
                 val ratio=if(angle%180==0)initial.aspect(src) else 1/initial.aspect(src)
                 val columns=if(result.textBlocks.count{it.lines.size>4 && (it.boundingBox?.width()?:1000)<small.width*.5}>=2)2 else 1
                 score=quality
-                best=initial.copy(kind=Sheet108.kind(result.text,ratio,columns),angle=angle,skew=-(slopes.getOrNull(slopes.size/2)?:0f))
+                val kind=Sheet108.kind(result.text,ratio,columns)
+                val label=if(layout=="Receipt" && kind in listOf("Document","Book"))layout else kind
+                best=initial.copy(kind=label,angle=angle,skew=-(slopes.getOrNull(slopes.size/2)?:0f))
             }
-        }finally{client.close();small.recycle()}
+        }catch(_:Exception){
+            // Keep the best completed pass if recognition is unavailable.
+        }finally{runCatching{client.close()};small.recycle()}
         return best
     }
 }

@@ -169,7 +169,7 @@ class Scanner108Activity:ComponentActivity(){
     private fun back(){
         when(state){
             State.LIVE->if(timer!=0L){timer=0;message("Cancelled")}else finish()
-            State.EDIT->AlertDialog.Builder(this).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
+            State.EDIT->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
                 .setPositiveButton("Discard"){_,_->live()}.show()
             State.RESULT->editor()
             State.LIBRARY->live()
@@ -219,8 +219,21 @@ class Scanner108Activity:ComponentActivity(){
         row.add76(key("Voice"){voice()},0,48,1f,6);actions.add76(row)
     }
     private fun choose(title:String,items:List<String>,current:Int,select:(Int)->Unit){
-        AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(items.toTypedArray(),current){d,i->d.dismiss();select(i)}
-            .setNegativeButton("Cancel",null).show()
+        val column=row76(true).apply{pad76(14,14)}
+        val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+            .setView(ScrollView(this).apply{addView(column)}).create()
+        column.add76(label(title.uppercase(),17,honey108,true),-1,44)
+        for((index,item) in items.withIndex()){
+            val on=current==index
+            val button=key(if(on)"✓   "+item else item,on){dialog.dismiss();select(index)}
+            button.gravity=Gravity.CENTER_VERTICAL
+            button.pad76(18,0)
+            button.textSize=16f
+            column.add76(button,-1,48,0f,3)
+        }
+        column.add76(key("Cancel"){dialog.dismiss()},-1,46,0f,3)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(shape76(base108,0,22))
     }
     private var configuring=false
     private fun options(){
@@ -248,7 +261,7 @@ class Scanner108Activity:ComponentActivity(){
             column.add76(key("Restore defaults"){settings.edit().clear().apply();lens.gesture=false;draw()},-1,48)
         }
         draw()
-        val dialog=AlertDialog.Builder(this).setView(ScrollView(this).apply{addView(column)}).setPositiveButton("Done",null).create()
+        val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setView(ScrollView(this).apply{addView(column)}).setPositiveButton("Done",null).create()
         dialog.setOnDismissListener{configuring=false;steady.hold(null);liveButtons()}
         dialog.show()
         dialog.window?.setBackgroundDrawable(shape76(panel108,0,20))
@@ -259,7 +272,8 @@ class Scanner108Activity:ComponentActivity(){
         val now=SystemClock.elapsedRealtime()
         val page=f.main
         val type=page?.let{Sheet108.format(it.ratio((ratio*1000).toInt(),1000))}?:"Search"
-        stats.text="${f.papers.size} SHEETS   /   $type   /   LIGHT ${(f.mean*100/255)}%"
+        val count=if(f.papers.size==1)"1 SHEET" else "${f.papers.size} SHEETS"
+        stats.text="$count   /   $type   /   LIGHT ${(f.mean*100/255)}%"
         if(configuring)return
         lens.adjust(f,value("Light"),opt("Meter"))
         val stable=steady.accept(f,now)
@@ -377,7 +391,7 @@ class Scanner108Activity:ComponentActivity(){
                 val win=requireNotNull(best)
                 val found=win.frame.papers.ifEmpty{listOf(Sheet108.Paper(Sheet108.full,1f,win.frame.mean))}
                 val options=found.map{Correction108(it)}.toMutableList()
-                options[0]=runCatching{ScanPixels108.identify(win.image,options[0])}.getOrDefault(options[0])
+                options[0]=ScanPixels108.identify(win.image,options[0])
                 win to options
             }finally{files.filter{it!=best?.file}.forEach{it.delete()}}
         }){(win,options)->
@@ -508,7 +522,7 @@ class Scanner108Activity:ComponentActivity(){
                 runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg").addCategory(Intent.CATEGORY_OPENABLE)
                     .putExtra(Intent.EXTRA_TITLE,"DU-"+file.name),46)}.onFailure{message("No export destination available")}
             },key("Delete"){
-                AlertDialog.Builder(this).setMessage("Delete this page and its original?").setNegativeButton("Cancel",null)
+                AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Delete this page and its original?").setNegativeButton("Cancel",null)
                     .setPositiveButton("Delete"){_,_->file.delete();raw.delete();count();library(index)}.show()
             })
         }
