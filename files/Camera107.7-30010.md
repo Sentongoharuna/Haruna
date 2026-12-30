@@ -8,4 +8,6 @@ The design catalogue includes 41 homes, 41 directories, 856 original entries, 25
 
 Live mode uses Android controls and the current provider data. Its layouts and available entries vary by account, permissions, size and source availability. Some designs are summaries or shortcuts into existing functions. The build does not reproduce every illustration as a fully interactive screen. Optional external tools remain behind a separate button. Camera capture, authorisation, text input and some communication tasks still require their original activities. This update does not provision a VPN gateway.
 
+Live shortcuts use neutral names such as VPN status. Only the actual connection reading indicates whether a tunnel is up.
+
 Recording retains priority. The new page art and samples are skipped during active capture. No camera route or Android permission was added. This is a signed ARM64 test build for the existing camera90 package.
