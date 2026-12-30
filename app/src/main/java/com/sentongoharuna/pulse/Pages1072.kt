@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import com.sentongoharuna.pulse.Page108.Section
@@ -22,7 +21,8 @@ internal object Pages1072 {
 
     fun dock(c:Context,id:Int,base:RemoteViews):RemoteViews {
         if(id<=0 || Monitor125.busy())return base
-        if(AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?.packageName!=c.packageName)return base
+        val owner=AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?:return base
+        if(owner.packageName!=c.packageName)return base
         val f=Frame108.read(c,id)
         val short=f.known && f.h<186
         return RemoteViews(c.packageName,if(short)R.layout.short_dock1072 else R.layout.dock1072).apply{
@@ -32,7 +32,20 @@ internal object Pages1072 {
             if(!short){
                 setOnClickPendingIntent(R.id.status1072,Page108.key(c,id,"go",STATUS))
                 setOnClickPendingIntent(R.id.reload1072,Page108.key(c,id,"refresh"))
+                val number=Ids126.providers.indexOf(owner.className.substringAfterLast('.'))+1
+                if(number>0){
+                    val feature=Catalog1077.cards(c,number).first{it.key.startsWith("focus.")}
+                    val ink=Catalog1077.accent(number)
+                    setTextColor(R.id.pages1072,ink)
+                    setTextColor(R.id.focus1077,ink)
+                    setTextViewText(R.id.reload1072,"↻")
+                    setTextViewTextSize(R.id.reload1072,android.util.TypedValue.COMPLEX_UNIT_SP,22f)
+                    setContentDescription(R.id.reload1072,"Refresh")
+                    setTextViewText(R.id.focus1077,if(f.w<300)"Explore" else feature.title)
+                    setOnClickPendingIntent(R.id.focus1077,Page108.key(c,id,"go",feature.key))
+                }
                 if(f.w<205){
+                    setViewVisibility(R.id.focus1077,View.GONE)
                     setViewVisibility(R.id.status1072,View.GONE)
                     setTextViewText(R.id.pages1072,"Pages")
                     setTextViewText(R.id.reload1072,"↻")
@@ -72,7 +85,7 @@ internal object Pages1072 {
         return choices.firstOrNull{it!=key && it in keys}?:STATUS
     }
 
-    fun screen(c:Context,id:Int,pages:LinkedHashMap<String,Section>):RemoteViews? {
+    fun screen(c:Context,id:Int,pages:LinkedHashMap<String,Section>,panels:Map<String,Section> = emptyMap(),graph:android.graphics.Bitmap?=null):RemoteViews? {
         if(id<=0)return null
         val prefs=Deck104.prefs(c)
         val selected=prefs.getString("inside$id",null)?:return null
@@ -114,14 +127,28 @@ internal object Pages1072 {
             pages.putAll(plans)
             pages.putAll(original)
         }
+        val cards=Catalog1077.cards(c,number)
+        val additions=cards.filter{it.key.startsWith("focus.")}
+        val focus=Focus1077(c,id,number,pages)
+        if(!busy){
+            for(card in additions){
+                val match=card.matches(pages.keys).firstOrNull()
+                pages[card.key]=panels[card.title]?:Section(card.title,
+                    pages[match]?.body?:copy.name,"","Details",op("go",match?:STATUS))
+            }
+        }
         if(!busy && selected==STATUS){
             val report=runCatching{WidgetChecks1071.scan(c,copy).single()}.getOrNull()
             pages[STATUS]=Section("Status · "+copy.name,
                 report?.issues?.joinToString("\n")?.ifBlank{"No setup issues detected"}?:"Could not read status",
                 report?.info?.joinToString("\n").orEmpty(),"Refresh",op("refresh"))
         }else pages[STATUS]=Section("Widget status",copy.name,"Check data sources and permissions","Refresh",op("refresh"))
+        if(!busy && selected.startsWith(Catalog1077.PREVIEW)){
+            val sample=selected.substringAfter('.').toIntOrNull()?:0
+            return Catalog1077.preview(c,id,number,sample,pages)
+        }
         if(selected.startsWith(Actions1074.PREFIX)){
-            return Actions1074.panel(c,id,selected.removePrefix(Actions1074.PREFIX),pages,frame.known && frame.h<151)
+            return Actions1074.panel(c,id,selected.removePrefix(Actions1074.PREFIX),pages,frame.known && frame.h<151,number)
         }
         val keys=pages.keys.toList()
         val index=keys.indexOf(selected)
@@ -130,6 +157,11 @@ internal object Pages1072 {
             return null
         }
         val at=if(index<0)-1 else Math.floorMod(index+prefs.getInt("turn$id",0),keys.size)
+        val active=keys.getOrNull(at)
+        val card=additions.firstOrNull{it.key==active}
+        if(card!=null && !busy && card.title !in panels){
+            pages[card.key]=focus.make(card)
+        }
         val page=if(at<0)null else pages.getValue(keys[at])
         // Entering from the index pushes it once. Sibling turns replace only the leaf.
         val turn=if(at<0)"go" else "switch1071"
@@ -138,7 +170,7 @@ internal object Pages1072 {
         val openIndex=op("go",INDEX)
         val short=frame.known && frame.h<151
         val narrow=frame.known && frame.w<237
-        val outside=page?.target!=null && if(Build.VERSION.SDK_INT>=31)page.target.isActivity else "↗" in page.label
+        val outside=page?.outside()==true
         val related=if(outside)related(keys[at],keys) else null
         val view=RemoteViews(c.packageName,if(short)R.layout.browse_short1072 else R.layout.browse1072)
         with(view){
@@ -166,6 +198,14 @@ internal object Pages1072 {
             setOnClickPendingIntent(R.id.leave1073,if(outside)op("go",Actions1074.PREFIX+keys[at]) else null)
             if(outside)setContentDescription(R.id.leave1073,"More actions · "+page?.title)
             if(!short){
+                val ink=Catalog1077.accent(number)
+                setTextColor(R.id.home1071,ink)
+                setTextColor(R.id.index1072,ink)
+                setTextColor(R.id.title108,android.graphics.Color.WHITE)
+                setTextColor(R.id.do108,ink)
+                setViewVisibility(R.id.study1077,if(frame.w<290 || busy)View.GONE else View.VISIBLE)
+                val demo=if(active==null)0 else cards.indexOfFirst{Catalog1077.route(it,pages)==active}.coerceAtLeast(0)
+                tap(R.id.study1077,op("go",Catalog1077.PREVIEW+demo))
                 setTextViewText(R.id.title108,if(at<0)copy.name else page?.title)
                 setTextViewText(R.id.index1072,if(at<0)"${keys.size} pages" else "${at+1} / ${keys.size}")
                 tap(R.id.title108,if(at<0)op("home126") else openIndex)
@@ -190,7 +230,14 @@ internal object Pages1072 {
             val note=if(outside)"\n⋯  More actions · "+page!!.label.replace("↗","").trim() else ""
             content[0]=first.copy(key=INDEX,text=first.text+note)
         }
-        Scroll125.bind(c,view,template,content,id)
+        if(card!=null){
+            val source=card.matches(pages.keys)
+            content.subList(1,content.size).sortBy{source.indexOf(it.key).takeIf{j->j>=0}?:Int.MAX_VALUE}
+        }
+        val chart=if(at>=0 && !busy && !short)graph?:Chart1077.make(c,id,number,keys[at],page!!,pages) else null
+        Scroll125.bind(c,view,template,content.mapIndexed{j,r->
+            r.copy(number=number,lead=at>=0 && j==0,graph=if(j==0)chart else null)
+        },id)
         return view
     }
 }

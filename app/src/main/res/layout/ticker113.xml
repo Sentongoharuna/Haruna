@@ -7,4 +7,14 @@
     android:autoStart="true" android:flipInterval="7800"
     android:clipChildren="true"
     android:inAnimation="@anim/ticker_in113" android:outAnimation="@anim/ticker_out113"/>
+    <ViewFlipper
+    android:visibility="gone" android:id="@+id/slow1077" android:layout_width="match_parent" android:layout_height="46dp"
+    android:autoStart="true" android:flipInterval="12000"
+    android:clipChildren="true"
+    android:inAnimation="@anim/ticker_in113" android:outAnimation="@anim/ticker_out113"/>
+    <ViewFlipper
+    android:visibility="gone" android:id="@+id/fast1077" android:layout_width="match_parent" android:layout_height="46dp"
+    android:autoStart="true" android:flipInterval="5000"
+    android:clipChildren="true"
+    android:inAnimation="@anim/ticker_in113" android:outAnimation="@anim/ticker_out113"/>
 </FrameLayout>

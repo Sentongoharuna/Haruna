@@ -44,7 +44,7 @@ internal object Studio112 {
     fun forget(c:Context,ids:IntArray){
         Deck104.prefs(c).edit().also{e->ids.forEach{
             Trail1071.clear(e,it)
-            e.remove("tools126.$it")
+            e.remove("tools126.$it").remove("pace.$it")
             Delivery1071.clear(it)
             Scroll125.legacy.remove(it)
         }}.apply()

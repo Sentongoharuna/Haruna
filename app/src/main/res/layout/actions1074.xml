@@ -3,6 +3,7 @@
     android:padding="5dp" android:background="@drawable/browser1072">
     <LinearLayout android:id="@+id/actionsHeader1074" android:layout_width="match_parent" android:layout_height="42dp">
         <TextView android:id="@+id/title108" style="@style/NavFlex1072" android:textColor="#FFBD00" android:textSize="15sp"/>
+        <TextView android:id="@id/study1077" style="@style/Nav1072" android:text="Demo" android:contentDescription="Browse sample designs"/>
         <TextView android:id="@+id/refresh108" style="@style/Nav1072" android:text="↻" android:textSize="23sp" android:contentDescription="Refresh"/>
     </LinearLayout>
     <ListView android:id="@+id/scroll125" android:layout_width="match_parent" android:layout_height="0dp"

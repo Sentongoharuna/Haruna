@@ -227,6 +227,13 @@ internal class Monitor125(val c:Context,val id:Int,private val fixtures:List<Bul
             pages.add("saved","Saved reports","${saved.size} bookmarks","Available offline","View saved",go(18))
             pages.add("options","Region & feeds",WorldFeeds103.regions[region],"Sort by "+sortNames[sort],"Options",go(19))
             pages.add("globe","World map","Global overview","Map, globe and regional controls","Show map",go(34))
+            if(!busy()){
+                pages.focus("Section menu",MonitorData125.names.joinToString(" · "),WorldFeeds103.regions[region],"Sections",go(17))
+                pages.focus("Sort reports",sortNames[sort],"Change sorting and feed preferences","Options",go(19))
+                pages.focus("Save report","${saved.size} bookmarks","Select a report and tap Save for offline access.","Bookmarks",go(18))
+                pages.focus("Map focus",WorldFeeds103.regions[region],"Rotate the globe or switch map projections.","Show map",go(34))
+                pages.focus("Playback","Radio and television","Choose a channel in the media list.","Radio",go(27))
+            }
             pages.browser()?.let{return it}
         }
         return Pages1072.dock(c,id,dashboard())

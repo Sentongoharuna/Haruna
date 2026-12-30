@@ -137,6 +137,21 @@ internal class Face126(val c:Context,val id:Int,val number:Int,val rows:Int,val 
     }
     fun result():RemoteViews{
         check(bound.size==Grids107.cells[number].size){"Missing control row on $number"}
+        // Only replace plain Refresh / Tools title strips. Leave camera state, city,
+        // SIM selectors, timers and calendar navigation at their existing hit targets.
+        if(number in setOf(2,3,5,7,8,9,10,11,12,13,14,16,17,22,23,24,26,28,29,30)){
+            val h=when(number){5,17->64;3,22,26,28->54;else->46}
+            val ink=Catalog1077.accent(number)
+            val strip=Path().apply{addRoundRect(RectF(0f,0f,500f,height.toFloat()),33f,33f,Path.Direction.CW)}
+            g.save()
+            g.clipPath(strip)
+            rect(0,0,500,h,0xff101318.toInt(),0)
+            art(Catalog1077.badge(c,number),16,(h-30)/2,30,30)
+            text(Ids126.names[number-1],58,h/2,274,21,white,true)
+            text(hm,369,h/2,75,18,ink,true,mono=true)
+            mid("•••",465,h/2,49,17,ink)
+            g.restore()
+        }
         v.putImage112(R.id.plate126,bitmap)
         return v
     }

@@ -127,6 +127,23 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 check(scrolled){"$label did not scroll"}
             }
         }
+        val designs=Catalog1077.cards(c,number)
+        val extra=designs.filter{it.key.startsWith("focus.")}.map{it.key}
+        if(!launchTools && !cycleCameras){
+            step="sample"
+            ui{ click(index,R.id.study1077) }
+            waitFor{it=="study.0"}
+            expected=0
+            read(R.id.art1077){v->
+                check(v.findViewById<TextView>(R.id.title108).text.startsWith("SAMPLE"))
+                check(v.findViewById<android.widget.ImageView>(R.id.art1077).drawable!=null)
+                capture(v,number.toString().padStart(2,'0')+"-sample")
+                click(v,R.id.prev108)
+            }
+            waitFor{it=="study."+designs.lastIndex}
+            read(R.id.art1077){v->click(v,R.id.back108)}
+            waitFor{it==Pages1072.INDEX}
+        }
         // Use every real fill-in intent from this directory snapshot, including
         // rows initially below the fold. Read the posted result after each tap.
         val routes=mutableMapOf<PendingIntent,String>()
@@ -162,13 +179,23 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 }
                 val primary=v.findViewById<TextView>(R.id.do108)
                 check(primary.text.isNotBlank())
-                local.add(primary to token(primary))
+                val button=token(primary)
+                if(key.startsWith("focus.") && listOf("month1","month-1","week","counts","goal","repeat","reconnect","pace","severity","order","alerts").any{
+                    button==Page108.key(c,id,"adjust1077",it)
+                }){
+                    check(button.isBroadcast)
+                    // Don't enable VPN recovery, modify calendar visibility or change shared settings in a navigation test.
+                }else local.add(primary to button)
                 val ext=v.findViewById<View>(R.id.leave1073)
                 if(ext.visibility==View.VISIBLE){
                     check(token(ext).isBroadcast && ext.contentDescription.isNotBlank())
                     more=key
                     check(ext.performClick())
                     handoffs++
+                }
+                if(key==extra.first()){
+                    check(v.findViewById<TextView>(R.id.title108).text==designs.first{it.key==key}.title)
+                    capture(v,number.toString().padStart(2,'0')+"-focus")
                 }
                 if(i==0)capture(v,number.toString().padStart(2,'0')+"-detail")
             }
@@ -195,6 +222,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 waitFor{it==Pages1072.INDEX}
             }
         }
+        check(seen.containsAll(extra)){"Widget $number missing focus pages: ${extra-seen}"}
         check(seen.last()==Pages1072.STATUS)
         step="index counter"
         read(R.id.index1072){click(it,R.id.index1072)}

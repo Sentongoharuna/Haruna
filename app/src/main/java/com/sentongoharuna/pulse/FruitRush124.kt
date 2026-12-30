@@ -188,6 +188,28 @@ class FruitRush124 : AppWidgetProvider() {
                     if(fx)"Turn off" else "Turn on",action(69))
                 pages.add("audio","Sound effects",if(audio)"On" else "Muted","Follows the device volume.",
                     if(audio)"Mute" else "Enable sound",action(70))
+                val ended=g.won || g.moves==0 || clock.expired
+                val state=when{
+                    g.won->"Level clear"
+                    g.moves==0->"Out of moves"
+                    clock.expired->"Time up"
+                    clock.running->"Running"
+                    clock.mode==0->"Free play"
+                    else->"Paused"
+                }
+                val reading=RushClock125.labels[clock.mode]+" · "+Rules76.clock(clock.left)+" · ${g.moves} moves left"
+                for(name in listOf("Running","Paused","Game clock","Time up")){
+                    pages.focus(name,state,reading,when{ended->"Board";clock.running->"Pause";else->"Start"},if(ended)back else action(68))
+                }
+                fun cell(pos:Int)="Row ${pos/8+1} · Column ${pos%8+1}"
+                pages.focus("Selected fruit",if(first in 0..63)Orchard124.fruit[g.board[first] and 15] else "Select a fruit",
+                    if(first in 0..63)cell(first) else "Tap a fruit on the board and then a neighbour.","Board",back)
+                val hint=if(!ended && !busy())g.hint() else null
+                pages.focus("Hint",hint?.let{cell(it.first)}?:state,hint?.let{"Swap with "+cell(it.second)}?:reading,"Board",back)
+                pages.focus("Cascade","${g.combo}× cascade","${g.score} points · ${g.history.size} moves played","Board",back)
+                pages.focus("Restart round","Level ${g.level}",if(first == -2)"Confirm to clear the current round" else reading,
+                    if(g.won)"Board" else if(first == -2 || ended)"Restart" else "Review restart",if(g.won)back else action(66))
+                pages.focus("Next level",if(g.won)"Level clear" else "Finish level ${g.level}",reading,if(g.won)"Continue" else "Board",if(g.won)action(66) else back)
                 pages.browser()?.let{return it}
             }
             val v=RemoteViews(c.packageName,R.layout.fruit124)

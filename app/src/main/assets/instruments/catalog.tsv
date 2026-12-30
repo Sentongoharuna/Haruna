@@ -1,0 +1,1424 @@
+1	home	World Monitor
+1	world0	Aircraft
+1	globe	World map
+1	world9	Hazards
+1	world1	Vessels
+1	world2	Satellites
+1	world3	City cameras
+1	world4	World news
+1	world5	Radio
+1	world6	Television
+1	world7	Internet
+1	world8	Earth images
+1	world10	Local watch
+1	world11	Sources
+1	saved	Saved reports
+1	options	Region & feeds
+1	health1072	Widget status
+1	focus.0	Section menu		world*
+1	focus.1	Read report		world4 world10
+1	focus.2	Sort reports		options
+1	focus.3	Save report		saved world4
+1	focus.4	Map focus		globe
+1	focus.5	Playback		world5 world6
+1	pages1072	Pages
+2	home	Alert Beacon
+2	focus.0	Incident timeline		article* report
+2	explore1076	Interactive map
+2	focus.1	Severity filter		region sources
+2	report	Current report
+2	map	World map
+2	region	Area
+2	sources	Source status
+2	feed0	USGS
+2	feed1	NASA EONET
+2	feed2	BBC World
+2	feed3	Al Jazeera
+2	layout	Layout
+2	colour	Appearance
+2	point	Text size
+2	weight	Font weight
+2	spacing	Spacing
+2	digits	Numerals
+2	heading	Heading
+2	advanced	Customise	WorldMonitor103Activity
+2	permissions107	Widget access	WidgetAccess107Activity
+2	studio112	Widget Studio	Studio112Activity
+2	networkTools	Traffic	Network104Activity
+2	network	Connection
+2	health1072	Widget status
+2	focus.2	Alert settings		advanced sources
+2	focus.3	Report check		summary report
+2	focus.4	Related report		article0 report
+2	focus.5	Source link		report
+2	focus.6	Map focus		explore1076
+2	pages1072	Pages
+2	actions1074.advanced	Customise	WorldMonitor103Activity
+2	actions1074.permissions107	Widget access	WidgetAccess107Activity
+2	actions1074.studio112	Widget Studio	Studio112Activity
+2	actions1074.networkTools	Traffic	Network104Activity
+3	home	Live Counters
+3	focus.0	Compare feeds		feed*
+3	focus.1	Counter history		sources feed*
+3	feed6	OpenSky
+3	report	Current report
+3	map	World map
+3	region	Area
+3	sources	Source status
+3	feed0	Uganda News
+3	feed1	Independent UG
+3	feed2	BBC World
+3	feed3	Al Jazeera
+3	feed4	USGS
+3	feed5	NASA EONET
+3	feed7	Fintraffic AIS
+3	feed8	Maritime news
+3	feed9	CelesTrak
+3	feed10	Radio Browser
+3	feed11	IPTV directory
+3	feed12	ISS position
+3	feed13	Open-Meteo
+3	layout	Layout
+3	colour	Appearance
+3	point	Text size
+3	weight	Font weight
+3	spacing	Spacing
+3	digits	Numerals
+3	heading	Heading
+3	advanced	Customise	WorldMonitor103Activity
+3	permissions107	Widget access	WidgetAccess107Activity
+3	studio112	Widget Studio	Studio112Activity
+3	networkTools	Traffic	Network104Activity
+3	network	Connection
+3	health1072	Widget status
+3	focus.2	Report check		summary report
+3	focus.3	Related report		article0 report
+3	focus.4	Source link		report
+3	pages1072	Pages
+3	actions1074.advanced	Customise	WorldMonitor103Activity
+3	actions1074.permissions107	Widget access	WidgetAccess107Activity
+3	actions1074.studio112	Widget Studio	Studio112Activity
+3	actions1074.networkTools	Traffic	Network104Activity
+4	home	Local Watch
+4	focus.0	Around Kampala		region report
+4	focus.1	City forecast		feed2
+4	focus.2	Local briefing		report article*
+4	report	Current report
+4	explore1076	Interactive map
+4	map	World map
+4	region	Area
+4	sources	Source status
+4	feed0	Uganda News
+4	feed1	Independent UG
+4	feed2	Open-Meteo
+4	layout	Layout
+4	colour	Appearance
+4	point	Text size
+4	weight	Font weight
+4	spacing	Spacing
+4	digits	Numerals
+4	heading	Heading
+4	advanced	Customise	WorldMonitor103Activity
+4	permissions107	Widget access	WidgetAccess107Activity
+4	studio112	Widget Studio	Studio112Activity
+4	networkTools	Traffic	Network104Activity
+4	network	Connection
+4	health1072	Widget status
+4	focus.3	Report check		summary report
+4	focus.4	Related report		article0 report
+4	focus.5	Source link		report
+4	focus.6	Map focus		explore1076
+4	pages1072	Pages
+4	actions1074.advanced	Customise	WorldMonitor103Activity
+4	actions1074.permissions107	Widget access	WidgetAccess107Activity
+4	actions1074.studio112	Widget Studio	Studio112Activity
+4	actions1074.networkTools	Traffic	Network104Activity
+5	home	Breaking Wire
+5	focus.1	Reader		report
+5	focus.0	Headline queue		article* report
+5	focus.2	Ticker speed		advanced report
+5	report	Current report
+5	map	World map
+5	region	Area
+5	sources	Source status
+5	feed0	BBC World
+5	feed1	Al Jazeera
+5	layout	Layout
+5	colour	Appearance
+5	point	Text size
+5	weight	Font weight
+5	spacing	Spacing
+5	digits	Numerals
+5	heading	Heading
+5	advanced	Customise	WorldMonitor103Activity
+5	permissions107	Widget access	WidgetAccess107Activity
+5	studio112	Widget Studio	Studio112Activity
+5	networkTools	Traffic	Network104Activity
+5	network	Connection
+5	health1072	Widget status
+5	focus.3	Report check		summary report
+5	focus.4	Related report		article0 report
+5	focus.5	Source link		report
+5	pages1072	Pages
+5	actions1074.advanced	Customise	WorldMonitor103Activity
+5	actions1074.permissions107	Widget access	WidgetAccess107Activity
+5	actions1074.studio112	Widget Studio	Studio112Activity
+5	actions1074.networkTools	Traffic	Network104Activity
+6	home	Air & Sea Tracker
+6	focus.0	Selected aircraft		feed0 explore1076
+6	explore1076	Interactive map
+6	focus.1	Vessel details		port feed1
+6	report	Current report
+6	map	Radar settings	WorldMonitor103Activity
+6	region	Area
+6	port	Helsinki approaches
+6	coverage	Coverage
+6	licence	Data licence	Reference1074Activity
+6	sources	Source status
+6	feed0	OpenSky
+6	feed1	Fintraffic AIS
+6	feed2	Maritime news
+6	layout	Layout
+6	colour	Appearance
+6	point	Text size
+6	weight	Font weight
+6	spacing	Spacing
+6	digits	Numerals
+6	heading	Heading
+6	advanced	Customise	WorldMonitor103Activity
+6	permissions107	Widget access	WidgetAccess107Activity
+6	studio112	Widget Studio	Studio112Activity
+6	networkTools	Traffic	Network104Activity
+6	network	Connection
+6	health1072	Widget status
+6	focus.2	Watch timer		explore1076
+6	focus.3	Radar range		map explore1076
+6	focus.4	Report check		summary report
+6	focus.5	Related report		article0 report
+6	focus.6	Source link		report
+6	focus.7	Map focus		explore1076
+6	pages1072	Pages
+6	actions1074.map	Radar settings	WorldMonitor103Activity
+6	actions1074.licence	Data licence	Reference1074Activity
+6	actions1074.advanced	Customise	WorldMonitor103Activity
+6	actions1074.permissions107	Widget access	WidgetAccess107Activity
+6	actions1074.studio112	Widget Studio	Studio112Activity
+6	actions1074.networkTools	Traffic	Network104Activity
+7	home	Hazards & Weather
+7	focus.0	Storm cell		feed1
+7	focus.1	Earthquake detail		feed0
+7	focus.2	Rain forecast		feed2
+7	report	Current report
+7	explore1076	Interactive map
+7	map	World map
+7	region	Area
+7	sources	Source status
+7	feed0	USGS
+7	feed1	NASA EONET
+7	feed2	Open-Meteo
+7	layout	Layout
+7	colour	Appearance
+7	point	Text size
+7	weight	Font weight
+7	spacing	Spacing
+7	digits	Numerals
+7	heading	Heading
+7	advanced	Customise	WorldMonitor103Activity
+7	permissions107	Widget access	WidgetAccess107Activity
+7	studio112	Widget Studio	Studio112Activity
+7	networkTools	Traffic	Network104Activity
+7	network	Connection
+7	health1072	Widget status
+7	focus.3	Report check		summary report
+7	focus.4	Related report		article0 report
+7	focus.5	Source link		report
+7	focus.6	Map focus		explore1076
+7	pages1072	Pages
+7	actions1074.advanced	Customise	WorldMonitor103Activity
+7	actions1074.permissions107	Widget access	WidgetAccess107Activity
+7	actions1074.studio112	Widget Studio	Studio112Activity
+7	actions1074.networkTools	Traffic	Network104Activity
+8	home	Media Watch
+8	focus.0	Radio player		feed0 report
+8	focus.1	TV schedule		feed1 report
+8	focus.2	City camera		feed2 report
+8	report	Current report
+8	map	World map
+8	region	Area
+8	sources	Source status
+8	feed0	Radio Browser
+8	feed1	IPTV directory
+8	feed2	NPS cameras
+8	layout	Layout
+8	colour	Appearance
+8	point	Text size
+8	weight	Font weight
+8	spacing	Spacing
+8	digits	Numerals
+8	heading	Heading
+8	advanced	Customise	WorldMonitor103Activity
+8	permissions107	Widget access	WidgetAccess107Activity
+8	studio112	Widget Studio	Studio112Activity
+8	networkTools	Traffic	Network104Activity
+8	network	Connection
+8	health1072	Widget status
+8	focus.3	Report check		summary report
+8	focus.4	Related report		article0 report
+8	focus.5	Source link		report
+8	pages1072	Pages
+8	actions1074.advanced	Customise	WorldMonitor103Activity
+8	actions1074.permissions107	Widget access	WidgetAccess107Activity
+8	actions1074.studio112	Widget Studio	Studio112Activity
+8	actions1074.networkTools	Traffic	Network104Activity
+9	home	World Pulse
+9	focus.0	Regional comparison		region sources
+9	explore1076	Interactive map
+9	focus.1	Event timeline		article* report
+9	report	Current report
+9	map	World map
+9	region	Area
+9	sources	Source status
+9	feed0	USGS
+9	feed1	NASA EONET
+9	feed2	BBC World
+9	feed3	Al Jazeera
+9	layout	Layout
+9	colour	Appearance
+9	point	Text size
+9	weight	Font weight
+9	spacing	Spacing
+9	digits	Numerals
+9	heading	Heading
+9	advanced	Customise	WorldMonitor103Activity
+9	permissions107	Widget access	WidgetAccess107Activity
+9	studio112	Widget Studio	Studio112Activity
+9	networkTools	Traffic	Network104Activity
+9	network	Connection
+9	health1072	Widget status
+9	focus.2	Report check		summary report
+9	focus.3	Related report		article0 report
+9	focus.4	Source link		report
+9	focus.5	Map focus		explore1076
+9	pages1072	Pages
+9	actions1074.advanced	Customise	WorldMonitor103Activity
+9	actions1074.permissions107	Widget access	WidgetAccess107Activity
+9	actions1074.studio112	Widget Studio	Studio112Activity
+9	actions1074.networkTools	Traffic	Network104Activity
+10	home	Orbit Watch
+10	focus.0	Track position		feed0 explore1076
+10	focus.1	Pass timeline		pass
+10	focus.2	Observer city		region pass
+10	report	Current report
+10	explore1076	Interactive map
+10	map	World map
+10	region	Area
+10	pass	ISS pass
+10	sources	Source status
+10	feed0	ISS position
+10	feed1	CelesTrak
+10	layout	Layout
+10	colour	Appearance
+10	point	Text size
+10	weight	Font weight
+10	spacing	Spacing
+10	digits	Numerals
+10	heading	Heading
+10	advanced	Customise	WorldMonitor103Activity
+10	permissions107	Widget access	WidgetAccess107Activity
+10	studio112	Widget Studio	Studio112Activity
+10	networkTools	Traffic	Network104Activity
+10	network	Connection
+10	health1072	Widget status
+10	focus.3	Report check		summary report
+10	focus.4	Related report		article0 report
+10	focus.5	Source link		report
+10	focus.6	Map focus		explore1076
+10	pages1072	Pages
+10	actions1074.advanced	Customise	WorldMonitor103Activity
+10	actions1074.permissions107	Widget access	WidgetAccess107Activity
+10	actions1074.studio112	Widget Studio	Studio112Activity
+10	actions1074.networkTools	Traffic	Network104Activity
+11	home	Source Matrix
+11	focus.0	Service detail		feed*
+11	focus.1	Retry queue		sources feed*
+11	feed7	Fintraffic AIS
+11	report	Current report
+11	map	World map
+11	region	Area
+11	sources	Source status
+11	feed0	Uganda News
+11	feed1	Independent UG
+11	feed2	BBC World
+11	feed3	Al Jazeera
+11	feed4	USGS
+11	feed5	NASA EONET
+11	feed6	OpenSky
+11	feed8	Maritime news
+11	feed9	CelesTrak
+11	feed10	Radio Browser
+11	feed11	IPTV directory
+11	feed12	ISS position
+11	feed13	Open-Meteo
+11	layout	Layout
+11	colour	Appearance
+11	point	Text size
+11	weight	Font weight
+11	spacing	Spacing
+11	digits	Numerals
+11	heading	Heading
+11	advanced	Customise	WorldMonitor103Activity
+11	permissions107	Widget access	WidgetAccess107Activity
+11	studio112	Widget Studio	Studio112Activity
+11	networkTools	Traffic	Network104Activity
+11	network	Connection
+11	health1072	Widget status
+11	focus.2	Report check		summary report
+11	focus.3	Related report		article0 report
+11	focus.4	Source link		report
+11	pages1072	Pages
+11	actions1074.advanced	Customise	WorldMonitor103Activity
+11	actions1074.permissions107	Widget access	WidgetAccess107Activity
+11	actions1074.studio112	Widget Studio	Studio112Activity
+11	actions1074.networkTools	Traffic	Network104Activity
+12	home	Monitor Stories
+12	focus.0	Story reader		report article*
+12	focus.1	Connect service		advanced sources
+12	focus.2	My saved stories		report article*
+12	report	Current report
+12	map	World map
+12	region	Area
+12	sources	Source status
+12	feed0	Monitor Stories
+12	layout	Layout
+12	colour	Appearance
+12	point	Text size
+12	weight	Font weight
+12	spacing	Spacing
+12	digits	Numerals
+12	heading	Heading
+12	advanced	Customise	WorldMonitor103Activity
+12	permissions107	Widget access	WidgetAccess107Activity
+12	studio112	Widget Studio	Studio112Activity
+12	networkTools	Traffic	Network104Activity
+12	network	Connection
+12	health1072	Widget status
+12	focus.3	Report check		summary report
+12	focus.4	Related report		article0 report
+12	focus.5	Source link		report
+12	pages1072	Pages
+12	actions1074.advanced	Customise	WorldMonitor103Activity
+12	actions1074.permissions107	Widget access	WidgetAccess107Activity
+12	actions1074.studio112	Widget Studio	Studio112Activity
+12	actions1074.networkTools	Traffic	Network104Activity
+13	home	Local News
+13	focus.0	Article reader		report
+13	focus.1	District filter		region
+13	focus.2	Offline reading		article* report
+13	report	Current report
+13	explore1076	Interactive map
+13	map	World map
+13	region	Area
+13	sources	Source status
+13	feed0	Uganda News
+13	feed1	Independent UG
+13	layout	Layout
+13	colour	Appearance
+13	point	Text size
+13	weight	Font weight
+13	spacing	Spacing
+13	digits	Numerals
+13	heading	Heading
+13	advanced	Customise	WorldMonitor103Activity
+13	permissions107	Widget access	WidgetAccess107Activity
+13	studio112	Widget Studio	Studio112Activity
+13	networkTools	Traffic	Network104Activity
+13	network	Connection
+13	health1072	Widget status
+13	focus.3	Report check		summary report
+13	focus.4	Related report		article0 report
+13	focus.5	Source link		report
+13	focus.6	Map focus		explore1076
+13	pages1072	Pages
+13	actions1074.advanced	Customise	WorldMonitor103Activity
+13	actions1074.permissions107	Widget access	WidgetAccess107Activity
+13	actions1074.studio112	Widget Studio	Studio112Activity
+13	actions1074.networkTools	Traffic	Network104Activity
+14	home	Command Centre
+14	focus.0	Flight board		feed6 explore1076
+14	focus.1	Port activity		port feed7
+14	focus.2	Incident room		feed4 feed5
+14	report	Current report
+14	explore1076	Interactive map
+14	map	World map
+14	region	Area
+14	port	Helsinki approaches
+14	coverage	Coverage
+14	licence	Data licence	Reference1074Activity
+14	pass	ISS pass
+14	sources	Source status
+14	feed0	Uganda News
+14	feed1	Independent UG
+14	feed2	BBC World
+14	feed3	Al Jazeera
+14	feed4	USGS
+14	feed5	NASA EONET
+14	feed6	OpenSky
+14	feed7	Fintraffic AIS
+14	feed8	Maritime news
+14	feed9	CelesTrak
+14	feed10	Radio Browser
+14	feed11	IPTV directory
+14	feed12	ISS position
+14	feed13	Open-Meteo
+14	layout	Layout
+14	colour	Appearance
+14	point	Text size
+14	weight	Font weight
+14	spacing	Spacing
+14	digits	Numerals
+14	heading	Heading
+14	advanced	Customise	WorldMonitor103Activity
+14	permissions107	Widget access	WidgetAccess107Activity
+14	studio112	Widget Studio	Studio112Activity
+14	networkTools	Traffic	Network104Activity
+14	network	Connection
+14	health1072	Widget status
+14	focus.3	Regional overview		region explore1076
+14	focus.4	Report check		summary report
+14	focus.5	Related report		article0 report
+14	focus.6	Source link		report
+14	focus.7	Map focus		explore1076
+14	pages1072	Pages
+14	actions1074.licence	Data licence	Reference1074Activity
+14	actions1074.advanced	Customise	WorldMonitor103Activity
+14	actions1074.permissions107	Widget access	WidgetAccess107Activity
+14	actions1074.studio112	Widget Studio	Studio112Activity
+14	actions1074.networkTools	Traffic	Network104Activity
+15	home	DU Phone
+15	focus.2	T9 results		t9* lookup phone
+15	focus.0	Incoming call		call1073 sim
+15	focus.1	Active call		call1073 calls
+15	group	Speed dial
+15	phone	Keypad
+15	browse10720	Favourites
+15	browse10721	Contacts
+15	browse10722	Recent calls
+15	browse10723	Messages
+15	sim	SIM lines	DuPhone76
+15	call1073	Call review
+15	networkTools	Traffic	Network104Activity
+15	network	Connection
+15	tools	Phone settings	DuPhone76
+15	keysorder	Key layout
+15	keysshape	Key shape
+15	keysfill	Key surface
+15	keyssize	Number size
+15	keysfeedback	Touch feedback
+15	reset109	Phone defaults
+15	shield	Privacy
+15	layout	Layout
+15	colour	Appearance
+15	point	Text size
+15	weight	Font weight
+15	spacing	Spacing
+15	digits	Numerals
+15	heading	Heading
+15	advanced	Customise	WidgetStudio104Activity
+15	permissions107	Widget access	WidgetAccess107Activity
+15	studio112	Widget Studio	Studio112Activity
+15	calls	DU calls	IslandLanCallActivity
+15	lookup	Last numbers
+15	actions	Number actions	DuPhone76
+15	redial	Redial	DuPhone76
+15	health1072	Widget status
+15	focus.3	Line 1		line0 sim
+15	focus.4	Line 2		line1 sim
+15	focus.5	Call ended		browse10722 redial
+15	focus.6	Speed groups		group browse10720
+15	focus.7	Unlock		shield
+15	pages1072	Pages
+15	actions1074.sim	SIM lines	DuPhone76
+15	actions1074.networkTools	Traffic	Network104Activity
+15	actions1074.tools	Phone settings	DuPhone76
+15	actions1074.advanced	Customise	WidgetStudio104Activity
+15	actions1074.permissions107	Widget access	WidgetAccess107Activity
+15	actions1074.studio112	Widget Studio	Studio112Activity
+15	actions1074.calls	DU calls	IslandLanCallActivity
+15	actions1074.actions	Number actions	DuPhone76
+15	actions1074.redial	Redial	DuPhone76
+16	home	Calls & Messages
+16	entry@w86b2	Messages	Chat86Activity
+16	entry@w86head	Recent DU calls	Chat86Activity
+16	focus.2	Meeting details		entry@w86b7 desk1073
+16	desk1073	Communication centre
+16	network	Connection
+16	entry@signal89	Network	Chat86Activity
+16	entry@clock89	Active line	IslandLanCallActivity
+16	entry@w86more	Communication tools	Chat86Activity
+16	entry@w86b0	Voice calls	IslandLanCallActivity
+16	entry@w86b1	Video calls	IslandLanCallActivity
+16	entry@w86b3	Keypad	DuPhone76
+16	entry@w86b4	Contacts	DuPhone76
+16	entry@w86b5	Call log	Chat86Activity
+16	entry@w86b6	Phone history	DuPhone76
+16	entry@w86b7	Meetings	IslandLanCallActivity
+16	entry@w86b8	Settings	DuPhone76
+16	entry@f870	Favourite 1	Chat86Activity
+16	entry@f871	Favourite 2	Chat86Activity
+16	entry@f872	Favourite 3	Chat86Activity
+16	health1072	Widget status
+16	focus.0	Incoming call		entry@clock89 desk1073
+16	focus.1	Active call		entry@clock89 network
+16	focus.3	Favourite card		fav* entry@f870
+16	pages1072	Pages
+16	actions1074.entry@signal89	Network	Chat86Activity
+16	actions1074.entry@clock89	Active line	IslandLanCallActivity
+16	actions1074.entry@w86head	Recent DU calls	Chat86Activity
+16	actions1074.entry@w86more	Communication tools	Chat86Activity
+16	actions1074.entry@w86b0	Voice calls	IslandLanCallActivity
+16	actions1074.entry@w86b1	Video calls	IslandLanCallActivity
+16	actions1074.entry@w86b2	Messages	Chat86Activity
+16	actions1074.entry@w86b3	Keypad	DuPhone76
+16	actions1074.entry@w86b4	Contacts	DuPhone76
+16	actions1074.entry@w86b5	Call log	Chat86Activity
+16	actions1074.entry@w86b6	Phone history	DuPhone76
+16	actions1074.entry@w86b7	Meetings	IslandLanCallActivity
+16	actions1074.entry@w86b8	Settings	DuPhone76
+16	actions1074.entry@f870	Favourite 1	Chat86Activity
+16	actions1074.entry@f871	Favourite 2	Chat86Activity
+16	actions1074.entry@f872	Favourite 3	Chat86Activity
+17	home	Favourite People
+17	focus.0	Portrait detail		person* row0
+17	focus.3	Quick message		person0-1 act0
+17	focus.2	Video preview		person0-2 row0
+17	row0	Select people	DuPhone76
+17	act0	Contacts	DuPhone76
+17	row1	Phone keypad	DuPhone76
+17	act1	Dial number	DuPhone76
+17	row2	Recent calls	IslandLanCallActivity
+17	act2	Phone history	IslandLanCallActivity
+17	row3	Privacy options	WidgetStudio104Activity
+17	act3	Edit favourites	Chat86Activity
+17	shield	Privacy
+17	layout	Layout
+17	colour	Appearance
+17	point	Text size
+17	weight	Font weight
+17	spacing	Spacing
+17	digits	Numerals
+17	heading	Heading
+17	advanced	Customise	WidgetStudio104Activity
+17	permissions107	Widget access	WidgetAccess107Activity
+17	studio112	Widget Studio	Studio112Activity
+17	networkTools	Traffic	Network104Activity
+17	network	Connection
+17	health1072	Widget status
+17	focus.1	SIM call		person0-0 row0
+17	focus.4	Unlock		shield
+17	focus.5	DU voice		du0-0 row0
+17	focus.6	DU video		du0-1 row0
+17	focus.7	DU message		du0-2 row0
+17	pages1072	Pages
+17	actions1074.row0	Select people	DuPhone76
+17	actions1074.act0	Contacts	DuPhone76
+17	actions1074.row1	Phone keypad	DuPhone76
+17	actions1074.act1	Dial number	DuPhone76
+17	actions1074.row2	Recent calls	IslandLanCallActivity
+17	actions1074.act2	Phone history	IslandLanCallActivity
+17	actions1074.row3	Privacy options	WidgetStudio104Activity
+17	actions1074.act3	Edit favourites	Chat86Activity
+17	actions1074.advanced	Customise	WidgetStudio104Activity
+17	actions1074.permissions107	Widget access	WidgetAccess107Activity
+17	actions1074.studio112	Widget Studio	Studio112Activity
+17	actions1074.networkTools	Traffic	Network104Activity
+18	home	Messages
+18	focus.0	Conversation		conversation1072* thread* row0
+18	focus.1	Quick reply		thread0 conversation10720 act0
+18	focus.4	Transfer detail		file0 files row2
+18	row0	Inbox	Chat86Activity
+18	act0	New message	Chat86Activity
+18	row1	Files & transfers	Chat86Activity
+18	act1	DU calls	IslandLanCallActivity
+18	row2	Message privacy	WidgetStudio104Activity
+18	act2	Edit previews	WidgetStudio104Activity
+18	row3	Find a contact	DuPhone76
+18	act3	People	DuPhone76
+18	shield	Privacy
+18	layout	Layout
+18	colour	Appearance
+18	point	Text size
+18	weight	Font weight
+18	spacing	Spacing
+18	digits	Numerals
+18	heading	Heading
+18	advanced	Customise	WidgetStudio104Activity
+18	permissions107	Widget access	WidgetAccess107Activity
+18	studio112	Widget Studio	Studio112Activity
+18	networkTools	Traffic	Network104Activity
+18	network	Connection
+18	health1072	Widget status
+18	focus.2	Voice note		thread0 act0
+18	focus.3	Delivery status		thread0 conversation10720 row0
+18	focus.5	Transfer retry		file* files shield
+18	focus.6	Follow up		missed shield
+18	focus.7	Local history		limits shield
+18	focus.8	Unlock		shield
+18	focus.9	Activity today		activity shield
+18	focus.10	Invitation		missed shield
+18	focus.11	Communications		centre shield
+18	focus.12	File transfers		files shield
+18	focus.13	Thread details		thread* row0
+18	focus.14	Read message		read0 thread0 row0
+18	pages1072	Pages
+18	actions1074.row0	Inbox	Chat86Activity
+18	actions1074.act0	New message	Chat86Activity
+18	actions1074.row1	Files & transfers	Chat86Activity
+18	actions1074.act1	DU calls	IslandLanCallActivity
+18	actions1074.row2	Message privacy	WidgetStudio104Activity
+18	actions1074.act2	Edit previews	WidgetStudio104Activity
+18	actions1074.row3	Find a contact	DuPhone76
+18	actions1074.act3	People	DuPhone76
+18	actions1074.advanced	Customise	WidgetStudio104Activity
+18	actions1074.permissions107	Widget access	WidgetAccess107Activity
+18	actions1074.studio112	Widget Studio	Studio112Activity
+18	actions1074.networkTools	Traffic	Network104Activity
+19	home	DU Camera Shortcuts
+19	focus.0	Video setup		plan1072.*
+19	focus.1	Lens check		plan1072.*
+19	focus.2	Recording priority		progress1072 plan1072.*
+19	plan1072.MAIN	Main run sheet
+19	plan1072.LIVE	Live run sheet
+19	plan1072.TIKTOK	TikTok run sheet
+19	plan1072.STATUS	Status run sheet
+19	plan1072.INTERVIEW	Interview run sheet
+19	progress1072	Production progress
+19	row0	Main capture	DevelopUgandaAllProCameraActivity
+19	act0	Open Main	DevelopUgandaAllProCameraActivity
+19	row1	Live broadcast	DevelopUgandaLiveActivity
+19	act1	Open Live	DevelopUgandaLiveActivity
+19	row2	TikTok clip	DevelopUgandaTikTokCameraActivity
+19	act2	Open TikTok	DevelopUgandaTikTokCameraActivity
+19	row3	Status clip	DevelopUgandaStatusCameraActivity
+19	act3	Open Status	DevelopUgandaStatusCameraActivity
+19	layout	Layout
+19	colour	Appearance
+19	point	Text size
+19	weight	Font weight
+19	spacing	Spacing
+19	digits	Numerals
+19	heading	Heading
+19	advanced	Customise	WidgetStudio104Activity
+19	permissions107	Widget access	WidgetAccess107Activity
+19	studio112	Widget Studio	Studio112Activity
+19	networkTools	Traffic	Network104Activity
+19	network	Connection
+19	health1072	Widget status
+19	pages1072	Pages
+19	actions1074.row0	Main capture	DevelopUgandaAllProCameraActivity
+19	actions1074.act0	Open Main	DevelopUgandaAllProCameraActivity
+19	actions1074.row1	Live broadcast	DevelopUgandaLiveActivity
+19	actions1074.act1	Open Live	DevelopUgandaLiveActivity
+19	actions1074.row2	TikTok clip	DevelopUgandaTikTokCameraActivity
+19	actions1074.act2	Open TikTok	DevelopUgandaTikTokCameraActivity
+19	actions1074.row3	Status clip	DevelopUgandaStatusCameraActivity
+19	actions1074.act3	Open Status	DevelopUgandaStatusCameraActivity
+19	actions1074.advanced	Customise	WidgetStudio104Activity
+19	actions1074.permissions107	Widget access	WidgetAccess107Activity
+19	actions1074.studio112	Widget Studio	Studio112Activity
+19	actions1074.networkTools	Traffic	Network104Activity
+20	home	Production
+20	focus.0	Story timeline		progress1072 row0
+20	focus.1	Clip review		progress1072 row1
+20	focus.2	Best takes		progress1072 row1
+20	plan1072.MAIN	Main run sheet
+20	plan1072.LIVE	Live run sheet
+20	plan1072.TIKTOK	TikTok run sheet
+20	plan1072.STATUS	Status run sheet
+20	plan1072.INTERVIEW	Interview run sheet
+20	progress1072	Production progress
+20	row0	Shot list	DevelopUgandaV269SmartStoryDeskActivity
+20	act0	Planner	DevelopUgandaV269SmartStoryDeskActivity
+20	row1	Current shot	DevelopUgandaV269SmartStoryDeskActivity
+20	act1	Review shot	DevelopUgandaV269SmartStoryDeskActivity
+20	row2	Free storage	ProductionRunSheetActivity
+20	act2	Storage plan	ProductionRunSheetActivity
+20	row3	Time available	ProductionRunSheetActivity
+20	act3	Run sheet	ProductionRunSheetActivity
+20	layout	Layout
+20	colour	Appearance
+20	point	Text size
+20	weight	Font weight
+20	spacing	Spacing
+20	digits	Numerals
+20	heading	Heading
+20	advanced	Customise	WidgetStudio104Activity
+20	permissions107	Widget access	WidgetAccess107Activity
+20	studio112	Widget Studio	Studio112Activity
+20	networkTools	Traffic	Network104Activity
+20	network	Connection
+20	health1072	Widget status
+20	pages1072	Pages
+20	actions1074.row0	Shot list	DevelopUgandaV269SmartStoryDeskActivity
+20	actions1074.act0	Planner	DevelopUgandaV269SmartStoryDeskActivity
+20	actions1074.row1	Current shot	DevelopUgandaV269SmartStoryDeskActivity
+20	actions1074.act1	Review shot	DevelopUgandaV269SmartStoryDeskActivity
+20	actions1074.row2	Free storage	ProductionRunSheetActivity
+20	actions1074.act2	Storage plan	ProductionRunSheetActivity
+20	actions1074.row3	Time available	ProductionRunSheetActivity
+20	actions1074.act3	Run sheet	ProductionRunSheetActivity
+20	actions1074.advanced	Customise	WidgetStudio104Activity
+20	actions1074.permissions107	Widget access	WidgetAccess107Activity
+20	actions1074.studio112	Widget Studio	Studio112Activity
+20	actions1074.networkTools	Traffic	Network104Activity
+21	home	Field Monitor
+21	focus.3	Power		field@fm58_prepare
+21	focus.2	Delivery		field@fm58_review
+21	focus.4	Storage		plan1072.*
+21	plan1072.MAIN	Main run sheet
+21	plan1072.LIVE	Live run sheet
+21	plan1072.TIKTOK	TikTok run sheet
+21	plan1072.STATUS	Status run sheet
+21	plan1072.INTERVIEW	Interview run sheet
+21	progress1072	Production progress
+21	field@fm58_prepare	Prepare	FieldMonitor58Activity
+21	field@fm58_direct	Direct	FieldMonitor58Activity
+21	field@fm58_review	Review	FieldMonitor58Activity
+21	field@fm58_title	Monitor hub	FieldMonitor58Activity
+21	field@fm58_stamp	Session summary	FieldMonitor58Activity
+21	field@fm58_body	Scene setup	FieldMonitor58Activity
+21	field@fm58_launch	Start camera	DevelopUgandaAllProCameraActivity
+21	health1072	Widget status
+21	focus.0	Master		field@fm58_title
+21	focus.1	Production		progress1072
+21	focus.5	Counters		field@fm58_stamp
+21	focus.6	Alert		field@fm58_body
+21	focus.7	Live		plan1072.LIVE
+21	focus.8	Intelligence		field@fm58_direct
+21	focus.9	Interview		plan1072.INTERVIEW
+21	pages1072	Pages
+21	actions1074.field@fm58_prepare	Prepare	FieldMonitor58Activity
+21	actions1074.field@fm58_direct	Direct	FieldMonitor58Activity
+21	actions1074.field@fm58_review	Review	FieldMonitor58Activity
+21	actions1074.field@fm58_title	Monitor hub	FieldMonitor58Activity
+21	actions1074.field@fm58_stamp	Session summary	FieldMonitor58Activity
+21	actions1074.field@fm58_body	Scene setup	FieldMonitor58Activity
+21	actions1074.field@fm58_launch	Start camera	DevelopUgandaAllProCameraActivity
+22	home	Mode Monitor
+22	focus.1	Video controls		mode@mw_second plan1072.*
+22	focus.2	Photo controls		mode@mw_clip plan1072.*
+22	focus.0	Last take		progress1072
+22	plan1072.MAIN	Main run sheet
+22	plan1072.LIVE	Live run sheet
+22	plan1072.TIKTOK	TikTok run sheet
+22	plan1072.STATUS	Status run sheet
+22	plan1072.INTERVIEW	Interview run sheet
+22	progress1072	Production progress
+22	job	Workflow	ProductionRunSheetActivity
+22	mode@mw_first	Main camera	DevelopUgandaAllProCameraActivity
+22	mode@mw_second	Video mode	DevelopUgandaAllProCameraActivity
+22	layout	Layout
+22	colour	Appearance
+22	point	Text size
+22	weight	Font weight
+22	spacing	Spacing
+22	digits	Numerals
+22	heading	Heading
+22	permissions107	Widget access	WidgetAccess107Activity
+22	studio112	Widget Studio	Studio112Activity
+22	modes	Modes
+22	mode@mw_clip	Photo mode	DevelopUgandaAllProCameraActivity
+22	health1072	Widget status
+22	pages1072	Pages
+22	actions1074.job	Workflow	ProductionRunSheetActivity
+22	actions1074.mode@mw_first	Main camera	DevelopUgandaAllProCameraActivity
+22	actions1074.mode@mw_second	Video mode	DevelopUgandaAllProCameraActivity
+22	actions1074.permissions107	Widget access	WidgetAccess107Activity
+22	actions1074.studio112	Widget Studio	Studio112Activity
+22	actions1074.mode@mw_clip	Photo mode	DevelopUgandaAllProCameraActivity
+23	home	Photo Desk
+23	focus.0	Lens selection		photo@still_widget_open plan1072.*
+23	focus.1	RAW settings		plan1072.*
+23	focus.2	Last image		photo@still_widget_more progress1072
+23	plan1072.MAIN	Main run sheet
+23	plan1072.LIVE	Live run sheet
+23	plan1072.TIKTOK	TikTok run sheet
+23	plan1072.STATUS	Status run sheet
+23	plan1072.INTERVIEW	Interview run sheet
+23	progress1072	Production progress
+23	photo@still_widget_open	Photo camera	DevelopUgandaAllProCameraActivity
+23	photo@still_widget_other	Live camera	DevelopUgandaLiveActivity
+23	photo@still_widget_more	Camera health	DevelopUgandaCameraHealthActivity
+23	health1072	Widget status
+23	pages1072	Pages
+23	actions1074.photo@still_widget_open	Photo camera	DevelopUgandaAllProCameraActivity
+23	actions1074.photo@still_widget_other	Live camera	DevelopUgandaLiveActivity
+23	actions1074.photo@still_widget_more	Camera health	DevelopUgandaCameraHealthActivity
+24	home	Camera Shortcuts
+24	open@mode_main	Main camera	DevelopUgandaAllProCameraActivity
+24	open@mode_interview	Interview camera	DevelopUgandaInterviewCameraActivity
+24	focus.0	Shortcut order		open*
+24	plan1072.MAIN	Main run sheet
+24	plan1072.LIVE	Live run sheet
+24	plan1072.TIKTOK	TikTok run sheet
+24	plan1072.STATUS	Status run sheet
+24	plan1072.INTERVIEW	Interview run sheet
+24	progress1072	Production progress
+24	open@mode_live	Live camera	DevelopUgandaLiveActivity
+24	open@mode_tiktok	TikTok camera	DevelopUgandaTikTokCameraActivity
+24	open@mode_status	Status camera	DevelopUgandaStatusCameraActivity
+24	summary	Summary
+24	quick0	Camera engine	DevelopUgandaAllProCameraActivity
+24	quick1	Camera island	CameraIslandActivity
+24	quick2	Photo mode	DevelopUgandaAllProCameraActivity
+24	health1072	Widget status
+24	focus.1	Quick actions		quick*
+24	pages1072	Pages
+24	actions1074.open@mode_main	Main camera	DevelopUgandaAllProCameraActivity
+24	actions1074.open@mode_live	Live camera	DevelopUgandaLiveActivity
+24	actions1074.open@mode_tiktok	TikTok camera	DevelopUgandaTikTokCameraActivity
+24	actions1074.open@mode_status	Status camera	DevelopUgandaStatusCameraActivity
+24	actions1074.open@mode_interview	Interview camera	DevelopUgandaInterviewCameraActivity
+24	actions1074.quick0	Camera engine	DevelopUgandaAllProCameraActivity
+24	actions1074.quick1	Camera island	CameraIslandActivity
+24	actions1074.quick2	Photo mode	DevelopUgandaAllProCameraActivity
+25	home	Recording Budget
+25	focus.0	Bitrate calculator		plan1072.*
+25	focus.1	Safety reserve		plan1072.*
+25	focus.2	Storage copies		plan1072.*
+25	plan1072.MAIN	Main run sheet
+25	plan1072.LIVE	Live run sheet
+25	plan1072.TIKTOK	TikTok run sheet
+25	plan1072.STATUS	Status run sheet
+25	plan1072.INTERVIEW	Interview run sheet
+25	progress1072	Production progress
+25	open@widget_open	Recording plan	ProductionRunSheetActivity
+25	summary	Summary
+25	quick0	Camera engine	DevelopUgandaAllProCameraActivity
+25	quick1	Camera island	CameraIslandActivity
+25	quick2	Photo mode	DevelopUgandaAllProCameraActivity
+25	health1072	Widget status
+25	pages1072	Pages
+25	actions1074.open@widget_open	Recording plan	ProductionRunSheetActivity
+25	actions1074.quick0	Camera engine	DevelopUgandaAllProCameraActivity
+25	actions1074.quick1	Camera island	CameraIslandActivity
+25	actions1074.quick2	Photo mode	DevelopUgandaAllProCameraActivity
+26	home	Shoot Readiness
+26	focus.0	Thermal check		summary
+26	focus.1	Battery check		summary
+26	focus.2	Storage check		plan1072.*
+26	plan1072.MAIN	Main run sheet
+26	plan1072.LIVE	Live run sheet
+26	plan1072.TIKTOK	TikTok run sheet
+26	plan1072.STATUS	Status run sheet
+26	plan1072.INTERVIEW	Interview run sheet
+26	progress1072	Production progress
+26	open@widget_open	Camera health	DevelopUgandaCameraHealthActivity
+26	summary	Summary
+26	quick0	Camera engine	DevelopUgandaAllProCameraActivity
+26	quick1	Camera island	CameraIslandActivity
+26	quick2	Photo mode	DevelopUgandaAllProCameraActivity
+26	health1072	Widget status
+26	pages1072	Pages
+26	actions1074.open@widget_open	Camera health	DevelopUgandaCameraHealthActivity
+26	actions1074.quick0	Camera engine	DevelopUgandaAllProCameraActivity
+26	actions1074.quick1	Camera island	CameraIslandActivity
+26	actions1074.quick2	Photo mode	DevelopUgandaAllProCameraActivity
+27	home	Next Shot
+27	shot.OPENING	Opening
+27	shot.INTERVIEW	Interview
+27	focus.2	Shot review		progress1072 shot.*
+27	plan1072.MAIN	Main run sheet
+27	plan1072.LIVE	Live run sheet
+27	plan1072.TIKTOK	TikTok run sheet
+27	plan1072.STATUS	Status run sheet
+27	plan1072.INTERVIEW	Interview run sheet
+27	progress1072	Production progress
+27	open@widget_open	Shot planner	DevelopUgandaV269SmartStoryDeskActivity
+27	shot.WIDE	Wide
+27	shot.MEDIUM	Medium
+27	shot.CLOSE-UP	Close-up
+27	shot.B-ROLL	B-roll
+27	shot.CLOSING	Closing
+27	summary	Summary
+27	quick0	Camera engine	DevelopUgandaAllProCameraActivity
+27	quick1	Camera island	CameraIslandActivity
+27	quick2	Photo mode	DevelopUgandaAllProCameraActivity
+27	health1072	Widget status
+27	focus.0	Shot notes		shot.*
+27	focus.1	Mark shot		shot.*
+27	pages1072	Pages
+27	actions1074.open@widget_open	Shot planner	DevelopUgandaV269SmartStoryDeskActivity
+27	actions1074.quick0	Camera engine	DevelopUgandaAllProCameraActivity
+27	actions1074.quick1	Camera island	CameraIslandActivity
+27	actions1074.quick2	Photo mode	DevelopUgandaAllProCameraActivity
+28	home	DU VPN
+28	servers1076	Servers
+28	focus.0	Connected		power1072 route1076
+28	route1076	Route diagnostics
+28	power1072	VPN power	Vpn107Activity
+28	overview	VPN profile	Vpn107Activity
+28	layout	Layout
+28	colour	Appearance
+28	point	Text size
+28	weight	Font weight
+28	spacing	Spacing
+28	digits	Numerals
+28	heading	Heading
+28	advanced	Customise	TileStudio106
+28	permissions107	Widget access	WidgetAccess107Activity
+28	studio112	Widget Studio	Studio112Activity
+28	networkTools	Traffic	Network104Activity
+28	network	Connection
+28	health1072	Widget status
+28	focus.1	Connection statistics		stats route1076
+28	focus.2	Connecting		route1076
+28	focus.3	Interrupted		route1076
+28	focus.4	Reconnect policy		servers1076
+28	focus.5	Import profile		overview
+28	focus.6	DNS check		route1076
+28	focus.7	Gateway setup		overview servers1076
+28	pages1072	Pages
+28	actions1074.power1072	VPN power	Vpn107Activity
+28	actions1074.overview	VPN profile	Vpn107Activity
+28	actions1074.advanced	Customise	TileStudio106
+28	actions1074.permissions107	Widget access	WidgetAccess107Activity
+28	actions1074.studio112	Widget Studio	Studio112Activity
+28	actions1074.networkTools	Traffic	Network104Activity
+29	home	Internet Monitor
+29	focus.2	Live history		network row0
+29	focus.4	Wi-Fi details		network
+29	focus.3	Mobile network		network
+29	row0	Active network	Network104Activity
+29	act0	Traffic graph	Network104Activity
+29	row1	Download	Network104Activity
+29	act1	Downlink	Network104Activity
+29	row2	Upload	Network104Activity
+29	act2	Uplink	Network104Activity
+29	row3	Signal reading	Network104Activity
+29	act3	Network settings	com.android.settings
+29	layout	Layout
+29	colour	Appearance
+29	point	Text size
+29	weight	Font weight
+29	spacing	Spacing
+29	digits	Numerals
+29	heading	Heading
+29	advanced	Customise	WidgetStudio104Activity
+29	permissions107	Widget access	WidgetAccess107Activity
+29	studio112	Widget Studio	Studio112Activity
+29	networkTools	Traffic	Network104Activity
+29	network	Connection
+29	health1072	Widget status
+29	focus.0	Totals since boot		network
+29	focus.1	Signal quality		network
+29	pages1072	Pages
+29	actions1074.row0	Active network	Network104Activity
+29	actions1074.act0	Traffic graph	Network104Activity
+29	actions1074.row1	Download	Network104Activity
+29	actions1074.act1	Downlink	Network104Activity
+29	actions1074.row2	Upload	Network104Activity
+29	actions1074.act2	Uplink	Network104Activity
+29	actions1074.row3	Signal reading	Network104Activity
+29	actions1074.act3	Network settings	com.android.settings
+29	actions1074.advanced	Customise	WidgetStudio104Activity
+29	actions1074.permissions107	Widget access	WidgetAccess107Activity
+29	actions1074.studio112	Widget Studio	Studio112Activity
+29	actions1074.networkTools	Traffic	Network104Activity
+30	home	Device Health
+30	focus.0	Thermal history		row0
+30	focus.2	Memory		row0
+30	focus.1	Processor load		row0
+30	row0	Battery	DevelopUgandaCameraHealthActivity
+30	act0	Health report	DevelopUgandaCameraHealthActivity
+30	row1	Wi-Fi link	DevelopUgandaCameraHealthActivity
+30	act1	Network tools	DevelopUgandaCameraHealthActivity
+30	row2	Storage	ProductionRunSheetActivity
+30	act2	Storage plan	ProductionRunSheetActivity
+30	row3	Time available	ProductionRunSheetActivity
+30	act3	Run sheet	ProductionRunSheetActivity
+30	layout	Layout
+30	colour	Appearance
+30	point	Text size
+30	weight	Font weight
+30	spacing	Spacing
+30	digits	Numerals
+30	heading	Heading
+30	advanced	Customise	WidgetStudio104Activity
+30	permissions107	Widget access	WidgetAccess107Activity
+30	studio112	Widget Studio	Studio112Activity
+30	networkTools	Traffic	Network104Activity
+30	network	Connection
+30	health1072	Widget status
+30	focus.3	Camera priority		row0
+30	pages1072	Pages
+30	actions1074.row0	Battery	DevelopUgandaCameraHealthActivity
+30	actions1074.act0	Health report	DevelopUgandaCameraHealthActivity
+30	actions1074.row1	Wi-Fi link	DevelopUgandaCameraHealthActivity
+30	actions1074.act1	Network tools	DevelopUgandaCameraHealthActivity
+30	actions1074.row2	Storage	ProductionRunSheetActivity
+30	actions1074.act2	Storage plan	ProductionRunSheetActivity
+30	actions1074.row3	Time available	ProductionRunSheetActivity
+30	actions1074.act3	Run sheet	ProductionRunSheetActivity
+30	actions1074.advanced	Customise	WidgetStudio104Activity
+30	actions1074.permissions107	Widget access	WidgetAccess107Activity
+30	actions1074.studio112	Widget Studio	Studio112Activity
+30	actions1074.networkTools	Traffic	Network104Activity
+31	home	Smart Stack
+31	focus.0	Stack order		row*
+31	focus.1	Auto rotation		advanced
+31	shield	Privacy
+31	row0	Weather	WidgetStudio104Activity
+31	act0	Calendar	com.google.android.calendar
+31	row1	Forecast	WidgetStudio104Activity
+31	act1	Units	WidgetStudio104Activity
+31	row2	Humidity	WidgetStudio104Activity
+31	act2	Air readings	WidgetStudio104Activity
+31	row3	Day summary	com.google.android.calendar
+31	act3	News	WidgetStudio104Activity
+31	city	Weather location
+31	units	Temperature
+31	layout	Layout
+31	colour	Appearance
+31	point	Text size
+31	weight	Font weight
+31	spacing	Spacing
+31	digits	Numerals
+31	heading	Heading
+31	advanced	Customise	WidgetStudio104Activity
+31	permissions107	Widget access	WidgetAccess107Activity
+31	studio112	Widget Studio	Studio112Activity
+31	networkTools	Traffic	Network104Activity
+31	network	Connection
+31	health1072	Widget status
+31	focus.2	Unlock		shield
+31	pages1072	Pages
+31	actions1074.row0	Weather	WidgetStudio104Activity
+31	actions1074.act0	Calendar	com.google.android.calendar
+31	actions1074.row1	Forecast	WidgetStudio104Activity
+31	actions1074.act1	Units	WidgetStudio104Activity
+31	actions1074.row2	Humidity	WidgetStudio104Activity
+31	actions1074.act2	Air readings	WidgetStudio104Activity
+31	actions1074.row3	Day summary	com.google.android.calendar
+31	actions1074.act3	News	WidgetStudio104Activity
+31	actions1074.advanced	Customise	WidgetStudio104Activity
+31	actions1074.permissions107	Widget access	WidgetAccess107Activity
+31	actions1074.studio112	Widget Studio	Studio112Activity
+31	actions1074.networkTools	Traffic	Network104Activity
+32	home	World Clock
+32	zone10711	London
+32	focus.0	12-hour display		zone1071*
+32	focus.2	Precision stamp		row0
+32	row0	Local time	WidgetStudio104Activity
+32	act0	Clock format	WidgetStudio104Activity
+32	row1	Weather	WidgetStudio104Activity
+32	act1	Weather settings	WidgetStudio104Activity
+32	row2	Today	com.google.android.calendar
+32	act2	Calendar	com.google.android.calendar
+32	row3	Daylight	WidgetStudio104Activity
+32	act3	Time zone	WidgetStudio104Activity
+32	zone10710	Kampala
+32	zone10712	Dubai
+32	city	Weather location
+32	units	Temperature
+32	layout	Layout
+32	colour	Appearance
+32	point	Text size
+32	weight	Font weight
+32	spacing	Spacing
+32	digits	Numerals
+32	heading	Heading
+32	advanced	Customise	WidgetStudio104Activity
+32	permissions107	Widget access	WidgetAccess107Activity
+32	studio112	Widget Studio	Studio112Activity
+32	networkTools	Traffic	Network104Activity
+32	network	Connection
+32	health1072	Widget status
+32	focus.1	24-hour display		zone1071*
+32	focus.3	City picker		city zone1071*
+32	pages1072	Pages
+32	actions1074.row0	Local time	WidgetStudio104Activity
+32	actions1074.act0	Clock format	WidgetStudio104Activity
+32	actions1074.row1	Weather	WidgetStudio104Activity
+32	actions1074.act1	Weather settings	WidgetStudio104Activity
+32	actions1074.row2	Today	com.google.android.calendar
+32	actions1074.act2	Calendar	com.google.android.calendar
+32	actions1074.row3	Daylight	WidgetStudio104Activity
+32	actions1074.act3	Time zone	WidgetStudio104Activity
+32	actions1074.advanced	Customise	WidgetStudio104Activity
+32	actions1074.permissions107	Widget access	WidgetAccess107Activity
+32	actions1074.studio112	Widget Studio	Studio112Activity
+32	actions1074.networkTools	Traffic	Network104Activity
+33	home	Today
+33	focus.0	Briefing		row*
+33	focus.1	Appointments		row1
+33	focus.2	News ticker		row3
+33	row0	Weather	WidgetStudio104Activity
+33	act0	Calendar	com.google.android.calendar
+33	row1	Forecast	WidgetStudio104Activity
+33	act1	Units	WidgetStudio104Activity
+33	row2	Air quality	WidgetStudio104Activity
+33	act2	Conditions	WidgetStudio104Activity
+33	row3	Weekday	com.google.android.calendar
+33	act3	News	WidgetStudio104Activity
+33	city	Weather location
+33	units	Temperature
+33	layout	Layout
+33	colour	Appearance
+33	point	Text size
+33	weight	Font weight
+33	spacing	Spacing
+33	digits	Numerals
+33	heading	Heading
+33	advanced	Customise	WidgetStudio104Activity
+33	permissions107	Widget access	WidgetAccess107Activity
+33	studio112	Widget Studio	Studio112Activity
+33	networkTools	Traffic	Network104Activity
+33	network	Connection
+33	health1072	Widget status
+33	pages1072	Pages
+33	actions1074.row0	Weather	WidgetStudio104Activity
+33	actions1074.act0	Calendar	com.google.android.calendar
+33	actions1074.row1	Forecast	WidgetStudio104Activity
+33	actions1074.act1	Units	WidgetStudio104Activity
+33	actions1074.row2	Air quality	WidgetStudio104Activity
+33	actions1074.act2	Conditions	WidgetStudio104Activity
+33	actions1074.row3	Weekday	com.google.android.calendar
+33	actions1074.act3	News	WidgetStudio104Activity
+33	actions1074.advanced	Customise	WidgetStudio104Activity
+33	actions1074.permissions107	Widget access	WidgetAccess107Activity
+33	actions1074.studio112	Widget Studio	Studio112Activity
+33	actions1074.networkTools	Traffic	Network104Activity
+34	home	Hourly Weather
+34	focus.2	Hourly chart		forecast1072* personal
+34	focus.0	Weather instruments		personal
+34	focus.1	Sun & air		personal
+34	forecast1072+0	Forecast 09:00
+34	forecast1072+1	Forecast 10:00
+34	forecast1072+2	Forecast 11:00
+34	forecast1072+3	Forecast 12:00
+34	forecast1072+4	Forecast 13:00
+34	forecast1072+5	Forecast 14:00
+34	forecast1072+6	Forecast 15:00
+34	forecast1072+7	Forecast 16:00
+34	forecast1072+8	Forecast 17:00
+34	forecast1072+9	Forecast 18:00
+34	forecast1072+10	Forecast 19:00
+34	forecast1072+11	Forecast 20:00
+34	forecast1072+12	Forecast 21:00
+34	forecast1072+13	Forecast 22:00
+34	forecast1072+14	Forecast 23:00
+34	forecast1072+15	Forecast 00:00
+34	forecast1072+16	Forecast 01:00
+34	forecast1072+17	Forecast 02:00
+34	forecast1072+18	Forecast 03:00
+34	forecast1072+19	Forecast 04:00
+34	forecast1072+20	Forecast 05:00
+34	forecast1072+21	Forecast 06:00
+34	forecast1072+22	Forecast 07:00
+34	forecast1072+23	Forecast 08:00
+34	personal	Conditions
+34	info0	Weather ticker
+34	info1	09:00 overview
+34	info2	10:00 overview
+34	info3	11:00 overview
+34	info4	12:00 overview
+34	info5	13:00 overview
+34	layout	Layout
+34	colour	Appearance
+34	point	Text size
+34	weight	Font weight
+34	spacing	Spacing
+34	digits	Numerals
+34	heading	Heading
+34	advanced	Customise	JournalEditor111
+34	permissions107	Widget access	WidgetAccess107Activity
+34	studio112	Widget Studio	Studio112Activity
+34	health1072	Widget status
+34	focus.3	Night forecast		forecast1072* personal
+34	pages1072	Pages
+34	actions1074.advanced	Customise	JournalEditor111
+34	actions1074.permissions107	Widget access	WidgetAccess107Activity
+34	actions1074.studio112	Widget Studio	Studio112Activity
+35	home	Countdown
+35	focus.0	Running		power1072 time15
+35	focus.1	Paused		power1072
+35	focus.2	Time up		power1072 time5
+35	power1072	Timer control
+35	overview	Set a date	TileStudio106
+35	time5	5 minutes
+35	time15	15 minutes
+35	time30	30 minutes
+35	time60	60 minutes
+35	layout	Layout
+35	colour	Appearance
+35	point	Text size
+35	weight	Font weight
+35	spacing	Spacing
+35	digits	Numerals
+35	heading	Heading
+35	advanced	Customise	TileStudio106
+35	permissions107	Widget access	WidgetAccess107Activity
+35	studio112	Widget Studio	Studio112Activity
+35	health1072	Widget status
+35	focus.3	Repeat settings		overview
+35	pages1072	Pages
+35	actions1074.overview	Set a date	TileStudio106
+35	actions1074.advanced	Customise	TileStudio106
+35	actions1074.permissions107	Widget access	WidgetAccess107Activity
+35	actions1074.studio112	Widget Studio	Studio112Activity
+36	home	Calendar
+36	view10721	Week view
+36	view10720	Day view
+36	focus.4	Event detail		busy1071* agenda1071
+36	agenda1071	Agenda	TileStudio106
+36	view10722	Month view
+36	overview	Open calendar	com.google.android.calendar
+36	layout	Layout
+36	colour	Appearance
+36	point	Text size
+36	weight	Font weight
+36	spacing	Spacing
+36	digits	Numerals
+36	heading	Heading
+36	advanced	Customise	TileStudio106
+36	permissions107	Widget access	WidgetAccess107Activity
+36	studio112	Widget Studio	Studio112Activity
+36	add112	New appointment	com.google.android.calendar
+36	visible112	Calendar sources	TileStudio106
+36	health1072	Widget status
+36	focus.0	Previous month		view10722
+36	focus.1	Next month		view10722
+36	focus.2	Week starts		view10721
+36	focus.3	Busy time		busy1071* agenda1071
+36	focus.5	Private view		visible112
+36	pages1072	Pages
+36	actions1074.agenda1071	Agenda	TileStudio106
+36	actions1074.overview	Open calendar	com.google.android.calendar
+36	actions1074.advanced	Customise	TileStudio106
+36	actions1074.permissions107	Widget access	WidgetAccess107Activity
+36	actions1074.studio112	Widget Studio	Studio112Activity
+36	actions1074.add112	New appointment	com.google.android.calendar
+36	actions1074.visible112	Calendar sources	TileStudio106
+37	home	Agenda
+37	focus.0	Appointment		event* personal
+37	focus.1	Event location		event* personal
+37	focus.2	Reminder		personal
+37	personal	Upcoming
+37	info0	Today’s calendar
+37	info1	Calendar sync
+37	layout	Layout
+37	colour	Appearance
+37	point	Text size
+37	weight	Font weight
+37	spacing	Spacing
+37	digits	Numerals
+37	heading	Heading
+37	advanced	Customise	JournalEditor111
+37	permissions107	Widget access	WidgetAccess107Activity
+37	studio112	Widget Studio	Studio112Activity
+37	health1072	Widget status
+37	focus.3	Calendar access		permissions107
+37	pages1072	Pages
+37	actions1074.advanced	Customise	JournalEditor111
+37	actions1074.permissions107	Widget access	WidgetAccess107Activity
+37	actions1074.studio112	Widget Studio	Studio112Activity
+38	home	Habits
+38	focus.0	Week history		info* log
+38	focus.1	Target		editor1073
+38	focus.3	Streak		personal log
+38	personal	Today’s habit
+38	log	Log entry
+38	undo	Undo entry
+38	info0	Past week
+38	info1	Remaining
+38	info2	Weekly total
+38	editor1073	Edit	JournalEditor111
+38	layout	Layout
+38	colour	Appearance
+38	point	Text size
+38	weight	Font weight
+38	spacing	Spacing
+38	digits	Numerals
+38	heading	Heading
+38	advanced	Customise	JournalEditor111
+38	permissions107	Widget access	WidgetAccess107Activity
+38	studio112	Widget Studio	Studio112Activity
+38	health1072	Widget status
+38	focus.2	Reminder time		editor1073
+38	pages1072	Pages
+38	actions1074.editor1073	Edit	JournalEditor111
+38	actions1074.advanced	Customise	JournalEditor111
+38	actions1074.permissions107	Widget access	WidgetAccess107Activity
+38	actions1074.studio112	Widget Studio	Studio112Activity
+39	home	DU Notes
+39	focus.0	Checklist		task* personal
+39	focus.1	Edit note		editor1073
+39	focus.4	Playback		voice1073
+39	personal	Pinned note
+39	info0	Visibility
+39	info1	Note options
+39	voice1073	Voice note	JournalEditor111
+39	editor1073	Edit	JournalEditor111
+39	layout	Layout
+39	colour	Appearance
+39	point	Text size
+39	weight	Font weight
+39	spacing	Spacing
+39	digits	Numerals
+39	heading	Heading
+39	advanced	Customise	JournalEditor111
+39	permissions107	Widget access	WidgetAccess107Activity
+39	studio112	Widget Studio	Studio112Activity
+39	health1072	Widget status
+39	focus.2	Pinned ideas		personal
+39	focus.3	Task detail		task* personal
+39	focus.5	Private view		info0
+39	pages1072	Pages
+39	actions1074.voice1073	Voice note	JournalEditor111
+39	actions1074.editor1073	Edit	JournalEditor111
+39	actions1074.advanced	Customise	JournalEditor111
+39	actions1074.permissions107	Widget access	WidgetAccess107Activity
+39	actions1074.studio112	Widget Studio	Studio112Activity
+40	home	Today Dashboard
+40	focus.0	Appointments		info0 personal
+40	focus.3	Daily goals		info1
+40	focus.2	Pinned tasks		info2
+40	personal	Daily overview
+40	info0	Forecast
+40	info1	Goals
+40	info2	Checklist
+40	info3	Timers
+40	layout	Layout
+40	colour	Appearance
+40	point	Text size
+40	weight	Font weight
+40	spacing	Spacing
+40	digits	Numerals
+40	heading	Heading
+40	advanced	Customise	JournalEditor111
+40	permissions107	Widget access	WidgetAccess107Activity
+40	studio112	Widget Studio	Studio112Activity
+40	health1072	Widget status
+40	focus.1	Follow up		info3
+40	pages1072	Pages
+40	actions1074.advanced	Customise	JournalEditor111
+40	actions1074.permissions107	Widget access	WidgetAccess107Activity
+40	actions1074.studio112	Widget Studio	Studio112Activity
+41	home	Fruit Rush
+41	focus.0	Running		clock timer
+41	focus.4	Cascade		round motion
+41	focus.1	Paused		clock timer
+41	round	Level details
+41	play	How to play
+41	timer	Time limit
+41	records1076	Personal scores
+41	motion	Animations
+41	audio	Sound effects
+41	health1072	Widget status
+41	focus.2	Game clock		clock timer
+41	focus.3	Selected fruit		round
+41	focus.5	Hint		play
+41	focus.6	Restart round		round
+41	focus.7	Time up		clock timer
+41	focus.8	Next level		round records1076
+41	pages1072	Pages

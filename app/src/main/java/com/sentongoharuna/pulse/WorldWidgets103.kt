@@ -465,6 +465,58 @@ internal object World103 {
         data.forEachIndexed{j,d->inside.add("feed$j",d.source,Atlas110.status(d,now)+" · "+d.records.size+" saved",
             if(d.at<=0)"No successful fetch" else "Last success "+stamp(d.at)+" · "+Readings104.age(d.at,now),
             "Refresh",Page108.key(c,id,"refresh"))}
+        if(!sample && !Monitor125.busy() && Deck104.prefs(c).contains("inside$id")){
+            val currentKey=Deck104.prefs(c).getString("inside$id",null)
+            val detailName=Catalog1077.cards(c,k+2).find{it.key==currentKey}?.title
+            fun includeFeed(title:String,source:String){
+                val subset=rows.filter{it.second.source==source}
+                val current=subset.firstOrNull{it.first==n}?:subset.firstOrNull()
+                val feed=data.firstOrNull{it.source==source}
+                val row=current?.first
+                val more=listOfNotNull(source,feed?.let{Atlas110.status(it,now)},row?.excerpt?.take(250),
+                    row?.lat?.let{"$it°, ${row.lon}°"},row?.course?.let{"Course ${it.toInt()}°"},
+                    row?.published?.takeIf{it>0}?.let{stamp(it)}).filter{it.isNotBlank()}
+                if(title==detailName && source in listOf(WorldFeeds103.AIR,WorldFeeds103.AIS)){
+                    inside.graph=Scope115.plot(c,source==WorldFeeds103.AIS,subset.map{it.first},feed,row,now,false,false)
+                }
+                val canMap=k in Map1076.panels && row?.lat!=null
+                val go=if(canMap)Map1076.PAGE else if(current!=null && current.first!=n){
+                    val j=rows.drop(ix+1).plus(rows.take(ix)).take(8).indexOf(current)
+                    if(j>=0)"article$j" else "sources"
+                }else if(current!=null)"report" else "sources"
+                inside.focus(title,row?.title?:"No matching reports",more.joinToString(" · "),
+                    if(canMap)"Map" else if(go=="sources")"Sources" else "Read",Page108.key(c,id,"go",go))
+            }
+            when(k){
+                2->includeFeed("City forecast",WorldFeeds103.weather(region))
+                4,12->{
+                    includeFeed(if(k==4)"Selected aircraft" else "Flight board",WorldFeeds103.AIR)
+                    includeFeed(if(k==4)"Vessel details" else "Port activity",WorldFeeds103.AIS)
+                    if(k==4)inside.focus("Watch timer",if(watching)"Tracking enabled" else "Watch stopped",
+                        "Check available positions for up to ten minutes.",if(watching)"Stop" else "Watch 10 min",
+                        Page108.key(c,id,"watch1076",if(watching)"stop" else "start"))
+                }
+                5->{
+                    includeFeed("Storm cell",WorldFeeds103.WEATHER)
+                    includeFeed("Earthquake detail",WorldFeeds103.QUAKE)
+                    includeFeed("Rain forecast",WorldFeeds103.weather(region))
+                }
+                6->{
+                    includeFeed("Radio player",WorldFeeds103.RADIO)
+                    includeFeed("TV schedule",WorldFeeds103.TV)
+                    includeFeed("City camera",WorldFeeds103.CAM)
+                }
+                8->includeFeed("Track position",WorldFeeds103.ISS)
+            }
+            if(k in Map1076.panels && (detailName in listOf("Map focus","Track position","Interactive map","Regional overview") || currentKey=="map")){
+                inside.graph=Atlas110.chart(c,rows.map{it.first},n,region,orbit,now,false)
+            }
+            if(k in Map1076.panels)inside.focus("Map focus",place.ifBlank{area},story,"Explore",Page108.key(c,id,"go",Map1076.PAGE))
+            inside.focus("Source link",if(url.isEmpty())"No link supplied" else Uri.parse(url).host.orEmpty(),
+                if(url.isEmpty())fetch else url,"Report",report)
+            inside.focus("Related report",rows.getOrNull((ix+1)%rows.size.coerceAtLeast(1))?.first?.title?.takeIf{rows.size>1}?:"No second report",fetch,
+                if(rows.size>1)"Read" else "Sources",if(rows.size>1)Page108.key(c,id,"go","article0") else sources)
+        }
         val configure=inside.settings(setup)
         val net=inside.network(Instrument108.open(c,id,495,Intent(c,Network104Activity::class.java)))
         r.setOnClickPendingIntent(R.id.wm103story,report)

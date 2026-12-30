@@ -5,6 +5,7 @@
         android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="2dp">
         <TextView android:id="@+id/pages1072" style="@style/NavFlex1072" android:textColor="#FFBD00" android:text="☰   Pages"/>
         <TextView android:id="@+id/status1072" style="@style/NavFlex1072" android:text="Status" android:textColor="#67E4BE"/>
-        <TextView android:id="@+id/reload1072" style="@style/NavFlex1072" android:text="Refresh"/>
+        <TextView android:id="@+id/reload1072" style="@style/Nav1072" android:text="Refresh"/>
+        <TextView android:id="@+id/focus1077" style="@style/NavFlex1072" android:layout_weight="1.6" android:layout_margin="3dp" android:background="@drawable/route1072" android:text="Explore"/>
     </LinearLayout>
 </LinearLayout>

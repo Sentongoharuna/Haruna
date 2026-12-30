@@ -59,18 +59,25 @@ internal object Ticker113 {
             if(s.free!=null)entries+=Entry("Storage   ·   "+s.space+" available")
             if(s.percent!=null)entries+=Entry("Battery   ·   "+s.power+if(s.charging==true)"   ·   Charging" else "")
         }
-        bind(c,v,entries,moving(c,id))
+        val pace=Deck104.prefs(c).getInt("pace.$id",0).coerceIn(0,3)
+        // ViewFlipper.setFlipInterval is not a RemoteViews method. Use launcher-owned layouts.
+        bind(c,v,entries,moving(c,id) && pace!=3,pace)
     }
 
-    fun bind(c:Context,v:RemoteViews,entries:List<Entry>,animate:Boolean){
+    fun bind(c:Context,v:RemoteViews,entries:List<Entry>,animate:Boolean,pace:Int=0){
         val lines=entries.map{it.copy(line=it.line.replace(Regex("\\s+")," ").trim())}
             .filter{it.line.isNotEmpty()}.distinctBy{it.line}.take(if(animate)6 else 1)
         val roll=lines.size>1
-        val slot=if(roll)R.id.reel113 else R.id.fixed113
+        val reel=when(pace){1->R.id.slow1077;2->R.id.fast1077;else->R.id.reel113}
+        val slot=if(roll)reel else R.id.fixed113
+        for(k in listOf(R.id.slow1077,R.id.fast1077)){
+            v.removeAllViews(k)
+            v.setViewVisibility(k,if(roll && k==reel)View.VISIBLE else View.GONE)
+        }
         v.removeAllViews(R.id.reel113)
         v.removeAllViews(R.id.fixed113)
         v.setViewVisibility(R.id.band113,if(lines.isEmpty())View.GONE else View.VISIBLE)
-        v.setViewVisibility(R.id.reel113,if(roll)View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.reel113,if(roll && reel==R.id.reel113)View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.fixed113,if(roll)View.GONE else View.VISIBLE)
         lines.forEachIndexed{i,line->
             val row=RemoteViews(c.packageName,R.layout.item113)

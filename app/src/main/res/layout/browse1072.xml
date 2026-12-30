@@ -4,6 +4,7 @@
     <LinearLayout android:id="@+id/top108" android:layout_width="match_parent" android:layout_height="44dp">
         <TextView android:id="@+id/back108" style="@style/Nav1072" android:text="‹ Back"/>
         <TextView android:id="@+id/title108" style="@style/NavFlex1072" android:textColor="#FFBD00" android:textSize="15sp"/>
+        <TextView android:id="@+id/study1077" style="@style/Nav1072" android:text="Demo" android:contentDescription="Browse sample designs"/>
         <TextView android:id="@+id/home1071" style="@style/Nav1072" android:text="Home" android:textColor="#67E4BE"/>
         <TextView android:id="@+id/refresh108" style="@style/Nav1072" android:text="↻" android:textSize="23sp" android:contentDescription="Refresh"/>
     </LinearLayout>

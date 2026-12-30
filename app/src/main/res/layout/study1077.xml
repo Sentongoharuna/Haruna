@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:padding="4dp" android:background="@drawable/browser1072">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="34dp">
+        <TextView android:id="@id/back108" style="@style/Nav1072" android:text="‹ Back"/>
+        <TextView android:id="@id/title108" style="@style/NavFlex1072" android:fontFamily="monospace"/>
+        <TextView android:id="@id/home1071" style="@style/Nav1072" android:text="Home"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/art1077" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:scaleType="fitCenter"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp">
+        <TextView android:id="@id/prev108" style="@style/Nav1072" android:text="‹" android:textSize="23sp" android:contentDescription="Previous sample"/>
+        <TextView android:id="@id/do108" style="@style/NavFlex1072" android:background="@drawable/route1072"/>
+        <TextView android:id="@id/next108" style="@style/Nav1072" android:text="›" android:textSize="23sp" android:contentDescription="Next sample"/>
+    </LinearLayout>
+</LinearLayout>

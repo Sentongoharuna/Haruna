@@ -23,7 +23,7 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
             val toggle=buttons[1].first to (actions[R.id.tile_body]?:buttons[1].second)
             val on=r.verified && r.active
             val color=if(on)green else if(r.active)gold else red
-            if(r.active)art(Dials111.vpnPower(true,on),142,75,216,216)
+            art(Dials111.vpnPower(r.active,on),142,75,216,216)
             listOf(r.rx,r.tx).forEachIndexed{i,n->
                 val volume=Link104.volume(n)
                 val x=75+350*i
@@ -87,10 +87,14 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
             val day=scope=="Day"
             val today=Calendar.getInstance()
             val date=Calendar106Model.anchor(today,month,pref.monday,pref.offset)
+            rect(0,0,500,height,black,34)
+            mid("‹",48,48,66,34,gold)
+            mid("›",452,48,66,34,gold)
+            mid("+",451,410,68,30,gold)
             mid(title.substringAfter("·").trim().trimEnd('▾'),250,48,304,30)
             taps(0,buttons[0],tools,buttons[2])
-            val rust=0xffaf2418.toInt()
-            val paper=0xfff6f2e7.toInt()
+            val rust=0xffff8226.toInt()
+            val paper=0xff14181e.toInt()
             rect(12,100,476,274,paper,9)
             if(!day){
                 val offset=if(month)Calendar106Model.index(date,pref.monday) else 0
@@ -101,33 +105,33 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
                     val x=52+i%7*66;val y=143+(i/7*2+1)*110/weeks
                     val weekend=Calendar112.weekend(start.get(Calendar.DAY_OF_WEEK))
                     val selected=Calendar106Model.same(start,today)
-                    val col=if(weekend)rust else black
+                    val col=if(weekend)rust else white
                     if(i<7){
                         if(weekend)rect(x-31,103,62,264,0x19ab2311,13)
                         mid(Journal111.stamp(start.timeInMillis,"EEE"),x,123,61,17,col)
                     }
                     if(selected)rect(x-17,y-17,34,34,rust,18)
                     mid(start.get(Calendar.DATE).toString(),x,y,56,20,when{
-                        selected->white
-                        month && start.get(Calendar.MONTH)!=date.get(Calendar.MONTH)->0xff8f8882.toInt()
+                        selected->black
+                        month && start.get(Calendar.MONTH)!=date.get(Calendar.MONTH)->0xff89939e.toInt()
                         else->col
                     })
                     val from=start.timeInMillis;start.add(Calendar.DATE,1)
                     if(events.any{it.at<start.timeInMillis && it.end>from})rect(x-3,y+12,6,6,if(selected)white else rust)
                 }
-                if(!month)mid(value,250,317,425,21,black)
+                if(!month)mid(value,250,317,425,21,white)
             }else{
-                mid(value,250,147,439,29,black)
-                detail.lines().take(5).forEachIndexed{i,line->mid(line,250,193+i*35,444,19,black)}
+                mid(value,250,147,439,29,white)
+                detail.lines().take(5).forEachIndexed{i,line->mid(line,250,193+i*35,444,19,white)}
             }
             taps(1,"Today" to buttons[1].second)
-            text(detail.substringBefore('\n'),24,410,388,18,black,true)
+            text(detail.substringBefore('\n'),24,410,388,18,white,true)
             taps(2,link("visible112"),link("add112"))
             val labels=listOf("Day","Week","Month","Agenda")
             labels.forEachIndexed{i,s->
                 val x=72+i*118
-                rect(x-55,445,110,47,if(scope==s)rust else 0xffe7e2d4.toInt(),12)
-                mid(s,x,469,104,17,if(scope==s)white else black)
+                rect(x-55,445,110,47,if(scope==s)rust else 0xff262b31.toInt(),12)
+                mid(s,x,469,104,17,if(scope==s)black else white)
             }
             taps(3,"Day" to tile("day107"),"Week" to tile("week107"),"Month" to tile("month107"),link("agenda1071","Agenda"))
         }

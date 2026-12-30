@@ -54,7 +54,13 @@ internal class Page108(val c:Context,val id:Int){
             Face126(c,id,number,rows,frame,pages).apply(draw).result()
         }
     }
-    fun browser()=Pages1072.screen(c,id,pages)
+    // A provider can attach its own real-time reading to a named secondary design.
+    private val panels=mutableMapOf<String,Section>()
+    fun focus(title:String,body:String,detail:String,label:String="Refresh",target:PendingIntent=key(c,id,"refresh")){
+        panels[title]=Section(title,body,detail,label,target)
+    }
+    var graph:android.graphics.Bitmap?=null
+    fun browser()=Pages1072.screen(c,id,pages,panels,graph)
     private fun surface(main:RemoteViews,personal:Boolean):RemoteViews{
         browser()?.let{return it}
         return Pages1072.dock(c,id,dashboardView(main,personal))
@@ -187,6 +193,7 @@ class PageReceiver108:BroadcastReceiver(){
                 reset()
                 if(op=="tools126")edit.putBoolean("tools126.$id",true) else edit.remove("tools126.$id")
             }
+            "adjust1077"->if(!Focus1077.adjust(c,id,page))return
             "shot125"->if(owner.className==NextShotWidget::class.java.name && !Call76.locked(c)){
                 val store=DevelopUgandaV269StoryDeskStore
                 if(page in store.SHOTS && store.shotListEnabled(c))

@@ -138,6 +138,13 @@ internal object Panel58{
             v.setContentDescription(key,text)
         }
         val inside=Page108(c,id)
+        if(!Monitor125.busy() && Deck104.prefs(c).contains("inside$id")){
+            val overview=mode.title+" · "+d.stamp
+            if(display("exports"))inside.focus("Delivery",d.output,"Queue · "+(d.queue?:"—")+" · "+overview)
+            inside.focus("Master",overview,"Power · "+(d.power?:"—")+"%   ·   "+d.temp+"   ·   "+d.space)
+            if(display("coverage"))inside.focus("Counters","Readiness · "+(d.ready?:"—")+"%","Story progress · "+(d.plan?:"—")+"%")
+            inside.focus("Intelligence",d.warning?:"No reported warnings",d.hw.thermal+" · "+d.temp)
+        }
         fun launch(key:Int,i:Intent,label:String=mode.title){
             i.setAction(c.packageName+".panelOpen.$id.$key."+cam.name+"."+n).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             v.setOnClickPendingIntent(key,inside.add("field$key",name,label,

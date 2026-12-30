@@ -1,9 +1,16 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/entry125" android:orientation="vertical" android:layout_width="match_parent"
-    android:layout_height="wrap_content" android:minHeight="54dp" android:padding="10dp"
-    android:background="@drawable/route1072">
-    <TextView android:id="@+id/tag125" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fontFamily="sans-serif-medium" android:textColor="#FFBD00" android:textSize="13sp"/>
-    <TextView android:id="@+id/content125" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:paddingTop="3dp" android:textColor="#F1F5FA" android:textSize="15sp"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/entry125"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+    android:padding="10dp" android:gravity="center_vertical" android:minHeight="60dp" android:background="@drawable/route1072">
+    <ImageView android:id="@+id/badge1077" android:layout_width="42dp" android:layout_height="42dp"
+        android:layout_marginEnd="12dp" android:visibility="gone"/>
+    <TextView android:id="@+id/ordinal1077" android:layout_width="36dp" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:textSize="14sp" android:visibility="gone"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/tag125" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium" android:textColor="#FAFAF6" android:textSize="16sp"/>
+        <TextView android:id="@+id/content125" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="3dp" android:textColor="#C1CBD5" android:textSize="14sp"/>
+        <ImageView android:id="@+id/chart1077" android:visibility="gone" android:layout_width="match_parent"
+            android:layout_height="86dp" android:layout_marginTop="6dp" android:scaleType="fitCenter"/>
+    </LinearLayout>
 </LinearLayout>

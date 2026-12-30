@@ -137,6 +137,22 @@ internal object Personal111{
                 val i=if(hours==null)-1 else Sky111.hour(hours,now)
                 fun n(key:String,units:String)=Sky111.value(hours?.optJSONArray(key)?.optDouble(i)?:Double.NaN,units)
                 if(hours!=null && i>=0 && !sample && Deck104.prefs(c).contains("inside$id")){
+                    fun sunTime(key:String):String{
+                        val at=data?.optJSONObject("daily")?.optJSONArray(key)?.optLong(0)?:0L
+                        return if(at<=0)"—" else Journal111.stamp(at*1000,"HH:mm",zone)
+                    }
+                    val source="Open-Meteo · "+tag+sampleDate
+                    pages.focus("Weather instruments","Humidity "+n("relative_humidity_2m","%")+" · UV "+n("uv_index",""),
+                        "Pressure "+n("surface_pressure"," hPa")+" · Clouds "+n("cloud_cover","%")+"\nVisibility "+n("visibility"," m")+" · Wind "+n("wind_speed_10m"," km/h")+"\n"+source)
+                    pages.focus("Sun & air","Sunrise "+sunTime("sunrise")+" · Sunset "+sunTime("sunset"),
+                        "US AQI "+(data?.optString("aqi","—")?:"—")+" · CAMS\n"+source)
+                    pages.focus("Hourly chart",weather,city+" · "+source)
+                    val nightHours=(i until i+24).filter{hours.optJSONArray("is_day")?.optInt(it,-1)==0}.take(8)
+                    pages.focus("Night forecast",city+" · "+source,nightHours.joinToString("\n"){j->
+                        Journal111.stamp((hours.optJSONArray("time")?.optLong(j)?:0)*1000,"HH:mm",zone)+"    "+
+                            Sky111.value(hours.optJSONArray("temperature_2m")?.optDouble(j)?:Double.NaN,"°C")+"   Rain "+
+                            Sky111.value(hours.optJSONArray("precipitation_probability")?.optDouble(j)?:Double.NaN,"%")
+                    }.ifBlank{"No overnight forecast available"})
                     for(j in i until i+24){
                         val at=hours.optJSONArray("time")?.optLong(j)?:0L
                         if(at<=0L)continue
@@ -202,6 +218,9 @@ internal object Personal111{
                 }else{
                     val index=Math.floorMod(pos,list.size)
                     val e=list[index];heading="Agenda   ·   "+(index+1)+" / "+list.size
+                    pages.focus("Event location",e.place.ifBlank{if(visible)"Location not supplied" else "Private appointment"},Journal111.stamp(e.at),"Next",cmd("next"))
+                    pages.focus("Reminder",Journal111.reminder(c,e),Journal111.stamp(e.at),"Next",cmd("next"))
+                    pages.focus("Appointment",e.name.ifBlank{"Appointment"},Journal111.stamp(e.at)+" · "+if(e.allDay)"All day" else "${(e.end-e.at)/60000} min","Next",cmd("next"))
                     a=e.name.ifBlank{"Appointment"}
                     val span=if(e.allDay)"All day" else ((e.end-e.at)/60000).toString()+" min"
                     val minutes=((e.at-now+59999)/60000)
@@ -270,6 +289,15 @@ internal object Personal111{
                 item("Goals · $goals of ${habits.size} reached today",cmd("next"))
                 item("Checklist · $completed of $tasks complete",cmd("next"))
                 item("Timers · ${timers.size} running"+(timers.firstOrNull()?.let{" · Next "+Journal111.stamp(it.end,"EEE HH:mm")}?: ""),cmd("next"))
+                if(!sample && Deck104.prefs(c).contains("inside$id")){
+                    pages.focus("Appointments",event?.let{Journal111.stamp(it.at)}?:"No visible appointment in the next 24 hours",
+                        event?.name?.takeIf{visible && it.isNotBlank()}?:"Check calendar visibility and permissions.")
+                    pages.focus("Pinned tasks","$completed of $tasks complete",notes.mapNotNull{n->
+                        if(visible && p.getBoolean("show$n",false) && p.getBoolean("pin$n",false))
+                            Journal111.rows(p,n).firstOrNull() else null
+                    }.take(5).joinToString("\n").ifBlank{"${notes.size} notes · ${tasks-completed} tasks remain"})
+                    pages.focus("Daily goals","$goals of ${habits.size} reached today","Tracked from your habit widgets")
+                }
                 when(Math.floorMod(pos,4)){
                     0->{
                         heading=if(sample)"Today · Sample" else Journal111.stamp(now,"EEE, d MMM")+" · $tag"+sampleDate
@@ -298,6 +326,8 @@ internal object Personal111{
                 }
             }
         }
+        if(k==4)pages.focus("Follow up",if(Math.floorMod(pos,4)==3)b else "Missed calls and unread messages",
+            if(visible)"Personal totals visible" else "Enable communication totals in Edit","Review",cmd("follow"))
         pages.add("personal",heading,a,b,"Refresh",cmd("sync"))
         if(k==2){
             pages.add("log","Daily routine",b,"Log one entry for today","+ Log",cmd("add"))

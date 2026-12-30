@@ -142,6 +142,7 @@ open class Panel111:AppWidgetProvider(){
             val at=p.getInt("page$id",0)
             val key="h$id."+Journal111.day(System.currentTimeMillis())
             when{
+                k==4 && op=="follow" -> e.putInt("page$id",3)
                 op=="sync"->Sky111.request(c,id,true)
                 op=="next" || op=="prev"->e.putInt("page$id",at+if(op=="next")1 else -1)
                 op=="home"->e.putInt("page$id",0)

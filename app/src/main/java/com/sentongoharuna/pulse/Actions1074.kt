@@ -22,20 +22,26 @@ internal object Actions1074 {
         }
         return (preferred + listOf("network","layout",Pages1072.STATUS)).distinct().filter{it!=key && it in keys}
     }
-    fun panel(c:Context,id:Int,key:String,pages:Map<String,Page108.Section>,short:Boolean):RemoteViews {
+    fun panel(c:Context,id:Int,key:String,pages:Map<String,Page108.Section>,short:Boolean,number:Int):RemoteViews {
         val source=pages[key]
         val name=source?.label.orEmpty().replace("↗","").trim().ifEmpty{"Open tool"}
         val available=source?.target!=null && !Monitor125.busy()
         val rows=mutableListOf<Scroll125.Entry>()
         if(source!=null)rows.add(Scroll125.Entry(key,source.title,
             listOf(source.body,source.detail).filter{it.isNotBlank()}.distinct().joinToString("\n")))
-        for(k in choices(key,pages.keys.toList())){
+        val cards=Catalog1077.cards(c,number)
+        val nearby=cards.filter{it.key in pages && key in it.matches(pages.keys)}.map{it.key}
+        for(k in (nearby + choices(key,pages.keys.toList())).distinct()){
             val s=pages.getValue(k)
             rows.add(Scroll125.Entry(k,s.title+"   ›",s.body.ifBlank{s.detail}))
         }
         rows.add(Scroll125.Entry(Pages1072.INDEX,"All pages   ›","Browse this widget"))
         return RemoteViews(c.packageName,R.layout.actions1074).apply{
             setViewVisibility(R.id.actionsHeader1074,if(short)View.GONE else View.VISIBLE)
+            setTextColor(R.id.launch1074,Catalog1077.accent(number))
+            setTextColor(R.id.title108,android.graphics.Color.WHITE)
+            val demo=cards.indexOfFirst{it.key==PREFIX+key}.coerceAtLeast(0)
+            setOnClickPendingIntent(R.id.study1077,Page108.key(c,id,"go",Catalog1077.PREVIEW+demo))
             setTextViewText(R.id.title108,source?.title?:"Page no longer available")
             setOnClickPendingIntent(R.id.title108,Page108.key(c,id,"go",Pages1072.INDEX))
             setOnClickPendingIntent(R.id.back108,Page108.key(c,id,"back"))
@@ -50,7 +56,10 @@ internal object Actions1074 {
             })
             val template=Intent(c,PageReceiver108::class.java).setAction("du.actions1074.$id")
                 .putExtra("op","scroll").putExtra("id",id)
-            Scroll125.bind(c,this,template,rows,id)
+            Scroll125.bind(c,this,template,rows.mapIndexed{i,row->
+                if(i==0 && source!=null)row.copy(number=number,lead=true,text="Opens separately on confirmation\n"+row.text)
+                else row.copy(number=number)
+            },id)
         }
     }
 }
