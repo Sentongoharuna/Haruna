@@ -24,26 +24,26 @@ jobs:
         run: |
           set -euo pipefail
           gh api repos/$GH_REPO/releases/503659783 >metadata.json
-          jq -e '.draft and .prerelease and .tag_name=="du-1076-30009" and .target_commitish=="9a52ddcf6ec521b91d04d1b9863662ae6648ba7c" and (.assets|any(.name=="DU-Camera-107.6-V300.09.apk" and .digest=="sha256:902c660b960a98cea2c00c95853aeb148378e517fbeea807e54527ed026564d2"))' metadata.json
+          jq -e '.draft and .prerelease and .tag_name=="du-1076-30009" and .target_commitish=="943b581583bc012bf709698360c41d7a2893ef7d" and (.assets|any(.name=="DU-Camera-107.6-V300.09.apk" and .digest=="sha256:bf7546ae380ccb27b7740af5b95e784e4ec9b602a7c4024d025610ada0420b6b"))' metadata.json
           mkdir shots
-          gh api "repos/$GH_REPO/actions/runs/52715790975/jobs" > jobs.json
-          jq -e '.jobs[]|select(.name=="controls (widgets)" and .head_sha=="9a52ddcf6ec521b91d04d1b9863662ae6648ba7c" and .conclusion=="success")|.id' jobs.json
-          artifact=$(gh api "repos/$GH_REPO/actions/runs/52715790975/artifacts?per_page=100" | jq -er '[.artifacts[] | select(.name | startswith("DU-Camera-1076-widgets-"))] | max_by(.id) | .id')
+          gh api "repos/$GH_REPO/actions/runs/52719549585/jobs" > jobs.json
+          jq -e '.jobs[]|select(.name=="controls (widgets)" and .head_sha=="943b581583bc012bf709698360c41d7a2893ef7d" and .conclusion=="success")|.id' jobs.json
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/52719549585/artifacts?per_page=100" | jq -er '[.artifacts[] | select(.name | startswith("DU-Camera-1076-widgets-"))] | max_by(.id) | .id')
           gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > widgets.zip
           unzip -q widgets.zip -d android
           grep -F 'OK (1 device tests)' android/layout-test.txt
           cp android/Pages/*.png android/pages.csv android/buttons.csv shots/
           cp android/layout-test.txt android/layout105.csv shots/
           cp android/tools.csv shots/
-          jq -e '.jobs[]|select(.name=="wireguard-proof" and .head_sha=="9a52ddcf6ec521b91d04d1b9863662ae6648ba7c" and .conclusion=="success")|.id' jobs.json
-          artifact=$(gh api "repos/$GH_REPO/actions/runs/52715790975/artifacts?per_page=100" | jq -er '[.artifacts[]|select(.name=="DU-switch-52715790975")]|max_by(.id)|.id')
+          jq -e '.jobs[]|select(.name=="wireguard-proof" and .head_sha=="943b581583bc012bf709698360c41d7a2893ef7d" and .conclusion=="success")|.id' jobs.json
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/52719549585/artifacts?per_page=100" | jq -er '[.artifacts[]|select(.name=="DU-switch-52719549585")]|max_by(.id)|.id')
           gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > vpn.zip
           unzip -q vpn.zip -d vpn
           cp vpn/DU-VPN-{ON,OFF}.png shots/
           cp android/Pages/map-checks.txt shots/
           for kind in widgetfold interviewphone viewphone; do
-            jq -e --arg kind "$kind" '.jobs[]|select(.name==("controls ("+$kind+")") and .head_sha=="9a52ddcf6ec521b91d04d1b9863662ae6648ba7c" and .conclusion=="success")|.id' jobs.json
-            artifact=$(gh api "repos/$GH_REPO/actions/runs/52715790975/artifacts?per_page=100" |jq -er --arg kind "$kind" '[.artifacts[]|select(.name|startswith("DU-Camera-1076-"+$kind+"-"))] |max_by(.id)|.id')
+            jq -e --arg kind "$kind" '.jobs[]|select(.name==("controls ("+$kind+")") and .head_sha=="943b581583bc012bf709698360c41d7a2893ef7d" and .conclusion=="success")|.id' jobs.json
+            artifact=$(gh api "repos/$GH_REPO/actions/runs/52719549585/artifacts?per_page=100" |jq -er --arg kind "$kind" '[.artifacts[]|select(.name|startswith("DU-Camera-1076-"+$kind+"-"))] |max_by(.id)|.id')
             gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > "$kind.zip"
             unzip -q "$kind.zip" -d "$kind"
           done
@@ -52,8 +52,8 @@ jobs:
           cp widgetfold/Pages/map-checks.txt shots/unfolded-map-checks.txt
           cp interviewphone/{Fruit,Cascade,Timed,Selected,Paused}.png viewphone/{Radar115,Scope115}.png shots/
           for kind in actions privacy cameras;do
-            jq -e --arg kind "$kind" '.jobs[]|select(.name==("controls ("+$kind+")") and .head_sha=="9a52ddcf6ec521b91d04d1b9863662ae6648ba7c" and .conclusion=="success")|.id' jobs.json
-            artifact=$(gh api "repos/$GH_REPO/actions/runs/52715790975/artifacts?per_page=100" |jq -er --arg kind "$kind" '[.artifacts[]|select(.name|startswith("DU-Camera-1076-"+$kind+"-"))] |max_by(.id)|.id')
+            jq -e --arg kind "$kind" '.jobs[]|select(.name==("controls ("+$kind+")") and .head_sha=="943b581583bc012bf709698360c41d7a2893ef7d" and .conclusion=="success")|.id' jobs.json
+            artifact=$(gh api "repos/$GH_REPO/actions/runs/52719549585/artifacts?per_page=100" |jq -er --arg kind "$kind" '[.artifacts[]|select(.name|startswith("DU-Camera-1076-"+$kind+"-"))] |max_by(.id)|.id')
             gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > "$kind.zip"
             unzip -q "$kind.zip" -d "$kind"
             grep -F 'OK (1 device tests)' "$kind/result.txt"
