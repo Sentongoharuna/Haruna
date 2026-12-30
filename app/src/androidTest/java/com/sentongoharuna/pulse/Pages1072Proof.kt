@@ -15,7 +15,7 @@ import android.widget.TextView
 import java.io.File
 
 /** Read back the RemoteViews actually posted to Android, including wrapper/size variants. */
-internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,copies:Map<Int,Int>,dir:File,launch:Boolean=false){
+internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,copies:Map<Int,Int>,dir:File,group:Int=0){
     val tools=mutableListOf<Launch1074>()
     val cases=File(dir,"tools.csv").apply{writeText("widget,key,localPanel,back\n")}
     val manager=AppWidgetManager.getInstance(c)
@@ -312,8 +312,8 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         }
     }
     check(errors.isEmpty()){errors.joinToString(" / ")}
-    check(tools.size>=259){"Only ${tools.size} tool actions"}
-    if(launch)proveLaunch1074(test,c,tools,dir)
+    check(tools.size>=listOf(259,55,73,42,60,29)[group]){"Only ${tools.size} tool actions"}
+    if(group!=0)proveLaunch1074(test,c,tools,dir)
     else {
         val owner=test.startActivitySync(android.content.Intent(c,WidgetControl1071Activity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -16,7 +16,7 @@ import android.widget.RemoteViews
 import java.io.File
 
 /** Empty, disposable emulator only. Bind Android widget IDs, then exercise real broadcast routes. */
-internal fun widgetProof1071(test:Instrumentation,c:Context,launch:Boolean=false){
+internal fun widgetProof1071(test:Instrumentation,c:Context,group:Int=0){
     check(Build.MODEL.contains("sdk",true) || Build.HARDWARE in listOf("ranchu","goldfish"))
     val m=AppWidgetManager.getInstance(c)
     val catalog=WidgetChecks1071.copies(c)
@@ -133,8 +133,11 @@ internal fun widgetProof1071(test:Instrumentation,c:Context,launch:Boolean=false
         check(Monitor125(c,wm).section==Monitor125.MENU)
         log.appendText("World Monitor menu, Fruit Rush selection and recording priority passed\n")
         Monitor125(c,wm).apply{press(16);draw()}
-        provePages1072(test,c,host,copies,dir,launch)
-        if(launch)return
+        // Recreate the complete installation before each group. Do not keep
+        // hundreds of opened activities and their views in one emulator heap.
+        val groups=listOf(1..41,1..14,15..20,21..28,29..33,34..41)
+        provePages1072(test,c,host,copies.filterKeys{it in groups[group]},dir,group)
+        if(group!=0)return
         val activity=test.startActivitySync(Intent(c,WidgetControl1071Activity::class.java)
             .putExtra("id",clock).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try{

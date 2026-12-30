@@ -94,7 +94,13 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
                 output.appendText("${e.number},${e.key},unconfirmed,failed\n")
                 android.util.Log.e("DU1074",msg)
             }finally{
-                test.runOnMainSync{seen.toList().asReversed().forEach{if(!it.isDestroyed && !it.isFinishing)it.finish()}}
+                val closing=seen.distinct().asReversed()
+                test.runOnMainSync{closing.forEach{if(!it.isDestroyed && !it.isFinishing)it.finish()}}
+                // Let Android dispatch destruction and release camera surfaces
+                // before launching a new task, even when animations are off.
+                val end=SystemClock.elapsedRealtime()+2500
+                while(closing.any{!it.isDestroyed} && SystemClock.elapsedRealtime()<end)SystemClock.sleep(40)
+                seen.clear()
             }
         }
     }finally{
