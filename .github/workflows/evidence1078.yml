@@ -1,0 +1,148 @@
+name: DU 107.8 · verify and publish Android widget actions and privacy checks
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/evidence1078.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  screenshots:
+    if: github.repository == 'Sentongoharuna/Haruna'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: Sentongoharuna/Haruna
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: files
+      - name: Check APK release, Android run and test commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/releases/504020252 >metadata.json
+          jq -e '.draft and .prerelease and .tag_name=="du-1078-30011" and .target_commitish=="02e2b4886e9c023e8b1404d6ce36ee9e9a67c8ac" and (.assets|any(.name=="DU-Camera-107.8-V300.11.apk" and .digest=="sha256:1ebcae69884d88b63c682bc39c0071658d5f6bffc6ec22113877794e669560ff"))' metadata.json
+          mkdir shots
+          gh api "repos/$GH_REPO/actions/runs/52765720794/jobs" > jobs.json
+          jq -e '.jobs[]|select(.name=="controls (widgets)" and .head_sha=="02e2b4886e9c023e8b1404d6ce36ee9e9a67c8ac" and .conclusion=="success")|.id' jobs.json
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/52765720794/artifacts?per_page=100" | jq -er '[.artifacts[] | select(.name | startswith("DU-Camera-1078-widgets-"))] | max_by(.id) | .id')
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > widgets.zip
+          unzip -q widgets.zip -d android
+          grep -F 'OK (1 device tests)' android/layout-test.txt
+          cp android/Pages/*.png android/pages.csv android/buttons.csv shots/
+          cp android/layout-test.txt android/layout105.csv shots/
+          cp android/tools.csv shots/
+          cp -r android/Pages/Live shots/
+          cat > shots/index.html <<'HTML'
+          <!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>DU Camera 107.8 · Android widget screens</title>
+          <style>
+          *{box-sizing:border-box}body{margin:0 auto;max-width:1480px;padding:24px clamp(16px,4vw,60px);font:16px system-ui;color:#eff4f7;background:#090b0e}
+          b,figcaption,small{font:600 13px ui-monospace,monospace;color:#ffbd00}h1{font-size:clamp(28px,4vw,50px);letter-spacing:-.04em;margin:8px 0 12px}p{line-height:1.5;color:#b9c4ce;max-width:78ch}nav{position:sticky;top:0;display:flex;gap:8px;flex-wrap:wrap;background:#090b0ef7;padding:12px 0;z-index:1}
+          button,select{color:#f5f7fa;background:#192029;border:1px solid #37404b;min-height:44px;border-radius:11px;padding:8px 14px;font:600 15px system-ui;cursor:pointer}#widget{flex:1;min-width:0}#next{background:#ffbd00;color:#14120e}button:hover,select:hover{border-color:#ffbd00}
+          main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(302px,100%),1fr));gap:18px 14px}figure{margin:0;min-width:0}img{width:100%;display:block;border-radius:12px}figcaption{padding:9px 4px 4px;color:#b8cad7}
+          dialog{padding:12px;background:#10161c;border:1px solid #37404b;border-radius:18px;width:min(94vw,680px)}dialog img{max-height:74vh;object-fit:contain}dialog::backdrop{background:#020406e6}dialog nav{justify-content:center;background:none}a{display:block;cursor:zoom-in}
+          </style>
+          <header><b>DU CAMERA &nbsp;/&nbsp; 107.8 &nbsp; • &nbsp; ANDROID 15</b><h1 id="headline">Widget screens</h1>
+          <p>Each image comes from the Android widget host. Choose a widget, then tap a screen to enlarge it. Use the arrow keys to step through the images. Tool panels show where a separate app or permission prompt may open.</p></header>
+          <nav><select id="widget" aria-label="Widget"></select><button id="previous">‹</button><button id="next">Next widget ›</button></nav>
+          <p id="summary"></p><main id="grid"></main>
+          <dialog id="zoom"><img id="full" alt=""><nav><button id="prior">‹</button><button id="close">Close</button><button id="later">›</button></nav></dialog>
+          <script>
+          const all=DU_ROUTES, el=id=>document.getElementById(id), select=el('widget'),dialog=el('zoom');
+          const widgets=new Map(all.map(([file,id,name])=>[id,name]));
+          for(const [n,name] of widgets)select.add(new Option(String(n).padStart(2,'0')+'  /  '+name,n));
+          el('headline').textContent=all.length.toLocaleString('en-US')+' screens across '+widgets.size+' widgets';
+          let group=[],current=0;
+          function src(r){return 'Live/'+r[0]}
+          function label(i){let k=group[i][3];return String(i+1).padStart(2,'0')+'  /  '+(k==='home'?'Home':k==='pages1072'?'Directory':k.startsWith('actions1074.')?'Tool panel':k.startsWith('focus.')?'Featured page':'Detail')}
+          function show(i){current=(i+group.length)%group.length;el('full').src=src(group[current]);el('full').alt=label(current);el('close').textContent='Close  ·  '+(current+1)+' / '+group.length;if(!dialog.open)dialog.showModal()}
+          function redraw(){
+           group=all.filter(r=>r[1]===Number(select.value));el('grid').replaceChildren();
+           el('summary').textContent=group.length+' screens  ·  '+group.filter(r=>r[3].startsWith('actions1074.')).length+' tool panels included';
+           group.forEach((r,i)=>{const fig=document.createElement('figure'),a=document.createElement('a'),img=document.createElement('img'),cap=document.createElement('figcaption');
+           a.href=img.src=src(r);img.alt=cap.textContent=label(i);img.loading='lazy';a.onclick=e=>{e.preventDefault();show(i)};a.append(img);fig.append(a,cap);el('grid').append(fig)});
+           window.scrollTo(0,0)
+          }
+          function step(d){select.selectedIndex=(select.selectedIndex+d+widgets.size)%widgets.size;redraw()}
+          select.onchange=redraw;el('previous').onclick=()=>step(-1);el('next').onclick=()=>step(1);el('prior').onclick=()=>show(current-1);el('later').onclick=()=>show(current+1);el('close').onclick=()=>dialog.close();
+          document.addEventListener('keydown',e=>{if(dialog.open&&['ArrowRight','ArrowLeft'].includes(e.key))show(current+(e.key==='ArrowRight'?1:-1))});redraw()
+          </script></html>
+          HTML
+          jq -e '.jobs[]|select(.name=="wireguard-proof" and .head_sha=="02e2b4886e9c023e8b1404d6ce36ee9e9a67c8ac" and .conclusion=="success")|.id' jobs.json
+          artifact=$(gh api "repos/$GH_REPO/actions/runs/52765720794/artifacts?per_page=100" | jq -er '[.artifacts[]|select(.name=="DU-switch-52765720794")]|max_by(.id)|.id')
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > vpn.zip
+          unzip -q vpn.zip -d vpn
+          cp vpn/DU-VPN-{ON,OFF}.png shots/
+          cp android/Pages/map-checks.txt shots/
+          for kind in widgetfold interviewphone viewphone; do
+            jq -e --arg kind "$kind" '.jobs[]|select(.name==("controls ("+$kind+")") and .head_sha=="02e2b4886e9c023e8b1404d6ce36ee9e9a67c8ac" and .conclusion=="success")|.id' jobs.json
+            artifact=$(gh api "repos/$GH_REPO/actions/runs/52765720794/artifacts?per_page=100" |jq -er --arg kind "$kind" '[.artifacts[]|select(.name|startswith("DU-Camera-1078-"+$kind+"-"))] |max_by(.id)|.id')
+            gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > "$kind.zip"
+            unzip -q "$kind.zip" -d "$kind"
+          done
+          for f in widgetfold/Pages/??-home.png; do cp "$f" "shots/$(basename "$f" -home.png)-unfolded.png";done
+          for f in pages.csv buttons.csv actions.txt;do cp "widgetfold/$f" "shots/unfolded-$f";done
+          cp widgetfold/Pages/map-checks.txt shots/unfolded-map-checks.txt
+          cp interviewphone/{Fruit,Cascade,Timed,Selected,Paused}.png viewphone/{Radar115,Scope115}.png shots/
+          for kind in actions privacy cameras;do
+            jq -e --arg kind "$kind" '.jobs[]|select(.name==("controls ("+$kind+")") and .head_sha=="02e2b4886e9c023e8b1404d6ce36ee9e9a67c8ac" and .conclusion=="success")|.id' jobs.json
+            artifact=$(gh api "repos/$GH_REPO/actions/runs/52765720794/artifacts?per_page=100" |jq -er --arg kind "$kind" '[.artifacts[]|select(.name|startswith("DU-Camera-1078-"+$kind+"-"))] |max_by(.id)|.id')
+            gh api "repos/$GH_REPO/actions/artifacts/$artifact/zip" > "$kind.zip"
+            unzip -q "$kind.zip" -d "$kind"
+            grep -F 'OK (1 device tests)' "$kind/result.txt"
+          done
+          cp actions/memory.csv actions/retention.txt actions/launches.csv privacy/privacy.csv privacy/*.png shots/
+          cp cameras/DevelopUganda*Activity.png cameras/idle.txt shots/
+          test "$(ls cameras/DevelopUganda*Activity.png |wc -l)" = 5
+          for f in memory.csv launches.csv retention.txt;do cp "cameras/$f" "shots/fold-$f";done
+          grep -F 'retained=0 ' shots/retention.txt
+          grep -F 'retained=0 ' shots/fold-retention.txt
+          cd shots
+          python3 - <<'PYTHON'
+          import pathlib,struct,hashlib
+          files=list(pathlib.Path('.').glob('*.png'))
+          import csv
+          def records(f):return list(csv.DictReader(open(f+".csv")))
+          tools=records("tools")
+          actions=records("launches")
+          assert len(tools)>=259 and len(tools)==len(actions)
+          assert {(r["widget"],r["key"]) for r in tools}=={(r["widget"],r["key"]) for r in actions if r["result"]=="opened"}
+          assert len(records("privacy"))==4
+          assert len(records("fold-launches"))==len(records("fold-memory"))==50
+          assert len(records("unfolded-pages"))==len(records("unfolded-buttons"))==41
+          assert all(r["result"]=="pass" for r in records("unfolded-buttons"))
+          for prefix in ("","unfolded-"):
+              assert pathlib.Path(prefix+"map-checks.txt").read_text().count("controls=pass")==3
+          assert len(list(pathlib.Path('.').glob('??-sample.png')))==41
+          assert len(list(pathlib.Path('.').glob('??-featured.png')))==41
+          live=list(pathlib.Path("Live").glob("*.jpg"))
+          manifest=[line.split("	") for line in pathlib.Path("Live/routes.tsv").read_text().splitlines()]
+          assert len(manifest)==len(live)==sum(int(row["rows"])+2 for row in records("pages"))+len(tools)
+          assert len(set((w,k) for f,w,k in manifest))==len(live)
+          assert {f for f,w,k in manifest}=={f.name for f in live}
+          assert all(f.stat().st_size>3000 and f.read_bytes().startswith(bytes.fromhex("ffd8")) for f in live)
+          import json
+          names={r["number"]:r["widget"] for r in records("pages")}
+          index=pathlib.Path("index.html")
+          index.write_text(index.read_text().replace("DU_ROUTES",json.dumps([[f,int(w),names[w],k] for f,w,k in manifest])))
+          assert len(files)>=314 and len({hashlib.sha256(f.read_bytes()).hexdigest() for f in files})>=41
+          for f in files:
+              png=f.read_bytes()
+              assert png.startswith(bytes.fromhex("89504e470d0a1a0a")) and len(png)>5000
+              assert min(struct.unpack('>II', png[16:24]))>=(200 if f.name.startswith("DU-VPN-") else 450)
+          PYTHON
+          echo 'Extract the archive and open index.html to review every live route. Android 15 emulator captures of the 41 widget layouts at 366 dp wide and unfolded widgets at 620 dp. The VPN switch was tested with an isolated temporary WireGuard server. Map captures use the available feed response. Radar115 and Scope115 demonstrate sample data. Timed, Paused, Selected, Cascade and Fruit show the game on the test device. Each numbered set shows the bound home widget, scrolling directory and first detail. The numbered featured images show additional live views. The numbered sample images show illustrative design samples. Additional images show menus and the four secured widgets before hiding, while hidden and after authentication. The five camera views come from a separate 50-launch test on an unfolded emulator. Empty accounts and unconfigured services are shown as tested. Measurements, permissions and accounts vary on a real phone.' > About.txt
+          cp ../android/{Widget-access.png,Control-centre.png,actions.txt,controls-test.txt} ./
+          sha256sum *.png Live/*.jpg Live/routes.tsv index.html > Screenshots-SHA256.txt
+          zip -q -0 DU-107.8-Widgets.zip *.png *.txt *.csv Live/* index.html
+      - name: Attach and verify the screenshot archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload du-1078-30011 shots/DU-107.8-Widgets.zip --clobber
+          gh release download du-1078-30011 --pattern DU-107.8-Widgets.zip -O - |cmp - shots/DU-107.8-Widgets.zip
