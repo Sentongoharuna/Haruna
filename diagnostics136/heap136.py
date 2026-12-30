@@ -108,3 +108,8 @@ for _ in range(5):
   print('static',' > '.join(reversed(path))[:1800])
  if not edge:break
  for o,k in edge:links[o]=[(v,j) for v,j in links[o] if j!=k]
+for o in list(links):
+ if label(o).endswith(('CameraLayout21$Mark','PowerManager$3')):links[o]=[]
+print('Other paths')
+paths(set())
+paths({'0x1','0x2','0x3','0x4','0x6','0x8','0x8e'})
