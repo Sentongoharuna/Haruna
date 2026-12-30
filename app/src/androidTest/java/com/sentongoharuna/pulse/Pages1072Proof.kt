@@ -351,6 +351,23 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                                 if(shot!=null){
                                     val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
                                     v.draw(Canvas(b))
+                                    // The launcher may dispatch touches even when a weighted
+                                    // single-line TextView has scrolled its text out of view.
+                                    fun checkLabels(child:View){
+                                        if(child.visibility!=View.VISIBLE)return
+                                        if(child is ViewGroup)for(j in 0 until child.childCount)checkLabels(child.getChildAt(j))
+                                        if(child !is TextView || !child.hasOnClickListeners())return
+                                        val pos=android.graphics.Rect()
+                                        child.getDrawingRect(pos)
+                                        (v as ViewGroup).offsetDescendantRectToMyCoords(child,pos)
+                                        check(child.text.isNotBlank() && (pos.top until pos.bottom).any{y->
+                                            (pos.left until pos.right).any{x->
+                                                val pixel=b.getPixel(x,y)
+                                                android.graphics.Color.green(pixel)>150 && android.graphics.Color.blue(pixel)>150
+                                            }
+                                        }){"Map $number missing visible label for ${child.text}"}
+                                    }
+                                    checkLabels(v)
                                     File(shots,"$number-$shot.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
                                     b.recycle()
                                 }
@@ -367,6 +384,15 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 press(R.id.atlasImage,"focus")
                 press(R.id.atlasHome,"atlas")
                 await1074("Map home"){prefs.getString("inside$id",null).isNullOrEmpty()}
+                ui{
+                    val v=host.createView(c,id,manager.getAppWidgetInfo(id))
+                    v.measure(exact(w),exact(h))
+                    v.layout(0,0,w,h)
+                    val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                    v.draw(Canvas(b))
+                    File(shots,"$number-refreshed.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
+                    b.recycle()
+                }
                 report.appendText("$number $source checked=${feed.at} records=${feed.records.size} failed=${feed.failed} controls=pass width=$w\n")
             }
         }finally{ui{owner.finish()}}
