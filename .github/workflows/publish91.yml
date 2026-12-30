@@ -32,5 +32,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/Sentongoharuna/Haruna/releases/503475609 | jq -e '.draft and .tag_name=="du-1075-30008" and .target_commitish=="96569f7bae7da3e90a314f1973904b5c2e4b568f"'
+          gh api repos/Sentongoharuna/Haruna/releases/503475609 | jq -e '.draft and .tag_name=="du-1075-30008" and .target_commitish=="1a143a6aa8caf5741f50b76359b66c9eb7b73d5a"'
           gh release upload du-1075-30008 files/* --repo Sentongoharuna/Haruna --clobber
