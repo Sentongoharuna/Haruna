@@ -11,6 +11,16 @@
     <ListView android:id="@+id/scroll125" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:divider="#0B1017" android:dividerHeight="4dp" android:scrollbars="vertical"
         android:fadeScrollbars="false" android:scrollbarStyle="insideOverlay"/>
+    <LinearLayout android:id="@+id/choices1077" android:visibility="gone"
+        android:layout_width="match_parent" android:layout_height="44dp" android:paddingVertical="2dp">
+        <TextView android:id="@+id/opt1077a" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+        <TextView android:id="@+id/opt1077b" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+        <TextView android:id="@+id/opt1077c" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+        <TextView android:id="@+id/opt1077d" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+        <TextView android:id="@+id/opt1077e" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+        <TextView android:id="@+id/opt1077f" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+        <TextView android:id="@+id/opt1077g" style="@style/NavFlex1072" android:layout_marginHorizontal="1dp"/>
+    </LinearLayout>
     <LinearLayout android:id="@+id/foot108" android:layout_width="match_parent" android:layout_height="44dp" android:paddingTop="3dp">
         <TextView android:id="@+id/prev108" style="@style/Nav1072" android:text="‹" android:contentDescription="Previous page" android:textSize="24sp"/>
         <TextView android:id="@+id/index1072" style="@style/Nav1072" android:layout_width="66dp" android:textColor="#FFBD00"/>

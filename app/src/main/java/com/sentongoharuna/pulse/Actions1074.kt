@@ -38,7 +38,7 @@ internal object Actions1074 {
         rows.add(Scroll125.Entry(Pages1072.INDEX,"All pages   ›","Browse this widget"))
         return RemoteViews(c.packageName,R.layout.actions1074).apply{
             setViewVisibility(R.id.actionsHeader1074,if(short)View.GONE else View.VISIBLE)
-            setTextColor(R.id.launch1074,Catalog1077.accent(number))
+            Choice1077.accent(this,R.id.launch1074,Catalog1077.accent(number))
             setTextColor(R.id.title108,android.graphics.Color.WHITE)
             val demo=cards.indexOfFirst{it.key==PREFIX+key}.coerceAtLeast(0)
             setOnClickPendingIntent(R.id.study1077,Page108.key(c,id,"go",Catalog1077.PREVIEW+demo))

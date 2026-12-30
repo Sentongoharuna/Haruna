@@ -193,6 +193,16 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                     check(ext.performClick())
                     handoffs++
                 }
+                if(key in Choice1077.options){
+                    val strip=v.findViewById<ViewGroup>(R.id.choices1077)
+                    check(strip.visibility==View.VISIBLE)
+                    val choices=(0 until strip.childCount).map{strip.getChildAt(it)}.filter{it.visibility==View.VISIBLE}
+                    check(choices.size==Choice1077.options.getValue(key).size)
+                    choices.forEachIndexed{j,opt->
+                        check(opt.width>0 && token(opt)==Page108.key(c,id,"option1077","$key.$j"))
+                    }
+                    if(key=="colour")capture(v,number.toString().padStart(2,'0')+"-palette")
+                }
                 if(key==extra.first()){
                     check(v.findViewById<TextView>(R.id.title108).text==designs.first{it.key==key}.title)
                     capture(v,number.toString().padStart(2,'0')+"-focus")

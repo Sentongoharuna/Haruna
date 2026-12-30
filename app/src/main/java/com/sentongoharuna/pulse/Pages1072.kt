@@ -37,7 +37,7 @@ internal object Pages1072 {
                     val feature=Catalog1077.cards(c,number).first{it.key.startsWith("focus.")}
                     val ink=Catalog1077.accent(number)
                     setTextColor(R.id.pages1072,ink)
-                    setTextColor(R.id.focus1077,ink)
+                    Choice1077.accent(this,R.id.focus1077,ink)
                     setTextViewText(R.id.reload1072,"↻")
                     setTextViewTextSize(R.id.reload1072,android.util.TypedValue.COMPLEX_UNIT_SP,22f)
                     setContentDescription(R.id.reload1072,"Refresh")
@@ -202,7 +202,10 @@ internal object Pages1072 {
                 setTextColor(R.id.home1071,ink)
                 setTextColor(R.id.index1072,ink)
                 setTextColor(R.id.title108,android.graphics.Color.WHITE)
-                setTextColor(R.id.do108,ink)
+                Choice1077.accent(this,R.id.do108,ink)
+                if(card!=null && !busy && frame.w>=300 && frame.h>=224){
+                    Choice1077.shortcuts(c,this,id,number,pages,card.matches(pages.keys))
+                }else Choice1077.strip(c,this,id,number,active,frame,busy)
                 setViewVisibility(R.id.study1077,if(frame.w<290 || busy)View.GONE else View.VISIBLE)
                 val demo=if(active==null)0 else cards.indexOfFirst{Catalog1077.route(it,pages)==active}.coerceAtLeast(0)
                 tap(R.id.study1077,op("go",Catalog1077.PREVIEW+demo))

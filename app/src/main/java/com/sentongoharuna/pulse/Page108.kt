@@ -193,6 +193,13 @@ class PageReceiver108:BroadcastReceiver(){
                 reset()
                 if(op=="tools126")edit.putBoolean("tools126.$id",true) else edit.remove("tools126.$id")
             }
+            "option1077"->{
+                val key=page.substringBefore('.')
+                val i=page.substringAfter('.').toIntOrNull()?:return
+                if(Monitor125.busy() || p.getString("inside$id",null)!=key)return
+                val next=Choice1077.change(Format108.read(c,id),key,i)?:return
+                edit.putString("format108.$id",next.encode())
+            }
             "adjust1077"->if(!Focus1077.adjust(c,id,page))return
             "shot125"->if(owner.className==NextShotWidget::class.java.name && !Call76.locked(c)){
                 val store=DevelopUgandaV269StoryDeskStore
