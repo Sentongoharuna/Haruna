@@ -16,11 +16,12 @@ sizes=[0,0,4,0,1,2,4,8,1,2,4,8]
 instances=[]
 arrays=[]
 def heap(p,end):
+ trace=collections.deque(maxlen=10)
  while p<end:
-  tag=b[p];p+=1;o=i(p)
+  tag=b[p];trace.append((hex(tag),p));p+=1;o=i(p)
   if tag in (255,1,2,3,4,5,6,7,8,0x89,0x8a,0x8b,0x8c,0x8d,0x8e,0x90):
    if tag!=0x90:roots[o]=hex(tag)
-   p+={1:8,2:8,3:12,4:8,6:8,8:12,0x8e:12}.get(tag,4)
+   p+={1:8,2:12,3:12,4:8,6:8,8:12,0x8e:12}.get(tag,4)
   elif tag==0xfe:p+=8
   elif tag==32:
    par=i(p+8);p+=36
@@ -40,7 +41,7 @@ def heap(p,end):
    n=i(p+8);arrays.append((o,p+16,n));p+=16+4*n
   elif tag==35:p+=13+i(p+8)*sizes[b[p+12]]
   elif tag==0xc3:p+=13
-  else:raise ValueError((hex(tag),p,end))
+  else:raise ValueError((hex(tag),p,end,trace,b[p-48:p+24].hex()))
  assert p==end
 while p<len(b):
  tag=b[p];end=p+9+i(p+5);p+=9
@@ -87,3 +88,23 @@ def paths(excluded):
  for k,n in found.most_common(12):print(n,k[:2200])
 paths(set())
 paths({'0x1','0x2','0x3','0x4','0x6','0x8','0x8e'})
+# Show next strong paths after removing each already identified static retention edge.
+for _ in range(5):
+ prev={o:(0,0) for o in roots if roots[o]=='0x5'}
+ q=collections.deque(prev)
+ while q:
+  o=q.popleft()
+  for child,k in links.get(o,()):
+   if child not in prev:
+    prev[child]=(o,k);q.append(child)
+ edge=set()
+ for o in targets:
+  if o not in prev:continue
+  path=[]
+  while prev[o][0]:
+   o,k=prev[o];path.append(label(o)+'.'+strings[k])
+  if (o,k) in edge:continue
+  edge.add((o,k))
+  print('static',' > '.join(reversed(path))[:1800])
+ if not edge:break
+ for o,k in edge:links[o]=[(v,j) for v,j in links[o] if j!=k]

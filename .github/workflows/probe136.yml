@@ -40,4 +40,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: bash diagnostics136/probe136.sh
-      - run: python3 diagnostics136/heap136.py du.hprof
+      - name: Trace camera owners in the standard HPROF format
+        run: |
+          hprof-conv du.hprof standard.hprof || "$ANDROID_HOME/platform-tools/hprof-conv" du.hprof standard.hprof || cp du.hprof standard.hprof
+          python3 diagnostics136/heap136.py du.hprof || python3 diagnostics136/heap136.py standard.hprof
