@@ -1580,22 +1580,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private lateinit var sensorManager: SensorManager
     private var rotationVectorSensor: Sensor? = null
     private var ambientLightSensor: Sensor? = null
-    private lateinit var powerManager: PowerManager
     @Volatile private var thermalStatus =
         PowerManager.THERMAL_STATUS_NONE
-    private var thermalListenerRegistered = false
+    private val cameraHeat = CameraHeat1075(this, DevelopUgandaCameraActivity::onCameraHeat)
 
-    private val thermalStatusListener =
-        PowerManager.OnThermalStatusChangedListener {
-                status ->
-            thermalStatus =
-                status
-
-            runOnUiThread {
-                updateThermalGuard()
-                refreshHud()
-            }
-        }
+    private fun onCameraHeat(status: Int) {
+        thermalStatus = status
+        updateThermalGuard()
+        refreshHud()
+    }
 
     private lateinit var locationManager: LocationManager
 
@@ -2013,18 +2006,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 Sensor.TYPE_LIGHT
             )
 
-        powerManager =
-            getSystemService(
-                Context.POWER_SERVICE
-            ) as PowerManager
-
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q
-        ) {
-            thermalStatus =
-                powerManager.currentThermalStatus
-        }
+        thermalStatus = cameraHeat.read(thermalStatus)
 
         locationManager =
             getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -16299,26 +16281,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
         }
 
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q &&
-            !thermalListenerRegistered
-        ) {
-            try {
-                powerManager.addThermalStatusListener(
-                    thermalStatusListener
-                )
-
-                thermalStatus =
-                    powerManager.currentThermalStatus
-
-                thermalListenerRegistered =
-                    true
-            } catch (_: Exception) {
-                thermalListenerRegistered =
-                    false
-            }
-        }
+        cameraHeat.start()
+        thermalStatus = cameraHeat.read(thermalStatus)
         if (
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
                 PackageManager.PERMISSION_GRANTED &&
@@ -16356,6 +16320,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         zoomBurstCapturing=false; bindAfterZoomBurst=false
         proRestoreSeries?.invoke(); proRestoreSeries=null
         cameraActivityResumed = false
+        cameraHeat.stop()
         if(exposureControl.betweenSegments) { cancelCrashSafeContinuation();cancelStatusSegmentation();exposureControl.end() }
         motionEventsView?.reset()
         uiHandler.removeCallbacks(directorRunnable)
@@ -16386,22 +16351,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         try {
             sensorManager.unregisterListener(this)
         } catch (_: Exception) {
-        }
-
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q &&
-            thermalListenerRegistered
-        ) {
-            try {
-                powerManager.removeThermalStatusListener(
-                    thermalStatusListener
-                )
-            } catch (_: Exception) {
-            }
-
-            thermalListenerRegistered =
-                false
         }
 
         super.onPause()
@@ -24955,6 +24904,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onDestroy() {
+        cameraHeat.stop()
         vision101?.close();vision101=null
         watch9712.cancel()
         readings27?.release()

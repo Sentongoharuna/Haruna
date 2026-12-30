@@ -36,7 +36,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
     private var entryOnly=false
-    private var actionGroup1074=0
     private var grid55=""
     private var skinsOnly=false
     private var detailOnly=false
@@ -51,7 +50,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
         lens51=arguments?.getString("duLens51").orEmpty()
         super.onCreate(arguments)
-        actionGroup1074=arguments?.getString("group1074")?.toIntOrNull()?:0
         grid55=arguments?.getString("duCheck").orEmpty()
         skinsOnly = arguments?.getString("duCheck")=="skins30"
         detailOnly = arguments?.getString("duCheck")=="detail28"
@@ -278,7 +276,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
             else if(grid55=="heat9713")listOf<Pair<String,()->Unit>>(Pair("heat9713",{heatProof9713(this,app)}))
             else if(grid55=="director116")listOf<Pair<String,()->Unit>>(Pair("director116",{proof116(this,app)}))
-            else if(grid55=="actions1074")listOf<Pair<String,()->Unit>>(Pair("actions1074",{widgetProof1071(this,app,actionGroup1074)}))
+            else if(grid55=="actions1074")listOf<Pair<String,()->Unit>>(Pair("actions1074",{widgetProof1071(this,app,launchTools=true)}))
             else if(grid55=="privacy1074")listOf<Pair<String,()->Unit>>(Pair("privacy1074",{privacy1074(this,app)}))
             else if(grid55=="widgets1071")listOf<Pair<String,()->Unit>>(Pair("widgets1071",{widgetProof1071(this,app)}))
             else if(grid55=="picker104")listOf<Pair<String,()->Unit>>(Pair("picker104",{capturePickers104(this,app)}))

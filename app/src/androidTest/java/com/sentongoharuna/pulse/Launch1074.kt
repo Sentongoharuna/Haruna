@@ -33,6 +33,13 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
         override fun onActivitySaveInstanceState(a:Activity,state:Bundle){}
         override fun onActivityDestroyed(a:Activity){}
     }
+    // No host reset, app restart or forced collection between launches.
+    val heap = File(dir,"memory.csv").apply {
+        writeText("widget,key,heapBeforeBytes,heapLimitBytes\n")
+    }
+    val runtime = Runtime.getRuntime()
+    val cameras = mutableListOf<java.lang.ref.WeakReference<Activity>>()
+    var peak = 0L
     val failures=mutableListOf<String>()
     fun foreground()=test.startActivitySync(Intent(c,WidgetControl1071Activity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
@@ -40,6 +47,9 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
     app.registerActivityLifecycleCallbacks(callbacks)
     try{
         for(e in entries){
+            val used = runtime.totalMemory() - runtime.freeMemory()
+            peak = maxOf(peak, used)
+            heap.appendText("${e.number},${e.key},$used,${runtime.maxMemory()}\n")
             val label="${e.number} ${e.key}"
             try{
                 if(base.isFinishing || base.isDestroyed || !base.hasWindowFocus()){
@@ -95,6 +105,11 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
                 android.util.Log.e("DU1074",msg)
             }finally{
                 val closing=seen.distinct().asReversed()
+                closing.forEach { activity ->
+                    if (activity is DevelopUgandaCameraActivity || activity is DevelopUgandaLiveActivity) {
+                        cameras.add(java.lang.ref.WeakReference(activity))
+                    }
+                }
                 test.runOnMainSync{closing.forEach{if(!it.isDestroyed && !it.isFinishing)it.finish()}}
                 // Let Android dispatch destruction and release camera surfaces
                 // before launching a new task, even when animations are off.
@@ -107,5 +122,20 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
         app.unregisterActivityLifecycleCallbacks(callbacks)
         test.runOnMainSync{base.finish()}
     }
+    // Test-only collection after all 259 measurements. Give the platform time
+    // to drain pending camera close callbacks before checking old screens.
+    test.waitForIdleSync()
+    repeat(3) {
+        SystemClock.sleep(500)
+        runtime.gc()
+        System.runFinalization()
+    }
+    val retained = cameras.count { it.get() != null }
+    val after = runtime.totalMemory() - runtime.freeMemory()
+    val result = "launched=${entries.size} cameras=${cameras.size} retained=$retained peakBefore=$peak after=$after limit=${runtime.maxMemory()}"
+    File(dir,"retention.txt").writeText(result+"\n")
+    android.util.Log.i("DU1074", result)
+    check(cameras.size >= 16 && retained <= 1) { result }
+    check(peak < runtime.maxMemory() * 4 / 5) { result }
     check(failures.isEmpty()){failures.take(12).joinToString(" / ")}
 }

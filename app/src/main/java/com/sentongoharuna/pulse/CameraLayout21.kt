@@ -63,7 +63,11 @@ internal object CameraLayout21 {
         return LayerDrawable(arrayOf<Drawable>(rim,StudioHardware.plate(skin,StudioHardware.Part.KEY,c.resources.displayMetrics.density,
             (radius-inset).coerceAtLeast(0f),skin.accent,selected))).apply{setLayerInset(1,inset,inset,inset,inset)}
     }
-    private class Mark(val look:InterfaceSkin,val selected:Boolean,val surface:Drawable)
+    // ToolFace60 and other custom backgrounds can own their host view. A strong
+    // value here would lead back to the weak map key and keep its Activity alive.
+    private class Mark(val look: InterfaceSkin, val selected: Boolean, surface: Drawable) {
+        val surface = java.lang.ref.WeakReference(surface)
+    }
     private val seen=WeakHashMap<View,Mark>()
     private val watchers=WeakHashMap<View,ViewTreeObserver.OnGlobalLayoutListener>()
     fun observe(root:View){
@@ -104,7 +108,7 @@ internal object CameraLayout21 {
         if(card && v.tag!="studio_section_tab" && v.tag!="gi4_professional_record_tally" && v.tag!="gi4_record_control_area"){
             val old=seen[v]
             val selected=v.isSelected || v.isActivated
-            if(old==null || old.look!==s || old.selected!=selected || old.surface!==bg){
+            if(old==null || old.look!==s || old.selected!=selected || old.surface.get()!==bg){
                 val l=v.paddingLeft;val t=v.paddingTop;val r=v.paddingRight;val b=v.paddingBottom
                 val surface=face(v.context,selected,s.corners.coerceAtLeast(4),s)
                 v.background=surface;v.setPadding(l,t,r,b)

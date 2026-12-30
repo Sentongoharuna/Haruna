@@ -336,22 +336,14 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var lastV233LiveColorMonitorKey = ""
     private var v229LiveColorOverlayLabel = "AUTO"
 
-    private lateinit var livePowerManager: PowerManager
     @Volatile private var liveThermalStatus =
         PowerManager.THERMAL_STATUS_NONE
-    private var liveThermalListenerRegistered =
-        false
+    private val liveHeat = CameraHeat1075(this, DevelopUgandaLiveActivity::onLiveHeat)
 
-    private val liveThermalStatusListener =
-        PowerManager.OnThermalStatusChangedListener {
-                status ->
-            liveThermalStatus =
-                status
-
-            runOnUiThread {
-                updateSignals()
-            }
-        }
+    private fun onLiveHeat(status: Int) {
+        liveThermalStatus = status
+        updateSignals()
+    }
 
     private var reporterName = "CITIZEN"
     private var storyId = "--"
@@ -449,30 +441,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         )
 
-        livePowerManager =
-            getSystemService(
-                Context.POWER_SERVICE
-            ) as PowerManager
-
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q
-        ) {
-            liveThermalStatus =
-                livePowerManager.currentThermalStatus
-
-            try {
-                livePowerManager.addThermalStatusListener(
-                    liveThermalStatusListener
-                )
-
-                liveThermalListenerRegistered =
-                    true
-            } catch (_: Exception) {
-                liveThermalListenerRegistered =
-                    false
-            }
-        }
+        liveThermalStatus = liveHeat.read(liveThermalStatus)
+        liveHeat.start()
 
         loadLiveIdentity()
         loadLiveCameraPreferences()
@@ -544,22 +514,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         recording?.stop()
         recording = null
 
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q &&
-            liveThermalListenerRegistered
-        ) {
-            try {
-                livePowerManager.removeThermalStatusListener(
-                    liveThermalStatusListener
-                )
-            } catch (_: Exception) {
-            }
-
-            liveThermalListenerRegistered =
-                false
-        }
-
+        liveHeat.stop()
         super.onDestroy()
     }
 
