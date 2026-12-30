@@ -1,4 +1,4 @@
-BUILD SUCCESSFUL in 40s
+BUILD SUCCESSFUL in 3m 40s
 app 636 passed
 callserver 45 passed
 PASS: committed-source contracts verified
@@ -6,7 +6,7 @@ PASS: committed-source contracts verified
 Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
 package: name='com.sentongoharuna.pulse.camera90' versionCode='30008' versionName='300.08-main107.5' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 41 widget previews with distinct layouts and fallback images
-4022e08121239f6f14e790944949468b5cdd226c0d58c9d5d4d0b067fb3d58c7  /dev/shm/du1075/release/DU-Camera-107.5-V300.08.apk
-30163980839fdc6b41293fc559d97db96ae4fa87
+ea71d54b83c1a554466313818afdbaa1dc18ad7a587515e4d25442883afa1895  /dev/shm/du1075/release/DU-Camera-107.5-V300.08.apk
+d7022879acdb6a1ec7153a169b3db482f285a518
 41 packaged picker images identical to checked source resources
 Android permission list unchanged

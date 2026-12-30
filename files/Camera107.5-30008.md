@@ -5,6 +5,7 @@ Signed ARM64 test build for installation over 107.4.
 * Closed camera screens can be collected even when their custom button backgrounds refer back to the buttons. The shared layout cache now keeps only a weak reference to each background.
 * Main, Interview, TikTok, Status and Live use the application thermal service. The listener refers weakly to its screen and ignores callbacks from old registrations. Recording priority, thermal protection, user stop controls and take finalization remain in place.
 * CameraX callbacks can deliver exposure and lens measurements while the camera is active without keeping old camera windows alive.
+* When an idle camera unbinds, DU detaches its preview surface provider so the last CameraX request can release the screen.
 * All 41 widgets keep local scrolling, page navigation, Back, Home and per-copy privacy. The ⋯ menu stays in the widget. The labelled ↗ button explicitly opens a separate tool when needed.
 
 ## Verification
