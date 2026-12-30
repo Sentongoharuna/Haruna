@@ -13,7 +13,9 @@ adb install -g runner/test.apk
 test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | grep -F Scanner108Activity
+launchers=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app")
+grep -q "$app/" <<<"$launchers"
+if grep -q Scanner108Activity <<<"$launchers"; then echo "Unexpected standalone Scanner launcher"; exit 1; fi
 timeout 280s adb shell am instrument -w -e duCheck scanner108 "$runner" |tee proof94/result.txt
 if ! grep -F 'OK (1 device tests)' proof94/result.txt;then
   adb logcat -d -b crash |tail -45

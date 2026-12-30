@@ -29,7 +29,7 @@ internal enum class ShootMode(val title:String,val still:Boolean=false,val pro:B
 internal class ShootingDial(
     private val host:Activity, resolution:View?, private val current:()->ShootMode,
     private val available:()->List<ShootMode>, private val change:(ShootMode)->Unit,
-    private val controls:()->Unit
+    private val controls:()->Unit, private val captureBusy:()->Boolean
 ):LinearLayout(host){
     private val skin get()=InterfaceSkin.active(host).forCamera()
     private val d=resources.displayMetrics.density
@@ -417,6 +417,20 @@ internal class ShootingDial(
         arrange()
         post{if(isAttachedToWindow && layoutLevel!=CameraLayout21.level(host))arrange()}
     }
+    // Scanner is a tool. Keep the caller and its saved shooting mode on the back stack.
+    fun openScanner(){
+        if(host.isFinishing || host.isDestroyed || !isAttachedToWindow)return
+        if(captureBusy() || controller?.isRolling==true || ModeFaces.session()!=null ||
+            ScanPixels108.busy() || Guidance95.busy(host) || Routes102.busy()){
+            Toast.makeText(host,"Finish the take or call before scanning",Toast.LENGTH_SHORT).show()
+            return
+        }
+        controller?.feedback("open")
+        rail.visibility=GONE
+        refresh()
+        controller?.dismissModes()
+        host.startActivity(android.content.Intent(host,Scanner108Activity::class.java))
+    }
     fun choices21()=available()
     fun select21(m:ShootMode){if(m in available())select(m)}
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){
@@ -479,6 +493,10 @@ internal class ShootingDial(
             }
             line.addView(k,LayoutParams(-2,-2).apply {marginEnd=dp(4)})
         }
+        line.addView(key("Scanner","m4_pick_SCANNER"){openScanner()}.apply{
+            contentDescription="Scanner, scan documents"
+            setPadding(dp(10),dp(3),dp(10),dp(3))
+        },LayoutParams(-2,-2))
         line.post{
             if(rail.isShown && line.childCount>0 && rail.width>0){
                 val left=maxOf(0,(rail.width-line.getChildAt(0).width)/2)

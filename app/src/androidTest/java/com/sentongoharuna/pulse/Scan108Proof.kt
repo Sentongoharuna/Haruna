@@ -51,7 +51,9 @@ private fun fixture108(c:Context):File{
 
 internal fun scannerProof108(test:Instrumentation,c:Context){
     val dir=File(c.filesDir,"proof108").apply{mkdirs()}
-    val a=test.startActivitySync(Intent(c,Scanner108Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Scanner108Activity
+    val camera=test.startActivitySync(ModeManager.intent(c,DevelopUgandaCameraPage.MAIN,ShootMode.VIDEO)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    lateinit var a:Scanner108Activity
     fun ui(action:()->Unit)=test.runOnMainSync(action)
     fun find(label:String,v:View=a.window.decorView):View?{
         if(!v.isShown)return null
@@ -68,6 +70,24 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
             SystemClock.sleep(120)
         }
     }
+    val monitor=test.addMonitor(Scanner108Activity::class.java.name,null,false)
+    try{
+        val decor=camera.window.decorView
+        waitFor("main mode picker"){camera.hasWindowFocus() && decor.findViewWithTag<View>("m4_console")!=null}
+        ui{
+            val dial=decor.findViewWithTag<ShootingDial>("m4_console")
+            dial.show57()
+            val key=requireNotNull(decor.findViewWithTag<TextView>("m4_pick_SCANNER"))
+            check(key.text.toString()=="Scanner" && key.isShown)
+            val guard=Any()
+            Load104.cinema(guard,true)
+            try{check(key.performClick())}finally{Load104.cinema(guard,false)}
+            check(monitor.hits==0 && !camera.isFinishing)
+            check(key.performClick())
+        }
+        a=test.waitForMonitorWithTimeout(monitor,15000) as Scanner108Activity
+        ui{check(camera.taskId==a.taskId && !camera.isFinishing)}
+    }finally{test.removeMonitor(monitor)}
     fun tap(label:String){
         waitFor(label){find(label)!=null}
         ui{check(find(label)!!.performClick())}
@@ -238,5 +258,9 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         check(imported.size==2)
         imported.forEach{it.file.delete()}
         pageFile.delete()
-    }finally{ui{a.finish()}}
+    }finally{
+        ui{a.finish()}
+        try{waitFor("return to Video"){camera.hasWindowFocus() && ModeManager.explicit(camera)==ShootMode.VIDEO}}
+        finally{ui{camera.finish()}}
+    }
 }

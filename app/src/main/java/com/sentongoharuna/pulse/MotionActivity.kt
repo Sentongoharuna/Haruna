@@ -63,7 +63,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         }
         wheel=ShootingDial(this,null,{mode},{ModeManager.modes(this,page,lens?.id,mode)},{ m->
             ModeManager.switch(this,page,m,lens?.id,{taking || stopping},{release()})
-        },{settings()})
+        },{settings()},{taking || stopping})
         bar.addView(wheel,LinearLayout.LayoutParams(-1,-2))
         val keys=LinearLayout(this).apply {gravity=Gravity.CENTER}
         val close=WorkflowSetup.button(this,"Back","m4_return"){finish()}

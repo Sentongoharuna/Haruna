@@ -21,7 +21,7 @@ internal class ModeConsole(
     fun attach(deck:LinearLayout,root:FrameLayout,preview:PreviewView,readout:View){
         val dial=ShootingDial(a,readout,{m},{ModeManager.modes(a,page,lens(),m)},
             {next->ModeManager.switch(a,page,next,lens(),busy,release)},
-            {ModePanel.show(a,page,m,camera(),busy,{monitor?.refresh()},rebind,preview)})
+            {ModePanel.show(a,page,m,camera(),busy,{monitor?.refresh()},rebind,preview)},busy)
         LiveIsland.install(a,page,root,deck,preview,camera,busy){m}
         wheel=dial
         deck.addView(dial,LinearLayout.LayoutParams(-1,-2))
