@@ -85,11 +85,18 @@ class Scan1081Test {
         val i=117*w+117
         q[i+2]=grey(0)
         for(y in 112..127)for(x in 112..127)p[y*w+x]=grey(255)
+        // Simulate a reflection continuing past a tile edge over the last digit of a price.
+        val digit=117*w+132
+        for(x in 128..132){p[117*w+x]=grey(255);q[117*w+x+2]=grey(224)}
+        q[digit+2]=grey(16)
+        p[50*w+50]=grey(255)
         assertTrue(Paper108.inspect(p,w,w).any{it.fault==Paper108.Fault.GLARE})
         val before=p.copyOf()
         assertEquals(0,Paper108.merge(p,sample(),w,w) {})
         assertArrayEquals(before,p)
-        assertEquals(256,Paper108.merge(p,q,w,w) {})
+        assertEquals(261,Paper108.merge(p,q,w,w) {})
+        assertEquals(grey(16),p[digit])
+        assertEquals(grey(255),p[50*w+50])
         assertEquals(grey(0),p[i])
         for(k in p.indices)if(p[k]!=before[k])assertEquals(grey(255),before[k])
     }

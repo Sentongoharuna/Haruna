@@ -100,13 +100,32 @@ internal object Paper108 {
             for(x in max(-range,ox-stride)..min(range,ox+stride))tryShift(x,y)
         if(best*100<ink.size*52)return 0
         val dy=(offset.toDouble()/w).roundToInt();val dx=offset-dy*w
-        var changed=0
+        // The tile threshold identifies the core of a reflection. Its curved boundary
+        // can cross into a neighbouring tile and cover only one digit there. Trace
+        // connected clipped runs so the boundary is never cut off at a tile seam.
+        val reached=java.util.BitSet(p.size)
+        val queue=java.util.ArrayDeque<Int>()
+        fun add(i:Int){
+            if(!reached[i] && clipped(p[i])){
+                reached.set(i)
+                queue.addLast(i)
+            }
+        }
         for(m in glare){
             check()
-            for(y in m.y until m.bottom)for(x in m.x until m.right){
-                if(x+dx !in 0 until w || y+dy !in 0 until h)continue
-                val i=y*w+x
-                if(clipped(p[i]) && !clipped(b[i+offset])){p[i]=b[i+offset];changed++}
+            for(y in m.y until m.bottom)for(x in m.x until m.right)add(y*w+x)
+        }
+        var changed=0;var visited=0
+        while(queue.isNotEmpty()){
+            if(visited++%2048==0)check()
+            val i=queue.removeFirst()
+            val x=i%w;val y=i/w
+            if(x>0)add(i-1)
+            if(x+1<w)add(i+1)
+            if(y>0)add(i-w)
+            if(y+1<h)add(i+w)
+            if(x+dx in 0 until w && y+dy in 0 until h && !clipped(b[i+offset])){
+                p[i]=b[i+offset];changed++
             }
         }
         return changed
