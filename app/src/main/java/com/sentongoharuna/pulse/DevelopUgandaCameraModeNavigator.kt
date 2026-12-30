@@ -118,28 +118,41 @@ object DevelopUgandaCameraModeNavigator {
         )
 
         val destinations = DevelopUgandaCameraModeRoutes.all()
+        fun scanner()=activity.window.decorView.findViewWithTag<ShootingDial>("m4_console")
+        fun scan(dial:ShootingDial){
+            if(handoffInFlight || !canNavigate())return
+            dial.openScanner()
+        }
         fun chooseMode() {
             if (handoffInFlight) return
-            val labels = destinations.map { it.displayName + "\n" + DevelopUgandaCameraModeRoutes.guidance(it.page).first }
+            val dial=scanner()
+            val tools=if(dial==null)emptyList() else listOf("Scanner\nScan a document or open saved scans")
+            val labels = tools + destinations.map { it.displayName + "\n" + DevelopUgandaCameraModeRoutes.guidance(it.page).first }
             DevelopUgandaDialogStyler.PageBuilder(activity).setTitle("Camera modes")
-                .setSingleChoiceItems(labels.toTypedArray(), destinations.indexOfFirst { it.page == current }) { dialog, index ->
+                .setSingleChoiceItems(labels.toTypedArray(), tools.size + destinations.indexOfFirst { it.page == current }) { dialog, position ->
                     dialog.dismiss()
-                    if (destinations[index].page != current) strip.getChildAt(index).performClick()
+                    val index=position-tools.size
+                    if(index<0)scan(requireNotNull(dial))
+                    else if (destinations[index].page != current) strip.getChildAt(index).performClick()
                 }.setNeutralButton("Dock studio"){_,_->IconStudio973(strip.icons).show()}
                 .setNegativeButton("Close", null).show()
         }
         fun shortcuts99(index:Int,button:View){
             val prefs=IconDock973.prefs(activity)
             val same=destinations[index].page==current
-            val items=listOf(if(same)"Camera settings" else "Open "+destinations[index].displayName,
+            val dial=scanner()
+            val tools=if(dial==null)emptyList() else listOf("Scanner")
+            val items=tools + listOf(if(same)"Camera settings" else "Open "+destinations[index].displayName,
                 "Current picture controls","Current engine and presets","Arrange dock","Dock studio","All cameras",
                 if(prefs.getBoolean("face99",false))"Use Island theme colour" else "Use camera signature colours",
                 "Glass studio","Lens and resolution · "+destinations[index].displayName,
                 "Picture controls · "+destinations[index].displayName,"Presets · "+destinations[index].displayName)
             android.app.AlertDialog.Builder(activity).setTitle(destinations[index].displayName+"  /  Quick tools")
-                .setItems(items.toTypedArray()){d,i->
+                .setItems(items.toTypedArray()){d,position->
                     d.dismiss()
+                    val i=position-tools.size
                     when(i){
+                        -1->scan(requireNotNull(dial))
                         7->ThemeStudio992(activity).show()
                         in 8..10->if(same){
                             activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.shortcuts99(i-8)

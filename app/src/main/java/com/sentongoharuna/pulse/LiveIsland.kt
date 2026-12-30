@@ -375,7 +375,7 @@ internal class LiveIsland private constructor(
         }
         val group57=row()
         key(group57,"top57","Status"){modes57.openStatus()}
-        key(group57,"modes57","Modes"){modes57.openModes()}
+        key(group57,"modes57","Modes"){invoke62("Mode")}
         key(group57,"options57","Islands"){reveal63(camera63);categories63.visibility=VISIBLE}
         key(row(),"outputs57","Interview take files"){fold(false);TakeFiles56.show(a)}
         if(page==DevelopUgandaCameraPage.INTERVIEW)key(row(),"interview27","Interview Intelligence    ▾"){

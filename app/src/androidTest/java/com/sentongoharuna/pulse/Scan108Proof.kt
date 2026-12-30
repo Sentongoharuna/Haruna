@@ -70,20 +70,42 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
             SystemClock.sleep(120)
         }
     }
+    fun shot(name:String){
+        SystemClock.sleep(500)
+        val b=requireNotNull(test.uiAutomation.takeScreenshot())
+        File(dir,"$name.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
+        b.recycle()
+    }
     val monitor=test.addMonitor(Scanner108Activity::class.java.name,null,false)
     try{
         val decor=camera.window.decorView
-        waitFor("main mode picker"){camera.hasWindowFocus() && decor.findViewWithTag<View>("m4_console")!=null}
+        waitFor("visible mode control"){
+            camera.hasWindowFocus() && decor.findViewWithTag<View>("cam62_Mode")?.isShown==true
+        }
+        ui{check(requireNotNull(decor.findViewWithTag<View>("cam62_Mode")).performClick())}
+        val rect=Rect()
+        waitFor("Scanner visible without scrolling"){
+            val key=decor.findViewWithTag<View>("m4_pick_SCANNER")
+            key!=null && key.isShown && key.getGlobalVisibleRect(rect) && rect.width()==key.width &&
+                rect.height()==key.height && rect.width()>0 && rect.height()>0
+        }
+        shot("ModePicker")
+        val point=IntArray(2)
         ui{
-            val dial=decor.findViewWithTag<ShootingDial>("m4_console")
-            dial.show57()
             val key=requireNotNull(decor.findViewWithTag<TextView>("m4_pick_SCANNER"))
             check(key.text.toString()=="Scanner" && key.isShown)
             val guard=Any()
             Load104.cinema(guard,true)
             try{check(key.performClick())}finally{Load104.cinema(guard,false)}
             check(monitor.hits==0 && !camera.isFinishing)
-            check(key.performClick())
+            key.getLocationOnScreen(point)
+            point[0]+=key.width/2;point[1]+=key.height/2
+        }
+        val down=SystemClock.uptimeMillis()
+        for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)){
+            val ev=android.view.MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point[0].toFloat(),point[1].toFloat(),0)
+            ev.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try{test.sendPointerSync(ev)}finally{ev.recycle()}
         }
         a=test.waitForMonitorWithTimeout(monitor,15000) as Scanner108Activity
         ui{check(camera.taskId==a.taskId && !camera.isFinishing)}
@@ -91,12 +113,6 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
     fun tap(label:String){
         waitFor(label){find(label)!=null}
         ui{check(find(label)!!.performClick())}
-    }
-    fun shot(name:String){
-        SystemClock.sleep(500)
-        val b=requireNotNull(test.uiAutomation.takeScreenshot())
-        File(dir,"$name.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
-        b.recycle()
     }
     try{
         waitFor("bound camera"){a.available() && find("0 SHEETS")!=null || a.available() && a.surface.papers.isNotEmpty()}

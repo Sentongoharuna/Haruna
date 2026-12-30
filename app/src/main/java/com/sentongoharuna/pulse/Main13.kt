@@ -172,6 +172,9 @@ internal class Main13(private val v:Vision101):SensorEventListener{
         when(page){0->record();1->steady();2->coach();else->review()}
     }
     private fun record(){
+        a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.let{dial->
+            key(row(),"scanner","Scanner"){close();dial.openScanner()}
+        }
         val id=profile(a)
         val copies=if(id==4||Vault98.prefs(a).getInt("segment",0)>0)2 else 1
         val minutes=Engine13.minutes(free,rate13,copies)

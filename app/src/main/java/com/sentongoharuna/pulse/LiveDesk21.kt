@@ -220,12 +220,12 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
             }
             "Modes"->{
                 val wheel=dial
+                if(wheel!=null)key(row(),"Scanner","modeSCANNER"){ready{close();wheel.openScanner()}}
                 val choices=wheel?.choices21().orEmpty().filter{level==2 || !it.expert && (level>0 || !it.pro && !it.motion)}
                 for(group in choices.chunked(2)){
                     val r=row()
                     for(m in group)key(r,m.title,"mode"+m.name,m==e.mode()){ready{close();wheel?.select21(m)}}
                 }
-                if(wheel!=null)key(row(),"Scanner","modeSCANNER"){ready{close();wheel.openScanner()}}
                 if(choices.isEmpty())note("This camera has a fixed capture mode.")
             }
             "Zoom"->zoom(level==2)

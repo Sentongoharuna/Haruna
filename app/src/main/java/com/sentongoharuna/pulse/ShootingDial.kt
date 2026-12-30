@@ -38,8 +38,24 @@ internal class ShootingDial(
     private val line=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false}
     private val rail=HorizontalScrollView(host).apply {
         isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER
-        tag="m4_strip";visibility=GONE
+        tag="m4_strip"
         addView(line,FrameLayout.LayoutParams(-2,-2))
+    }
+    // Keep the document tool in view while lens-dependent shooting modes scroll.
+    private val picker=LinearLayout(host).apply{
+        orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;isBaselineAligned=false
+        visibility=GONE
+        addView(rail,LayoutParams(0,-2,1f))
+        addView(TextView(host).apply{
+            tag="m4_pick_SCANNER";text="Scanner";contentDescription="Scanner, scan documents"
+            isFocusable=true;gravity=Gravity.CENTER;isSingleLine=true
+            typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+            textSize=14f;setTextColor(0xff171007.toInt())
+            if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            background=GradientDrawable().apply{cornerRadius=dp(14).toFloat();setColor(0xffffbb00.toInt())}
+            setPadding(dp(5),0,dp(5),0)
+            setOnClickListener{openScanner()}
+        },LayoutParams(dp(84),dp(48)).apply{marginStart=dp(5)})
     }
     private fun frame(active:Boolean)=GradientDrawable().apply {
         setColor(if(active)ColorUtils.blendARGB(0xff0b1b26.toInt(),CameraPreviewStyle.accent(host),.15f) else 0xdd091922.toInt())
@@ -265,7 +281,7 @@ internal class ShootingDial(
         val full=next==1
         if(!full){
             removeCallbacks(settle57);scrolling57=false
-            rail.visibility=GONE;hint.visibility=GONE
+            picker.visibility=GONE;hint.visibility=GONE
             if(rail.childCount>0)line.removeAllViews()
         }
         val work=layoutLevel==2 || current().motion
@@ -284,11 +300,11 @@ internal class ShootingDial(
         if(!full)refreshLabel()
     }
     fun show57(){
-        val c=controller?:return
-        if(c.isRolling)return
-        c.openModes()
-        rail.visibility=VISIBLE;refresh()
-        c.enter(rail,false)
+        val c=controller
+        if(captureBusy() || c?.isRolling==true)return
+        if(c!=null)c.openModes() else fold57(1)
+        picker.visibility=VISIBLE;refresh()
+        c?.enter(picker,false)
     }
     fun arrange(){
         val level=CameraLayout21.level(host)
@@ -305,7 +321,7 @@ internal class ShootingDial(
         if(Pro59.spec(host).surface==0)background=null
         expandedFace=background
         shortcuts.visibility=if(work)GONE else VISIBLE
-        rail.visibility=GONE
+        picker.visibility=GONE
         if(!work){
             fun strip():LinearLayout {
                 val strip=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false}
@@ -402,7 +418,7 @@ internal class ShootingDial(
         extra60.visibility=GONE
         addView(tray58,LayoutParams(-1,-2))
         addView(hint,LayoutParams(-1,-2))
-        addView(rail,LayoutParams(-1,-2))
+        addView(picker,LayoutParams(-1,-2))
         addView(shortcuts,LayoutParams(-1,-2))
         val wrap=object:HorizontalScrollView(host){
             init{isHorizontalScrollBarEnabled=false;isFillViewport=true;addView(bar)}
@@ -426,7 +442,7 @@ internal class ShootingDial(
             return
         }
         controller?.feedback("open")
-        rail.visibility=GONE
+        picker.visibility=GONE
         refresh()
         controller?.dismissModes()
         host.startActivity(android.content.Intent(host,Scanner108Activity::class.java))
@@ -440,19 +456,19 @@ internal class ShootingDial(
     private fun select(m:ShootMode){
         if(controller?.isRolling==true || m !in available())return
         controller?.feedback("select")
-        rail.visibility=GONE
+        picker.visibility=GONE
         if(m!=current())change(m)
         refresh()
     }
     private fun expand(){
-        if(rail.visibility!=VISIBLE && controller!=null){show57();return}
-        if(rail.visibility==VISIBLE)controller?.feedback("close")
-        rail.visibility=if(rail.visibility==VISIBLE)GONE else VISIBLE
+        if(picker.visibility!=VISIBLE && controller!=null){show57();return}
+        if(picker.visibility==VISIBLE)controller?.feedback("close")
+        picker.visibility=if(picker.visibility==VISIBLE)GONE else VISIBLE
         refresh()
     }
     private fun refreshLabel(){
         val m=current()
-        val open=rail.visibility==VISIBLE
+        val open=picker.visibility==VISIBLE
         label.text=m.title+if(open)"  ▾" else "  ▴"
         label.contentDescription=m.title+if(open)", close modes" else ", show modes"
         tools.text=if(m.expert)"Expert" else if(m.pro)"Pro" else "Set"
@@ -464,7 +480,7 @@ internal class ShootingDial(
         refreshLabel()
         val m=current()
         line.removeAllViews()
-        val open=rail.visibility==VISIBLE
+        val open=picker.visibility==VISIBLE
         hint.visibility=if(open && resources.configuration.screenHeightDp>510)VISIBLE else GONE
         if(!open)return
         scrolling57=false
@@ -493,10 +509,6 @@ internal class ShootingDial(
             }
             line.addView(k,LayoutParams(-2,-2).apply {marginEnd=dp(4)})
         }
-        line.addView(key("Scanner","m4_pick_SCANNER"){openScanner()}.apply{
-            contentDescription="Scanner, scan documents"
-            setPadding(dp(10),dp(3),dp(10),dp(3))
-        },LayoutParams(-2,-2))
         line.post{
             if(rail.isShown && line.childCount>0 && rail.width>0){
                 val left=maxOf(0,(rail.width-line.getChildAt(0).width)/2)

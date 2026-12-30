@@ -125,6 +125,9 @@ internal class FieldDesk9732(private val dock:IconDock973){
         when(tab){0->access();1->frame();2->exposure();3->sound();4->plan();5->takes()}
     }
     private fun access(){
+        a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.let{dial->
+            key(row(),"Scanner","scanner"){guard{dialog.dismiss();dial.openScanner()}}
+        }
         (a as? DevelopUgandaCameraActivity)?.mainVision101()?.let{v->
             key(row(),"Main Camera   /   Record & motion","engine13",true){dialog.dismiss();v.engine.open()}
             key(row(),"Main Camera   /   Zoom & light","range12",true){dialog.dismiss();v.desk.open()}
