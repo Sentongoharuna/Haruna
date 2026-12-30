@@ -398,6 +398,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // Keep each camera deadline and the 1190 s external watchdog.
                         else if(name=="cinema94") future.get(1100L,TimeUnit.SECONDS)
                         else if(name=="widgets1071") future.get(1150L,TimeUnit.SECONDS)
+                        else if(name=="cameras1075") future.get(1200L,TimeUnit.SECONDS)
                         else if(name=="actions1074") future.get(2240L,TimeUnit.SECONDS)
                         else if(name=="privacy1074") future.get(330L,TimeUnit.SECONDS)
                         else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
