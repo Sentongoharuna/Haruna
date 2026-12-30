@@ -11,6 +11,22 @@ import java.io.DataInputStream
 internal object Catalog1077 {
     const val PREVIEW="study."
     data class Card(val key:String,val title:String,val destination:String,val links:String){
+        // A sample state is never a device status. Keep destinations stable while
+        // the actual state (including Off, unverified and unconfigured) changes.
+        fun liveTitle(number:Int)=when(title){
+            "Connected" -> "VPN status"
+            "Connecting" -> "Handshake"
+            "Interrupted" -> "Recovery"
+            "Running" -> if(number==41)"Round status" else "Timer status"
+            "Paused" -> "Pause controls"
+            "Time up" -> "Time limit"
+            "Around Kampala" -> "Local area"
+            "Incoming call" -> "Incoming calls"
+            "Active call" -> "Call status"
+            "Call ended" -> "Last call"
+            "Unlock" -> "Privacy"
+            else -> title
+        }
         fun matches(keys:Set<String>):List<String> = links.split(' ').flatMap { pattern ->
             if(pattern.endsWith('*'))keys.filter{it.startsWith(pattern.dropLast(1))}
             else listOfNotNull(pattern.takeIf{it in keys})

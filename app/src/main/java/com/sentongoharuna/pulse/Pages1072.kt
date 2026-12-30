@@ -41,7 +41,7 @@ internal object Pages1072 {
                     setTextViewText(R.id.reload1072,"↻")
                     setTextViewTextSize(R.id.reload1072,android.util.TypedValue.COMPLEX_UNIT_SP,22f)
                     setContentDescription(R.id.reload1072,"Refresh")
-                    setTextViewText(R.id.focus1077,if(f.w<300)"Explore" else feature.title)
+                    setTextViewText(R.id.focus1077,if(f.w<300)"Explore" else feature.liveTitle(number))
                     setOnClickPendingIntent(R.id.focus1077,Page108.key(c,id,"go",feature.key))
                 }
                 if(f.w<205){
@@ -128,6 +128,18 @@ internal object Pages1072 {
             pages.putAll(original)
         }
         val cards=Catalog1077.cards(c,number)
+        // Providers often give several buttons the same widget title. Preserve
+        // their underlying values and destinations but name each route clearly.
+        if(!busy){
+            val repeated=pages.values.groupingBy{it.title}.eachCount()
+            for(design in cards){
+                val old=pages[design.key]?:continue
+                if((repeated[old.title]?:0)<2 || design.title==old.title)continue
+                val reading=if(old.title==copy.name || old.title in old.body)old.body
+                    else listOf(old.title,old.body).filter{it.isNotBlank()}.joinToString(" · ")
+                pages[design.key]=old.copy(title=design.liveTitle(number),body=reading)
+            }
+        }
         val additions=cards.filter{it.key.startsWith("focus.")}
         val focus=Focus1077(c,id,number,pages)
         if(!busy){
@@ -135,6 +147,14 @@ internal object Pages1072 {
                 val match=card.matches(pages.keys).firstOrNull()
                 pages[card.key]=panels[card.title]?:Section(card.title,
                     pages[match]?.body?:copy.name,"","Details",op("go",match?:STATUS))
+            }
+        }
+        fun nameFocus(){
+            if(busy)return
+            for(design in additions){
+                val s=pages[design.key]?:continue
+                val label=design.liveTitle(number)
+                if(s.title!=label)pages[design.key]=s.copy(title=label)
             }
         }
         if(!busy && selected==STATUS){
@@ -148,6 +168,7 @@ internal object Pages1072 {
             return Catalog1077.preview(c,id,number,sample,pages)
         }
         if(selected.startsWith(Actions1074.PREFIX)){
+            nameFocus()
             return Actions1074.panel(c,id,selected.removePrefix(Actions1074.PREFIX),pages,frame.known && frame.h<151,number)
         }
         val keys=pages.keys.toList()
@@ -162,6 +183,7 @@ internal object Pages1072 {
         if(card!=null && !busy && card.title !in panels){
             pages[card.key]=focus.make(card)
         }
+        nameFocus()
         val page=if(at<0)null else pages.getValue(keys[at])
         // Entering from the index pushes it once. Sibling turns replace only the leaf.
         val turn=if(at<0)"go" else "switch1071"

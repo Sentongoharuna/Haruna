@@ -47,19 +47,24 @@ internal object Choice1077 {
         r.setTextColor(button,0xff090c0f.toInt())
     }
     fun shortcuts(c:Context,r:RemoteViews,id:Int,n:Int,pages:Map<String,Page108.Section>,keys:List<String>){
-        val choices=keys.distinct().filter{it in pages}.take(3)
+        val choices=keys.filter{it in pages}.distinctBy{pages[it]?.title}.take(3)
         r.setViewVisibility(R.id.choices1077,if(choices.size>1)View.VISIBLE else View.GONE)
         if(choices.size<2)return
         slots.forEachIndexed{i,k->
             val target=choices.getOrNull(i)
             r.setViewVisibility(k,if(target==null)View.GONE else View.VISIBLE)
             if(target==null)return@forEachIndexed
-            val name=pages.getValue(target).title
+            val full=pages.getValue(target).title
+            val name=when{
+                target.startsWith("forecast1072")->full.substringBefore(" · ").substringAfter(' ')
+                target.startsWith("plan1072.")->full.substringBefore("  /")
+                else->full
+            }
             r.setInt(k,"setBackgroundResource",R.drawable.route1072)
             r.setTextViewTextSize(k,android.util.TypedValue.COMPLEX_UNIT_SP,13f)
             r.setTextViewText(k,name)
             r.setTextColor(k,Catalog1077.accent(n))
-            r.setContentDescription(k,name)
+            r.setContentDescription(k,full)
             r.setOnClickPendingIntent(k,Page108.key(c,id,"go",target))
         }
     }

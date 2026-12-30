@@ -94,6 +94,24 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 SystemClock.sleep(15)
             }
         }
+        // Bind a real launcher host before each capture. Keep one scaled image
+        // in memory and never mix the demo art with live-route evidence.
+        val all=if(!launchTools && !cycleCameras && c.resources.configuration.screenWidthDp<640)
+            File(shots,"Live").apply{mkdirs()} else null
+        var serial=0
+        fun record(v:View,route:String){
+            val folder=all?:return
+            val name="%02d-%03d.jpg".format(java.util.Locale.ROOT,number,++serial)
+            val width=640
+            val b=Bitmap.createBitmap(width,h*width/w,Bitmap.Config.ARGB_8888)
+            try{
+                val canvas=Canvas(b)
+                canvas.scale(width.toFloat()/w,width.toFloat()/w)
+                v.draw(canvas)
+                File(folder,name).outputStream().use{check(b.compress(Bitmap.CompressFormat.JPEG,90,it))}
+                File(folder,"routes.tsv").appendText(name+"\t"+number+"\t"+route+"\n")
+            }finally{b.recycle()}
+        }
         fun capture(v:View,name:String){
             val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b))
@@ -104,6 +122,8 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             if(number==34 || number in 37..40)check(it.findViewById<View>(R.id.plate126)!=null){"$label lost its dashboard"}
             collect(it)
             check(dashboard.size>3){"$label no controls"}
+            record(it,"home")
+            if(number==28)check(it.findViewById<TextView>(R.id.focus1077).text=="VPN status")
             capture(it,number.toString().padStart(2,'0')+"-home")
             click(it,R.id.pages1072)
             homeClicks++
@@ -119,6 +139,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             list=view.findViewById(R.id.scroll125)
             count=list.count
             check(count>=2 && list.childCount>0){"$label empty list ($count)"}
+            record(view,Pages1072.INDEX)
             capture(view,number.toString().padStart(2,'0')+"-pages")
             if(list.canScrollVertically(1)){
                 val y=list.getChildAt(0).top
@@ -170,6 +191,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             var more:String?=null
             read(R.id.index1072){v->
                 val key=requireNotNull(prefs.getString("inside$id",null))
+                record(v,key)
                 check(seen.add(key)){"$label duplicate row $i"}
                 routes[Page108.key(c,id,"go",key)]=key
                 for(k in listOf(R.id.back108,R.id.title108,R.id.home1071,R.id.refresh108,
@@ -204,8 +226,8 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                     if(key=="colour")capture(v,number.toString().padStart(2,'0')+"-palette")
                 }
                 if(key==extra.first()){
-                    check(v.findViewById<TextView>(R.id.title108).text==designs.first{it.key==key}.title)
-                    capture(v,number.toString().padStart(2,'0')+"-focus")
+                    check(v.findViewById<TextView>(R.id.title108).text==designs.first{it.key==key}.liveTitle(number))
+                    capture(v,number.toString().padStart(2,'0')+"-featured")
                 }
                 if(i==0)capture(v,number.toString().padStart(2,'0')+"-detail")
             }
@@ -213,6 +235,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
                 step="tools"
                 waitFor{it==Actions1074.PREFIX+key}
                 read(R.id.launch1074){panel->
+                    record(panel,Actions1074.PREFIX+key)
                     val launchButton=panel.findViewById<TextView>(R.id.launch1074)
                     check(token(launchButton).isActivity && launchButton.text.endsWith("↗")){"$number $key missing launch"}
                     val menu=panel.findViewById<ListView>(R.id.scroll125)

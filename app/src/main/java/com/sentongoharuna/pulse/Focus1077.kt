@@ -103,8 +103,15 @@ internal class Focus1077(val c:Context,val id:Int,val number:Int,val pages:Map<S
             }
             "Connected","Connection statistics","Connecting","Interrupted" -> {
                 val r=Vpn107.reading
-                return base.copy(body=r.title,detail=listOfNotNull(r.detail,if(r.active)r.speed() else null,pages["stats"]?.body,
-                    "Recovery attempts · ${r.retries}",if(r.active && r.handshake>0)"Handshake · "+Readings104.age(r.handshake,now) else "No authenticated handshake reported").joinToString("\n"))
+                val handshake=if(r.active && r.handshake>0)"Handshake · "+Readings104.age(r.handshake,now) else "No authenticated handshake reported"
+                val recovery="Recovery attempts · ${r.retries}"
+                val details=when(title){
+                    "Connecting"->listOf(handshake,r.detail,link.route,link.status)
+                    "Interrupted"->listOf(recovery,if(Servers111.auto(c))"Automatic recovery on" else "Automatic recovery off",r.detail)
+                    "Connection statistics"->listOfNotNull(if(r.active)r.speed() else null,pages["stats"]?.body,handshake,recovery)
+                    else->listOfNotNull(r.detail,if(r.active)r.speed() else null,handshake)
+                }
+                return base.copy(body=r.title,detail=details.filter{it.isNotBlank()}.distinct().joinToString("\n"))
             }
             "Reconnect policy" -> return setting(if(Servers111.auto(c))"Enabled" else "Disabled","Reconnect the selected profile after a network interruption.","Change policy","reconnect")
             "DNS check" -> {
@@ -150,7 +157,7 @@ internal class Focus1077(val c:Context,val id:Int,val number:Int,val pages:Map<S
                 val timer=Tiles106.read(c,id)
                 val left=timer.pause112.takeIf{it>0}?:timer.remaining(now)
                 return base.copy(body=when{timer.pause112>0->"Paused";timer.end==0L->"Choose a timer";left>0->"Running";else->"Time up"},
-                    detail=Rules76.clock(left)+" remaining"+if(timer.end>0)"\nEnds "+Journal111.stamp(timer.end) else "")
+                    detail=Rules76.clock(left)+" remaining"+if(timer.end>0 && timer.pause112<=0)"\nEnds "+Journal111.stamp(timer.end) else "")
             }
             "Reminder time","Streak","Week history","Target" -> {
                 val p=Journal111.prefs(c)
