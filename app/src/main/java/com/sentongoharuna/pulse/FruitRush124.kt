@@ -20,6 +20,16 @@ class FruitRush124 : AppWidgetProvider() {
         private const val TAP="com.sentongoharuna.pulse.FRUIT_TAP"
         private val queue=Executors.newSingleThreadExecutor { r -> Thread(r,"Fruit Rush").apply{priority=Thread.MIN_PRIORITY} }
         private fun prefs(c:Context)=c.duSharedPreferences("orchard124",Context.MODE_PRIVATE)
+        // The same decoded, immutable sprite sheet serves every turn and widget copy.
+        // Android can reclaim it under pressure, including when a camera needs memory.
+        private var cached=java.lang.ref.SoftReference<Bitmap>(null)
+        @Synchronized private fun sprites(c:Context):Bitmap {
+            cached.get()?.let{return it}
+            val sheet=BitmapFactory.decodeResource(c.resources,R.drawable.fruit_orchard124,
+                BitmapFactory.Options().apply{inSampleSize=2})
+            cached=java.lang.ref.SoftReference(sheet)
+            return sheet
+        }
         private fun load(c:Context,n:Int):Orchard124 {
             val bytes=ByteArray(116)
             java.io.DataInputStream(c.assets.open("fruit124.bin")).use{
@@ -66,7 +76,12 @@ class FruitRush124 : AppWidgetProvider() {
             var status="Tap a fruit, then a neighbour or arrow"
             val ended=game.won || game.moves==0 || clock.expired
             val tap=if(key in 71..74)RushClock125.neighbor(first,key) else key
-            var effect=ToneGenerator.TONE_PROP_BEEP
+            val wasRunning=clock.running || (key==75 && p.getLong("since$id",0)>0L)
+            var effect=when(key){
+                68->if(wasRunning)ToneGenerator.TONE_PROP_PROMPT else ToneGenerator.TONE_PROP_ACK
+                65->ToneGenerator.TONE_PROP_BEEP2
+                else->ToneGenerator.TONE_PROP_BEEP
+            }
             var changed=emptyList<Int>()
             when {
                 key==69->fx=!fx
@@ -85,7 +100,12 @@ class FruitRush124 : AppWidgetProvider() {
                     clock=RushClock125.start(clock.mode,game.moves);first=-1
                 }
                 tap==66->{first=-2;status="Tap Confirm to restart this level"}
-                tap==64->{first=-1;status="Gold crate • Ice frost • Amber nectar"}
+                tap==64->{
+                    if(first!= -2 && live)Deck104.prefs(c).edit().also {
+                        Trail1071.navigate(Deck104.prefs(c),it,id,"go","play")
+                    }.apply()
+                    first=-1;status="Gold crate • Ice frost • Amber nectar"
+                }
                 key in 71..74 && tap<0->status="Select a fruit with a neighbour in that direction"
                 clock.mode!=0 && !clock.running->status="Press Start to play"
                 tap==65 && !ended->{
@@ -113,8 +133,14 @@ class FruitRush124 : AppWidgetProvider() {
                 }
             }
             if(game.won || game.moves==0)clock=clock.copy(since=0)
-            if(clock.mode!=0 && !clock.running && !clock.expired && first!= -2 && key!=64)
+            if(clock.mode!=0 && !clock.running && !clock.expired && first!= -2 && key !in listOf(64,67,69,70))
                 status="Paused  ·  %d:%02d remaining  ·  Press Start".format(java.util.Locale.US,clock.left/60000,clock.left/1000%60)
+            if(key==67 && !wasRunning && !ended)status=if(clock.mode==0)"Free play · No timer" else
+                RushClock125.labels[clock.mode]+" · "+Rules76.clock(clock.left)+" · Press Start"
+            if(key==69)status=if(fx)"Match effects on" else "Effects off"
+            if(key==70)status=if(audio)"Game sounds on · Follows media volume" else "Game muted"
+            val record="record$id.${clock.mode}"
+            if(game.score>p.getInt(record,0))p.edit().putInt(record,game.score).apply()
             if(game.won)status="Level clear   "+ "★".repeat(when{game.moves>=6->3;game.moves>=3->2;else->1})
             else if(game.moves==0)status="Out of moves  ·  Try again"
             else if(clock.expired)status="Time up  ·  Retry this level"
@@ -131,6 +157,7 @@ class FruitRush124 : AppWidgetProvider() {
                     }
                 }
                 if(audio && key in 0..74)sound(c,effect)
+                if(audio && key==75 && wasRunning && clock.expired)sound(c,ToneGenerator.TONE_PROP_NACK)
             }
             return render(c,id,game,first,second,status,clock,fx,audio,changed,frame)
         }
@@ -154,6 +181,9 @@ class FruitRush124 : AppWidgetProvider() {
                     if(clock.running)"Pause" else "Change mode",action(if(clock.running)68 else 67))
                 if(clock.mode!=0)pages.add("clock","Game clock",Rules76.clock(clock.left),
                     "The timer continues while browsing pages.",if(clock.running)"Pause" else "Start",action(68))
+                pages.add("records1076","Personal scores","Best round by mode",RushClock125.labels.mapIndexed{mode,label->
+                    label+"   ·   "+prefs(c).getInt("record$id.$mode",0)+" points"
+                }.joinToString("\n"),"Play",back)
                 pages.add("motion","Animations",if(fx)"On" else "Off","Effects pause during recording and power saving.",
                     if(fx)"Turn off" else "Turn on",action(69))
                 pages.add("audio","Sound effects",if(audio)"On" else "Muted","Follows the device volume.",
@@ -189,8 +219,7 @@ class FruitRush124 : AppWidgetProvider() {
             val total=g.goals().sumOf{it.target}.coerceAtLeast(1)
             val done=g.goals().sumOf{minOf(it.progress,it.target)}
             for(tick in 0 until 76)rect(17f+8f*tick,110f,5f,5f,1f,if(tick*total<done*76)gold else 0xff805bbc.toInt())
-            val sheet=BitmapFactory.decodeResource(c.resources,R.drawable.fruit_orchard124,
-                BitmapFactory.Options().apply{inSampleSize=2})
+            val sheet=sprites(c)
             val sx=intArrayOf(0,306,615,922,1226,1536)
             val sy=intArrayOf(0,324,669)
             fun bind(i:Int,desc:String){
@@ -218,7 +247,7 @@ class FruitRush124 : AppWidgetProvider() {
                 val terrain=listOf("","crate","frost","double frost","nectar")[g.terrain[i]]
                 bind(i,"Row ${i/8+1}, column ${i%8+1}, ${Orchard124.fruit[fruit]} $terrain $badge"+if(first==i)" selected" else "")
             }
-            sheet.recycle()
+
             val end=when{
                 g.won && g.level<10000->"Next level"
                 clock.expired || g.moves==0 || g.won->"Retry"
@@ -242,8 +271,11 @@ class FruitRush124 : AppWidgetProvider() {
                 && !c.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode){
                 for(step in 1..2){
                     if(busy())break
-                    val shot=image.copy(Bitmap.Config.ARGB_8888,true)
-                    val overlay=Canvas(shot)
+                    val shot=Bitmap.createBitmap(384,550,Bitmap.Config.ARGB_8888)
+                    val overlay=Canvas(shot).apply{
+                        scale(384f/640,550f/916)
+                        drawBitmap(image,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG))
+                    }
                     val ring=Paint(Paint.ANTI_ALIAS_FLAG).apply{
                         color=if(step==1)gold else mint;style=Paint.Style.STROKE;strokeWidth=if(step==1)7f else 3f
                     }
@@ -254,6 +286,14 @@ class FruitRush124 : AppWidgetProvider() {
                             val angle=j*Math.PI/2+.6
                             overlay.drawCircle(x+(step*19*kotlin.math.cos(angle)).toFloat(),y+(step*19*kotlin.math.sin(angle)).toFloat(),3f,ring)
                         }
+                    }
+                    val mark=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+                        color=gold;textSize=33f;textAlign=Paint.Align.CENTER;typeface=Typeface.DEFAULT_BOLD
+                    }
+                    if(g.combo>1){
+                        overlay.drawRoundRect(182f,385f-step*12,458f,448f-step*12,30f,30f,
+                            Paint(1).apply{color=0xdf200940.toInt()})
+                        overlay.drawText("${g.combo}× cascade",320f,428f-step*12,mark)
                     }
                     frame(shot)
                 }
@@ -273,6 +313,7 @@ class FruitRush124 : AppWidgetProvider() {
                         Studio112.forget(c,intArrayOf(id))
                         alarm(c,id,RushClock125())
                         val e=prefs(c).edit()
+                        for(mode in RushClock125.labels.indices)e.remove("record$id.$mode")
                         for(k in listOf("selected","level","swaps","mode","left","since","epoch","alarm","audio","fx"))e.remove(k+id)
                         e.apply()
                     }else if(manager.getAppWidgetInfo(id)?.provider==ComponentName(c,FruitRush124::class.java)){

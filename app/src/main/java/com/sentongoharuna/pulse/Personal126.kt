@@ -30,6 +30,10 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
                 mid(volume.substringBefore(" "),x,168,116,30)
                 mid(volume.substringAfter(" ",""),x,201,105,17,cyan)
             }
+            if(r.active && r.down!=null && r.up!=null){
+                mid(Link104.volume(r.down)+"/s",75,236,120,16,gold)
+                mid(Link104.volume(r.up)+"/s",425,236,120,16,gold)
+            }
             mid(if(r.active)r.title else value.ifBlank{"Off"},250,316,340,25,color)
             text(if(sample)"DU Gateway" else Servers111.current(c),24,378,294,21,white,true)
             mid(if(r.start>0)Servers111.clock(SystemClock.elapsedRealtime()-r.start) else "Off",404,381,150,18)
@@ -37,7 +41,7 @@ internal fun Face126.tileFace(k:Int,pref:TilePrefs106,labels:Map<Int,String>,act
             mid(buttons[1].first,272,445,112,17)
             val stats=if("stats" in pages)link("stats") else link("network")
             taps(1,stats,toggle,stats);taps(2,link("overview"))
-            taps(3,"Servers" to info,toggle,"Details" to stats.second)
+            taps(3,link("servers1076","Servers"),toggle,"Details" to if(r.active)stats.second else go("route1076"))
         }
         1->{
             val left=pref.remaining(now)

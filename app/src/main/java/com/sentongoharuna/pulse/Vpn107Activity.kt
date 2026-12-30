@@ -52,7 +52,7 @@ class Vpn107Activity:Activity(){
         val r=Vpn107.reading
         if(r.start<=0)return
         val age=if(r.handshake>0)Readings104.age(r.handshake,System.currentTimeMillis()) else "pending"
-        stats?.text="↓ "+Link104.volume(r.rx)+"     ↑ "+Link104.volume(r.tx)+"     "+Servers111.clock(SystemClock.elapsedRealtime()-r.start)+"\nLast handshake · "+age
+        stats?.text="↓ "+Link104.volume(r.rx)+"     ↑ "+Link104.volume(r.tx)+"     "+Servers111.clock(SystemClock.elapsedRealtime()-r.start)+"\n"+r.speed()+"\nLast handshake · "+age
     }
     private fun inspect(external:Boolean){
         val server=Servers111.selected(this)
@@ -161,13 +161,13 @@ class Vpn107Activity:Activity(){
                     info(Servers111.history(this,n))
                 }
                 if(!managed)action("Name, country and colour"){customise(slot)}
-                if(!managed)action("Reconnect · "+if(Servers111.auto(this))"On" else "Off"){
+            }
+            action("Reconnect · "+if(Servers111.auto(this))"On" else "Off"){
                     if(Servers111.auto(this)){Servers111.toggle(this);draw()}
                     else AlertDialog.Builder(this).setTitle("Retry interrupted connections?")
                         .setMessage("While connected, retry up to three times after a lost route or initial handshake timeout. During a restart traffic can leave outside the tunnel unless Android blocks it. A manual stop or revoked permission ends retries.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Enable"){_,_->Servers111.toggle(this);draw()}.show()
                 }
-            }
             if(Servers111.slots(this).size<16)action(if(ready)"Add WireGuard .conf" else "Import WireGuard .conf"){
                 chooseProfile()
             }

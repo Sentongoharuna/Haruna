@@ -101,20 +101,24 @@ internal object Atlas110 {
         }
         continents=this
     }
-    fun chart(c:Context,points:List<News103>,selected:News103?,region:Int,track:Orbit?,now:Long,local:Boolean):Bitmap{
+    fun chart(c:Context,points:List<News103>,selected:News103?,region:Int,track:Orbit?,now:Long,local:Boolean,view:Map1076.Viewport?=null):Bitmap{
         val focus=WorldFeeds103.centres.getOrElse(region){WorldFeeds103.centres[0]}
-        val zoom=if(!local || region==3)1.0 else when(region){0->17.0;1->6.0;2->2.0;8->2.7;7->4.3;else->8.0}
-        val cx=if(zoom==1.0)0.0 else focus.second
-        val cy=if(zoom==1.0)0.0 else if(region==2)4.0 else focus.first
+        val zoom=view?.zoom?:if(!local || region==3)1.0 else when(region){0->17.0;1->6.0;2->2.0;8->2.7;7->4.3;else->8.0}
+        val cx=view?.lon?:if(zoom==1.0)0.0 else focus.second
+        val cy=view?.lat?:if(zoom==1.0)0.0 else if(region==2)4.0 else focus.first
         val img=Bitmap.createBitmap(512,224,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(img)
         val ink=Paint(Paint.ANTI_ALIAS_FLAG)
-        fun x(d:Double)=(256+(d-cx)*512/360*zoom).toFloat()
+        fun x(d:Double)=(256+Map1076.wrap(d-cx)*512/360*zoom).toFloat()
         fun y(d:Double)=(112-(d-cy)*224/180*zoom).toFloat()
         canvas.drawColor(0xff0c1a26.toInt())
         ink.color=0xff284653.toInt()
-        canvas.save();canvas.translate(x(0.0),y(0.0));canvas.scale((512*zoom/360).toFloat(),(-224*zoom/180).toFloat())
-        canvas.drawPath(land(c),ink);canvas.restore()
+        for(copy in -1..1){
+            val offset=256+(360*copy-cx)*512/360*zoom
+            if(offset+256*zoom<0 || offset-256*zoom>512)continue
+            canvas.save();canvas.translate(offset.toFloat(),y(0.0));canvas.scale((512*zoom/360).toFloat(),(-224*zoom/180).toFloat())
+            canvas.drawPath(land(c),ink);canvas.restore()
+        }
         ink.color=0x244899b4
         for(i in 1..11)canvas.drawLine(i*512f/12,0f,i*512f/12,224f,ink)
         for(i in 1..5)canvas.drawLine(0f,i*224f/6,512f,i*224f/6,ink)
@@ -123,11 +127,11 @@ internal object Atlas110 {
             var prev=track.position(now)
             for(i in 1..185){
                 val next=track.position(now+30000L*i)
-                if(abs(next.lon-prev.lon)<180)canvas.drawLine(x(prev.lon),y(prev.lat),x(next.lon),y(next.lat),ink)
+                if(abs(x(next.lon)-x(prev.lon))<256*zoom)canvas.drawLine(x(prev.lon),y(prev.lat),x(next.lon),y(next.lat),ink)
                 prev=next
             }
         }
-        if(local){
+        if(local && view==null){
             ink.color=0xff86b6ff.toInt();ink.style=Paint.Style.STROKE;ink.strokeWidth=2f
             canvas.drawCircle(x(focus.second),y(focus.first),7f,ink);ink.style=Paint.Style.FILL
         }

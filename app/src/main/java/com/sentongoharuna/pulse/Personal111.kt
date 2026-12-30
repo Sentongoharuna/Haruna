@@ -115,8 +115,8 @@ internal object Personal111{
         var body=cmd("next")
         val feed=mutableListOf<Ticker113.Entry>()
         val roomy=!sample && !lean && Ticker113.fits(c,v,f)
-        fun item(line:String,tap:PendingIntent=details){
-            if(!sample)feed+=Ticker113.Entry(line,tap)
+        fun item(line:String,tap:PendingIntent=details,code:Int?=null,day:Boolean=true){
+            if(!sample)feed+=Ticker113.Entry(line,tap,code,day)
         }
         var night=false
         val r=Sky111.region(p,id)
@@ -149,13 +149,16 @@ internal object Personal111{
                     }
                 }
                 if(roomy){
-                    item("$city · $weather · $tag$sampleDate",cmd("next"))
+                    item("$city · $weather · $tag$sampleDate",cmd("next"),current?.optInt("weather_code",-1),!night)
                     if(hours!=null && i>=0)for(j in i..i+4){
                         val at=hours.optJSONArray("time")?.optLong(j)?:0L
                         if(at<=0L)continue
                         fun value(key:String,units:String)=Sky111.value(hours.optJSONArray(key)?.optDouble(j)?:Double.NaN,units)
                         item(Journal111.stamp(at*1000,"HH:mm",zone)+" · "+value("temperature_2m","°C")+
-                            " · Rain "+value("precipitation_probability","%")+" · Wind "+value("wind_speed_10m"," km/h"),cmd("next"))
+                            " · Rain "+value("precipitation_probability","%")+" · Wind "+value("wind_speed_10m"," km/h"),
+                            Page108.key(c,id,"go","forecast1072$at"),
+                            hours.optJSONArray("weather_code")?.optInt(j,-1),
+                            (hours.optJSONArray("is_day")?.optInt(j,-1)?:-1).let{if(it<0)!night else it==1})
                     }else item("Open-Meteo · Tap here to refresh",cmd("sync"))
                 }
                 when(Math.floorMod(pos,3)){
@@ -263,7 +266,7 @@ internal object Personal111{
                 val tasks=notes.sumOf{Journal111.rows(p,it).size}
                 val completed=notes.sumOf{Integer.bitCount(Journal111.done(p,it))}
                 val goals=habits.count{Journal111.habitDays(p,it,now).last()>=p.getInt("goal$it",1)}
-                item("$city · $weather · $tag$sampleDate",cmd("next"))
+                item("$city · $weather · $tag$sampleDate",cmd("next"),current?.optInt("weather_code",-1),!night)
                 item("Goals · $goals of ${habits.size} reached today",cmd("next"))
                 item("Checklist · $completed of $tasks complete",cmd("next"))
                 item("Timers · ${timers.size} running"+(timers.firstOrNull()?.let{" · Next "+Journal111.stamp(it.end,"EEE HH:mm")}?: ""),cmd("next"))

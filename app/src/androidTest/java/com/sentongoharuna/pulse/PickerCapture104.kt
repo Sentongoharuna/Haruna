@@ -16,6 +16,9 @@ import java.util.Locale
 internal fun capturePickers104(t:Instrumentation,c:Context){
     check(Build.MODEL.contains("sdk",true) || Build.HARDWARE in listOf("ranchu","goldfish"))
     val manager=AppWidgetManager.getInstance(c)
+    await1074("Waiting for Android to register the widget providers"){
+        manager.installedProviders.count{it.provider.packageName==c.packageName}==41
+    }
     val all=manager.installedProviders.filter{it.provider.packageName==c.packageName}
     check(all.size==41 && all.all{manager.getAppWidgetIds(it.provider).isEmpty()})
     val root=File(c.filesDir,"picker").apply{mkdirs()}

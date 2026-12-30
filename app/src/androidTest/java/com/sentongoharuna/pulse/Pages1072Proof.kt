@@ -34,7 +34,7 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         return pi
     }
     val prefs=Deck104.prefs(c)
-    val w=c.dp76(366)
+    val w=c.dp76(if(c.resources.configuration.screenWidthDp>=640)620 else 366)
     val h=c.dp76(385)
     fun exact(x:Int)=View.MeasureSpec.makeMeasureSpec(x,View.MeasureSpec.EXACTLY)
     fun ui(body:()->Unit){
@@ -329,6 +329,46 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
             SystemClock.sleep(1000)
             check(!LiveLink105.running)
             deferred.forEach{it()}
+            // Collect live positions after the fixed directory snapshots. A feed
+            // may legitimately be unavailable. Navigation must still work offline.
+            val report=File(shots,"map-checks.txt")
+            for((number,source) in listOf(7 to WorldFeeds103.QUAKE,6 to WorldFeeds103.AIR,10 to WorldFeeds103.ISS)){
+                val id=copies.getValue(number)
+                WorldFeeds103.acquire(c,source)
+                val feed=WorldFeeds103.read(c,source)
+                Page108.key(c,id,"go",Map1076.PAGE).send()
+                await1074("Map $number did not open"){prefs.getString("inside$id",null)==Map1076.PAGE}
+                fun press(key:Int,shot:String?=null){
+                    val prior=Delivery1071.read(id)
+                    var tapped=false
+                    await1074("Map $number button $key missing"){
+                        ui{
+                            val v=host.createView(c,id,manager.getAppWidgetInfo(id))
+                            v.measure(exact(w),exact(h))
+                            v.layout(0,0,w,h)
+                            val button=v.findViewById<View>(key)
+                            if(button!=null && button.visibility==View.VISIBLE && button.width>0 && button.height>0){
+                                if(shot!=null){
+                                    val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                                    v.draw(Canvas(b))
+                                    File(shots,"$number-$shot.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
+                                    b.recycle()
+                                }
+                                check(token(button).isBroadcast && button.performClick())
+                                tapped=true
+                            }
+                        }
+                        tapped
+                    }
+                    await1074("Map $number button $key failed"){Delivery1071.read(id)?.let{it!==prior && it.accepted}==true}
+                }
+                for(key in listOf(R.id.atlasZoom,R.id.atlasEast,R.id.atlasWest,R.id.atlasNorth,R.id.atlasSouth,
+                        R.id.atlasNext,R.id.atlasPrev,R.id.atlasWide,R.id.atlasPoint))press(key)
+                press(R.id.atlasImage,"focus")
+                press(R.id.atlasHome,"atlas")
+                await1074("Map home"){prefs.getString("inside$id",null).isNullOrEmpty()}
+                report.appendText("$number $source checked=${feed.at} records=${feed.records.size} failed=${feed.failed} controls=pass width=$w\n")
+            }
         }finally{ui{owner.finish()}}
     }
 }

@@ -47,21 +47,24 @@ class LiveLink105:Service(){
         const val END="du.live105.stop"
     }
     private val ui=android.os.Handler(android.os.Looper.getMainLooper())
+    private val pending=java.util.concurrent.atomic.AtomicBoolean()
     private val tick=object:Runnable{
         override fun run(){
             if(!running)return
             val app=applicationContext
-            if(!Load104.busy() && app.getSystemService(android.os.PowerManager::class.java).isInteractive){
+            if(!Monitor125.busy() && Map1076.awake(app) && pending.compareAndSet(false,true)){
                 Deck104.executor.execute{
-                    if(!running || Load104.busy())return@execute
+                    try {
+                    if(!running || Monitor125.busy())return@execute
                     val graphs=Deck104.installed(app).filter{(id,k)->k==9 && Math.floorMod(Deck104.prefs(app).getInt("page$id",0),5)==3}
                     if(graphs.isNotEmpty()){
                         Dials111.sample()
                         graphs.forEach{if(!Load104.busy())Deck104.update(app,it.first)}
                     }
+                    } finally {pending.set(false)}
                 }
             }
-            ui.postDelayed(this,3500)
+            ui.postDelayed(this,if(Monitor125.busy() || !Map1076.awake(app))15000L else 3500L)
         }
     }
     override fun onBind(i:Intent?)=null

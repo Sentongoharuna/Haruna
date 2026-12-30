@@ -444,10 +444,29 @@ internal object Tiles106{
         }
         if(k==0){
             val r=Vpn107.reading
+            if(!sample){
+                val protected=Call76.locked(c) || Safe103.confidential
+                val slots=Servers111.slots(c)
+                val best=Servers111.best(c)
+                val server=if(protected)"Unlock to view profiles" else Servers111.current(c)
+                val choice=if(!protected && !r.active && slots.isNotEmpty() && !Monitor125.busy())
+                    Page108.key(c,id,"cycle1076") else null
+                val advice=if(protected)"Private" else if(best==null)"No recent verified suggestion" else "Suggested · "+Servers111.name(c,best)
+                inside.add("servers1076","WireGuard servers",server,
+                    (if(r.active)"Disconnect before switching" else if(slots.isEmpty())"DU access required · import profiles in Overview" else "Next selects a profile. Tap Connect on Home to start.")+
+                    "\n"+advice+"\nReconnect · "+if(Servers111.auto(c))"On" else "Off",
+                    if(choice==null)"Refresh" else "Next server",choice?:op("refresh"))
+                val link=Link104.read(c)
+                inside.add("route1076","Route diagnostics",link.route+" · "+link.status+" · "+link.billing,
+                    link.signal+"\n"+link.policy+"\nDU VPN · "+r.title+"\n"+r.detail+
+                    (if(r.active)"\n"+r.speed()+"\nRecovery attempts · "+r.retries else ""),
+                    "Refresh",op("refresh"))
+                if(r.active)inside.feature(r.speed(),Page108.key(c,id,"go","route1076"))
+            }
             if(!sample && r.active && r.start>0)inside.add("stats","Connection · "+Servers111.current(c),
                 "↓ "+Link104.volume(r.rx)+"     ↑ "+Link104.volume(r.tx)+"    "+Servers111.clock(android.os.SystemClock.elapsedRealtime()-r.start),
-                "Handshake · "+if(r.handshake>0)Readings104.age(r.handshake,now) else "Pending","Refresh",op("refresh"))
-            tap(btn[0],info)
+                r.speed()+"\nHandshake · "+if(r.handshake>0)Readings104.age(r.handshake,now) else "Pending","Refresh",op("refresh"))
+            tap(btn[0],if(sample)info else Page108.key(c,id,"go","servers1076"))
             tap(btn[2],inside.network(taps108[btn[2]]))
         }
         if(k==1){

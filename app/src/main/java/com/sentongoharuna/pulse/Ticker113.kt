@@ -8,9 +8,9 @@ import android.widget.RemoteViews
 
 /** Launcher-owned animation. No worker, network request, clock tick or copied private feed. */
 internal object Ticker113 {
-    data class Entry(val line:String,val tap:PendingIntent?=null)
+    data class Entry(val line:String,val tap:PendingIntent?=null,val weather:Int?=null,val day:Boolean=true)
 
-    fun moving(c:Context,id:Int)=id>0 && !Load104.busy() && SignalLights.motion(c) &&
+    fun moving(c:Context,id:Int)=id>0 && !Monitor125.busy() && SignalLights.motion(c) &&
         !c.getSystemService(PowerManager::class.java).isPowerSaveMode &&
         Alien105.motion(c,id).pattern!=4 && (Studio112.saved(c,id)?.lamp?:0)==0
 
@@ -76,6 +76,13 @@ internal object Ticker113 {
             val row=RemoteViews(c.packageName,R.layout.item113)
             row.setTextViewText(R.id.index113,if(lines.size==1)"◆" else "${i+1}/${lines.size}")
             row.setTextViewText(R.id.news113,line.line.take(320))
+            line.weather?.takeIf{it in 0..99}?.let{code->
+                row.setViewVisibility(R.id.sky1076,View.VISIBLE)
+                val glyph=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888)
+                Sky111.icon(android.graphics.Canvas(glyph),32f,28f,code,line.day)
+                row.setImageViewBitmap(R.id.sky1076,glyph)
+                row.setContentDescription(R.id.sky1076,Sky111.condition(code))
+            }
             line.tap?.let{row.setOnClickPendingIntent(R.id.item113,it)}
             v.addView(slot,row)
         }

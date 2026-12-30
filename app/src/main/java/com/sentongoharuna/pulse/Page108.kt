@@ -239,6 +239,9 @@ class PageReceiver108:BroadcastReceiver(){
                 val next=when(op){"density"->f.copy(density=(f.density+1)%5);"point"->f.copy(size=(f.size+1)%4);else->f.copy(tint=(f.tint+1)%7)}
                 edit.putString("format108.$id",next.encode())
             }
+            "cycle1076"->if(tile==0 && !Safe103.confidential && p.getString("inside$id",null)=="servers1076"){
+                Servers111.cycle(c)
+            }
             "minutes"->if(tile==1){
                 val mins=page.toLongOrNull()?.takeIf{it in 1..1440}?:return
                 val now=System.currentTimeMillis()
@@ -260,6 +263,10 @@ class PageReceiver108:BroadcastReceiver(){
             }
             "retry"->if(Deck104.kind(c,id) in listOf(1,7,8) && Contact110.allowed(c,id)){
                 Mail86.init(c);Mail86.retry110(Cloud84.me,id,page)
+            }
+            "watch1076"->if(world==4 || world==8){World103.watch(c,id,page=="start");return}
+            "atlas1076"->if(world in Map1076.panels && p.getString("inside$id",null)==Map1076.PAGE){
+                Map1076.move(c,id,page)
             }
             "map"->if(world>=0){
                 val q=WorldFeeds103.prefs(c)

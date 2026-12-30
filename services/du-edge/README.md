@@ -61,3 +61,7 @@ Use a secure channel to transfer secrets directly to worker settings. Never send
 ## Local tests
 
 Run `python3 -B -m unittest -v` here, then run `env -u DU_SERVER node check.mjs` in cloud84 with Node 24. OCI tests use mocks. TLS tests use temporary local certificates. They cannot establish live server reachability. The source bundle's Android.patch applies at the Camera90 repository root on dd05263.
+
+### Check the gateway after connecting a test phone
+
+Run `sudo python3 readiness.py` on the gateway after generating traffic from the phone. It checks the local services, IPv4 forwarding, WireGuard listening port, the worker's response to an unauthenticated enrollment sync request and a peer handshake in the last three minutes. The report contains booleans only. A worker response of 403 alone does not verify enrollment. The handshake could be from any connected phone. Confirm the intended device's connection, DNS and public exit address separately. Disconnect the test phone and verify routing is restored.

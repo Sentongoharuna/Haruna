@@ -59,7 +59,7 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
         if(kind==4 && (op=="expand" || op=="collapse")){
             WorldFeeds103.prefs(c).edit().putBoolean("fullScope$id",op=="expand").apply()
             World103.draw(c,id,kind)
-        }else if(kind==4 && (op=="watch" || op=="endwatch")){
+        }else if(kind in listOf(4,8) && (op=="watch" || op=="endwatch")){
             World103.watch(c,id,op=="watch")
         }else if(op=="refresh"){
             World103.refresh(c,id,kind,false)
@@ -74,8 +74,8 @@ abstract class WorldPanel103(private val kind:Int) : AppWidgetProvider(){
     override fun onDeleted(c:Context,ids:IntArray){Studio112.forget(c,ids);
         ids.forEach{Format108.clear(c,it)}
         val e=WorldFeeds103.prefs(c).edit()
-        if(kind==4)ids.forEach{WorkManager.getInstance(c).apply{cancelUniqueWork("watch115.$it");cancelUniqueWork("expire115.$it")}}
-        for(id in ids)for(k in listOf("fullScope","watch","scope","map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
+        if(kind==4 || kind==8)ids.forEach{WorkManager.getInstance(c).apply{cancelUniqueWork("watch115.$it");cancelUniqueWork("expire115.$it")}}
+        for(id in ids)for(k in listOf("atlas1076.","fullScope","watch","scope","map110","region","page","label","level","auto","pending","include","exclude","latest","signals","blink"))e.remove(k+id)
         e.apply()
     }
     override fun onDisabled(c:Context){World103.schedule(c)}
@@ -151,7 +151,7 @@ internal object World103 {
             manager.enqueueUniqueWork("expire115.$id",ExistingWorkPolicy.REPLACE,watchStep(id,until,601))
             sequence.enqueue()
         }
-        draw(c,id,4)
+        draw(c,id,kind(c,id))
     }
     private fun watchStep(id:Int,until:Long,delay:Long)=OneTimeWorkRequest.Builder(WorldFetch103::class.java)
         .setInitialDelay(delay,TimeUnit.SECONDS)
@@ -211,6 +211,8 @@ internal object World103 {
         val ix=Math.floorMod(page,count.coerceAtLeast(1))
         val n=if(summary)null else rows.getOrNull(ix)?.first
         val b=if(summary)data.getOrNull(ix)else rows.getOrNull(ix)?.second
+        if(!sample && id>0 && Deck104.prefs(c).getString("inside$id",null)==Map1076.PAGE)
+            return Map1076.render(c,id,k,rows.map{it.first to it.second},data,now)
         val r=RemoteViews(c.packageName,R.layout.du_world103)
         r.setViewVisibility(R.id.map110,View.GONE)
         r.setViewVisibility(R.id.scope115,View.GONE)
@@ -422,6 +424,9 @@ internal object World103 {
                 r.addView(R.id.wire110,wire)
             }
         }
+        if(k in Map1076.panels)inside.add("explore1076","Interactive map","Explore positions · pan and zoom",
+            "Step between available fixes. Focus follows the selected point. Positions are snapshots, with source and age.",
+            "Explore",Page108.key(c,id,"go",Map1076.PAGE))
         val mapPage=if(radar)inside.add("map","Radar · north up",
             "Gold highlights the selected fix. The cyan sector points along the reported course. A circle has no course.",
             "OpenSky · East Africa. AIS · Helsinki. Positions are snapshots. Check the fix age. Use Setup to restore the world map.",
@@ -429,7 +434,7 @@ internal object World103 {
             "Amber and red mark flagged events. Mint marks other positions.",
             "White ring · selected report. Blue ring · regional centre. Only geolocated records appear.",
             if(zoomed)"Show world" else "Focus on $area",Page108.key(c,id,"map"))
-        r.setOnClickPendingIntent(R.id.map110,mapPage)
+        r.setOnClickPendingIntent(R.id.map110,if(k in Map1076.panels)Page108.key(c,id,"go",Map1076.PAGE) else mapPage)
         if(radar){
             r.setOnClickPendingIntent(R.id.wm103page,mapPage)
             r.setContentDescription(R.id.wm103page,"Report ${ix+1} of $count. Radar key and setup")
@@ -492,15 +497,16 @@ class WorldFetch103(c:Context,args:WorkerParameters):Worker(c,args){
         val target=inputData.getInt("id",-1)
         val until=inputData.getLong("watch",0)
         if(until>0L){
-            if(p.getLong("watch$target",0L)!=until || World103.kind(c,target)!=4)return Result.success()
+            val panel=World103.kind(c,target)
+            if(p.getLong("watch$target",0L)!=until || panel !in listOf(4,8))return Result.success()
             if(!inputData.getBoolean("expire",false))synchronized(lock){
-                for(src in listOf(WorldFeeds103.AIR,WorldFeeds103.AIS)){
-                    if(isStopped || Load104.busy() || p.getLong("watch$target",0L)!=until ||
+                for(src in if(panel==8)listOf(WorldFeeds103.ISS) else listOf(WorldFeeds103.AIR,WorldFeeds103.AIS)){
+                    if(isStopped || Monitor125.busy() || !Map1076.awake(c) || p.getLong("watch$target",0L)!=until ||
                         !Tracks115.isWatching(until,System.currentTimeMillis()))break
                     WorldFeeds103.acquire(c,src)
                 }
             }
-            if(!isStopped)World103.draw(c,target,4)
+            if(!isStopped)World103.draw(c,target,panel)
             return Result.success()
         }
         if(Load104.busy())return Result.retry()

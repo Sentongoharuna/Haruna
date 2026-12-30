@@ -13,7 +13,7 @@ adb install -g runner/test.apk
 test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-if [ "$1" = phone ];then
+if [ "$1" = phone ] || [ "${2:-}" = widgets ];then
   trap 'adb logcat -d -b crash |tail -50' EXIT
   timeout 200s adb shell am instrument -w -e duCheck picker104 "$runner" | tee proof94/layout-test.txt
   grep -F "OK (1 device tests)" proof94/layout-test.txt

@@ -99,7 +99,11 @@ internal object Profile107 {
         if(Servers111.slots(c).isEmpty())store().deleteEntry(alias)}
 }
 
-internal data class VpnReading107(val active:Boolean=false,val title:String="Off",val detail:String="",val verified:Boolean=false,val start:Long=0,val handshake:Long=0,val rx:Long=0,val tx:Long=0)
+internal data class VpnReading107(val active:Boolean=false,val title:String="Off",val detail:String="",val verified:Boolean=false,val start:Long=0,val handshake:Long=0,val rx:Long=0,val tx:Long=0,
+    val down:Long?=null,val up:Long?=null,val retries:Int=0) {
+    fun speed()=if(down==null || up==null)"Measuring traffic" else
+        "↓ "+Link104.volume(down)+"/s    ↑ "+Link104.volume(up)+"/s"
+}
 
 internal object Vpn107 {
     const val START="du.vpn107.connect"
@@ -111,7 +115,8 @@ internal object Vpn107 {
         if(reading==next)return
         val old=reading
         reading=next
-        if(!next.active || next.title!=old.title || SystemClock.elapsedRealtime()-lastPaint>12000L && !Load104.busy()){
+        if(!next.active || next.title!=old.title || SystemClock.elapsedRealtime()-lastPaint>12000L && !Monitor125.busy() &&
+            c.getSystemService(android.os.PowerManager::class.java).isInteractive){
             lastPaint=SystemClock.elapsedRealtime();redraw(c)
         }
     }
@@ -147,10 +152,15 @@ class Tunnel107Service:Service(),Tunnel {
     private var previousRx=0L
     private var previousTx=0L
     private var retries=0
+    private var sessionConfig:Config?=null
+    private var sampleAt=0L
+    private var sampleRx=0L
+    private var sampleTx=0L
+    private var failureLogged=false
     @Volatile private var resetting=false
     private var lost=false
     private val cm by lazy{getSystemService(android.net.ConnectivityManager::class.java)}
-    private val links=mutableSetOf<android.net.Network>()
+    private val links=java.util.concurrent.CopyOnWriteArraySet<android.net.Network>()
     @Volatile private var changed=0L
     private val callback=object:android.net.ConnectivityManager.NetworkCallback(){
         override fun onLost(n:android.net.Network){
@@ -206,6 +216,7 @@ class Tunnel107Service:Service(),Tunnel {
                         failed="Finish recording or calling before connecting"
                         check(!Load104.busy() && !InterviewMaster116.capturing)
                     }
+                    sessionConfig=config
                     scope=Profile107.scope(config)
                     failed="Check the network and provider settings"
                     start=SystemClock.elapsedRealtime();attempt=start
@@ -235,31 +246,42 @@ class Tunnel107Service:Service(),Tunnel {
                 recorded=recent;retries=0
                 if(recent>=changed)changed=0
             }
-            if(recent==0L && elapsed in 45000..47500)Servers111.measured(this,false)
+            if(recent==0L && elapsed>=45000 && !failureLogged){
+                failureLogged=true
+                Servers111.measured(this,false)
+            }
             val interrupted=(!verified && (recent>0 || elapsed>45000))
             val label=if(interrupted)"Interrupted" else Vpn107.status(recent,now)
             // Let native roaming handle routine network changes. Retry only stale peers, never a user stop.
-            if(interrupted && Servers111.auto(this) && !stopping && !Load104.busy() && !Safe103.confidential &&
+            if(interrupted && Servers111.auto(this) && !stopping && !Monitor125.busy() && !Safe103.confidential &&
                 (changed>0 || recent==0L) && elapsed>60000L*(1 shl retries) && retries<3 &&
-                VpnService.prepare(this)==null && cm.activeNetwork!=null){
-                val config=Profile107.load(this)
+                VpnService.prepare(this)==null && cm.activeNetwork!=null && links.isNotEmpty()){
+                // Reuse the authenticated session in memory. Never substitute an imported
+                // profile when a managed DU route changes.
+                val config=sessionConfig?:return
                 resetting=true
                 try{
                     previousRx+=stats.totalRx();previousTx+=stats.totalTx()
                     backend.setState(this,Tunnel.State.DOWN,null)
                     if(stopping)return
-                    retries++;attempt=SystemClock.elapsedRealtime();recorded=0
+                    retries++;attempt=SystemClock.elapsedRealtime();recorded=0;sampleAt=0;failureLogged=false
                     main.post{if(!stopping)Vpn107.set(this,VpnReading107(true,"Reconnecting","Attempt $retries"))}
                     check(backend.setState(this,Tunnel.State.UP,config)==Tunnel.State.UP)
                 }catch(_:Exception){main.post{end("Interrupted","Reconnect failed. Tap to retry.")}}
                 finally{resetting=false}
                 return
             }
-            val bytes="↓ "+Link104.volume(previousRx+stats.totalRx())+"   ↑ "+Link104.volume(previousTx+stats.totalTx())
+            val tick=SystemClock.elapsedRealtime()
+            val rx=previousRx+stats.totalRx()
+            val tx=previousTx+stats.totalTx()
+            val down=if(sampleAt==0L)null else Link104.rate(sampleRx,rx,tick-sampleAt)
+            val up=if(sampleAt==0L)null else Link104.rate(sampleTx,tx,tick-sampleAt)
+            sampleAt=tick;sampleRx=rx;sampleTx=tx
+            val bytes="↓ "+Link104.volume(rx)+"   ↑ "+Link104.volume(tx)
             val detail=if(recent==0L)"No handshake yet · try sending traffic" else "$scope  ·  $bytes"
             main.post{
                 if(!stopping){
-                    val next=VpnReading107(true,label,detail,verified,start,recent,previousRx+stats.totalRx(),previousTx+stats.totalTx())
+                    val next=VpnReading107(true,label,detail,verified,start,recent,rx,tx,down,up,retries)
                     Vpn107.set(this,next)
                     if(label!=lastTitle){
                         lastTitle=label
@@ -275,6 +297,7 @@ class Tunnel107Service:Service(),Tunnel {
         if(started && label in listOf("Failed","Interrupted"))Servers111.measured(this,false)
         Vpn107.set(this,VpnReading107(true,"Stopping","Closing tunnel"))
         worker.execute{
+            sessionConfig=null
             runCatching{cm.unregisterNetworkCallback(callback)}
             runCatching{if(started)backend.setState(this,Tunnel.State.DOWN,null)}
             runCatching{stopService(Intent(this,GoBackend.VpnService::class.java))}

@@ -38,8 +38,8 @@ internal fun widgetProof1071(test:Instrumentation,c:Context,launchTools:Boolean=
         b.recycle()
     }
     val options=Bundle().apply{
-        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,366)
-        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,366)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,if(c.resources.configuration.screenWidthDp>=640)620 else 366)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,if(c.resources.configuration.screenWidthDp>=640)620 else 366)
         putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,385)
         putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,385)
         putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,1)

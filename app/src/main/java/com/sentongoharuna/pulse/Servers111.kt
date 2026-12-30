@@ -39,8 +39,18 @@ internal object Servers111 {
         listOf("name","country","tint","retry","success","time","https","delay","failure").forEach{e.remove(it+n)}
         e.putInt("active",slots(c).firstOrNull()?:0).apply()
     }
-    fun auto(c:Context)=!managed(c) && prefs(c).getBoolean("retry"+selected(c),false)
-    fun toggle(c:Context)=prefs(c).edit().putBoolean("retry"+selected(c),!auto(c)).apply()
+    private fun retryKey(c:Context)=if(managed(c))"retryDU" else "retry"+selected(c)
+    fun auto(c:Context)=prefs(c).getBoolean(retryKey(c),false)
+    fun toggle(c:Context)=prefs(c).edit().putBoolean(retryKey(c),!auto(c)).apply()
+
+    // Changing selection never starts a tunnel. Android consent is handled on explicit Connect.
+    fun cycle(c:Context){
+        if(Vpn107.reading.active || Monitor125.busy() || Call76.locked(c))return
+        val slots=slots(c)
+        val index=if(managed(c))-1 else slots.indexOf(selected(c))
+        val next=slots.getOrNull(index+1)
+        if(next==null)useGateway(c) else select(c,next)
+    }
     fun measured(c:Context,ok:Boolean,ms:Long=0){
         if(managed(c))return
         val n=selected(c)
@@ -89,7 +99,7 @@ internal object Servers111 {
             val ip=conn.inputStream.bufferedReader().use{it.readLine().trim()}
             check(ip.matches(Regex("[0-9a-fA-F.:]{3,45}")) && active())
             val elapsed=SystemClock.elapsedRealtime()-start
-            if(Vpn107.reading.verified)prefs(c).edit().putLong("time$n",System.currentTimeMillis()).putLong("https$n",elapsed).apply()
+            if(!managed(c) && Vpn107.reading.verified)prefs(c).edit().putLong("time$n",System.currentTimeMillis()).putLong("https$n",elapsed).apply()
             return "Public IP for DU · $ip  ·  $elapsed ms HTTPS including DNS and TLS. Split routes may differ."
         }finally{conn.disconnect()}
     }

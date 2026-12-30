@@ -23,9 +23,9 @@ internal fun Face126.newsFace(name:String,state:String,story:String,fetch:String
     val title=story to report
     val feeds="Sources" to sources
     val region=link("region",area)
-    val map=link("map","Map")
+    val map=if("explore1076" in pages)"Explore map" to op("go",Map1076.PAGE) else link("map","Map")
     val another=pages["article0"]?.body?:sub
-    fun chart(x:Int,y:Int,w:Int,h:Int)=art(Atlas110.chart(c,points,news,WorldFeeds103.regions.indexOf(area).coerceAtLeast(0),orbit,time,true),x,y,w,h)
+    fun chart(x:Int,y:Int,w:Int,h:Int)=art(Atlas110.chart(c,points,news,WorldFeeds103.regions.indexOf(area).coerceAtLeast(0),orbit,time,if(number==10)false else WorldFeeds103.prefs(c).getBoolean("map110$id",number==4)),x,y,w,h)
     fun dot(x:Int,y:Int,col:Int){rect(x-4,y-4,8,8,col,4)}
     fun meter(d:Bulletin103?,x:Int,y:Int,width:Int,tint:Int){
         val bins=IntArray(24)
@@ -74,7 +74,7 @@ internal fun Face126.newsFace(name:String,state:String,story:String,fetch:String
             lines(headline,89,310,384,2,23)
             text(sub,55,410,265,17)
             mid("Next",422,411,91,18,black)
-            touch(1,"Map · $area",go("map"));touch(2,headline,report);taps(3,feeds,next)
+            touch(1,"Map · $area",map.second);touch(2,headline,report);taps(3,feeds,next)
         }
         5->{
             mid(hm,418,40,115,22)

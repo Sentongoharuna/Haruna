@@ -79,7 +79,7 @@ class Sky111(c:Context,p:WorkerParameters):Worker(c,p){
             require(it.isSuccessful);JSONObject(it.peekBody(160000).string())
         }
         val data=runCatching{
-            val root=fetch("https://api.open-meteo.com/v1/forecast?$q&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,cloud_cover,surface_pressure,visibility,wind_speed_10m,uv_index&daily=sunrise,sunset&current=is_day,temperature_2m,weather_code&timezone=auto&forecast_days=2&timeformat=unixtime")
+            val root=fetch("https://api.open-meteo.com/v1/forecast?$q&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day,cloud_cover,surface_pressure,visibility,wind_speed_10m,uv_index&daily=sunrise,sunset&current=is_day,temperature_2m,weather_code&timezone=auto&forecast_days=2&timeformat=unixtime")
             root.getJSONObject("hourly").getJSONArray("time");root.getJSONObject("current")
             if(!Load104.busy())runCatching{
                 val aqi=fetch("https://air-quality-api.open-meteo.com/v1/air-quality?$q&current=us_aqi").getJSONObject("current").getInt("us_aqi")
