@@ -18,8 +18,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 52697009276
-          name: DU91-test-runner-52697009276
+          run-id: 52700449434
+          name: DU91-test-runner-52700449434
           path: runner
       - name: Enable KVM for the bounded device gate
         run: |

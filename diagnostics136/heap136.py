@@ -90,3 +90,18 @@ paths(set())
 paths({'0x1','0x2','0x3','0x4','0x6','0x8','0x8e'})
 for o in targets:
  print('Camera incoming',label(o),[(label(k),strings[field]) for k,v in links.items() for q,field in v if q==o and not label(k).startswith(('android.view','android.widget'))][:15])
+print("Additional root paths")
+for repeat in range(16):
+ prev={o:(0,0) for o in roots}
+ q=collections.deque(prev)
+ while q:
+  o=q.popleft()
+  for child,k in links.get(o,()):
+   if child not in prev:
+    prev[child]=(o,k);q.append(child)
+ for o in targets:
+  if o not in prev:continue
+  path=[label(o)]
+  while prev[o][0]:
+   o,k=prev[o];path.append(label(o)+'.'+strings[k])
+  print(roots.pop(o), ' > '.join(reversed(path))[:1900])
