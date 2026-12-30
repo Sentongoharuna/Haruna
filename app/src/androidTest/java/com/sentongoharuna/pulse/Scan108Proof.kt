@@ -164,6 +164,21 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         tap("Documents")
         waitFor("workspace"){find("Document workspace")!=null}
         shot("Workspace")
+        tap("Expenses")
+        waitFor("expenses"){find("Export CSV")!=null}
+        shot("Expenses")
+        tap("Report")
+        shot("Report")
+        tap("‹ Back")
+        tap("Forms")
+        waitFor("forms"){find("Fillable PDF")!=null}
+        shot("Forms")
+        tap("‹ Back")
+        tap("Review")
+        waitFor("review"){find("Highlight")!=null}
+        tap("Arrow")
+        shot("Review")
+        tap("‹ Back")
         tap("Layout")
         waitFor("structure"){find("DU  /  LAYOUT")!=null}
         shot("Structure")

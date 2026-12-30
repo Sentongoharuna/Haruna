@@ -342,6 +342,10 @@ class Scanner108Activity:ComponentActivity(){
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code==50){
+            if(result==RESULT_OK)data?.data?.let{desk?.office?.verify(it)}
+            return
+        }
         if(code==49){
             if(result==RESULT_OK && data!=null){
                 val list=mutableListOf<Uri>()
@@ -741,6 +745,10 @@ class Scanner108Activity:ComponentActivity(){
             }.create()
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.show()
+    }
+    internal fun verifyDocument(){
+        runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/pdf"),50)}.onFailure{toast("No PDF picker available")}
     }
     internal fun choosePdfs(){
         runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)

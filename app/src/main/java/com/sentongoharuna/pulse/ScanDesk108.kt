@@ -12,47 +12,48 @@ import java.util.concurrent.ExecutorService
 
 /** A child of DU Scanner. No camera or main-mode navigation is involved. */
 internal class ScanDesk108(
-    private val a:Scanner108Activity,private val all:List<File>,index:Int,private val io:ExecutorService,
-    private val leave:()->Unit,private val export:(File,String,String)->Unit
+    internal val a:Scanner108Activity,private val all:List<File>,index:Int,private val io:ExecutorService,
+    private val leave:()->Unit,internal val export:(File,String,String)->Unit
 ){
     val root=a.row76(true).apply{setBackgroundColor(base108);pad76(12,6)}
-    private val column=a.row76(true)
+    internal val column=a.row76(true)
+    internal val office by lazy{ScanOffice108(this)}
     private val scroll=ScrollView(a).apply{addView(column)}
-    private val selected=mutableListOf<File>().apply{if(index>=0)add(all[index])}
+    internal val selected=mutableListOf<File>().apply{if(index>=0)add(all[index])}
     private val cache=mutableMapOf<File,DocScan108>()
-    private val docs get()=selected.mapNotNull{cache[it]}
-    private var screen="Pages"
+    internal val docs get()=selected.mapNotNull{cache[it]}
+    internal var screen="Pages"
     private var busy=false
     private var page=0
-    private var alive=true
+    internal var alive=true
     private val status=text("",13,honey108)
     private var defaults=PdfPlan108("")
     private var mode=1
     private val day=SimpleDateFormat("dd MMM yyyy  ·  HH:mm:ss",Locale.getDefault())
-    private val green=0xff49d2a8.toInt()
-    private fun text(value:String,size:Int=15,colour:Int=Color.WHITE,heavy:Boolean=false)=TextView(a).apply{
+    internal val green=0xff49d2a8.toInt()
+    internal fun text(value:String,size:Int=15,colour:Int=Color.WHITE,heavy:Boolean=false)=TextView(a).apply{
         text=value;textSize=size.toFloat();setTextColor(colour)
         typeface=if(heavy)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         gravity=Gravity.CENTER_VERTICAL;includeFontPadding=false;pad76(5,5)
     }
-    private fun key(label:String,on:Boolean=false,fn:()->Unit)=text(label,14,if(on)base108 else Color.WHITE,true).apply{
+    internal fun key(label:String,on:Boolean=false,fn:()->Unit)=text(label,14,if(on)base108 else Color.WHITE,true).apply{
         gravity=Gravity.CENTER;background=a.shape76(if(on)honey108 else panel108,0,11)
         setOnClickListener{if(!busy)fn()}
     }
-    private fun row(vararg views:View){
+    internal fun row(vararg views:View){
         val line=a.row76()
         views.forEach{line.add76(it,0,48,1f,3)}
         column.add76(line)
     }
-    private fun title(s:String){column.add76(text(s,21,Color.WHITE,true),-1,-2,0f,4)}
-    private fun note(s:String){column.add76(text(s,14,cool108),-1,-2,0f,3)}
-    private fun group(s:String){column.add76(text(s.uppercase(),13,honey108,true),-1,-2,0f,3)}
-    private fun card(s:String,colour:Int=Color.WHITE){
+    internal fun title(s:String){column.add76(text(s,21,Color.WHITE,true),-1,-2,0f,4)}
+    internal fun note(s:String){column.add76(text(s,14,cool108),-1,-2,0f,3)}
+    internal fun group(s:String){column.add76(text(s.uppercase(),13,honey108,true),-1,-2,0f,3)}
+    internal fun card(s:String,colour:Int=Color.WHITE){
         column.add76(text(s,16,colour).apply{
             background=a.shape76(panel108,0,12);pad76(13,12);setLineSpacing(0f,1.14f);setTextIsSelectable(true)
         },-1,-2,0f,3)
     }
-    private fun input(h:String,value:String="",numeric:Boolean=false):EditText{
+    internal fun input(h:String,value:String="",numeric:Boolean=false):EditText{
         column.add76(text(h,13,cool108))
         return EditText(a).apply{
             setText(value);setTextColor(Color.WHITE);textSize=16f;isSingleLine=true
@@ -62,7 +63,7 @@ internal class ScanDesk108(
             column.add76(this,-1,46,0f,3)
         }
     }
-    private fun alert(s:String)=Toast.makeText(a,s,Toast.LENGTH_LONG).show()
+    internal fun alert(s:String)=Toast.makeText(a,s,Toast.LENGTH_LONG).show()
     private val leaves=mutableListOf<Leaf108>()
     private val disposable=mutableSetOf<File>()
     private var cursor=0
@@ -401,11 +402,11 @@ internal class ScanDesk108(
             else->pages()
         }
     }
-    private fun start(target:String){
+    internal fun start(target:String){
         screen=target;column.removeAllViews();scroll.scrollTo(0,0)
         status.text="DU  /  ${target.uppercase()}    ·    "+(if(leaves.isEmpty())selected.size else leaves.size)
     }
-    private fun <T> task(label:String,work:()->T,next:(T)->Unit){
+    internal fun <T> task(label:String,work:()->T,next:(T)->Unit){
         if(busy || !alive)return
         if(ScanPixels108.busy()){alert("Paused for recording or a call");return}
         busy=true;status.text=label
@@ -426,7 +427,7 @@ internal class ScanDesk108(
                 }
                 status.text="DU  /  ${screen.uppercase()}    ·    ${selected.size}"
                 answer.fold(next){
-                    alert(if(ScanPixels108.busy())"Paused for recording or a call" else if(label.startsWith("Import"))"Check that PDFs are unlocked, under 120 MB each and fit within 50 pages." else "Could not finish. Check the scan or try image PDF.")
+                    alert(if(ScanPixels108.busy())"Paused for recording or a call" else if(label.startsWith("Signing"))"Signing failed. Choose a current RSA or EC signing certificate." else if(label.startsWith("Import"))"Check that PDFs are unlocked, under 120 MB each and fit within 50 pages." else "Could not finish. Check the scan or try image PDF.")
                 }
             }
         }
@@ -445,6 +446,7 @@ internal class ScanDesk108(
         row(key("Compare"){if(selected.size<2)alert("Select two or more pages")else analyse{compare()}},
             key("Editable HTML"){analyse{saveHtml()}})
         row(key("Page editor"){openEditor("Editor")},key("Book"){openEditor("Book")},key("ID cards"){identity(0)})
+        row(key("Expenses"){analyse{office.openFinance()}},key("Forms"){analyse{office.openForms()}},key("Review"){office.review()})
         group("Selected   /   ${selected.size}")
         selected.forEachIndexed{i,f->
             val line=a.row76()
@@ -553,7 +555,7 @@ internal class ScanDesk108(
             if(delta.size>100)note("Showing 100 of ${delta.size} changed lines.")
         }
     }
-    private fun temp(suffix:String,write:(File)->Unit):File{
+    internal fun temp(suffix:String,write:(File)->Unit):File{
         val f=File.createTempFile("desk108-",suffix,a.cacheDir)
         try{write(f);scannerReady108();return f}catch(t:Throwable){f.delete();throw t}
     }

@@ -120,6 +120,7 @@ internal object ScanLayout108{
             return r>g+38 && r>b+30 || b>g+22 && b>r+44
         }
         val marks=mutableListOf<Ink108>()
+        val bubbles=mutableListOf<Ink108>()
         val visited=BooleanArray(p.size)
         val queue=IntArray(p.size)
         for(start in p.indices){
@@ -137,7 +138,7 @@ internal object ScanLayout108{
             }
             val a=r-l+1;val d=b-t+1
             fun add(name:String){marks+=Ink108(name,l.toFloat()/w,t.toFloat()/h,r.toFloat()/w,b.toFloat()/h)}
-            if(a in 8..max(12,w/12) && d in 8..max(12,h/12) && a.toFloat()/d in .78f..1.28f){
+            if(a in 8..max(12,max(w,h)/12) && d in 8..max(12,max(w,h)/12) && a.toFloat()/d in .78f..1.28f){
                 val pad=max(2,a/5)
                 var total=0;var border=0;var centre=0;var interior=0
                 for(y in t..b)for(x in l..r){
@@ -150,9 +151,35 @@ internal object ScanLayout108{
                     (t..b).count{ink(it*w+l) || ink(it*w+l+1)}>d*.7 &&
                     (t..b).count{ink(it*w+r) || ink(it*w+r-1)}>d*.7)
                     add(if(centre*100>interior*8)"Checked box" else "Empty box")
+                else if(a>=11 && d>=11 && a.toFloat()/d in .87f..1.14f && bubbles.size<600){
+                    var ring=0;var hits=0;var outside=0;var core=0;var fill=0
+                    for(y in t..b)for(x in l..r){
+                        val dx=(2*x-l-r).toFloat()/a;val dy=(2*y-t-b).toFloat()/d
+                        val radius=dx*dx+dy*dy
+                        val dark=ink(y*w+x)
+                        if(radius in .62f..1.06f){ring++;if(dark)hits++}
+                        if(radius>1.26f && dark)outside++
+                        if(radius<.26f){core++;if(dark)fill++}
+                    }
+                    if(hits*100>=ring*36 && outside<max(2,a*d/50))
+                        bubbles+=Ink108(if(fill*3>core)"Checked box" else "Empty box",l.toFloat()/w,t.toFloat()/h,r.toFloat()/w,b.toFloat()/h)
+                }
             }
             if(t>h*.42f && a>w*.115 && d in 9..h/7 && a>2*d && hi.toFloat()/(a*d) in .025f.. .38f)add("Possible signature")
         }
+        // Require at least three equally spaced bubbles to avoid interpreting isolated letters as marks.
+        val aligned=linkedSetOf<Ink108>()
+        for(left in bubbles){
+            val width=left.r-left.x
+            val neighbours=bubbles.filter{it.x>left.x && abs(it.center-left.center)<left.height*.32f &&
+                abs(it.height-left.height)<left.height*.23f}.sortedBy{it.x}.take(2)
+            if(neighbours.size!=2)continue
+            val gap=neighbours.first().x-left.x
+            if(gap in width*1.3f..width*9 && abs(neighbours.last().x-left.x-2*gap)<gap*.2f){
+                aligned+=left;aligned.addAll(neighbours)
+            }
+        }
+        marks.addAll(aligned)
         visited.fill(false)
         for(start in p.indices){
             if(visited[start] || !coloured(start))continue

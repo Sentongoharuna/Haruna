@@ -23,7 +23,13 @@ internal data class PdfSheet108(val raster:Raster108,val lines:List<Ink108>,val 
 
 /** One JPEG in memory at a time. PDF/A-2b uses opaque sRGB raster pages with XMP.
  * Searchable exports use invisible, Unicode-mapped text at the recognised coordinates. */
-internal class ScanPdf108(private val plan:PdfPlan108){
+internal class ScanPdf108(private val plan:PdfPlan108,
+    private val forms:List<List<Pair<String,String>>> = emptyList(), private val certify:Boolean=false){
+    private fun appearance(text:String):String{
+        // Helvetica is available in PDF viewers. Preserve the full Unicode value in /V.
+        val bytes=text.take(110).map{if(it.code in 32..126)it.code.toByte() else 63.toByte()}.toByteArray()
+        return hex(bytes)
+    }
     private val offsets=mutableListOf(0L)
     private lateinit var out:RandomAccessFile
     private fun reserve():Int{offsets+=0L;return offsets.lastIndex}
@@ -100,6 +106,34 @@ internal class ScanPdf108(private val plan:PdfPlan108){
                 obj(intent,"<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB) /DestOutputProfile $icc 0 R >>")
                 extra+=" /Metadata $xmp 0 R /OutputIntents [$intent 0 R]"
             }
+            val widgets=pages.map{mutableListOf<Int>()}
+            if(certify || forms.isNotEmpty()){
+                require(!plan.archive && (forms.isEmpty() || forms.size==count))
+                val font=reserve()
+                obj(font,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+                val resources="/Font << /Helv $font 0 R >>"
+                if(certify){
+                    val sig=reserve();val widget=reserve()
+                    widgets[0]+=widget
+                    obj(widget,"<< /Type /Annot /Subtype /Widget /FT /Sig /T (DU Signature) /Rect [0 0 0 0] /F 132 /P ${pages.first()} 0 R /V $sig 0 R >>")
+                    obj(sig,"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents <"+"0".repeat(65536)+"> >>")
+                }
+                for((i,fields) in forms.withIndex()){
+                    require(fields.size<=11 && plan.widthMm==210 && plan.heightMm==297)
+                    fields.forEachIndexed{j,(label,value)->
+                        val id=reserve();widgets[i]+=id
+                        val ap=reserve()
+                        val bottom=842-135-j*62
+                        val point=minOf(12.0,490.0/(.62*maxOf(1,value.length)))
+                        val draw="q 0.95 0.96 0.98 rg 0 0 505 29 re f Q BT /Helv ${number(point)} Tf 0 g 6 9 Td <${appearance(value)}> Tj ET"
+                        stream(ap,"/Type /XObject /Subtype /Form /BBox [0 0 505 29] /Resources << $resources >>",draw.toByteArray())
+                        val name="p${i+1}_${j+1}_"+label.replace('.',' ')
+                        obj(id,"<< /Type /Annot /Subtype /Widget /FT /Tx /F 4 /T ${unicode(name)} /TU ${unicode(label)} /V ${unicode(value)} /DA (/Helv 0 Tf 0 g) /P ${pages[i]} 0 R /Rect [45 $bottom 550 ${bottom+29}] /AP << /N $ap 0 R >> >>")
+                    }
+                }
+                val refs=widgets.flatten().joinToString(" "){"$it 0 R"}
+                extra+=" /AcroForm << /DR << $resources >> /DA (/Helv 0 Tf 0 g) /Fields [$refs]"+(if(certify)" /SigFlags 3" else "")+" >>"
+            }
             obj(catalog,"<< /Type /Catalog /Pages $tree 0 R $extra >>")
             obj(tree,"<< /Type /Pages /Count $count /Kids ["+pages.joinToString(" "){"$it 0 R"}+"] >>")
             obj(info,"<< /Title ${unicode(plan.title)} /Author ${unicode(plan.author)} /Subject ${unicode(plan.subject)} /Keywords ${unicode(plan.keywords)} >>")
@@ -144,7 +178,8 @@ internal class ScanPdf108(private val plan:PdfPlan108){
                 val stream=reserve()
                 stream(stream,"",content.toString().toByteArray())
                 val images="/PageImage $photo 0 R"+(if(foot!=null)" /Footer $foot 0 R" else "")
-                obj(pages[i],"<< /Type /Page /Parent $tree 0 R /MediaBox [0 0 ${number(w)} ${number(h)}] /Resources << /XObject << $images >> /Font << $fonts >> >> /Contents $stream 0 R >>")
+                val annots=if(widgets[i].isEmpty())"" else "/Annots ["+widgets[i].joinToString(" "){"$it 0 R"}+"]"
+                obj(pages[i],"<< /Type /Page $annots /Parent $tree 0 R /MediaBox [0 0 ${number(w)} ${number(h)}] /Resources << /XObject << $images >> /Font << $fonts >> >> /Contents $stream 0 R >>")
                 if(plan.bookmarks){
                     val links=(if(i>0)"/Prev ${items[i-1]} 0 R " else "")+(if(i+1<count)"/Next ${items[i+1]} 0 R" else "")
                     obj(items[i],"<< /Title ${unicode(sheet.bookmark)} /Parent $outline 0 R $links /Dest [${pages[i]} 0 R /Fit] >>")

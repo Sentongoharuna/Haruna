@@ -39,8 +39,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 30015
-        versionName = "300.15-main108.3"
+        versionCode = 30016
+        versionName = "300.16-main108.4"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -49,7 +49,7 @@ android {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
                 applicationIdSuffix = ".camera90"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 108.3"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 108.4"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -75,6 +75,7 @@ android {
         }
     }
 
+    packaging.resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -86,6 +87,7 @@ android {
 }
 
 dependencies {
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.79")
     // Official WireGuard Android userspace backend. AndroidX is supplied by DU.
     implementation("com.wireguard.android:tunnel:1.0.20260102@aar")
     implementation("com.google.firebase:firebase-messaging:24.1.1")
