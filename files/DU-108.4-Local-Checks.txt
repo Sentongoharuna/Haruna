@@ -1,0 +1,24 @@
+BUILD SUCCESSFUL in 4m 9s
+app 690 passed
+callserver 45 passed
+PASS: committed-source contracts verified
+31 ARM64 libraries verified
+Signer #1 certificate SHA-256 digest: b05995430269589a5cab8cbd729925f65feb1fd6add0c12d99c89275e938d5a0
+package: name='com.sentongoharuna.pulse.camera90' versionCode='30016' versionName='300.16-main108.4' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+41 widget previews with distinct layouts and fallback images
+213fd0c65660596d5a9f09e6046b99d3bea9273fc85e73ce702e5ebeddb7c563  /dev/shm/du1084/release/DU-Camera-108.4-V300.16.apk
+a42304de13a4d596d1ffe4a840e3397e89b144a0
+41 packaged picker images identical to checked source resources
+uses-permission: name='android.permission.READ_SMS'
+uses-permission: name='android.permission.PACKAGE_USAGE_STATS'
+uses-permission: name='com.google.android.gm.permission.READ_CONTENT_PROVIDER'
+Phone source permissions retained from 107.8
+Counter({'internal': 856, 'tools': 259, 'focus': 227, 'home': 41, 'pages1072': 41}) 1424
+84 packaged instruments files checked against sources
+OK (2 tests)
+Phone Android 15 Robolectric native graphics • sample UGX records and report, survey CSV and 6-field PDF edit/save/reopen passed
+Fold Android 15 Robolectric native graphics • sample UGX records and report, survey CSV and 6-field PDF edit/save/reopen passed
+  - Signature Validation: Signature is Valid.
+  - Signature Validation: Signature is Valid.
+Independent pdfsig check on both synthetic test certificates. Test issuers are untrusted.
+Same permissions as 108.3
