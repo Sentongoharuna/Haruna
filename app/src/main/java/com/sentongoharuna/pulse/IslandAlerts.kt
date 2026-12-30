@@ -53,7 +53,7 @@ internal object IslandAlerts {
             service?.refresh() ?: publish(emptyList())
         }
     }
-    internal var service:IslandNotificationService?=null
+    @Volatile internal var service:IslandNotificationService?=null
     private var alerts=emptyList<Item>()
     private var readers=0
     fun reading()=readers>0
@@ -136,6 +136,7 @@ class IslandNotificationService:NotificationListenerService(){
     override fun onListenerConnected(){
         super.onListenerConnected()
         IslandAlerts.service=this
+        PhoneLinks1078.notificationChanged(this)
         if(!registered){
             val f=IntentFilter(Intent.ACTION_SCREEN_OFF).apply{addAction(Intent.ACTION_USER_PRESENT);addAction(Intent.ACTION_SCREEN_ON)}
             if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,f,Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screen,f)
@@ -144,6 +145,7 @@ class IslandNotificationService:NotificationListenerService(){
         refresh()
     }
     private fun schedule(){
+        PhoneLinks1078.notificationChanged(this)
         if(!IslandAlerts.on(this,"listen") || IslandAlerts.on(this,"paused"))return
         if(!scheduled)scheduled=handler.postDelayed(reload,180L)
     }
@@ -225,6 +227,7 @@ class IslandNotificationService:NotificationListenerService(){
         if(registered){unregisterReceiver(screen);registered=false}
         if(IslandAlerts.service===this){
             IslandAlerts.service=null
+            PhoneLinks1078.notificationChanged(this)
             IslandAlerts.publish(emptyList())
         }
     }

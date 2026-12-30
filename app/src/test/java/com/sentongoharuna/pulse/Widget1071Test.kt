@@ -13,7 +13,7 @@ class Widget1071Test {
                 assertEquals(needed.distinct(),needed)
                 assertTrue(allowed.containsAll(needed))
                 assertEquals(dialer && n in 15..16,READ_CALL_LOG in needed)
-                assertEquals(n in setOf(36,37,40),READ_CALENDAR in needed)
+                assertEquals(n in setOf(31,33,36,37,40),READ_CALENDAR in needed)
                 needed
             }
             assertEquals(allowed.toSet(),all.toSet())

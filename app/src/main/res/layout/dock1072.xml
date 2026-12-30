@@ -1,6 +1,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
     <FrameLayout android:id="@+id/slot1072" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <TextView android:id="@+id/phone1078" android:layout_width="match_parent" android:layout_height="34dp"
+        android:visibility="gone" android:gravity="center" android:paddingHorizontal="6dp" android:textSize="13sp"
+        android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:background="@drawable/route1072"/>
     <LinearLayout android:id="@+id/strip1072" android:background="@drawable/browser1072"
         android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="2dp">
         <TextView android:id="@+id/pages1072" style="@style/NavFlex1072" android:textColor="#FFBD00" android:text="☰   Pages"/>

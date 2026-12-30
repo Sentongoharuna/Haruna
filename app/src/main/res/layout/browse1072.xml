@@ -8,6 +8,9 @@
         <TextView android:id="@+id/home1071" style="@style/Nav1072" android:text="Home" android:textColor="#67E4BE"/>
         <TextView android:id="@+id/refresh108" style="@style/Nav1072" android:text="↻" android:textSize="23sp" android:contentDescription="Refresh"/>
     </LinearLayout>
+    <TextView android:id="@+id/access1078" android:layout_width="match_parent" android:layout_height="38dp"
+        android:visibility="gone" android:gravity="center" android:text="Access  ·  Data sources  ↗" android:textSize="14sp"
+        android:fontFamily="sans-serif-medium" android:background="@drawable/route1072" android:layout_marginBottom="3dp"/>
     <ListView android:id="@+id/scroll125" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:divider="#0B1017" android:dividerHeight="4dp" android:scrollbars="vertical"
         android:fadeScrollbars="false" android:scrollbarStyle="insideOverlay"/>

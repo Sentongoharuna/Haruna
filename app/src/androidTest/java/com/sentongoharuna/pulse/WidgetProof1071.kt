@@ -136,6 +136,51 @@ internal fun widgetProof1071(test:Instrumentation,c:Context,launchTools:Boolean=
         val underTest = if (cycleCameras) copies.filterKeys { it == 24 } else copies
         provePages1072(test,c,host,underTest,dir,launchTools,cycleCameras)
         if(launchTools)return
+        if(!cycleCameras && c.resources.configuration.screenWidthDp<640){
+            val at=System.currentTimeMillis()
+            val id=copies.getValue(17)
+            val people=Device1078.Source.PEOPLE
+            check(!PhoneLinks1078.enabled(c,id,17))
+            check(Device1078.access(c,people)==null)
+            val expected=Device1078.read(c,people,at)
+            check(expected.ready){"Android address book unavailable"}
+            if(!Device1078.dialer(c))check(Device1078.access(c,Device1078.Source.CALL)!=null)
+            check(!Device1078.sms(c) && !Device1078.alerts(c) && !Device1078.mail(c))
+            val access=test.startActivitySync(Intent(c,WidgetAccess107Activity::class.java)
+                .putExtra("number",18).putExtra("id",copies.getValue(18)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            try{
+                SystemClock.sleep(700)
+                test.runOnMainSync{save("Pages/Phone-access",access.window.decorView)}
+            }finally{test.runOnMainSync{access.finish()}}
+            for((n,source) in listOf(17 to people,36 to Device1078.Source.CAL,30 to Device1078.Source.USE)){
+                val copy=copies.getValue(n)
+                PhoneLinks1078.set(c,copy,n,true)
+                try{
+                    PhoneLinks1078.request(c,copy,n)
+                    fun reading()=PhoneLinks1078.reading(c,copy,n,source)
+                    waitFor("Provider $n did not respond"){reading().summary!="Checking…"}
+                    if(n==17)check(reading().summary==expected.summary){"Contact count mismatch "+reading().summary}
+                    log.appendText("Provider $n  "+reading().summary+"\n")
+                    check(!PhoneLinks1078.enabled(c,copies.getValue(16),16))
+                    Page108.key(c,copy,"go",source.key).send()
+                    waitFor("Phone page $n"){prefs.getString("inside$copy",null)==source.key}
+                    SystemClock.sleep(650)
+                    test.runOnMainSync{
+                        val view=host.createView(c,copy,m.getAppWidgetInfo(copy))
+                        val w=c.dp76(366);val h=c.dp76(385)
+                        fun exact(size:Int)=View.MeasureSpec.makeMeasureSpec(size,View.MeasureSpec.EXACTLY)
+                        view.measure(exact(w),exact(h));view.layout(0,0,w,h)
+                        save("Pages/Provider-$n",view)
+                    }
+                    Load104.cinema(busy,true)
+                    try{check(!reading().ready)}finally{Load104.cinema(busy,false)}
+                }finally{
+                    PhoneLinks1078.set(c,copy,n,false)
+                    check(!PhoneLinks1078.reading(c,copy,n,source).ready)
+                    WidgetChecks1071.home(c,copy,n)
+                }
+            }
+        }
         val activity=test.startActivitySync(Intent(c,WidgetControl1071Activity::class.java)
             .putExtra("id",clock).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try{

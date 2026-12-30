@@ -31,7 +31,9 @@ if [ "$1" = phone ] || [ "${2:-}" = widgets ];then
     # requests BIND_APPWIDGET in its manifest or on a customer's phone.
     adb shell appwidget grantbind --package "$app"
     trap 'adb shell appwidget revokebind --package "$app" || true' EXIT
+    adb shell appops set "$app" GET_USAGE_STATS allow
     timeout 1200s adb shell am instrument -w -e duCheck widgets1071 "$runner" | tee proof94/controls-test.txt
+    adb shell appops set "$app" GET_USAGE_STATS default
     if ! grep -F "OK (1 device tests)" proof94/controls-test.txt; then
       adb logcat -d -b crash | tail -50
       adb logcat -d -s DU1074 DUWidget AndroidRuntime | tail -50

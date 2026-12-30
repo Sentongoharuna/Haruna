@@ -303,7 +303,7 @@ class PageReceiver108:BroadcastReceiver(){
                 },650)
                 return
             }
-            "refresh"->Unit
+            "refresh","refresh1078"->PhoneLinks1078.invalidate(id)
             else->return
         }
         edit.apply()

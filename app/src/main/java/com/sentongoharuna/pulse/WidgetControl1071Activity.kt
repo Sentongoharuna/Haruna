@@ -105,7 +105,7 @@ class WidgetControl1071Activity:Activity(){
         val flagged=placed.filter{it.attention}
         val focused=placed.find{it.copy.id==selected}
         if(placed.isEmpty())filter=2
-        column.add76(type76("DU   /   WIDGET STUDIO    ·    107.3",13,gold,true).apply{
+        column.add76(type76("DU   /   WIDGET STUDIO    ·    107.8",13,gold,true).apply{
             typeface=Typeface.MONOSPACE;pad76(4,4)
         })
         column.note("Widget control centre",25,ice76)
@@ -151,6 +151,7 @@ class WidgetControl1071Activity:Activity(){
             header.add76(type76(copy.name,16,ice76,true).apply{maxLines=2},0,-2,1f)
             header.add76(type76(if(id==0)"+ Add" else if(active)"Close" else "#$id  ›",14,mint76,true).apply{gravity=Gravity.CENTER},65,46)
             card.add76(header)
+            if(id==0)card.note(Audit1078.line(copy.number),13)
             card.tap76{
                 if(id==0)pin(copy)
                 else{selected=if(active)-1 else id;scan();scroll.scrollTo(0,0)}
@@ -162,7 +163,7 @@ class WidgetControl1071Activity:Activity(){
                     card.note(report.info.joinToString("\n"))
                     card.buttons("Refresh" to {update(listOf(copy),false)},"Repair" to {repair(listOf(copy))})
                     val actions=mutableListOf<Pair<String,()->Unit>>()
-                    if(WidgetChecks1071.relevant(this,copy.number).isNotEmpty())actions.add("Access" to {access(copy.number)})
+                    if(WidgetChecks1071.relevant(this,copy.number).isNotEmpty() || Device1078.sources(copy.number).isNotEmpty())actions.add("Access" to {access(copy.number)})
                     if(copy.number!=1 && copy.number!=41)actions.add("Settings" to {configure(copy)})
                     actions.add("Recheck" to {scan()})
                     card.buttons(*actions.toTypedArray())

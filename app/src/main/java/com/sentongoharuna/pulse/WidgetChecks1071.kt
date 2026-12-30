@@ -53,7 +53,7 @@ internal object WidgetChecks1071 {
             in 19..27->{add(CAMERA);add(RECORD_AUDIO)}
             29->{add(ACCESS_COARSE_LOCATION);add(ACCESS_FINE_LOCATION);add(READ_PHONE_STATE)
                 if(sdk>=33)add(NEARBY_WIFI_DEVICES)}
-            36,37,40->add(READ_CALENDAR)
+            31,33,36,37,40->add(READ_CALENDAR)
             39->add(RECORD_AUDIO)
             28,35,38->if(sdk>=33)add(POST_NOTIFICATIONS)
         }
@@ -80,6 +80,15 @@ internal object WidgetChecks1071 {
             if(missing.isNotEmpty()){
                 val labels=WidgetAccess107Activity.groups(Build.VERSION.SDK_INT,READ_CALL_LOG in permissions)
                 issues+="Limited access · "+labels.filterValues{group->group.any{it in missing}}.keys.joinToString(", ")
+            }
+            info+=Audit1078.line(n)
+            if(Device1078.sources(n).isNotEmpty() && !held){
+                if(!PhoneLinks1078.enabled(c,id,n))info+="Phone totals off · Open Access to link this copy"
+                else for(source in Device1078.sources(n)){
+                    val issue=Device1078.access(c,source)
+                    if(issue!=null)issues+=source.label+" · "+issue
+                    else info+=source.label+" · "+PhoneLinks1078.reading(c,id,n,source).summary
+                }
             }
             if(n in 15..16 && READ_CALL_LOG !in permissions)info+="Phone history requires the default phone role"
             if(n in 15..18 && Cloud84.me.isBlank())issues+="Sign in for DU communications"
@@ -160,6 +169,7 @@ internal object WidgetChecks1071 {
         val n=copy.number
         if(id<=0 || Monitor125.busy() || copy.owner.packageName!=c.packageName ||
             AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider!=copy.owner)return false
+        if(manual)PhoneLinks1078.invalidate(id)
         if(repair)home(c,id,n)
         fun redraw()=c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
             .setComponent(copy.owner).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,intArrayOf(id)))

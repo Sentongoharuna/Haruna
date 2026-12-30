@@ -34,6 +34,7 @@ internal object Pages1072 {
                 setOnClickPendingIntent(R.id.reload1072,Page108.key(c,id,"refresh"))
                 val number=Ids126.providers.indexOf(owner.className.substringAfterLast('.'))+1
                 if(number>0){
+                    PhoneLinks1078.band(c,this,id,number,f)
                     val feature=Catalog1077.cards(c,number).first{it.key.startsWith("focus.")}
                     val ink=Catalog1077.accent(number)
                     setTextColor(R.id.pages1072,ink)
@@ -157,6 +158,7 @@ internal object Pages1072 {
                 if(s.title!=label)pages[design.key]=s.copy(title=label)
             }
         }
+        if(!busy)PhoneLinks1078.pages(c,id,number,pages)
         if(!busy && selected==STATUS){
             val report=runCatching{WidgetChecks1071.scan(c,copy).single()}.getOrNull()
             pages[STATUS]=Section("Status · "+copy.name,
@@ -221,6 +223,13 @@ internal object Pages1072 {
             if(outside)setContentDescription(R.id.leave1073,"More actions · "+page?.title)
             if(!short){
                 val ink=Catalog1077.accent(number)
+                val showAccess=frame.h>=200 && !busy && (active==STATUS || active?.startsWith("phone1078.")==true)
+                setViewVisibility(R.id.access1078,if(showAccess)View.VISIBLE else View.GONE)
+                if(showAccess){
+                    setTextColor(R.id.access1078,ink)
+                    tap(R.id.access1078,Instrument108.open(c,id,10780,Intent(c,WidgetAccess107Activity::class.java)
+                        .putExtra("number",number).putExtra("id",id)))
+                }
                 setTextColor(R.id.home1071,ink)
                 setTextColor(R.id.index1072,ink)
                 setTextColor(R.id.title108,android.graphics.Color.WHITE)
@@ -228,7 +237,7 @@ internal object Pages1072 {
                 if(card!=null && !busy && frame.w>=300 && frame.h>=224){
                     Choice1077.shortcuts(c,this,id,number,pages,card.matches(pages.keys))
                 }else Choice1077.strip(c,this,id,number,active,frame,busy)
-                setViewVisibility(R.id.study1077,if(frame.w<290 || busy)View.GONE else View.VISIBLE)
+                setViewVisibility(R.id.study1077,if(frame.w<290 || busy || active?.startsWith("phone1078.")==true)View.GONE else View.VISIBLE)
                 val demo=if(active==null)0 else cards.indexOfFirst{Catalog1077.route(it,pages)==active}.coerceAtLeast(0)
                 tap(R.id.study1077,op("go",Catalog1077.PREVIEW+demo))
                 setTextViewText(R.id.title108,if(at<0)copy.name else page?.title)
@@ -258,6 +267,9 @@ internal object Pages1072 {
         if(card!=null){
             val source=card.matches(pages.keys)
             content.subList(1,content.size).sortBy{source.indexOf(it.key).takeIf{j->j>=0}?:Int.MAX_VALUE}
+        }
+        if(active?.startsWith("phone1078.")==true || active==STATUS){
+            content.subList(1,content.size).sortBy{!it.key.startsWith("phone1078.")}
         }
         val chart=if(at>=0 && !busy && !short)graph?:Chart1077.make(c,id,number,keys[at],page!!,pages) else null
         Scroll125.bind(c,view,template,content.mapIndexed{j,r->
