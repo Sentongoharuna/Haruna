@@ -19,7 +19,7 @@ internal fun await1074(label:String,timeout:Long=9000,condition:()->Boolean){
 
 /** A foreground owner is essential on Android 15. Observe actual resumed activities,
  * including redirects for a signed-out user. Never press record, send or place a call. */
-internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1074>,dir:File){
+internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1074>,dir:File,cycleCameras:Boolean=false){
     check(Build.HARDWARE in setOf("ranchu","goldfish") && Cloud84.me.isBlank())
     val output=File(dir,"launches.csv").apply{writeText("widget,key,destination,result\n")}
     val app=c.applicationContext as Application
@@ -46,7 +46,7 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
     var base=foreground()
     app.registerActivityLifecycleCallbacks(callbacks)
     try{
-        for(e in entries){
+        for((index,e) in entries.withIndex()){
             val used = runtime.totalMemory() - runtime.freeMemory()
             peak = maxOf(peak, used)
             heap.appendText("${e.number},${e.key},$used,${runtime.maxMemory()}\n")
@@ -96,6 +96,28 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
                         seen.any{!it.isFinishing && !it.isDestroyed && it.window.decorView.isShown && it.window.decorView.width>0}
                     }
                     check(seen.none{it is DevelopUgandaGeneralHubActivity}){"$label redirected to hub"}
+                    if (cycleCameras) {
+                        check(first is DevelopUgandaCameraActivity || first is DevelopUgandaLiveActivity)
+                        SystemClock.sleep(if (index < 5) 4000 else 1250)
+                        check(!first.isFinishing && !first.isDestroyed)
+                        if (index < 5) {
+                            if (first is DevelopUgandaLiveActivity) {
+                                await1074("Live preview stream", 30000L) {
+                                    first.detailPreview().previewStreamState.value ==
+                                        androidx.camera.view.PreviewView.StreamState.STREAMING
+                                }
+                                SystemClock.sleep(1200)
+                            }
+                            val shot = requireNotNull(test.uiAutomation.takeScreenshot())
+                            try {
+                                File(dir,"$dest.png").outputStream().use {
+                                    check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+                                }
+                            } finally {
+                                shot.recycle()
+                            }
+                        }
+                    }
                     output.appendText("${e.number},${e.key},$dest,opened\n")
                 }
             }catch(ex:Exception){
@@ -122,7 +144,7 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
         app.unregisterActivityLifecycleCallbacks(callbacks)
         test.runOnMainSync{base.finish()}
     }
-    // Test-only collection after all 259 measurements. Give the platform time
+    // Test-only collection after all measurements. Give the platform time
     // to drain pending camera close callbacks before checking old screens.
     test.waitForIdleSync()
     repeat(3) {
@@ -130,12 +152,23 @@ internal fun proveLaunch1074(test:Instrumentation,c:Context,entries:List<Launch1
         runtime.gc()
         System.runFinalization()
     }
-    val retained = cameras.count { it.get() != null }
+    fun alive() = cameras.mapIndexedNotNull { i, ref -> if (ref.get() != null) i+1 else null }
+    val early = alive()
+    if (early.isNotEmpty()) {
+        SystemClock.sleep(12000)
+        runtime.gc()
+        System.runFinalization()
+        SystemClock.sleep(800)
+        runtime.gc()
+    }
+    val remaining = alive()
+    File(dir, "idle.txt").writeText("Screens after initial collection $early, after cleanup $remaining")
+    val retained = remaining.size
     val after = runtime.totalMemory() - runtime.freeMemory()
     val result = "launched=${entries.size} cameras=${cameras.size} retained=$retained peakBefore=$peak after=$after limit=${runtime.maxMemory()}"
     File(dir,"retention.txt").writeText(result+"\n")
     android.util.Log.i("DU1074", result)
-    check(cameras.size >= 16 && retained <= 1) { result }
+    check(cameras.size >= (if (cycleCameras) 50 else 27) && retained == 0) { result }
     check(peak < runtime.maxMemory() * 4 / 5) { result }
     check(failures.isEmpty()){failures.take(12).joinToString(" / ")}
 }

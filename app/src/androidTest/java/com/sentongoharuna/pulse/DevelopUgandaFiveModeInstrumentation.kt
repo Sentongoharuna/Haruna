@@ -276,6 +276,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             else if(grid55=="glass16")listOf<Pair<String,()->Unit>>(Pair("glass16",{proveGlass16(this,app)}))
             else if(grid55=="heat9713")listOf<Pair<String,()->Unit>>(Pair("heat9713",{heatProof9713(this,app)}))
             else if(grid55=="director116")listOf<Pair<String,()->Unit>>(Pair("director116",{proof116(this,app)}))
+            else if(grid55=="cameras1075")listOf<Pair<String,()->Unit>>(Pair("cameras1075",{widgetProof1071(this,app,launchTools=true,cycleCameras=true)}))
             else if(grid55=="actions1074")listOf<Pair<String,()->Unit>>(Pair("actions1074",{widgetProof1071(this,app,launchTools=true)}))
             else if(grid55=="privacy1074")listOf<Pair<String,()->Unit>>(Pair("privacy1074",{privacy1074(this,app)}))
             else if(grid55=="widgets1071")listOf<Pair<String,()->Unit>>(Pair("widgets1071",{widgetProof1071(this,app)}))

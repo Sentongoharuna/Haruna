@@ -17,6 +17,7 @@ import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.core.content.ContextCompat
 import java.util.Locale
+import java.lang.ref.WeakReference
 
 /** Use Stage 0 readings for this camera only. A cold start reads the same keys on the bound lens. */
 internal data class ExposureCapabilities(
@@ -387,22 +388,39 @@ internal class ExposureController(
     @Volatile var skew43:Float?=null
     @Volatile var dioptres42:Float?=null
         private set
-    fun callback(existing:CameraCaptureSession.CaptureCallback):CameraCaptureSession.CaptureCallback {
-        val ticket=generation
-        return object:CameraCaptureSession.CaptureCallback(){
-            override fun onCaptureCompleted(s:CameraCaptureSession,r:R,f:TotalCaptureResult) {
-                if(ticket!=generation) return
-                existing.onCaptureCompleted(s,r,f)
-                if(r[R.CONTROL_CAPTURE_INTENT]==R.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
-                val id=s.device.id
-                skew43=f[F.SENSOR_ROLLING_SHUTTER_SKEW]?.let{it/1e9f}
-                dioptres42=f[F.LENS_FOCUS_DISTANCE]
-                EngineTrace.readout(f)
-                val sample=ExposureFrame.read(r,f)
-                handler.post { if(ticket==generation && id==cameraId && cam!=null) accept(sample) }
+    // CameraX can keep its last repeating request after unbind. Both the
+    // controller and the delegate are fields of the active camera Activity.
+    // The session must not own either of them once that Activity is gone.
+    fun callback(existing: CameraCaptureSession.CaptureCallback): CameraCaptureSession.CaptureCallback =
+        SessionBridge(this, existing, generation)
+
+    private class SessionBridge(
+        owner: ExposureController,
+        delegate: CameraCaptureSession.CaptureCallback,
+        private val ticket: Long
+    ) : CameraCaptureSession.CaptureCallback() {
+        private val controller = WeakReference(owner)
+        private val downstream = WeakReference(delegate)
+
+        override fun onCaptureCompleted(s: CameraCaptureSession, r: R, f: TotalCaptureResult) {
+            val active = controller.get() ?: return
+            if (ticket != active.generation) return
+            downstream.get()?.onCaptureCompleted(s, r, f)
+            if (r[R.CONTROL_CAPTURE_INTENT] == R.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
+            val id = s.device.id
+            active.skew43 = f[F.SENSOR_ROLLING_SHUTTER_SKEW]?.let { it / 1e9f }
+            active.dioptres42 = f[F.LENS_FOCUS_DISTANCE]
+            EngineTrace.readout(f)
+            val sample = ExposureFrame.read(r, f)
+            active.handler.post {
+                val current = controller.get() ?: return@post
+                if (ticket == current.generation && id == current.cameraId && current.cam != null) {
+                    current.accept(sample)
+                }
             }
         }
     }
+
     fun bind(camera:Camera,fps:Int,still:Boolean=false,videoSize:android.util.Size?=null) {
         dioptres42=null
         cam=camera

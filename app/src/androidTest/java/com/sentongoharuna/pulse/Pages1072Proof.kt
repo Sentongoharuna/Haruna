@@ -15,7 +15,7 @@ import android.widget.TextView
 import java.io.File
 
 /** Read back the RemoteViews actually posted to Android, including wrapper/size variants. */
-internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,copies:Map<Int,Int>,dir:File,launchTools:Boolean){
+internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,copies:Map<Int,Int>,dir:File,launchTools:Boolean,cycleCameras:Boolean){
     val tools=mutableListOf<Launch1074>()
     val cases=File(dir,"tools.csv").apply{writeText("widget,key,localPanel,back\n")}
     val manager=AppWidgetManager.getInstance(c)
@@ -312,6 +312,12 @@ internal fun provePages1072(test:Instrumentation,c:Context,host:AppWidgetHost,co
         }
     }
     check(errors.isEmpty()){errors.joinToString(" / ")}
+    if (cycleCameras) {
+        val shortcuts = tools.filter { it.number == 24 && it.key.startsWith("open") }
+        check(shortcuts.size == 5)
+        proveLaunch1074(test,c,List(10) { shortcuts }.flatten(),dir,cycleCameras=true)
+        return
+    }
     check(tools.size>=259){"Only ${tools.size} tool actions"}
     if(launchTools)proveLaunch1074(test,c,tools,dir)
     else {

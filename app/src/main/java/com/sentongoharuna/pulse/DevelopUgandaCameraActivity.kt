@@ -760,7 +760,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         toast("Zoom burst ready · hold on a stationary subject")
     }
 
-    private val stillLensCallback=object:android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
+    // Keep only the context-free shot tracker in the camera's request graph.
+    private val stillLensCallback = StillLensCallback(captureLensTracker)
+    private class StillLensCallback(private val captureLensTracker: CaptureLens.Tracker) :
+        android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
             override fun onCaptureStarted(session:android.hardware.camera2.CameraCaptureSession, request:CaptureRequest, timestamp:Long, frameNumber:Long) {
                 if (request[CaptureRequest.CONTROL_CAPTURE_INTENT]==CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE)
                     captureLensTracker.start(session.device.id,frameNumber,timestamp)

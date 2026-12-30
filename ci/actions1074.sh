@@ -4,7 +4,7 @@ app=com.sentongoharuna.pulse.camera90
 mkdir -p proof94
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || test "$(adb shell getprop ro.boot.qemu | tr -d '\r')" = 1
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
-adb shell wm size 1080x1920
+if [ "$1" = cameras ];then adb shell wm size 1768x2208;else adb shell wm size 1080x1920;fi
 adb shell wm density 400
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell input keyevent KEYCODE_WAKEUP
@@ -16,7 +16,7 @@ case "$1" in
       adb shell locksettings set-disabled false
       adb shell locksettings set-pin 7391 |grep -i 'pin set'
       ;;
-    actions) ;;
+    actions|cameras) ;;
     *) exit 2 ;;
 esac
 adb install -g runner/device.apk
@@ -47,13 +47,23 @@ if test "$1" = privacy;then
     test "$(adb exec-out run-as "$app" cat files/control1071/privacy.csv|grep -c ',ok,ok,ok,ok,ok,ok$')" = 4
 else
     # All providers, menus and tool launches share one application heap.
-    timeout 1800s adb shell am instrument -w -e duCheck actions1074 "$runner" |tee proof94/result.txt
+    suite=actions1074
+    if test "$1" = cameras;then suite=cameras1075;fi
+    timeout 1800s adb shell am instrument -w -e duCheck "$suite" "$runner" |tee proof94/result.txt
     grep -F "OK (1 device tests)" proof94/result.txt
-    for file in launches.csv memory.csv retention.txt;do
+    for file in launches.csv memory.csv retention.txt idle.txt;do
         adb exec-out run-as "$app" cat "files/control1071/$file" >"proof94/$file"
     done
-    cat proof94/retention.txt
+    cat proof94/retention.txt proof94/idle.txt
+    echo
     diff <(cut -d, -f1,2 proof94/launches.csv) <(cut -d, -f1,2 proof94/memory.csv)
-    test "$(grep -c ',opened$' proof94/launches.csv)" -ge 259
-    test "$(cut -d, -f1,2 proof94/launches.csv|sort -u|wc -l)" = "$(wc -l <proof94/launches.csv)"
+    if test "$1" = cameras;then
+        adb exec-out run-as "$app" tar cf - -C files/control1071 . |tar xf - -C proof94
+        test "$(grep -c ',opened$' proof94/launches.csv)" = 50
+        test "$(cut -d, -f3 proof94/launches.csv|tail -n +2|sort|uniq -c|awk '$1==10'|wc -l)" = 5
+        test "$(find proof94 -maxdepth 1 -name 'DevelopUganda*Activity.png' |wc -l)" = 5
+    else
+        test "$(grep -c ',opened$' proof94/launches.csv)" -ge 259
+        test "$(cut -d, -f1,2 proof94/launches.csv|sort -u|wc -l)" = "$(wc -l <proof94/launches.csv)"
+    fi
 fi
