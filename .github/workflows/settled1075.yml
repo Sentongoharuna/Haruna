@@ -1,0 +1,153 @@
+name: DU 107.5 · Check Live preview startup and camera release after idle
+on:
+  push:
+    branches: [codex/du91-test-assets]
+    paths: ['.github/workflows/settled1075.yml']
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --dns-result-order=ipv4first
+    timeout-minutes: 65
+
+    steps:
+      - name: Check out ordinary committed source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 96569f7bae7da3e90a314f1973904b5c2e4b568f
+
+      - name: Identify unified instrument source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f ci/verify_source_contracts.py
+          python3 ci/audit953.py
+          python3 ci/ui103.py
+          python3 ci/check_widget_previews.py
+          grep -F 'versionCode = 30008' app/build.gradle.kts
+          grep -F 'versionName = "300.08-main107.5"' app/build.gradle.kts
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.13"
+      - name: Set up native build tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.22.1"'
+
+      - name: Verify Content Authenticity SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 ci/studio-sdk.py
+          unzip -p app/libs/contentauth.aar classes.jar >/tmp/c2pa.jar
+          javap -classpath /tmp/c2pa.jar org.contentauth.c2pa.C2PA org.contentauth.c2pa.SignerInfo org.contentauth.c2pa.SigningAlgorithm
+
+      - name: Repeat the five camera shortcuts ten times without resetting the app
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          d=Path('app/src/androidTest/java/com/sentongoharuna/pulse')
+          p=d/'WidgetProof1071.kt'
+          p.write_text(p.read_text().replace('host,copies,dir,launchTools','host,copies.filterKeys { it == 24 },dir,launchTools'))
+          p=d/'Pages1072Proof.kt'
+          s=p.read_text().replace('check(tools.size>=259)','check(tools.size>=5)').replace('if(launchTools)proveLaunch1074(test,c,tools,dir)', """if(launchTools) {
+                  val cameraKeys = tools.filter { it.number == 24 && it.key.startsWith("open") }
+                  check(cameraKeys.size == 5)
+                  proveLaunch1074(test,c,List(10) { cameraKeys }.flatten(),dir)
+              }""")
+          p.write_text(s)
+          p=d/'Launch1074.kt'
+          s=p.read_text().replace('for(e in entries){','for((idx,e) in entries.withIndex()){')
+          s=s.replace('val dest=first.javaClass.simpleName', 'val dest=first.javaClass.simpleName; check(first is DevelopUgandaCameraActivity || first is DevelopUgandaLiveActivity)')
+          s=s.replace('output.appendText("${e.number},${e.key},$dest,opened', """SystemClock.sleep(if(idx < 5) 4000 else 1250)
+                              check(!first.isFinishing && !first.isDestroyed)
+                              if(first is DevelopUgandaLiveActivity && idx < 5){
+                                  await1074("Waiting for Live preview",30000L) {
+                                      first.detailPreview().previewStreamState.value == androidx.camera.view.PreviewView.StreamState.STREAMING
+                                  }
+                                  SystemClock.sleep(1200)
+                              }
+                              if(idx < 5){
+                                  val shot = requireNotNull(test.uiAutomation.takeScreenshot())
+                                  File(dir,"$dest.png").outputStream().use{check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}
+                                  shot.recycle()
+                              }
+                              output.appendText("${e.number},${e.key},$dest,opened""")
+          s=s.replace('val retained = cameras.count', """val early = cameras.mapIndexedNotNull { n, r -> if (r.get() != null) n+1 else null }
+              SystemClock.sleep(12000)
+              runtime.gc()
+              System.runFinalization()
+              SystemClock.sleep(800)
+              runtime.gc()
+              val late = cameras.mapIndexedNotNull { n, r -> if (r.get() != null) n+1 else null }
+              File(dir,"idle.txt").writeText("Camera numbers alive after 1.5s $early and after 14s $late")
+              val retained = cameras.count""")
+          p.write_text(s)
+          p=Path('ci/actions1074.sh')
+          s=p.read_text().replace('1080x1920','1768x2208').replace('    cat proof94/retention.txt',"""    adb exec-out run-as "$app" tar cf - -C files/control1071 . |tar xf - -C proof94
+              cat proof94/retention.txt""")
+          s=s[:s.rindex('    test ',0,s.rindex('    test '))]+"""    test "$(grep -c ',opened$' proof94/launches.csv)" = 50
+              test "$(cut -d, -f3 proof94/launches.csv|tail -n +2|sort|uniq -c|awk '$1==10'|wc -l)" = 5
+          fi
+          """
+          p.write_text(s)
+          PYTHON
+          bash -n ci/actions1074.sh
+          git diff --exit-code -- app/src/main
+          git diff
+      - name: Build the same application and its Android instrumentation
+        run: |
+          gradle --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -XX:+UseParallelGC -Dfile.encoding=UTF-8" -PduFieldStudio19=true -PduAbi40=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir runner
+          cp app/build/outputs/apk/debug/app-debug.apk runner/device.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk runner/test.apk
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check the ten-minute 4K timing fixture
+        run: |
+          # Generated by ci/timing35.sh. Use the same reference on both virtual devices.
+          gzip -dc ci/timing35.mp4.gz > runner/timing35.mp4
+          echo "2af728da6fe475831a4eef485b07636732a807af7fe2a587f7597d860fed913b  runner/timing35.mp4" | sha256sum --check
+      - name: Cycle through five cameras in one process
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back virtualscene
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash ci/device99.sh actions
+      - name: Report memory for each launch
+        if: always()
+        run: |
+          cat proof94/memory.csv
+          cat proof94/idle.txt
+          wc -l proof94/launches.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DU-1075-closed-${{ github.run_number }}
+          path: proof94/
+          retention-days: 14
+
