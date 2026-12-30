@@ -27,7 +27,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Profile camera retention
+      - name: Profile owners outside the preview provider
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
