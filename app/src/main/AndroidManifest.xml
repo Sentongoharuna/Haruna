@@ -674,5 +674,11 @@
             </intent-filter>
 
         </activity>
+        <activity android:name=".Scanner108Activity" android:label="DU Scanner" android:exported="true" android:icon="@drawable/scanner108" android:taskAffinity="${applicationId}.scanner" android:launchMode="singleTop" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+            <intent-filter android:priority="-5">
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

@@ -1,0 +1,128 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.*
+import android.net.Uri
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import java.io.File
+
+private fun fixture108(c:Context):File{
+    val sample=Bitmap.createBitmap(1080,1400,Bitmap.Config.ARGB_8888)
+    val canvas=Canvas(sample)
+    canvas.drawColor(0xff373f45.toInt())
+    val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    val page=Matrix()
+    check(page.setPolyToPoly(floatArrayOf(0f,0f,800f,0f,800f,1120f,0f,1120f),0,
+        floatArrayOf(158f,92f,953f,189f,891f,1316f,77f,1230f),0,4))
+    canvas.concat(page)
+    p.color=0xfffffefa.toInt()
+    canvas.drawRect(0f,0f,800f,1120f,p)
+    val ink=0xff162434.toInt()
+    fun line(y:Float){
+        p.color=0xffb0bbc3.toInt();canvas.drawRect(64f,y,736f,y+2,p)
+    }
+    fun text(s:String,x:Int,y:Int,size:Int,bold:Boolean=false,color:Int=ink){
+        p.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        p.textSize=size.toFloat();p.color=color;canvas.drawText(s,x.toFloat(),y.toFloat(),p)
+    }
+    p.color=0xffffbb00.toInt();canvas.drawRect(64f,65f,120f,121f,p)
+    text("DU",72,102,26,true)
+    text("FIELD SUPPLY",142,105,32,true);text("SAMPLE   /   108",534,100,24)
+    line(162f);text("Receipt",64,252,66,true)
+    text("Kampala   /   Uganda",64,300,26);text("14 APR 2026",544,297,24)
+    line(356f);text("ITEM",64,408,23,true);text("QTY",466,408,23,true);text("UGX",645,408,23,true)
+    listOf("Studio notebook","Drawing paper","Archive folder","Document sleeves").forEachIndexed{i,s->
+        text(s,64,477+70*i,30);text("01",476,477+70*i,29)
+        text(listOf("25,000","12,000","18,000","10,000")[i],620,477+70*i,29)
+    }
+    line(747f);text("Total",64,819,37,true);text("65,000",593,819,38,true)
+    line(863f);text("Payment received",64,937,30,true)
+    text("This is a sample document for scanner testing.",64,1002,25)
+    text("DU CAMERA   /   SCAN TEST",64,1061,20,true)
+    val file=File(c.cacheDir,"test108.jpg")
+    file.outputStream().use{sample.compress(Bitmap.CompressFormat.JPEG,96,it)}
+    sample.recycle();return file
+}
+
+internal fun scannerProof108(test:Instrumentation,c:Context){
+    val dir=File(c.filesDir,"proof108").apply{mkdirs()}
+    val a=test.startActivitySync(Intent(c,Scanner108Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Scanner108Activity
+    fun ui(action:()->Unit)=test.runOnMainSync(action)
+    fun find(label:String,v:View=a.window.decorView):View?{
+        if(!v.isShown)return null
+        if((v is TextView && v.text.toString().startsWith(label)) || v.contentDescription==label)return v
+        if(v is ViewGroup)for(i in 0 until v.childCount)find(label,v.getChildAt(i))?.let{return it}
+        return null
+    }
+    fun waitFor(name:String,condition:()->Boolean){
+        val until=SystemClock.elapsedRealtime()+45000
+        while(true){
+            var ok=false;ui{ok=condition()}
+            if(ok)return
+            check(SystemClock.elapsedRealtime()<until){"Scanner timeout at $name"}
+            SystemClock.sleep(120)
+        }
+    }
+    fun tap(label:String){
+        waitFor(label){find(label)!=null}
+        ui{check(find(label)!!.performClick())}
+    }
+    fun shot(name:String){
+        SystemClock.sleep(500)
+        val b=requireNotNull(test.uiAutomation.takeScreenshot())
+        File(dir,"$name.png").outputStream().use{check(b.compress(Bitmap.CompressFormat.PNG,100,it))}
+        b.recycle()
+    }
+    try{
+        waitFor("bound camera"){a.available() && find("0 SHEETS")!=null || a.available() && a.surface.papers.isNotEmpty()}
+        shot("Camera")
+        val key=Any()
+        Load104.cinema(key,true)
+        try{waitFor("capture priority"){!a.available() && find("Paused ·")!=null}}
+        finally{Load104.cinema(key,false)}
+        waitFor("camera resumes"){a.available() && find("Paused ·")==null}
+        SystemClock.sleep(2200)
+        tap("Capture page")
+        waitFor("camera photo"){a.surface.edit!=null && a.surface.photo!=null}
+        val sample=fixture108(c)
+        ui{a.importPhoto(Uri.fromFile(sample))}
+        waitFor("import"){a.surface.edit!=null && a.surface.photo?.width==1080 && find("Preview")!=null}
+        ui{
+            val e=requireNotNull(a.surface.edit)
+            check(e.page.area in .45f.. .75f){"Page area ${e.page.area}"}
+            check(e.page.q[0].x in .10f.. .20f)
+            check(e.page.q[0].y in .02f.. .12f)
+        }
+        shot("Crop")
+        tap("Adjust")
+        shot("Geometry")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        SystemClock.sleep(850)
+        tap("Preview")
+        waitFor("corrected"){find("Compare")!=null && a.surface.edit==null}
+        shot("Corrected")
+        tap("Compare");shot("Original");tap("Compare")
+        tap("Save")
+        waitFor("private copy"){find("Scans  01")!=null && find("Import")!=null}
+        val files=File(c.filesDir,"scans108").listFiles()!!
+        check(files.single{it.extension=="original"}.readBytes().contentEquals(sample.readBytes()))
+        val out=BitmapFactory.decodeFile(files.single{it.extension=="jpg"}.path)
+        check(minOf(out.width,out.height)>600)
+        out.recycle()
+        tap("Scans  01")
+        waitFor("library"){find("Export JPG")!=null}
+        shot("Library")
+        tap("Original")
+        waitFor("source view"){find("Corrected")!=null}
+        tap("Camera")
+        tap("Options")
+        shot("Options")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        SystemClock.sleep(500)
+    }finally{ui{a.finish()}}
+}

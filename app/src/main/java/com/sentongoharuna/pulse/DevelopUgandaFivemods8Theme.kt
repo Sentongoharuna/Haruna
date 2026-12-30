@@ -191,12 +191,14 @@ class DevelopUgandaFivemods8Application : Application() {
                 }
             }
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
+                if(activity is Scanner108Activity)return
                 runOptionalStartupStep("WINDOW INSETS") {
                     DevelopUgandaFivemods12StatusInsets.apply(activity)
                 }
             }
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
+                if(activity is Scanner108Activity)return
                 if(activity is Network104Activity || activity is ReplyDesk104Activity || activity is WidgetStudio104Activity || activity is PhoneLauncher104Activity)return
                 if(activity is Private103Activity)return // Own offline hints. Never send vault labels to general coaching.
                 LensGlass16.resume(activity,true)

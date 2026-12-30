@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p proof94
+app=com.sentongoharuna.pulse.camera90
+if [ "$1" = fold ];then adb shell wm size 1768x2208;else adb shell wm size 1080x1920;fi
+adb shell wm density 400
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 22
+adb install -g runner/device.apk
+adb install -g runner/test.apk
+test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera90)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+test -n "$runner"
+adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | grep -F Scanner108Activity
+timeout 280s adb shell am instrument -w -e duCheck scanner108 "$runner" |tee proof94/result.txt
+if ! grep -F 'OK (1 device tests)' proof94/result.txt;then
+  adb logcat -d -b crash |tail -45
+  echo "::error::$(grep -m4 -E 'Scanner|Exception|Error|FAIL|crash|Scan108Proof' proof94/result.txt | cut -c1-1200 | tr '\n' ' ')"
+  exit 1
+fi
+for name in Camera Crop Geometry Corrected Original Library Options;do
+ adb exec-out run-as "$app" cat "files/proof108/$name.png" >"proof94/$name.png"
+ test "$(stat -c %s "proof94/$name.png")" -gt 5000
+done

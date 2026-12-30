@@ -1,0 +1,516 @@
+package com.sentongoharuna.pulse
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.net.Uri
+import android.os.*
+import android.speech.RecognizerIntent
+import android.view.*
+import android.widget.*
+import androidx.activity.ComponentActivity
+import androidx.camera.view.PreviewView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+class Scanner108Activity:ComponentActivity(){
+    private val io=Executors.newSingleThreadExecutor{r->Thread(r,"DU scanner").apply{priority=Thread.MIN_PRIORITY}}
+    private val ui=Handler(Looper.getMainLooper())
+    private val settings by lazy{duSharedPreferences("scan108",0)}
+    private val folder by lazy{File(filesDir,"scans108").apply{mkdirs()}}
+    private val root by lazy{row76(true)}
+    private val finder by lazy{PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
+    internal val surface by lazy{ScanSurface108(this)}
+    private val lens by lazy{ScanCamera108(this,finder)}
+    private val stats by lazy{label("",13,honey108,true)}
+    private val guide by lazy{label("",15,Color.WHITE)}
+    private val counter by lazy{label("",13,cool108,true)}
+    private val actions by lazy{row76(true)}
+    private val preview by lazy{FrameLayout(this)}
+    private val steady=Sheet108.Steady()
+    private var last:Sheet108.Frame?=null
+    private var source:Bitmap?=null
+    private var original:File?=null
+    private var papers=listOf<Sheet108.Paper>()
+    private var edits=mutableListOf<Correction108>()
+    private var selected=0
+    private var tool=0
+    private var exporting:File?=null
+    private var entries=listOf<File>()
+    private var index=0
+    private var timer=0L
+    private var autoTimer=false
+    private var resumed=false
+    private var top=true
+    private var pendingVoice=false
+    private var palmReady=true
+    private var lastPalm=0L
+    private var lastMessage=0L
+    private var nextAllowed=0L
+    private var epoch=0
+    private enum class State{LIVE,WORK,EDIT,RESULT,LIBRARY}
+    private var state=State.LIVE
+    private fun opt(k:String)=settings.getBoolean(k,k=="Meter")
+    private fun value(k:String)=settings.getInt(k,0)
+    private val current get()=edits[selected]
+    private fun label(s:String,size:Int,color:Int=Color.WHITE,mono:Boolean=false)=TextView(this).apply{
+        text=s;textSize=size.toFloat();setTextColor(color);gravity=Gravity.CENTER
+        typeface=if(mono)Typeface.MONOSPACE else Typeface.create("sans-serif-medium",Typeface.NORMAL)
+        isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END
+        includeFontPadding=false
+    }
+    private fun key(s:String,active:Boolean=false,fn:()->Unit)=label(s,14,if(active)base108 else Color.WHITE).apply{
+        background=shape76(if(active)honey108 else panel108,0,13)
+        setOnClickListener{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
+    }
+    private fun buttons(vararg list:View){
+        val row=row76()
+        list.forEach{row.add76(it,0,46,1f,3)}
+        actions.add76(row)
+    }
+    private fun count(){
+        val n=folder.listFiles()?.count{it.extension=="jpg"}?:0
+        counter.text="Scans  "+n.toString().padStart(2,'0')
+    }
+    private val controls by lazy{row76(true)}
+    private fun arrange(){
+        (preview.parent as? ViewGroup)?.removeView(preview)
+        (controls.parent as? ViewGroup)?.removeView(controls)
+        if(root.childCount>1)root.removeViewAt(1)
+        val landscape=resources.configuration.screenWidthDp>resources.configuration.screenHeightDp
+        val workspace=row76(!landscape)
+        if(landscape){
+            workspace.add76(preview,0,-1,1f)
+            workspace.add76(ScrollView(this).apply{addView(controls)},310,-1)
+        }else{
+            workspace.add76(preview,-1,0,1f);workspace.add76(controls)
+        }
+        root.add76(workspace,-1,0,1f)
+    }
+    override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
+        super.onConfigurationChanged(newConfig)
+        stopLens()
+        arrange()
+        preview.post{if(available())lens.open()}
+    }
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
+        exporting=savedInstanceState?.getString("export")?.let{File(it)}
+        root.setBackgroundColor(base108)
+        val bar=row76()
+        bar.add76(label("×",28).apply{contentDescription="Close scanner";setOnClickListener{back()}},48,50)
+        bar.add76(label("DU  /  SCANNER",17,Color.WHITE,true).apply{gravity=Gravity.CENTER_VERTICAL;letterSpacing=.055f},0,50,1f)
+        counter.background=shape76(panel108,0,16)
+        counter.setOnClickListener{if(state==State.LIVE && !lens.taking)library(0) else if(state!=State.WORK)message("Finish this page first")}
+        bar.add76(counter,98,38,0f,5)
+        root.add76(bar)
+        preview.addView(finder);preview.addView(surface)
+        surface.focus={x,y->if(available()){lens.focus(x,y);message("Focus set")}}
+        surface.changed={edits[selected]=it;editor()}
+        controls.pad76(8,6)
+        controls.add76(stats,-1,26);controls.add76(guide,-1,29);controls.add76(actions)
+        arrange()
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root){v,insets->
+            val safe=insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);insets
+        }
+        live()
+        if(!permission() && !ScanPixels108.busy())requestPermissions(arrayOf(Manifest.permission.CAMERA),108)
+    }
+    override fun onSaveInstanceState(outState:Bundle){
+        outState.putString("export",exporting?.path);super.onSaveInstanceState(outState)
+    }
+    private fun permission()=checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+    internal fun available()=resumed && top && state==State.LIVE && permission() && !ScanPixels108.busy() && !isFinishing
+    override fun onResume(){
+        super.onResume();resumed=true;guard.run()
+    }
+    override fun onTopResumedActivityChanged(isTopResumedActivity:Boolean){
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        top=isTopResumedActivity
+        if(!top)stopLens() else if(available())lens.open()
+    }
+    override fun onPause(){
+        resumed=false;ui.removeCallbacks(guard);stopLens();super.onPause()
+    }
+    private fun stopLens(){timer=0;steady.hold(null);last=null;lens.close()}
+    private var held=false
+    private val guard=object:Runnable{
+        override fun run(){
+            if(!resumed)return
+            if(ScanPixels108.busy()){
+                if(!held){held=true;stopLens()}
+                guide.text="Paused · recording or call in progress"
+            }else if(state==State.LIVE){
+                if(held){held=false;message("Ready")}
+                if(available()){
+                    lens.open()
+                    if(pendingVoice){pendingVoice=false;trigger(2)}
+                }else if(!permission())guide.text="Allow camera or import an image"
+            }
+            ui.postDelayed(this,450)
+        }
+    }
+    override fun onDestroy(){
+        epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdownNow()
+        if(original?.parentFile==cacheDir)original?.delete()
+        super.onDestroy()
+    }
+    @Deprecated("Scanner navigation")
+    override fun onBackPressed(){back()}
+    private fun back(){
+        when(state){
+            State.LIVE->if(timer!=0L){timer=0;message("Cancelled")}else finish()
+            State.EDIT->AlertDialog.Builder(this).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
+                .setPositiveButton("Discard"){_,_->live()}.show()
+            State.RESULT->editor()
+            State.LIBRARY->live()
+            State.WORK->message("Processing this page…")
+        }
+    }
+    internal fun message(text:String){guide.text=text;lastMessage=SystemClock.elapsedRealtime()}
+    private fun toast(text:String){Toast.makeText(this,text,Toast.LENGTH_SHORT).show()}
+    internal fun gestureUnavailable(){
+        settings.edit().putBoolean("Palm",false).apply();message("Hand detection unavailable")
+    }
+    private fun live(){
+        if(original?.parentFile==cacheDir)original?.delete()
+        original=null;source=null;edits.clear();papers=emptyList();last=null;timer=0;selected=0
+        state=State.LIVE
+        finder.visibility=View.VISIBLE
+        surface.apply{edit=null;photo=null;this.papers=emptyList();invalidate()}
+        lens.gesture=opt("Palm")
+        stats.text="EDGE DETECTION   /   AUTO"
+        guide.text="Fit the whole page inside the frame"
+        count();liveButtons()
+        if(available())lens.open()
+    }
+    private fun liveButtons(){
+        actions.removeAllViews()
+        val torch=value("Light")
+        val mode=value("Mode")
+        buttons(key(listOf("Manual","Auto","Batch")[mode],mode!=0){choose("Shutter",listOf("Manual","Auto · hold steady","Batch · save and continue"),mode){
+            settings.edit().putInt("Mode",it).apply();timer=0;steady.hold(null);liveButtons()
+        }},key(listOf("Light off","Auto light","Light on")[torch],torch==2){
+            if(!lens.hasFlash())message("No torch available")
+            else{settings.edit().putInt("Light",(torch+1)%3).apply();liveButtons()}
+        },key("Options"){options()})
+        val row=row76()
+        row.add76(key("Import"){pick()},0,48,1f,6)
+        val ring=FrameLayout(this).apply{
+            background=shape76(base108,honey108,40)
+            addView(View(context).apply{background=shape76(honey108,0,40)},FrameLayout.LayoutParams(dp76(54),dp76(54),Gravity.CENTER))
+            contentDescription="Capture page"
+            setOnClickListener{
+                if(!permission())requestPermissions(arrayOf(Manifest.permission.CAMERA),108)
+                else if(timer!=0L){timer=0;message("Cancelled")}
+                else trigger(value("Timer"))
+            }
+        }
+        row.add76(ring,68,68,0f,10)
+        row.add76(key("Voice"){voice()},0,48,1f,6);actions.add76(row)
+    }
+    private fun choose(title:String,items:List<String>,current:Int,select:(Int)->Unit){
+        AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(items.toTypedArray(),current){d,i->d.dismiss();select(i)}
+            .setNegativeButton("Cancel",null).show()
+    }
+    private var configuring=false
+    private fun options(){
+        configuring=true;timer=0
+        val column=row76(true).apply{pad76(16,12)}
+        fun draw(){
+            column.removeAllViews()
+            column.add76(label("CAPTURE OPTIONS",17,honey108,true),-1,48)
+            for((key,name) in listOf("Meter" to "Focus and expose for paper","Best" to "Best of three frames","Palm" to "Open palm · 3 second delay")){
+                column.add76(Switch(this).apply{
+                    text=name;setTextColor(Color.WHITE);textSize=15f;isChecked=opt(key)
+                    setOnCheckedChangeListener{_,on->settings.edit().putBoolean(key,on).apply();lens.gesture=opt("Palm")}
+                },-1,54)
+            }
+            column.add76(key("Timer   ·   "+value("Timer")+" s"){
+                val times=listOf(0,2,5,10)
+                choose("Capture delay",times.map{if(it==0)"Off" else "$it seconds"},times.indexOf(value("Timer"))){
+                    settings.edit().putInt("Timer",times[it]).apply();draw()
+                }
+            },-1,48,0f,3)
+            column.add76(TextView(this).apply{
+                text="Batch saves the largest detected sheet. Lift it between pages. For multiple sheets, use Manual and select a page in Crop.\n\nVoice commands: scan, capture, shoot. Your Android speech service may use a network."
+                textSize=14f;setTextColor(cool108);pad76(5,14)
+            })
+            column.add76(key("Restore defaults"){settings.edit().clear().apply();lens.gesture=false;draw()},-1,48)
+        }
+        draw()
+        val dialog=AlertDialog.Builder(this).setView(ScrollView(this).apply{addView(column)}).setPositiveButton("Done",null).create()
+        dialog.setOnDismissListener{configuring=false;steady.hold(null);liveButtons()}
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(shape76(panel108,0,20))
+    }
+    internal fun analyzed(f:Sheet108.Frame,ratio:Float,raised:Boolean){
+        surface.ratio=ratio;surface.papers=f.papers;surface.invalidate()
+        last=f
+        val now=SystemClock.elapsedRealtime()
+        val page=f.main
+        val type=page?.let{Sheet108.format(it.ratio((ratio*1000).toInt(),1000))}?:"Search"
+        stats.text="${f.papers.size} SHEETS   /   $type   /   LIGHT ${(f.mean*100/255)}%"
+        if(configuring)return
+        lens.adjust(f,value("Light"),opt("Meter"))
+        val stable=steady.accept(f,now)
+        if(autoTimer && timer!=0L && !stable){timer=0;message("Re-align to capture")}
+        if(timer!=0L){
+            if(now>=timer){timer=0;fire()}else guide.text="Capturing in ${(timer-now+999)/1000} · tap to cancel"
+            return
+        }
+        if(now<nextAllowed)return
+        if(raised){lastPalm=now;if(palmReady){palmReady=false;trigger(3);return}}
+        if(now-lastPalm>3200)palmReady=true
+        if(stable && value("Mode")!=0){trigger(value("Timer"),true);return}
+        if(now-lastMessage>1400)guide.text=when{
+            steady.waiting->"Saved · lift the page to continue"
+            f.tip!="Aligned"->f.tip
+            value("Mode")==0->"Page ready · tap the shutter"
+            else->"Hold steady"
+        }
+    }
+    private fun trigger(delay:Int,automatic:Boolean=false){
+        if(!available() || lens.taking || configuring)return
+        autoTimer=automatic
+        if(delay>0){timer=SystemClock.elapsedRealtime()+delay*1000L;message("Keep the page in view")}
+        else fire()
+    }
+    private fun fire(){
+        if(!available() || lens.taking)return
+        steady.hold(last)
+        val best=opt("Best")
+        message(if(best)"Choosing sharpest frame…" else "Capturing…")
+        lens.burst(if(best)3 else 1){files->
+            if(files.isEmpty()){message("Camera not ready · try again");return@burst}
+            prepare(files,value("Mode")==2)
+        }
+    }
+    private fun voice(){
+        if(!available() || lens.taking)return
+        val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT,"Say scan, capture or shoot")
+        runCatching{startActivityForResult(i,45)}.onFailure{message("No Android speech service")}
+    }
+    private fun pick(){
+        if(!ScanPixels108.busy() && !lens.taking)runCatching{
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),44)
+        }.onFailure{message("No photo picker available")}
+    }
+    override fun onActivityResult(code:Int,result:Int,data:Intent?){
+        super.onActivityResult(code,result,data)
+        if(result!=RESULT_OK || data==null)return
+        if(code==45){
+            pendingVoice=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.any{
+                Regex("\\b(scan|capture|shoot)\\b",RegexOption.IGNORE_CASE).containsMatchIn(it)
+            }==true
+            if(!pendingVoice)message("Say scan, capture or shoot")
+            return
+        }
+        val uri=data.data?:return
+        if(code==44)importPhoto(uri)
+        if(code==46)exporting?.let{file->
+            if(file.parentFile!=folder || file.extension!="jpg")return
+            io.execute{
+                val ok=runCatching{file.inputStream().use{input->requireNotNull(contentResolver.openOutputStream(uri)).use{input.copyTo(it)}}}.isSuccess
+                ui.post{toast(if(ok)"JPEG exported" else "Export failed")}
+            }
+        }
+    }
+    private fun <T> work(label:String,job:()->T,finishJob:(T)->Unit){
+        if(ScanPixels108.busy()){message("Paused for recording");return}
+        val token=++epoch
+        state=State.WORK;timer=0;lens.close();finder.visibility=View.INVISIBLE
+        guide.text=label;actions.removeAllViews()
+        io.execute{
+            val result=runCatching{job()}
+            ui.post{
+                if(token!=epoch || isDestroyed || isFinishing)return@post
+                result.onSuccess(finishJob).onFailure{
+                    if(source!=null && edits.isNotEmpty())editor() else live()
+                    message("Could not finish · please retry")
+                }
+            }
+        }
+    }
+    internal fun importPhoto(uri:Uri){
+        work("Reading photograph…",{
+            val file=File.createTempFile("picked108",".photo",cacheDir)
+            try{
+                requireNotNull(contentResolver.openInputStream(uri)).use{input->
+                    file.outputStream().use{out->
+                        val buf=ByteArray(65536);var total=0
+                        while(true){
+                            val len=input.read(buf);if(len<0)break
+                            total+=len;require(total<65000000)
+                            out.write(buf,0,len)
+                        }
+                    }
+                }
+                file
+            }catch(e:Exception){file.delete();throw e}
+        }){prepare(listOf(it),false)}
+    }
+    private data class Candidate(val file:File,val image:Bitmap,val frame:Sheet108.Frame)
+    private fun prepare(files:List<File>,batch:Boolean){
+        work("Finding edges and reading direction…",{
+            var best:Candidate?=null
+            try{
+                for(file in files){
+                    val b=ScanPixels108.decode(file)
+                    val frame=ScanPixels108.inspect(b)
+                    if(frame.sharp>(best?.frame?.sharp?:-1.0)){
+                        best?.image?.recycle();best=Candidate(file,b,frame)
+                    }else b.recycle()
+                }
+                val win=requireNotNull(best)
+                val found=win.frame.papers.ifEmpty{listOf(Sheet108.Paper(Sheet108.full,1f,win.frame.mean))}
+                val options=found.map{Correction108(it)}.toMutableList()
+                options[0]=runCatching{ScanPixels108.identify(win.image,options[0])}.getOrDefault(options[0])
+                win to options
+            }finally{files.filter{it!=best?.file}.forEach{it.delete()}}
+        }){(win,options)->
+            source=win.image;original=win.file;edits=options;papers=options.map{it.page};selected=0;tool=0
+            if(batch && win.frame.main?.clipped==false && !ScanPixels108.busy())save(true) else editor()
+        }
+    }
+    private fun editor(){
+        state=State.EDIT
+        surface.photo=source;surface.edit=current;surface.papers=emptyList();surface.mesh=tool==1;surface.invalidate()
+        val aspect=current.aspect(source!!)
+        stats.text="${current.kind.uppercase()}   /   ${Sheet108.format(aspect)}   /   ${selected+1} OF ${papers.size}"
+        guide.text=when(tool){
+            1->"Drag the gold corners and teal handles"
+            2->"Adjust the page curve"
+            3->"Adjust centre fold"
+            4->"Correct barrel or pincushion distortion"
+            5->"Straighten text"
+            else->if(current.page.q==Sheet108.full)"No clear edge · drag corners to crop" else "Drag corners to refine the crop"
+        }
+        actions.removeAllViews()
+        val tools=listOf("Corners","Mesh","Curve","Fold","Lens","Tilt")
+        if(tool>=2){
+            val maxValue=when(tool){4->.055f;5->12f;else->.15f}
+            val initial=when(tool){2->current.bend;3->current.fold;4->current.lens;else->current.skew}
+            actions.add76(SeekBar(this).apply{
+                max=200;progress=(100+initial/maxValue*100).roundToInt()
+                contentDescription=tools[tool]
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onProgressChanged(v:SeekBar,p:Int,fromUser:Boolean){
+                        if(!fromUser)return
+                        val t=maxValue*(p-100)/100
+                        edits[selected]=when(tool){2->current.copy(bend=t);3->current.copy(fold=t);4->current.copy(lens=t);else->current.copy(skew=t)}
+                        guide.text=tools[tool]+"   "+if(tool==5)"%.1f°".format(Locale.US,t) else "${p-100}%"
+                        surface.edit=current;surface.invalidate()
+                    }
+                    override fun onStartTrackingTouch(v:SeekBar){}
+                    override fun onStopTrackingTouch(v:SeekBar){}
+                })
+            },-1,40)
+        }
+        buttons(key("Adjust · "+tools[tool]){choose("Geometry",tools,tool){tool=it;editor()}},
+            key("Paper size"){sizes()},key("Rotate"){edits[selected]=current.copy(angle=(current.angle+90)%360);editor()})
+        buttons(key(if(edits.size>1)"Sheet ${selected+1}" else "Reset"){
+            if(edits.size>1){
+                val list=papers.indices.map{"Sheet ${it+1}"}+"Reset current sheet"
+                choose("Select document",list,selected){
+                    if(it==papers.size)reset() else{
+                        selected=it
+                        val before=current
+                        work("Checking sheet…",{ScanPixels108.identify(source!!,before.copy(angle=0,skew=0f))}){recognized->
+                            edits[selected]=recognized;editor()
+                        }
+                    }
+                }
+            }else reset()
+        },key("Preview",true){result()},key("Save"){save(false)})
+    }
+    private fun reset(){edits[selected]=Correction108(papers[selected],kind=current.kind);tool=0;editor()}
+    private fun sizes(){
+        val names=listOf("Estimated proportions","A3","A4","A5","US Letter","US Legal","ID card","Square","Full photograph")
+        val ratios=listOf(0f,297/420f,210/297f,148/210f,8.5f/11,8.5f/14,53.98f/85.6f,1f)
+        choose("Output proportions",names,-1){i->
+            if(i==8)edits[selected]=Correction108(Sheet108.Paper(Sheet108.full,1f,0))
+            else{
+                val r=ratios[i]
+                edits[selected]=current.copy(ratio=if(r>0 && current.page.ratio(source!!.width,source!!.height)>1)1/r else r)
+            }
+            editor()
+        }
+    }
+    private fun result(){
+        val edit=current
+        work("Correcting page…",{ScanPixels108.correct(source!!,edit)}){image->
+            state=State.RESULT
+            surface.edit=null;surface.photo=image;surface.papers=emptyList();surface.invalidate()
+            stats.text="${image.width} × ${image.height} PX    /    ${edit.kind.uppercase()}"
+            guide.text="Corrected page"
+            buttons(key("Crop"){editor()},key("Compare"){
+                val before=surface.photo!==source
+                surface.photo=if(before)source else image;surface.invalidate()
+                guide.text=if(before)"Original photograph" else "Corrected page"
+            },key("Save",true){save(false)})
+        }
+    }
+    private fun save(batch:Boolean){
+        val photo=source?:return
+        val edit=current
+        val raw=original?:return
+        val cached=surface.photo?.takeIf{state==State.RESULT && it!==photo}
+        work("Saving original and corrected page…",{
+            val page=cached?:ScanPixels108.correct(photo,edit)
+            val name=SimpleDateFormat("yyyyMMdd-HHmmss-SSS",Locale.US).format(Date())
+            val out=File(folder,"$name.jpg")
+            val temp=File(folder,"$name.pending")
+            val master=File(folder,"$name.original")
+            try{
+                temp.outputStream().use{check(page.compress(Bitmap.CompressFormat.JPEG,96,it))}
+                raw.copyTo(master)
+                check(temp.renameTo(out))
+                out
+            }catch(e:Exception){master.delete();throw e}
+            finally{temp.delete()}
+        }){
+            count()
+            if(!batch && papers.size>1){
+                toast("Sheet ${selected+1} saved")
+                selected=(selected+1)%papers.size;editor()
+            }else{
+                nextAllowed=SystemClock.elapsedRealtime()+800
+                live();message(if(batch)"Saved · lift the page" else "Saved to Scans")
+            }
+        }
+    }
+    private fun library(pos:Int,originalView:Boolean=false){
+        entries=folder.listFiles()?.filter{it.extension=="jpg"}?.sortedByDescending{it.name}.orEmpty()
+        if(entries.isEmpty()){live();message("No saved scans yet");return}
+        index=Math.floorMod(pos,entries.size)
+        val file=entries[index]
+        val raw=File(folder,file.nameWithoutExtension+".original")
+        work("Opening page…",{ScanPixels108.decode(if(originalView)raw else file)}){image->
+            state=State.LIBRARY;surface.edit=null;surface.papers=emptyList();surface.photo=image;surface.invalidate()
+            stats.text="SCAN ${index+1} / ${entries.size}    ·    ${image.width} × ${image.height}"
+            guide.text=(if(originalView)"Original" else "Corrected")+"   ·   "+SimpleDateFormat("d MMM yyyy   HH:mm",Locale.getDefault()).format(Date(file.lastModified()))
+            buttons(key("‹  Prev"){library(index-1)},key(if(originalView)"Corrected" else "Original"){library(index,!originalView)},key("Next  ›"){library(index+1)})
+            buttons(key("Camera"){live()},key("Export JPG",true){
+                exporting=file
+                runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_TITLE,"DU-"+file.name),46)}.onFailure{message("No export destination available")}
+            },key("Delete"){
+                AlertDialog.Builder(this).setMessage("Delete this page and its original?").setNegativeButton("Cancel",null)
+                    .setPositiveButton("Delete"){_,_->file.delete();raw.delete();count();library(index)}.show()
+            })
+        }
+    }
+}
