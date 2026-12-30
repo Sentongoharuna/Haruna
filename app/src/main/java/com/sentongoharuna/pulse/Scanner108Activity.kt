@@ -27,6 +27,7 @@ class Scanner108Activity:ComponentActivity(){
     private val folder by lazy{File(filesDir,"scans108").apply{mkdirs()}}
     private val root by lazy{row76(true)}
     private val host by lazy{FrameLayout(this)}
+    private var inCapture=false
     private var desk:ScanDesk108?=null
     private var pendingDocument:File?=null
     private val finder by lazy{PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
@@ -111,7 +112,7 @@ class Scanner108Activity:ComponentActivity(){
         bar.add76(label("×",28).apply{contentDescription="Close scanner";setOnClickListener{back()}},48,50)
         bar.add76(label("DU  /  SCANNER",17,Color.WHITE,true).apply{gravity=Gravity.CENTER_VERTICAL;letterSpacing=.055f},0,50,1f)
         counter.background=shape76(panel108,0,16)
-        counter.setOnClickListener{if(state==State.LIVE && !lens.taking)library(0) else if(state!=State.WORK)message("Finish this page first")}
+        counter.setOnClickListener{if(state==State.LIVE && !lens.taking && !inCapture)library(0) else if(state!=State.WORK)message("Finish this page first")}
         bar.add76(counter,98,38,0f,5)
         root.add76(bar)
         preview.addView(finder);preview.addView(surface)
@@ -166,14 +167,15 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     override fun onDestroy(){
-        clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdownNow()
+        desk?.destroy();clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdownNow()
         if(original?.parentFile==cacheDir)original?.delete()
         super.onDestroy()
     }
     @Deprecated("Scanner navigation")
     override fun onBackPressed(){back()}
     private fun back(){
-        desk?.let{it.back();return}
+        if(!inCapture)desk?.let{it.back();return}
+        if(inCapture && state==State.LIVE){resumeDesk(null);return}
         when(state){
             State.LIVE->if(timer!=0L){timer=0;message("Cancelled")}else finish()
             State.EDIT->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
@@ -207,7 +209,7 @@ class Scanner108Activity:ComponentActivity(){
         actions.removeAllViews()
         val torch=value("Light")
         val mode=value("Mode")
-        buttons(key(listOf("Manual","Auto","Batch")[mode],mode!=0){choose("Shutter",listOf("Manual","Auto · hold steady","Batch · save and continue"),mode){
+        buttons(key(listOf("Manual","Auto","Batch","Book turns")[mode],mode!=0){choose("Shutter",listOf("Manual","Auto · hold steady","Batch · save and continue","Book turns · hold a spread still"),mode){
             settings.edit().putInt("Mode",it).apply();timer=0;steady.hold(null);liveButtons()
         }},key(listOf("Light off","Auto light","Light on")[torch],torch==2){
             if(!lens.hasFlash())message("No torch available")
@@ -227,6 +229,11 @@ class Scanner108Activity:ComponentActivity(){
         }
         row.add76(ring,68,68,0f,10)
         row.add76(key("Voice"){voice()},0,48,1f,6);actions.add76(row)
+        if(!inCapture)buttons(key("PDF page editor"){documents(true)},key("Book turns",mode==3){
+            settings.edit().putInt("Mode",if(mode==3)0 else 3).apply()
+            timer=0;steady.hold(null);liveButtons()
+            message(if(mode==3)"Manual shutter" else "Hold an open spread steady, then turn the page")
+        })else buttons(key("Cancel rescan"){resumeDesk(null)})
     }
     private fun choose(title:String,items:List<String>,current:Int,select:(Int)->Unit){
         val column=row76(true).apply{pad76(14,14)}
@@ -286,7 +293,7 @@ class Scanner108Activity:ComponentActivity(){
         stats.text="$count   /   $type   /   LIGHT ${(f.mean*100/255)}%"
         if(configuring)return
         lens.adjust(f,value("Light"),opt("Meter"))
-        val stable=steady.accept(f,now)
+        val stable=steady.accept(f,now,value("Mode")==3)
         if(autoTimer && timer!=0L && !stable){timer=0;message("Re-align to capture")}
         if(timer!=0L){
             if(now>=timer){timer=0;fire()}else guide.text="Capturing in ${(timer-now+999)/1000} · tap to cancel"
@@ -297,6 +304,7 @@ class Scanner108Activity:ComponentActivity(){
         if(now-lastPalm>3200)palmReady=true
         if(stable && value("Mode")!=0){trigger(value("Timer"),true);return}
         if(now-lastMessage>1400)guide.text=when{
+            steady.waiting && value("Mode")==3->"Saved · turn the page and hold still"
             steady.waiting->"Saved · lift the page to continue"
             f.tip!="Aligned"->f.tip
             value("Mode")==0->"Page ready · tap the shutter"
@@ -316,7 +324,7 @@ class Scanner108Activity:ComponentActivity(){
         message(if(best)"Choosing sharpest frame…" else "Capturing…")
         lens.burst(if(best)3 else 1){files->
             if(files.isEmpty()){message("Camera not ready · try again");return@burst}
-            prepare(files,value("Mode")==2)
+            prepare(files,!inCapture && value("Mode")>=2)
         }
     }
     private fun voice(){
@@ -334,6 +342,15 @@ class Scanner108Activity:ComponentActivity(){
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code==49){
+            if(result==RESULT_OK && data!=null){
+                val list=mutableListOf<Uri>()
+                data.data?.let{list+=it}
+                data.clipData?.let{clip->for(i in 0 until clip.itemCount)clip.getItemAt(i).uri?.let{list+=it}}
+                desk?.imported(list.distinct())
+            }
+            return
+        }
         if(code==48){
             val file=pendingDocument?:return
             pendingDocument=null
@@ -417,9 +434,15 @@ class Scanner108Activity:ComponentActivity(){
                     }else b.recycle()
                 }
                 val win=requireNotNull(best)
-                val found=win.frame.papers.ifEmpty{listOf(Sheet108.Paper(Sheet108.full,1f,win.frame.mean))}
+                val spread=value("Mode")==3 && !inCapture
+                val combined=if(spread && win.frame.papers.size>=2){
+                    val q=win.frame.papers.take(2).flatMap{it.q}
+                    val x=q.minOf{it.x};val y=q.minOf{it.y};val r=q.maxOf{it.x};val b=q.maxOf{it.y}
+                    listOf(Sheet108.Paper(listOf(Sheet108.Pt(x,y),Sheet108.Pt(r,y),Sheet108.Pt(r,b),Sheet108.Pt(x,b)),(r-x)*(b-y),win.frame.mean))
+                }else win.frame.papers
+                val found=combined.ifEmpty{listOf(Sheet108.Paper(Sheet108.full,1f,win.frame.mean))}
                 val options=found.map{Correction108(it)}.toMutableList()
-                options[0]=ScanPixels108.identify(win.image,options[0])
+                options[0]=if(spread)options[0].copy(kind="Book") else ScanPixels108.identify(win.image,options[0])
                 win to options
             }finally{files.filter{it!=best?.file}.forEach{it.delete()}}
         }){(win,options)->
@@ -481,8 +504,8 @@ class Scanner108Activity:ComponentActivity(){
     }
     private fun reset(){tones.remove(selected);resetAngle();edits[selected]=Correction108(papers[selected],kind=current.kind);tool=0;editor()}
     private fun sizes(){
-        val names=listOf("Estimated proportions","A3","A4","A5","US Letter","US Legal","ID card","Square","Full photograph")
-        val ratios=listOf(0f,297/420f,210/297f,148/210f,8.5f/11,8.5f/14,53.98f/85.6f,1f)
+        val names=listOf("Estimated proportions","A3","A4","A5","US Letter","US Legal","ID card","Square","Full photograph","Passport page","Business card")
+        val ratios=listOf(0f,297/420f,210/297f,148/210f,8.5f/11,8.5f/14,53.98f/85.6f,1f,0f,88f/125f,50f/90f)
         choose("Output proportions",names,-1){i->
             if(i==8)edits[selected]=Correction108(Sheet108.Paper(Sheet108.full,1f,0))
             else{
@@ -719,11 +742,34 @@ class Scanner108Activity:ComponentActivity(){
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.show()
     }
-    private fun documents(){
+    internal fun choosePdfs(){
+        runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),49)}
+            .onFailure{toast("No document picker available")}
+    }
+    internal fun captureForDesk(){
+        inCapture=true;desk?.root?.visibility=View.GONE;root.visibility=View.VISIBLE
+        live();message("Capture the replacement and tap Save")
+    }
+    private fun resumeDesk(file:File?){
+        inCapture=false;stopLens();state=State.LIBRARY
+        clearFinish();source=null
+        if(original?.parentFile==cacheDir)original?.delete()
+        original=null
+        root.visibility=View.GONE
+        desk?.let{it.root.visibility=View.VISIBLE;it.captured(file)}
+    }
+    private fun documents(direct:Boolean=false){
         if(desk!=null)return
-        val screen=ScanDesk108(this,entries,index,io,{
+        val pos=entries.getOrNull(index)
+        if(direct){
+            stopLens();state=State.LIBRARY
+            entries=folder.listFiles()?.filter{it.extension=="jpg"}?.sortedByDescending{it.name}.orEmpty()
+        }
+        val screen=ScanDesk108(this,entries,if(direct)-1 else index,io,{
             desk?.let{host.removeView(it.root)}
             desk=null;root.visibility=View.VISIBLE
+            if(direct)live() else library(folder.listFiles()?.filter{it.extension=="jpg"}?.sortedByDescending{it.name}?.indexOf(pos)?.coerceAtLeast(0)?:0)
         }){file,mime,name->
             pendingDocument=file
             runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mime)
@@ -778,12 +824,12 @@ class Scanner108Activity:ComponentActivity(){
             finally{temp.delete()}
         }){
             count()
-            if(!batch && papers.size>1){
+            if(inCapture){resumeDesk(it)}else if(!batch && papers.size>1){
                 toast("Sheet ${selected+1} saved")
                 selected=(selected+1)%papers.size;editor()
             }else{
                 nextAllowed=SystemClock.elapsedRealtime()+800
-                live();message(if(batch)"Saved · lift the page" else "Saved to Scans")
+                live();message(if(batch && value("Mode")==3)"Spread saved · turn the page" else if(batch)"Saved · lift the page" else "Saved to Scans")
             }
         }
     }

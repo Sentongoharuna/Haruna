@@ -45,11 +45,14 @@ internal object Sheet108 {
         private var absent=0
         fun hold(f:Frame?){lastShot=f;previous=null;since=0}
         val waiting get()=lastShot!=null
-        fun accept(f:Frame,time:Long):Boolean{
+        fun accept(f:Frame,time:Long,book:Boolean=false):Boolean{
             val last=previous
             previous=f
             if(f.main==null)absent++ else absent=0
-            if(absent>=3 || lastShot?.let{f.main!=null && f.change(it)>18}==true)lastShot=null
+            if(book){
+                val shot=lastShot
+                if(shot!=null && f.main!=null && f.change(shot)>7 && last!=null && f.change(last)<4)lastShot=null
+            }else if(absent>=3 || lastShot?.let{f.main!=null && f.change(it)>18}==true)lastShot=null
             if(waiting || f.tip!="Aligned" || last?.main==null || f.change(last)>5.5 ||
                 last.main!!.q.indices.any{last.main!!.q[it].distance(f.main!!.q[it])>.016f}){
                 since=time;return false

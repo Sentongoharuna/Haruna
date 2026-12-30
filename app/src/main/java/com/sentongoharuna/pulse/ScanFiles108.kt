@@ -30,7 +30,7 @@ internal object ScanFiles108{
             return DocScan108(ScanLayout108.analyse(words,regions,saved),words,saved)
         }finally{page.recycle()}
     }
-    private fun encode(image:Bitmap,quality:Int):Raster108{
+    fun encode(image:Bitmap,quality:Int):Raster108{
         val out=ByteArrayOutputStream()
         check(image.compress(Bitmap.CompressFormat.JPEG,quality,out))
         return Raster108(out.toByteArray(),image.width,image.height)

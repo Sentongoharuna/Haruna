@@ -174,6 +174,10 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         tap("PDF/A-2b")
         waitFor("archive"){find("Archival copy")!=null}
         shot("Export")
+        tap("‹ Back")
+        tap("ID cards")
+        waitFor("identity"){find("Print copy")!=null}
+        shot("Identity")
         tap("‹ Back");tap("‹ Back")
         val jpg=files.single{it.extension=="jpg"}
         val scan=ScanFiles108.read(jpg)
@@ -195,5 +199,29 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         shot("Options")
         test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         SystemClock.sleep(500)
+        tap("PDF page editor")
+        tap("Insert scan")
+        val scanLabel=java.text.SimpleDateFormat("dd MMM yyyy  ·  HH:mm:ss",java.util.Locale.getDefault()).format(java.util.Date(jpg.lastModified()))
+        tap(scanLabel)
+        tap("Duplicate")
+        tap("Move up")
+        tap("Rotate")
+        waitFor("page rotation"){find("PAGE 1   /   2")!=null}
+        shot("Pages")
+        tap("Book")
+        waitFor("book"){find("Read contents")!=null}
+        shot("Book")
+        tap("Split spread")
+        waitFor("seam"){find("Split left")!=null}
+        shot("Spine")
+        tap("Split left")
+        waitFor("split"){find("Scan 1 / 3")!=null}
+        val pageFile=File(c.cacheDir,"test-merge.pdf")
+        val pages=listOf(Leaf108(jpg,"One","Reviewed"),Leaf108(jpg,"Two",rotation=90))
+        ScanPages108.pdf(pageFile,pages,false)
+        val imported=ScanPages108.importPdf(a,listOf(Uri.fromFile(pageFile)),2)
+        check(imported.size==2)
+        imported.forEach{it.file.delete()}
+        pageFile.delete()
     }finally{ui{a.finish()}}
 }
