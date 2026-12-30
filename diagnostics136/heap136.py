@@ -57,7 +57,7 @@ for c in classes:
  while cl in classes:
   par,_,items=classes[cl]
   for key,t in items:
-   if t==2 and strings[key] not in ('referent','shadow$_klass_','shadow$_monitor_'):offsets.append((off,key))
+   if t==2 and strings[key] not in ('mSurfaceProvider','referent','shadow$_klass_','shadow$_monitor_'):offsets.append((off,key))
    off+=sizes[t]
   cl=par
  fields[c]=offsets
