@@ -83,6 +83,16 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         private set
     private lateinit var focusAssist: DevelopUgandaShotAssistView
     private lateinit var previewView: PreviewView
+    private var boundPreview: Preview? = null
+
+    // The last CameraX request can outlive unbind and retain the PreviewView
+    // (including this Activity) through its surface provider.
+    private fun detachPreviewSurface() {
+        val old = boundPreview ?: return
+        boundPreview = null
+        old.setSurfaceProvider(null)
+    }
+
     private lateinit var livePreviewToneView: View
     private lateinit var liveDirectorOverlayView: DevelopUgandaDirectorOverlayView
 
@@ -516,6 +526,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
         liveHeat.stop()
         super.onDestroy()
+        detachPreviewSurface()
     }
 
     /** Release Live while idle before opening another camera mode. */
@@ -529,6 +540,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             liveCameraProvider?.unbindAll()
         } catch (_: Exception) {
         }
+        detachPreviewSurface()
         liveCameraProvider = null
         exposureControl.detach()
         camera = null
@@ -2224,6 +2236,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 exposureControl.detach()
                 liveCameraProvider = provider
                 provider.unbindAll()
+                detachPreviewSurface()
 
                 val selector =
                     if (useFront) {
@@ -2268,6 +2281,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     previewBuilder
                         .build()
                         .also {
+                            boundPreview = it
                             it.setSurfaceProvider(
                                 previewView.surfaceProvider
                             )

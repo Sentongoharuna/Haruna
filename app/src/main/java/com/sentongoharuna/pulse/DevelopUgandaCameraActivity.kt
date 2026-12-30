@@ -184,6 +184,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal var tabletop: TabletopCameraLayout? = null
         private set
     private lateinit var previewView: PreviewView
+    private var boundPreview: Preview? = null
+
+    // The last CameraX request can outlive unbind and retain the PreviewView
+    // (including this Activity) through its surface provider.
+    private fun detachPreviewSurface() {
+        val old = boundPreview ?: return
+        boundPreview = null
+        old.setSurfaceProvider(null)
+    }
+
     private lateinit var guidesView: GuidesView
     private var cameraUiReady = false
     private var cameraActivityResumed = false
@@ -1789,6 +1799,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ownedProvider?.unbindAll()
         } catch (_: Exception) {
         }
+        detachPreviewSurface()
         try {
             overlayEffect?.close()
         } catch (_: Exception) {
@@ -13744,6 +13755,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         applyThermalSafeProfileIfNeeded()
 
         p.unbindAll()
+        detachPreviewSurface()
 
         try {
             overlayEffect?.close()
@@ -13904,6 +13916,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val preview = previewBuilder
             .build()
             .also {
+                boundPreview = it
                 if (!mainControlsEnabled()) it.setSurfaceProvider(previewView.surfaceProvider)
                 else it.setSurfaceProvider { request ->
                     if (surfaceGeneration != hdrSurfaceGeneration) {
