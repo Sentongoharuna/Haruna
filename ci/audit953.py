@@ -11,7 +11,7 @@ for el in tree.iter('activity'):
     label=re.sub(r'(?<=[a-z])(?=[A-Z])',' ',re.sub(r'V?\d+', '', key.replace('DevelopUganda','').replace('Activity','')))
     pages[key]=label
 rules=[
-("Scanner108","Frame the entire sheet on a dark surface and hold steady. Adjust corners, preview the result and save. Open Scans to export a JPEG."),
+("Scanner108","Frame the entire sheet on a dark surface and hold steady. Adjust corners, tap Preview and Enhance, then Save. Open Scans to read text offline, review handwriting with Cloud or export a JPEG."),
 ('Reference1074','Select the appointment date before sharing a draft. For AIS attribution, copy the licence link or open it in your browser. Done returns to the previous screen.'),
 ('WidgetControl1071','Check each home-screen copy. Refresh to request new readings. Repair returns to the first page and keeps saved settings.'),
 ('WidgetAccess107','Review access for your widgets. Android asks for each permission group separately. You can change access later in Widget Studio.'),

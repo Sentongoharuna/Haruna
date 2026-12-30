@@ -108,6 +108,31 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         waitFor("corrected"){find("Compare")!=null && a.surface.edit==null}
         shot("Corrected")
         tap("Compare");shot("Original");tap("Compare")
+        tap("Enhance")
+        tap("Auto clean")
+        waitFor("enhanced colour"){find("Done")!=null && find("Auto clean")!=null}
+        shot("Enhance")
+        tap("B & W")
+        waitFor("B & W"){find("Done")!=null}
+        ui{
+            val image=requireNotNull(a.surface.photo)
+            val colours=(0 until image.width step 13).flatMap{x->
+                (0 until image.height step 15).map{y->image.getPixel(x,y)}
+            }.toSet()
+            check(colours==setOf(Color.BLACK,Color.WHITE))
+        }
+        shot("Mono")
+        tap("Contrast")
+        shot("Tools")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        SystemClock.sleep(850)
+        tap("Grey")
+        waitFor("Grey"){find("Done")!=null}
+        tap("Reset")
+        waitFor("Reset"){find("Done")!=null}
+        tap("Done")
+        tap("Inspect")
+        tap("Inspect")
         tap("Save")
         waitFor("private copy"){find("Scans  01")!=null && find("Import")!=null}
         val files=File(c.filesDir,"scans108").listFiles()!!
@@ -118,6 +143,27 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         tap("Scans  01")
         waitFor("library"){find("Export JPG")!=null}
         shot("Library")
+        tap("Offline OCR")
+        waitFor("offline text"){find("Save text")!=null || find("Recognition failed")!=null}
+        shot("Proof")
+        ui{
+            val editor=find("Recognised text") as? android.widget.EditText
+            check(editor!=null){"Offline OCR failed to open"}
+            check(editor.text.contains("Receipt",true) || editor.text.contains("Payment",true)){"Missing receipt text"}
+            editor.append("\nReviewed")
+        }
+        tap("Layout")
+        shot("Stack")
+        tap("Save text")
+        waitFor("saved transcript"){find("Saved with this scan")!=null}
+        tap("Back")
+        tap("Saved text")
+        waitFor("reopened text"){find("Save text")!=null}
+        ui{check((find("Recognised text") as TextView).text.endsWith("Reviewed"))}
+        tap("Back")
+        tap("Handwriting")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        SystemClock.sleep(850)
         tap("Original")
         waitFor("source view"){find("Corrected")!=null}
         tap("Camera")

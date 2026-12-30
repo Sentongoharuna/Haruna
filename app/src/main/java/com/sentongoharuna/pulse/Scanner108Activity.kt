@@ -55,7 +55,7 @@ class Scanner108Activity:ComponentActivity(){
     private var lastMessage=0L
     private var nextAllowed=0L
     private var epoch=0
-    private enum class State{LIVE,WORK,EDIT,RESULT,LIBRARY}
+    private enum class State{LIVE,WORK,EDIT,RESULT,TONE,LIBRARY,PROOF}
     private var state=State.LIVE
     private fun opt(k:String)=settings.getBoolean(k,k=="Meter")
     private fun value(k:String)=settings.getInt(k,0)
@@ -160,7 +160,7 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     override fun onDestroy(){
-        epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdownNow()
+        clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdownNow()
         if(original?.parentFile==cacheDir)original?.delete()
         super.onDestroy()
     }
@@ -172,6 +172,8 @@ class Scanner108Activity:ComponentActivity(){
             State.EDIT->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
                 .setPositiveButton("Discard"){_,_->live()}.show()
             State.RESULT->editor()
+            State.TONE->showResult(false)
+            State.PROOF->exitProof()
             State.LIBRARY->live()
             State.WORK->message("Processing this page…")
         }
@@ -182,6 +184,7 @@ class Scanner108Activity:ComponentActivity(){
         settings.edit().putBoolean("Palm",false).apply();message("Hand detection unavailable")
     }
     private fun live(){
+        clearFinish()
         if(original?.parentFile==cacheDir)original?.delete()
         original=null;source=null;edits.clear();papers=emptyList();last=null;timer=0;selected=0
         state=State.LIVE
@@ -258,7 +261,7 @@ class Scanner108Activity:ComponentActivity(){
                 text="Batch saves the largest detected sheet. Lift it between pages. For multiple sheets, use Manual and select a page in Crop.\n\nVoice commands: scan, capture, shoot. Your Android speech service may use a network."
                 textSize=14f;setTextColor(cool108);pad76(5,14)
             })
-            column.add76(key("Restore defaults"){settings.edit().clear().apply();lens.gesture=false;draw()},-1,48)
+            column.add76(key("Restore defaults"){settings.edit().apply{for(k in settings.all.keys.filterNot{it.startsWith("tone.")})remove(k)}.apply();lens.gesture=false;draw()},-1,48)
         }
         draw()
         val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setView(ScrollView(this).apply{addView(column)}).setPositiveButton("Done",null).create()
@@ -317,9 +320,9 @@ class Scanner108Activity:ComponentActivity(){
             .putExtra(RecognizerIntent.EXTRA_PROMPT,"Say scan, capture or shoot")
         runCatching{startActivityForResult(i,45)}.onFailure{message("No Android speech service")}
     }
-    private fun pick(){
+    private fun pick(angle:Boolean=false){
         if(!ScanPixels108.busy() && !lens.taking)runCatching{
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),44)
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),if(angle)47 else 44)
         }.onFailure{message("No photo picker available")}
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
@@ -334,6 +337,7 @@ class Scanner108Activity:ComponentActivity(){
         }
         val uri=data.data?:return
         if(code==44)importPhoto(uri)
+        if(code==47 && state==State.RESULT)importPhoto(uri,true)
         if(code==46)exporting?.let{file->
             if(file.parentFile!=folder || file.extension!="jpg")return
             io.execute{
@@ -342,7 +346,7 @@ class Scanner108Activity:ComponentActivity(){
             }
         }
     }
-    private fun <T> work(label:String,job:()->T,finishJob:(T)->Unit){
+    private fun <T> work(label:String,job:()->T,onError:(()->Unit)?=null,finishJob:(T)->Unit){
         if(ScanPixels108.busy()){message("Paused for recording");return}
         val token=++epoch
         state=State.WORK;timer=0;lens.close();finder.visibility=View.INVISIBLE
@@ -352,13 +356,14 @@ class Scanner108Activity:ComponentActivity(){
             ui.post{
                 if(token!=epoch || isDestroyed || isFinishing)return@post
                 result.onSuccess(finishJob).onFailure{
+                    if(onError!=null){onError();return@post}
                     if(source!=null && edits.isNotEmpty())editor() else live()
                     message("Could not finish · please retry")
                 }
             }
         }
     }
-    internal fun importPhoto(uri:Uri){
+    internal fun importPhoto(uri:Uri,angle:Boolean=false){
         work("Reading photograph…",{
             val file=File.createTempFile("picked108",".photo",cacheDir)
             try{
@@ -366,7 +371,7 @@ class Scanner108Activity:ComponentActivity(){
                     file.outputStream().use{out->
                         val buf=ByteArray(65536);var total=0
                         while(true){
-                            val len=input.read(buf);if(len<0)break
+                            scannerReady108();val len=input.read(buf);if(len<0)break
                             total+=len;require(total<65000000)
                             out.write(buf,0,len)
                         }
@@ -374,7 +379,7 @@ class Scanner108Activity:ComponentActivity(){
                 }
                 file
             }catch(e:Exception){file.delete();throw e}
-        }){prepare(listOf(it),false)}
+        }){if(angle)result(recipe,false,it) else prepare(listOf(it),false)}
     }
     private data class Candidate(val file:File,val image:Bitmap,val frame:Sheet108.Frame)
     private fun prepare(files:List<File>,batch:Boolean){
@@ -400,6 +405,7 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     private fun editor(){
+        rendered=null
         state=State.EDIT
         surface.photo=source;surface.edit=current;surface.papers=emptyList();surface.mesh=tool==1;surface.invalidate()
         val aspect=current.aspect(source!!)
@@ -450,7 +456,7 @@ class Scanner108Activity:ComponentActivity(){
             }else reset()
         },key("Preview",true){result()},key("Save"){save(false)})
     }
-    private fun reset(){edits[selected]=Correction108(papers[selected],kind=current.kind);tool=0;editor()}
+    private fun reset(){tones.remove(selected);resetAngle();edits[selected]=Correction108(papers[selected],kind=current.kind);tool=0;editor()}
     private fun sizes(){
         val names=listOf("Estimated proportions","A3","A4","A5","US Letter","US Legal","ID card","Square","Full photograph")
         val ratios=listOf(0f,297/420f,210/297f,148/210f,8.5f/11,8.5f/14,53.98f/85.6f,1f)
@@ -463,34 +469,272 @@ class Scanner108Activity:ComponentActivity(){
             editor()
         }
     }
-    private fun result(){
+    private val tones=mutableMapOf<Int,PageTone108>()
+    private val angles=mutableMapOf<Int,File>()
+    private var adjustment=1
+    private var rendered:Finish108?=null
+    private var proof:ProofPage108?=null
+    private var warnings=false
+    private fun clearFinish(){
+        angles.values.forEach{it.delete()};angles.clear();tones.clear();rendered=null
+    }
+    private fun resetAngle(){
+        angles.remove(selected)?.delete()
+    }
+    private val recipe get()=tones[selected]?:PageTone108()
+    private fun result(next:PageTone108=recipe,adjust:Boolean=false,angle:File?=angles[selected]){
         val edit=current
-        work("Correcting page…",{ScanPixels108.correct(source!!,edit)}){image->
-            state=State.RESULT
-            surface.edit=null;surface.photo=image;surface.papers=emptyList();surface.invalidate()
-            stats.text="${image.width} × ${image.height} PX    /    ${edit.kind.uppercase()}"
-            guide.text="Corrected page"
-            buttons(key("Crop"){editor()},key("Compare"){
-                val before=surface.photo!==source
-                surface.photo=if(before)source else image;surface.invalidate()
-                guide.text=if(before)"Original photograph" else "Corrected page"
-            },key("Save",true){save(false)})
+        val image=source?:return
+        if(ScanPixels108.busy()){
+            if(angle!=null && angle!=angles[selected])angle.delete()
+            if(state==State.WORK && rendered!=null)showResult(adjust)
+            message("Paused for recording");return
         }
+        work("Rendering page…",{
+            Finish108.render(image,edit,next,angle)
+        },{
+            if(angle!=null && angle!=angles[selected])angle.delete()
+            if(rendered==null)editor() else showResult(adjust)
+            message("Could not render · check the photo and retry")
+        }){page->
+            if(angle!=null && page.merged==0){
+                angle.delete();angles.remove(selected)
+            }else if(angle!=null)angles[selected]=angle
+            rendered=page;tones[selected]=next;warnings=false
+            showResult(adjust)
+            if(angle!=null && page.merged==0)message("No safe glare match · try another angle")
+        }
+    }
+    private fun showResult(adjust:Boolean){
+        val page=rendered?:return
+        val image=page.image
+        state=if(adjust)State.TONE else State.RESULT
+        surface.edit=null;surface.photo=image;surface.papers=emptyList();surface.invalidate()
+        stats.text="${image.width} × ${image.height} PX    /    ${current.kind.uppercase()}    /    "+PageTone108.modes[recipe.mode].uppercase()
+        guide.text=when{
+            page.merged>0->"Two angles combined · compare before saving"
+            page.marks.isNotEmpty()->"Check before saving · "+page.alert()
+            recipe!=PageTone108()->"Enhanced page · original retained"
+            else->"Corrected page"
+        }
+        actions.removeAllViews()
+        fun compare(){
+            warnings=false
+            val before=surface.photo===image
+            surface.photo=if(before)source else image;surface.invalidate()
+            guide.text=if(before)"Original photograph" else "Corrected page"
+        }
+        if(!adjust){
+            buttons(key("Enhance"){showResult(true)},key("Inspect",page.marks.isNotEmpty()){inspect(page)},key("Two angles"){glare()})
+            buttons(key("Crop"){editor()},key("Compare"){compare()},key("Save",true){save(false)})
+            return
+        }
+        val names=PageTone108.names
+        val currentValue=recipe.values()[adjustment]
+        val modes=PageTone108.modes
+        buttons(*modes.mapIndexed{i,name->key(name,recipe.mode==i){result(recipe.copy(mode=i),true)}}.toTypedArray())
+        val flip=adjustment==6 || adjustment==8
+        val readout=label("$currentValue%",13,honey108,true)
+        val row=row76()
+        row.add76(key(names[adjustment]+"  ▾"){
+            choose("Adjust page",names.drop(1).mapIndexed{i,n->
+                val v=recipe.values()[i+1];n+"   ·   "+if(i+1 in listOf(6,8))if(v==1)"On" else "Off" else "$v%"
+            },adjustment-1){adjustment=it+1;showResult(true)}
+        },142,44,0f,3)
+        if(flip){
+            row.add76(key(if(currentValue==1)"On" else "Off",currentValue==1){result(recipe.set(adjustment,1-currentValue),true)},0,44,1f,3)
+            guide.text=if(adjustment==6)"Up to 2× for scans under 1,800 px" else "Check edge markings after finger cleanup"
+        }else{
+            row.add76(SeekBar(this).apply{
+                max=100;progress=currentValue;contentDescription=names[adjustment]
+                progressTintList=android.content.res.ColorStateList.valueOf(honey108);thumbTintList=progressTintList
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onProgressChanged(v:SeekBar,p:Int,fromUser:Boolean){if(fromUser)readout.text="$p%"}
+                    override fun onStartTrackingTouch(v:SeekBar){}
+                    override fun onStopTrackingTouch(v:SeekBar){result(recipe.set(adjustment,v.progress),true)}
+                })
+            },0,48,1f)
+            row.add76(readout,51,46)
+        }
+        actions.add76(row)
+        buttons(key("Auto clean"){result(PageTone108.clean,true)},key("Profiles"){profiles()},key("Reset"){resetAngle();result(PageTone108(),true)})
+        buttons(key("Compare"){compare()},key("Inspect"){inspect(page)},key("Done",true){showResult(false)})
+    }
+    private fun inspect(page:Finish108){
+        warnings=!warnings
+        surface.photo=if(warnings && page.marks.isNotEmpty())page.overlay() else page.image
+        surface.invalidate()
+        guide.text=when{
+            page.marks.isEmpty()->"No obvious obstruction · check fine print"
+            warnings->"Retake if covered · "+page.alert()
+            else->"Corrected page"
+        }
+    }
+    private fun profiles(){
+        val keys=settings.all.keys.filter{it.startsWith("tone.")}.sorted()
+        val names=keys.map{it.removePrefix("tone.")}
+        choose("Enhancement profiles",listOf("+   Save this look")+names+if(keys.isEmpty())emptyList() else listOf("Remove profile"),-1){i->
+            when(i){
+                0->{
+                    val input=EditText(this).apply{hint="Profile name";isSingleLine=true;filters=arrayOf(android.text.InputFilter.LengthFilter(32))}
+                    AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("Save adjustments").setView(input)
+                        .setPositiveButton("Save"){_,_->
+                            val name=input.text.toString().trim()
+                            if(name.isNotEmpty()){
+                                settings.edit().putString("tone.$name",recipe.encode()).apply()
+                                message("Saved · $name")
+                            }
+                        }.setNegativeButton("Cancel",null).show()
+                }
+                keys.size+1->choose("Remove profile",names,-1){k->settings.edit().remove(keys[k]).apply();message("Profile removed")}
+                else->result(PageTone108.decode(settings.getString(keys[i-1],"").orEmpty()),true)
+            }
+        }
+    }
+    private fun glare(){
+        if(angles[selected]!=null){
+            choose("Two angles",listOf("Remove second image","Keep blend"),-1){if(it==0){resetAngle();result()}}
+            return
+        }
+        AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("Reduce glare")
+            .setMessage("Choose another photo of this exact page, upright, taken at a slightly different angle. Keep all corners visible. Only matching highlights are replaced. Compare the result before saving.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Choose photo"){_,_->pick(true)}.show()
+    }
+    private fun textFile()=File(folder,entries[index].nameWithoutExtension+".txt")
+    private fun read(image:Bitmap,key:String?=null,openSaved:Boolean=false){
+        val file=textFile()
+        work(if(key==null)"Reading on device…" else "Reading with Google Cloud Vision…",{
+            val saved=if(file.isFile)file.readText() else null
+            val review=when{
+                openSaved && saved!=null->Reading108(saved,emptyList(),emptyList(),emptyList())
+                key==null->ScanRead108.local(image)
+                else->ScanRead108.remote(image,key)
+            }
+            review to saved
+        },{
+            libraryControls(image)
+            message(if(key==null)"Recognition failed · try a clearer scan" else "Cloud unavailable · check key, quota and network")
+        }){(review,saved)->
+            state=State.PROOF
+            val panel=ProofPage108(this,review,image,saved)
+            proof=panel;preview.addView(panel,FrameLayout.LayoutParams(-1,-1))
+            stats.text=if(openSaved)"SAVED TEXT   /   ON DEVICE" else panel.summary()
+            guide.text=when{
+                openSaved->"Saved transcript · double tap the page to zoom"
+                review.text.isBlank()->"No text found · try a clearer page or cloud OCR"
+                review.doubt.isNotEmpty()->"Amber marks uncertain text · tap Review"
+                else->"Double tap to zoom · check text before use"
+            }
+            actions.removeAllViews()
+            buttons(key("Layout"){panel.toggle()},key("Review "+review.doubt.size){
+                if(!panel.nextDoubt())message("No uncertain spans marked")
+            },key("Spelling"){spell(panel)})
+            buttons(key("Back"){exitProof()},key("Copy all"){
+                val text=panel.editor.text.toString()
+                if(text.isNotBlank()){
+                    val clip=android.content.ClipData.newPlainText("DU Scanner",text)
+                    if(Build.VERSION.SDK_INT>=33)clip.description.extras=PersistableBundle().apply{putBoolean("android.content.extra.IS_SENSITIVE",true)}
+                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+                    message("Copied to clipboard")
+                }
+            },key("Save text",true){
+                val text=panel.editor.text.toString()
+                if(text.isBlank()){message("Enter text first");return@key}
+                fun store(){
+                    val atomic=android.util.AtomicFile(file)
+                    runCatching{
+                        val stream=atomic.startWrite()
+                        try{stream.write(text.toByteArray());atomic.finishWrite(stream)}
+                        catch(e:Exception){atomic.failWrite(stream);throw e}
+                    }.onSuccess{panel.baseline=text;message("Saved with this scan")}
+                        .onFailure{message("Could not save text")}
+                }
+                if(file.exists() && panel.dirty)AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                    .setMessage("Replace the saved transcript?").setPositiveButton("Replace"){_,_->store()}
+                    .setNegativeButton("Cancel",null).show() else store()
+            })
+        }
+    }
+    private fun spell(panel:ProofPage108){
+        val field=panel.editor
+        val text=field.text
+        val found=Regex("[a-zA-Z0-9]+").findAll(text).mapNotNull{m->
+            Spell108.suggestions(m.value).takeIf{it.isNotEmpty()}?.let{m to it}
+        }.toList()
+        val (m,words)=found.firstOrNull{it.first.range.last>=field.selectionStart}?:found.firstOrNull()?:run{
+            message("No English document suggestions");return
+        }
+        field.setSelection(m.range.first,m.range.last+1)
+        choose("Check · "+m.value,words+"Skip",-1){i->
+            if(i==words.size)field.setSelection(m.range.last+1)
+            else field.text.replace(m.range.first,m.range.last+1,words[i])
+        }
+    }
+    private fun exitProof(){
+        val panel=proof?:return
+        fun leave(){
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(panel.windowToken,0)
+            preview.removeView(panel);proof=null;libraryControls(panel.image)
+        }
+        if(!panel.dirty)leave() else AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+            .setMessage("Leave without saving this text?").setPositiveButton("Leave"){_,_->leave()}
+            .setNegativeButton("Keep editing",null).show()
+    }
+    private fun cloud(image:Bitmap){
+        val input=EditText(this).apply{
+            hint="Google Cloud Vision API key";isSingleLine=true;isSaveEnabled=false
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            if(Build.VERSION.SDK_INT>=26)importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
+        val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Handwriting & cloud OCR")
+            .setMessage("Send this corrected page to Google Cloud Vision for handwriting or additional scripts? Google may charge your account. Only send documents you have permission to share. The key is used once and is not saved. Offline OCR stays on this device.")
+            .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Send this page"){_,_->
+                val key=input.text.toString().trim();input.text.clear()
+                if(key.isBlank())message("Cloud Vision key required") else read(image,key)
+            }.create()
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
+    }
+    private fun libraryControls(image:Bitmap,originalView:Boolean=false){
+        state=State.LIBRARY;surface.edit=null;surface.papers=emptyList();surface.photo=image;surface.invalidate()
+        val file=entries[index]
+        val raw=File(folder,file.nameWithoutExtension+".original")
+        stats.text="SCAN ${index+1} / ${entries.size}    ·    ${image.width} × ${image.height}"
+        guide.text=(if(originalView)"Original" else "Corrected")+"   ·   "+SimpleDateFormat("d MMM yyyy   HH:mm",Locale.getDefault()).format(Date(file.lastModified()))
+        actions.removeAllViews()
+        buttons(key("‹  Prev"){library(index-1)},key(if(originalView)"Corrected" else "Original"){library(index,!originalView)},key("Next  ›"){library(index+1)})
+        if(!originalView){
+            val row=mutableListOf<View>(key("Offline OCR",true){read(image)},key("Handwriting · Cloud"){cloud(image)}.apply{isSingleLine=false;maxLines=2})
+            if(textFile().exists())row.add(key("Saved text"){read(image,openSaved=true)})
+            buttons(*row.toTypedArray())
+        }
+        buttons(key("Camera"){live()},key("Export JPG"){
+            exporting=file
+            runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_TITLE,"DU-"+file.name),46)}.onFailure{message("No export destination available")}
+        },key("Delete"){
+            AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Delete this scan, its original and any saved text?").setNegativeButton("Cancel",null)
+                .setPositiveButton("Delete"){_,_->if(file.delete()){raw.delete();android.util.AtomicFile(textFile()).delete();count();library(index)}else message("Delete failed")}.show()
+        })
     }
     private fun save(batch:Boolean){
         val photo=source?:return
         val edit=current
         val raw=original?:return
-        val cached=surface.photo?.takeIf{state==State.RESULT && it!==photo}
+        val cached=rendered?.image?.takeIf{state==State.RESULT}
+        val profile=recipe;val second=angles[selected]
         work("Saving original and corrected page…",{
-            val page=cached?:ScanPixels108.correct(photo,edit)
+            val page=cached?:if(profile==PageTone108() && second==null)ScanPixels108.correct(photo,edit)
+                else Finish108.render(photo,edit,profile,second).also{check(second==null || it.merged>0)}.image
+            scannerReady108()
             val name=SimpleDateFormat("yyyyMMdd-HHmmss-SSS",Locale.US).format(Date())
             val out=File(folder,"$name.jpg")
             val temp=File(folder,"$name.pending")
             val master=File(folder,"$name.original")
             try{
                 temp.outputStream().use{check(page.compress(Bitmap.CompressFormat.JPEG,96,it))}
-                raw.copyTo(master)
+                scannerReady108();raw.copyTo(master)
                 check(temp.renameTo(out))
                 out
             }catch(e:Exception){master.delete();throw e}
@@ -513,18 +757,7 @@ class Scanner108Activity:ComponentActivity(){
         val file=entries[index]
         val raw=File(folder,file.nameWithoutExtension+".original")
         work("Opening page…",{ScanPixels108.decode(if(originalView)raw else file)}){image->
-            state=State.LIBRARY;surface.edit=null;surface.papers=emptyList();surface.photo=image;surface.invalidate()
-            stats.text="SCAN ${index+1} / ${entries.size}    ·    ${image.width} × ${image.height}"
-            guide.text=(if(originalView)"Original" else "Corrected")+"   ·   "+SimpleDateFormat("d MMM yyyy   HH:mm",Locale.getDefault()).format(Date(file.lastModified()))
-            buttons(key("‹  Prev"){library(index-1)},key(if(originalView)"Corrected" else "Original"){library(index,!originalView)},key("Next  ›"){library(index+1)})
-            buttons(key("Camera"){live()},key("Export JPG",true){
-                exporting=file
-                runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg").addCategory(Intent.CATEGORY_OPENABLE)
-                    .putExtra(Intent.EXTRA_TITLE,"DU-"+file.name),46)}.onFailure{message("No export destination available")}
-            },key("Delete"){
-                AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Delete this page and its original?").setNegativeButton("Cancel",null)
-                    .setPositiveButton("Delete"){_,_->file.delete();raw.delete();count();library(index)}.show()
-            })
+            libraryControls(image,originalView)
         }
     }
 }
