@@ -27,7 +27,7 @@ internal object ScanRead108{
         }finally{id.close()}
         return result.toList()
     }
-    fun local(image:Bitmap):Reading108{
+    fun local(image:Bitmap,positions:MutableList<Ink108>?=null):Reading108{
         scannerReady108()
         val client=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val out=Reading108.Writer()
@@ -39,6 +39,10 @@ internal object ScanRead108{
                     if(out.text.isNotEmpty())out.text.append('\n')
                     var from=0
                     for(word in line.elements){
+                        word.boundingBox?.let{box->
+                            val w=image.width.toFloat();val h=image.height.toFloat()
+                            positions?.add(Ink108(word.text,box.left/w,box.top/h,box.right/w,box.bottom/h))
+                        }
                         val at=line.text.indexOf(word.text,from)
                         if(at<0)continue
                         out.text.append(line.text.substring(from,at))

@@ -26,6 +26,9 @@ class Scanner108Activity:ComponentActivity(){
     private val settings by lazy{duSharedPreferences("scan108",0)}
     private val folder by lazy{File(filesDir,"scans108").apply{mkdirs()}}
     private val root by lazy{row76(true)}
+    private val host by lazy{FrameLayout(this)}
+    private var desk:ScanDesk108?=null
+    private var pendingDocument:File?=null
     private val finder by lazy{PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
     internal val surface by lazy{ScanSurface108(this)}
     private val lens by lazy{ScanCamera108(this,finder)}
@@ -117,8 +120,11 @@ class Scanner108Activity:ComponentActivity(){
         controls.pad76(8,6)
         controls.add76(stats,-1,26);controls.add76(guide,-1,29);controls.add76(actions)
         arrange()
-        setContentView(root)
-        ViewCompat.setOnApplyWindowInsetsListener(root){v,insets->
+        pendingDocument=savedInstanceState?.getString("deskExport")?.let{File(it)}
+        host.setBackgroundColor(base108)
+        host.addView(root)
+        setContentView(host)
+        ViewCompat.setOnApplyWindowInsetsListener(host){v,insets->
             val safe=insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(safe.left,safe.top,safe.right,safe.bottom);insets
         }
@@ -126,7 +132,7 @@ class Scanner108Activity:ComponentActivity(){
         if(!permission() && !ScanPixels108.busy())requestPermissions(arrayOf(Manifest.permission.CAMERA),108)
     }
     override fun onSaveInstanceState(outState:Bundle){
-        outState.putString("export",exporting?.path);super.onSaveInstanceState(outState)
+        outState.putString("deskExport",pendingDocument?.path);outState.putString("export",exporting?.path);super.onSaveInstanceState(outState)
     }
     private fun permission()=checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
     internal fun available()=resumed && top && state==State.LIVE && permission() && !ScanPixels108.busy() && !isFinishing
@@ -167,6 +173,7 @@ class Scanner108Activity:ComponentActivity(){
     @Deprecated("Scanner navigation")
     override fun onBackPressed(){back()}
     private fun back(){
+        desk?.let{it.back();return}
         when(state){
             State.LIVE->if(timer!=0L){timer=0;message("Cancelled")}else finish()
             State.EDIT->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
@@ -327,6 +334,22 @@ class Scanner108Activity:ComponentActivity(){
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code==48){
+            val file=pendingDocument?:return
+            pendingDocument=null
+            if(file.parentFile!=cacheDir || !file.name.startsWith("desk108-"))return
+            val target=data?.data
+            if(result!=RESULT_OK || target==null){file.delete();return}
+            io.execute{
+                val ok=runCatching{
+                    scannerReady108()
+                    file.inputStream().use{src->requireNotNull(contentResolver.openOutputStream(target,"wt")).use{sink->src.copyTo(sink,65536)}}
+                }.isSuccess
+                file.delete()
+                ui.post{toast(if(ok)"Document exported" else "Export failed · please retry")}
+            }
+            return
+        }
         if(result!=RESULT_OK || data==null)return
         if(code==45){
             pendingVoice=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.any{
@@ -696,6 +719,19 @@ class Scanner108Activity:ComponentActivity(){
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.show()
     }
+    private fun documents(){
+        if(desk!=null)return
+        val screen=ScanDesk108(this,entries,index,io,{
+            desk?.let{host.removeView(it.root)}
+            desk=null;root.visibility=View.VISIBLE
+        }){file,mime,name->
+            pendingDocument=file
+            runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mime)
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,name),48)}
+                .onFailure{file.delete();pendingDocument=null;toast("No document picker available")}
+        }
+        desk=screen;root.visibility=View.GONE;host.addView(screen.root)
+    }
     private fun libraryControls(image:Bitmap,originalView:Boolean=false){
         state=State.LIBRARY;surface.edit=null;surface.papers=emptyList();surface.photo=image;surface.invalidate()
         val file=entries[index]
@@ -709,6 +745,7 @@ class Scanner108Activity:ComponentActivity(){
             if(textFile().exists())row.add(key("Saved text"){read(image,openSaved=true)})
             buttons(*row.toTypedArray())
         }
+        buttons(key("Documents   ·   Layout, insights & PDF",true){documents()})
         buttons(key("Camera"){live()},key("Export JPG"){
             exporting=file
             runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg").addCategory(Intent.CATEGORY_OPENABLE)

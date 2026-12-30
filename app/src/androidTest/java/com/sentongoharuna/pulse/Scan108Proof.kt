@@ -161,6 +161,30 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         waitFor("reopened text"){find("Save text")!=null}
         ui{check((find("Recognised text") as TextView).text.endsWith("Reviewed"))}
         tap("Back")
+        tap("Documents")
+        waitFor("workspace"){find("Document workspace")!=null}
+        shot("Workspace")
+        tap("Layout")
+        waitFor("structure"){find("DU  /  LAYOUT")!=null}
+        shot("Structure")
+        tap("Insights")
+        waitFor("insights"){find("Find answer")!=null}
+        shot("Insights")
+        tap("PDF")
+        tap("PDF/A-2b")
+        waitFor("archive"){find("Archival copy")!=null}
+        shot("Export")
+        tap("‹ Back");tap("‹ Back")
+        val jpg=files.single{it.extension=="jpg"}
+        val scan=ScanFiles108.read(jpg)
+        check(scan.saved && scan.text.contains("Reviewed"))
+        for(archival in listOf(false,true)){
+            val pdf=File(c.cacheDir,"probe-$archival.pdf")
+            ScanFiles108.pdf(a,pdf,listOf(jpg,jpg),listOf(scan,scan),PdfPlan108("Proof",search=!archival,archive=archival))
+            val fd=android.os.ParcelFileDescriptor.open(pdf,android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            android.graphics.pdf.PdfRenderer(fd).use{check(it.pageCount==2)}
+            pdf.delete()
+        }
         tap("Handwriting")
         test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         SystemClock.sleep(850)
