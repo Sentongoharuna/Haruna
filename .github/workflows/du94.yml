@@ -30,7 +30,7 @@ jobs:
           python3 ci/check_widget_previews.py
           python3 ci/check_catalog1077.py
           grep -F 'versionCode = 30023' app/build.gradle.kts
-          grep -F 'versionName = "300.22-main108.9"' app/build.gradle.kts
+          grep -F 'versionName = "300.23-main108.9"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
