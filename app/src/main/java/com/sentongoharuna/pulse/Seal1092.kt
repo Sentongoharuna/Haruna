@@ -86,7 +86,7 @@ internal class SealLibrary1092(private val c:Context){
         if(iv==null)init(Cipher.ENCRYPT_MODE,k) else init(Cipher.DECRYPT_MODE,k,GCMParameterSpec(128,iv))
         updateAAD(file.name.toByteArray())
     }
-    fun save(name:String,art:Bitmap){
+    fun save(name:String,art:Bitmap):File{
         scannerReady108()
         require(list().size<30 && name.isNotBlank())
         val path=File(dir,UUID.randomUUID().toString()+".seal")
@@ -99,6 +99,7 @@ internal class SealLibrary1092(private val c:Context){
         val stream=file.startWrite()
         try{stream.write(crypt.iv);stream.write(bytes);file.finishWrite(stream)}
         catch(e:Throwable){file.failWrite(stream);throw e}
+        return path
     }
     fun read(path:File,picture:Boolean):Pair<String,Bitmap?>{
         scannerReady108()

@@ -266,12 +266,12 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                 AlertDialog.Builder(a).setTitle("Clear all marks on this page?").setNegativeButton("Cancel",null)
                     .setPositiveButton("Clear"){_,_->marks.clear();drawing.invalidate()}.float1092()
             })
-            row(key("Save PDF",true){output(null,false)},key("Certificate"){certificate()},key("Request"){request()})
+            row(key("Save PDF",true){output(null,false)},key("Certificate"){certificate()},key("Request"){a.signing1093.gate{request()}})
             note("Save before leaving Documents. Drawings and stamps are visual marks. Certificate signing covers every selected page. Check the signer’s fingerprint separately.")
         }
     }
     private fun certificate()=with(desk){
-        AlertDialog.Builder(a).setTitle("Digital signatures").setItems(arrayOf("Sign with Android certificate","Verify a DU signed PDF")){_,i->
+        AlertDialog.Builder(a).setTitle("Digital signatures").setItems(arrayOf("Sign with Android certificate","Check PDF signatures")){_,i->
             if(i==0){
                 runCatching{
                     KeyChain.choosePrivateKeyAlias(a,{alias->a.runOnUiThread{
@@ -297,13 +297,11 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                         }
                     }
                 }
-                runCatching{ScanCertificate108.verify(file,::scannerReady108)}.getOrNull().also{scannerReady108()}
+                PdfCheck1093.report(a,file)
             }finally{file.delete()}
         }){result->
-            val message=if(result==null)"Invalid signature or unsupported PDF. Only a single DU whole-file certificate signature is supported." else
-                "Whole-file signature verified.\n"+result.certificate.subjectX500Principal.name+
-                "\nCertificate dates · "+(if(result.inDate)"current" else "outside validity period")+
-                "\nSHA-256\n"+result.fingerprint+"\n\nIssuer trust and revocation were not checked. Compare this fingerprint with the signer through a trusted channel."
+            a.signing1093.audit("PDF certificate inspection · "+result.lineSequence().take(2).joinToString(" "))
+            val message=result
             AlertDialog.Builder(a).setTitle("Signature check").setMessage(message).setPositiveButton("Done",null).float1092()
         }
     }
@@ -322,19 +320,20 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                 }
             }
         }){file->
+            if(alias!=null)a.signing1093.audit("Prepared certificate-signed PDF · "+pages.size+" pages")
             if(send)share(file) else export(file,"application/pdf",if(alias==null)"DU-review.pdf" else "DU-signed.pdf")
         }
     }
     private fun request()=with(desk){
         val box=a.row76(true).apply{pad76(15,8)}
-        val email=EditText(a).apply{hint="Recipient email";setText(requestEmail);isSingleLine=true}
+        val email=EditText(a).apply{hint="Emails separated by commas";setText(requestEmail);isSingleLine=true}
         val message=EditText(a).apply{hint="Instructions or due date";setText(requestNote)}
         box.add76(email);box.add76(message)
         AlertDialog.Builder(a).setTitle("Request a signature").setView(box)
-            .setMessage("Prepare a copy of all selected scans. Confirm you can share them. Check the recipient and attachment in your mail app before sending.")
+            .setMessage("One shared email for all recipients. Addresses will be visible to everyone. Confirm permission and review before sending. Track replies manually in Signing requests.")
             .setNegativeButton("Cancel",null).setPositiveButton("Prepare request"){_,_->
                 requestEmail=email.text.toString().trim();requestNote=message.text.toString()
-                if(!android.util.Patterns.EMAIL_ADDRESS.matcher(requestEmail).matches())alert("Enter a recipient address")
+                if(requestEmail.split(",").size>20 || requestEmail.split(",").any{!android.util.Patterns.EMAIL_ADDRESS.matcher(it.trim()).matches()})alert("Enter up to 20 valid addresses")
                 else output(null,true)
             }.float1092()
     }
@@ -346,11 +345,12 @@ internal class ScanOffice108(private val desk:ScanDesk108){
             check(file.renameTo(dest))
             val uri=FileProvider.getUriForFile(a,a.packageName+".camera.report",dest)
             val intent=Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,uri)
-                .putExtra(Intent.EXTRA_EMAIL,arrayOf(requestEmail)).putExtra(Intent.EXTRA_SUBJECT,"Signature requested")
+                .putExtra(Intent.EXTRA_EMAIL,requestEmail.split(",").map{it.trim()}.distinct().toTypedArray()).putExtra(Intent.EXTRA_SUBJECT,"Signature requested")
                 .putExtra(Intent.EXTRA_TEXT,"Please review, sign and return the attached document.\n"+requestNote)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.clipData=ClipData.newUri(a.contentResolver,"Review PDF",uri)
             a.startActivity(Intent.createChooser(intent,"Review recipient and send"))
+            a.signing1093.recordRequest(requestEmail.split(",").map{it.trim()}.distinct().joinToString(","),requestNote)
         }.onFailure{file.delete();alert("Unable to share. Save the PDF instead.")}
     }
 }

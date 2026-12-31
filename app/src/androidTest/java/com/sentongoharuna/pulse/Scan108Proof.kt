@@ -182,6 +182,13 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
                 check(title=="Scanner sample")
                 val copy=Seal1092.applyTo(target,listOf(Seal1092(requireNotNull(ink),.5f,.5f,.3f,20f)))
                 check(copy.getPixel(320,400)==Color.BLUE && target.getPixel(320,400)==Color.WHITE)
+                val draftId=SigningStore1093.draftKey(target)
+                try{
+                    SigningStore1093.save(a,draftId,listOf(Seal1092(ink,.4f,.35f,.3f,10f)))
+                    val restored=SigningStore1093.resume(a,draftId).single()
+                    check(restored.art.sameAs(ink) && restored.angle==10f && restored.x==.4f)
+                    check(SigningStore1093.draftKey(copy)!=draftId)
+                }finally{SigningStore1093.remove(a,draftId)}
                 copy.recycle()
                 ink.recycle()
             }finally{sample.delete();art.recycle()}

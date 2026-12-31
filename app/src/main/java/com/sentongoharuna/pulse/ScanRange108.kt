@@ -19,11 +19,41 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     }
     private fun sign(){
         val photo=preview?:return
-        Sign1092(a,photo,io){layers->
-            if(marks.values.sumOf{it.size}+layers.size>32){status.text="Export first · 32 mark limit";return@Sign1092}
-            marks[current]=marks[current].orEmpty()+layers
-            view(current)
-        }.open()
+        val page=current
+        val old=marks[page].orEmpty()
+        fun edit(base:Bitmap){
+            Sign1092(a,base,io,old){layers->
+                if(marks.values.sumOf{it.size}-old.size+layers.size>256){status.text="Export first · 256 mark limit";return@Sign1092}
+                if(layers.isEmpty())marks.remove(page) else marks[page]=layers
+                a.signing1093.audit("PDF page "+(page+1)+" · "+layers.size+" marks staged")
+                view(page)
+            }.open()
+        }
+        if(old.isEmpty())edit(photo)
+        else run("Opening layers…",{stream.process(page,clean,::guard,filterMode){it.copy(Bitmap.Config.ARGB_8888,false)}},::edit)
+    }
+    private fun repeatMarks(){
+        val source=marks[current]
+        if(source.isNullOrEmpty()){status.text="Apply a mark on this page first";return}
+        val box=a.row76()
+        val low=field("Start at",1);val high=field("End at",count)
+        box.add76(low,0,52,1f,4);box.add76(high,0,52,1f,4)
+        AlertDialog.Builder(a).setTitle("Copy marks from page "+(current+1))
+            .setMessage("First and last page. Pages with marks will be skipped. Check every copy before export.")
+            .setView(box).setPositiveButton("Review"){_,_->
+                val range=runCatching{scanRange108(low.text.toString(),high.text.toString(),count)}.getOrNull()
+                if(range==null || range.last-range.first>255){status.text="Choose 1–256 valid pages";return@setPositiveButton}
+                val targets=range.filter{it !in marks}
+                if(targets.isEmpty()){status.text="No unmarked pages in range";return@setPositiveButton}
+                if(marks.values.sumOf{it.size}+source.size*targets.size>256){status.text="Choose a smaller range · 256 marks";return@setPositiveButton}
+                AlertDialog.Builder(a).setTitle("Confirm authorised copies")
+                    .setMessage("Copy all "+source.size+" marks at the same positions to pages "+targets.joinToString{(it+1).toString()}+"?")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Apply copies"){_,_->
+                        for(i in targets)marks[i]=source.toList()
+                        status.text="Copied to "+targets.size+" pages"
+                        a.signing1093.audit("PDF · copied marks to "+targets.size+" pages")
+                    }.float1092()
+            }.setNegativeButton("Cancel",null).float1092()
     }
     private val dialog=AlertDialog.Builder(a,android.R.style.Theme_Material_Dialog_Alert).create()
     private val picture=PageView108(a)
@@ -100,6 +130,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         navigation.add76(actions)
         val review=a.row76()
         review.add76(button("Sign & stamp",true){sign()},0,42,1f,2)
+        review.add76(button("Repeat…"){repeatMarks()},0,42,1f,2)
         review.add76(button("Undo mark"){
             val last=marks[current].orEmpty().dropLast(1)
             if(last.isEmpty())marks.remove(current) else marks[current]=last
@@ -197,6 +228,9 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
                 }
                 if(password==null)write(out) else ScanConvert109.protect(a,out,password,::write)
             }
-        }){deliver(it,kind)}
+        }){
+            if(marks.keys.any{n->n in range})a.signing1093.audit("Prepared marked "+kind.label+" · pages "+(range.first+1)+"–"+(range.last+1))
+            deliver(it,kind)
+        }
     }
 }

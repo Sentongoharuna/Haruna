@@ -21,6 +21,9 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 class Scanner108Activity:ComponentActivity(){
+    internal val style1093 by lazy{ScanLook1093(this)}
+    internal val signing1093 by lazy{SigningDesk1093(this,io)}
+    internal fun restyle1093(){host.refreshFace1093();windows.forEach{it.refreshFace1093()}}
     private val io=Executors.newSingleThreadExecutor{r->Thread(r,"DU scanner").apply{priority=Thread.MIN_PRIORITY}}
     private val ui=Handler(Looper.getMainLooper())
     private val settings by lazy{duSharedPreferences("scan108",0)}
@@ -94,23 +97,7 @@ class Scanner108Activity:ComponentActivity(){
     private fun opt(k:String)=settings.getBoolean(k,k=="Meter" || k=="Restore" || k=="Instant")
     private fun value(k:String)=settings.getInt(k,0)
     private val current get()=edits[selected]
-    private fun label(s:String,size:Int,color:Int=Color.WHITE,mono:Boolean=false):TextView=object:TextView(this@Scanner108Activity){
-        override fun onDraw(canvas:Canvas){
-            val lines=layout
-            if(background==null && lines!=null && !isTextSelectable){
-                // A fine keyline keeps floating labels legible over white paper.
-                val oldColor=paint.color;val style=paint.style;val stroke=paint.strokeWidth
-                canvas.save()
-                canvas.translate(compoundPaddingLeft.toFloat(),(height-lines.height)*.5f)
-                paint.style=Paint.Style.STROKE;paint.strokeWidth=resources.displayMetrics.density*1.7f
-                paint.color=0xc0000000.toInt()
-                lines.draw(canvas)
-                paint.style=style;paint.strokeWidth=stroke;paint.color=oldColor
-                canvas.restore()
-            }
-            super.onDraw(canvas)
-        }
-    }.apply{
+    private fun label(s:String,size:Int,color:Int=Color.WHITE,mono:Boolean=false):TextView=TextView(this@Scanner108Activity).apply{
         text=s;textSize=size.toFloat();setTextColor(color);gravity=Gravity.CENTER
         typeface=if(mono)Typeface.MONOSPACE else Typeface.create("sans-serif-medium",Typeface.NORMAL)
         isSingleLine=true;ellipsize=android.text.TextUtils.TruncateAt.END
@@ -463,6 +450,8 @@ class Scanner108Activity:ComponentActivity(){
         fun draw(){
             column.removeAllViews()
             column.add76(label("CAPTURE OPTIONS",17,honey108,true),-1,48)
+            column.add76(key("Button appearance"){style1093.open()},-1,44)
+            column.add76(key("Signing · Security & requests"){signing1093.open()},-1,44)
             for((key,name) in listOf("Instant" to "Preview detected pages immediately","Restore" to "Clean and align new pages","Meter" to "Focus and expose for paper","Best" to "Best of three frames","Palm" to "Open palm · 3 second delay")){
                 column.add76(Switch(this).apply{
                     text=name;setTextColor(Color.WHITE);textSize=15f;isChecked=opt(key)
@@ -685,6 +674,7 @@ class Scanner108Activity:ComponentActivity(){
             "Sign & stamp"->Sign1092(this,image,io){marks->
                 work("Applying marks…",{Seal1092.applyTo(image,marks)},::fail){out->
                     rendered=page.copy(image=out);draft=null;lastEdit="Signed copy";showResult(false)
+                    signing1093.audit("Applied "+marks.size+" marks to scan preview")
                     message("Save or share your copy before changing filters")
                 }
             }.open()
@@ -859,6 +849,7 @@ class Scanner108Activity:ComponentActivity(){
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code==193){signing1093.receive(if(result==RESULT_OK)data?.data else null);return}
         if(code==55){
             if(result==RESULT_OK && state==State.RESULT)data?.data?.let(::removeUsingBlank)
             return
@@ -1511,7 +1502,7 @@ class Scanner108Activity:ComponentActivity(){
                         scannerReady108()
                         out.outputStream().use{check(copy.compress(Bitmap.CompressFormat.JPEG,96,it))}
                     }catch(t:Throwable){rawCopy.delete();out.delete();throw t}finally{copy.recycle()}
-                },{libraryControls(image,originalView);toast("Could not save copy")}){library(0)}
+                },{libraryControls(image,originalView);toast("Could not save copy")}){signing1093.audit("Saved marked scan copy");library(0)}
             }.open()
         },key("PDF / Share"){
             photoPdf(image){libraryControls(image,originalView)}
