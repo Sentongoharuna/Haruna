@@ -12,6 +12,19 @@ import java.util.concurrent.Executor
 internal class ScanRange108(private val a:Scanner108Activity,private val stream:ScanStream108,
     private val io:Executor,private val exit:(File?)->Unit,private val deliver:(File,ScanOutput108)->Unit,private val start:Int=0,private val visited:(Int)->Unit={}) {
     private val count=stream.count
+    private val marks=mutableMapOf<Int,List<Seal1092>>()
+    private fun leaveMarked(action:()->Unit){
+        if(marks.isEmpty())action() else AlertDialog.Builder(a).setMessage("Leaving discards placed marks. Export a PDF first to keep a signed copy.")
+            .setNegativeButton("Stay",null).setPositiveButton("Leave"){_,_->action()}.float1092()
+    }
+    private fun sign(){
+        val photo=preview?:return
+        Sign1092(a,photo,io){layers->
+            if(marks.values.sumOf{it.size}+layers.size>32){status.text="Export first · 32 mark limit";return@Sign1092}
+            marks[current]=marks[current].orEmpty()+layers
+            view(current)
+        }.open()
+    }
     private val dialog=AlertDialog.Builder(a,android.R.style.Theme_Material_Dialog_Alert).create()
     private val picture=PageView108(a)
     private val status=a.type76("",14,honey108,true).apply{maxLines=2}
@@ -25,7 +38,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
             .setItems(order.map{if(it==0)"Original" else PageTone108.modes[it]}.toTypedArray()){_,i->
                 val next=order[i]
                 view(current,next!=0,if(next==0)filterMode else next)
-            }.show()
+            }.float1092()
     }
     private val cleanKey=button("Clean"){view(current,!clean)}
     private var preview:Bitmap?=null
@@ -36,13 +49,13 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     private fun field(label:String,num:Int)=EditText(a).apply{
         inputType=InputType.TYPE_CLASS_NUMBER;isSingleLine=true;isSaveEnabled=false
         contentDescription=label;setText(num.toString());setTextColor(Color.WHITE)
-        gravity=Gravity.CENTER;setSelectAllOnFocus(true);setBackgroundColor(panel108)
+        gravity=Gravity.CENTER;setSelectAllOnFocus(true);setBackgroundColor(Color.TRANSPARENT)
     }
     private val at=field("Go to page",1)
     private val first=field("First page",1)
     private val last=field("Last page",count)
     private fun button(s:String,active:Boolean=false,click:()->Unit)=a.type76(s,14,if(active)base108 else Color.WHITE,true).apply{
-        background=a.shape76(if(active)honey108 else panel108,0,12)
+        scanFace(active)
         isSingleLine=true;if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);gravity=Gravity.CENTER;setOnClickListener{if(!busy)click()}
     }
     private fun row(vararg items:View){
@@ -58,7 +71,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         picture.visibility=if(open)View.GONE else View.VISIBLE
     }
     fun show(){
-        val body=a.row76(true).apply{setBackgroundColor(base108);pad76(6,2)}
+        val body=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(6,2)}
         val top=a.row76()
         val close=button("Close"){}
         close.setOnClickListener{back()}
@@ -78,13 +91,21 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         navigation.add76(turn)
         val actions=a.row76()
         actions.add76(filterKey,0,44,.85f,2)
-        actions.add76(button("My scans"){destroy();a.pdfShelf()},0,44,.78f,2)
+        actions.add76(button("My scans"){leaveMarked{destroy();a.pdfShelf()}},0,44,.78f,2)
         actions.add76(button("Scan this page"){
             val i=current
-            run("Preparing page ${i+1}…",{stream.page(i){b,_->ScanPages108.writePage(a.cacheDir,b)}}){close(it)}
+            leaveMarked{run("Preparing page ${i+1}…",{stream.page(i){b,_->ScanPages108.writePage(a.cacheDir,b)}}){close(it)}}
         },0,44,1f,2)
         actions.add76(button("Export…",true){tools(true)},0,44,1f,2)
         navigation.add76(actions)
+        val review=a.row76()
+        review.add76(button("Sign & stamp",true){sign()},0,42,1f,2)
+        review.add76(button("Undo mark"){
+            val last=marks[current].orEmpty().dropLast(1)
+            if(last.isEmpty())marks.remove(current) else marks[current]=last
+            view(current)
+        },0,42,1f,2)
+        navigation.add76(review)
         body.add76(navigation)
         panel=ScrollView(a).apply{addView(options)}
         body.add76(panel,-1,0,1f)
@@ -101,9 +122,9 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         dialog.setView(body,0,0,0,0)
         dialog.setCancelable(false)
         dialog.setOnKeyListener{_,key,e->if(key!=KeyEvent.KEYCODE_BACK)false else{if(e.action==KeyEvent.ACTION_UP)back();true}}
-        dialog.show()
+        dialog.float1092()
         dialog.window?.apply{
-            setLayout(-1,-1);setBackgroundDrawableResource(android.R.color.black)
+            setLayout(-1,-1);setBackgroundDrawableResource(android.R.color.transparent)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(this,false)
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(body){v,insets->
@@ -118,7 +139,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     }
     private lateinit var cancelButton:TextView
     private fun back(){
-        if(busy){stop=true;status.text="Stopping…"}else if(panel.visibility==View.VISIBLE)tools(false) else close(null)
+        if(busy){stop=true;status.text="Stopping…"}else if(panel.visibility==View.VISIBLE)tools(false) else leaveMarked{close(null)}
     }
     private fun close(page:File?){destroy();exit(page)}
     fun destroy(){
@@ -147,9 +168,13 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     }
     private fun view(i:Int,restore:Boolean=clean,mode:Int=filterMode){
         if(i !in 0 until count){status.text="Enter a page from 1 to $count";return}
+        if(marks.isNotEmpty() && (clean!=restore || mode!=filterMode)){
+            status.text="Undo marks before changing filters";return
+        }
         at.clearFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(at.windowToken,0)
-        run("Opening page ${i+1}…",{stream.process(i,restore,::guard,mode){b->b.copy(Bitmap.Config.ARGB_8888,false)}}){image->
+        run("Opening page ${i+1}…",{stream.process(i,restore,::guard,mode){b->Seal1092.applyTo(b,marks[i].orEmpty())}}){image->
             current=i;at.setText("${i+1}");status.text="Page ${i+1} of $count"
+            if(i in marks)status.text="Page "+(i+1)+" · Marked"
             picture.display(image);preview?.recycle();preview=image
             clean=restore;filterMode=mode
             filterKey.text=if(clean)PageTone108.modes[mode] else "Filters"
@@ -160,10 +185,13 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     private fun export(kind:ScanOutput108,password:String?=null){
         val range=runCatching{scanRange108(first.text.toString(),last.text.toString(),count)}.getOrNull()
         if(range==null){status.text="Choose an ordered range within 1 – $count";return}
+        if(marks.keys.any{it in range} && kind !in listOf(ScanOutput108.PDF,ScanOutput108.SEARCH,ScanOutput108.SLIDES,ScanOutput108.JPEG)){
+            status.text="Use PDF, slides or JPG to keep marks";return
+        }
         val restore=clean
         run("Preparing ${kind.label}…",{
             scanOutput108(a,kind,password!=null){out->
-                fun write(target:File)=stream.export(target,range,kind,restore,filterMode){page->
+                fun write(target:File)=stream.markedExport(target,range,kind,restore,filterMode,marks){page->
                     guard()
                     if(page>0)a.runOnUiThread{if(!stop)status.text="${kind.label}    /    $page of ${range.last+1}"}
                 }

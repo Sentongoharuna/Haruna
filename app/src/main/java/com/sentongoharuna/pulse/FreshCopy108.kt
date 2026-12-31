@@ -60,7 +60,7 @@ internal object FreshCopy108 {
     }
 
     fun review(c:Context,initial:String,doubt:Int?,export:(String,Layout.Alignment,Int,ScanOutput108)->Unit){
-        val body=c.row76(true).apply{setBackgroundColor(base108);pad76(12,10)}
+        val body=c.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(12,10)}
         val dialog=AlertDialog.Builder(c,android.R.style.Theme_Material_Dialog_Alert).setView(body).create()
         val input=EditText(c).apply{
             isSaveEnabled=false
@@ -80,7 +80,7 @@ internal object FreshCopy108 {
         val actions=c.row76()
         fun key(row:LinearLayout,name:String,action:(TextView)->Unit){
             val k=c.type76(name,14,if(name=="Save PDF")base108 else Color.WHITE,true)
-            k.gravity=Gravity.CENTER;k.background=c.shape76(if(name=="Save PDF")honey108 else panel108,0,12)
+            k.gravity=Gravity.CENTER;k.scanFace(name=="Save PDF")
             k.setOnClickListener{action(k)}
             row.add76(k,0,46,1f,3)
         }
@@ -102,7 +102,7 @@ internal object FreshCopy108 {
         fun close(){
             if(input.text.toString()==initial)dialog.dismiss()
             else AlertDialog.Builder(c).setMessage("Discard changes to this text copy?")
-                .setPositiveButton("Discard"){_,_->dialog.dismiss()}.setNegativeButton("Keep editing",null).show()
+                .setPositiveButton("Discard"){_,_->dialog.dismiss()}.setNegativeButton("Keep editing",null).float1092()
         }
         fun save(kind:ScanOutput108){
             val edited=input.text.toString()
@@ -125,7 +125,7 @@ internal object FreshCopy108 {
         dialog.setOnKeyListener{_,code,e->
             if(code!=KeyEvent.KEYCODE_BACK)false else{if(e.action==KeyEvent.ACTION_UP)close();true}
         }
-        dialog.show()
+        dialog.float1092()
         dialog.window?.apply{
             setLayout(-1,-1);setBackgroundDrawableResource(android.R.color.transparent)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)

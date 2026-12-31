@@ -164,6 +164,28 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         ui{a.importPhoto(Uri.fromFile(sample))}
         waitFor("automatic finish"){find("Compare")!=null && find("Magic Pro")!=null}
         shot("Magic")
+        // An isolated sample checks ink extraction, the Android Keystore path and reuse.
+        val source=Bitmap.createBitmap(480,300,Bitmap.Config.ARGB_8888)
+        val target=Bitmap.createBitmap(640,800,Bitmap.Config.ARGB_8888)
+        try{
+            source.eraseColor(Color.WHITE)
+            target.eraseColor(Color.WHITE)
+            Canvas(source).drawCircle(240f,150f,85f,Paint().apply{color=Color.BLUE})
+            val art=Seal1092.extract(source,RectF(0f,0f,1f,1f))
+            check(Color.alpha(art.getPixel(1,1))==0)
+            val store=SealLibrary1092(a)
+            val previous=store.list().toSet()
+            store.save("Scanner sample",art)
+            val sample=store.list().single{it !in previous}
+            try{
+                val (title,ink)=store.read(sample,true)
+                check(title=="Scanner sample")
+                val copy=Seal1092.applyTo(target,listOf(Seal1092(requireNotNull(ink),.5f,.5f,.3f,20f)))
+                check(copy.getPixel(320,400)==Color.BLUE && target.getPixel(320,400)==Color.WHITE)
+                copy.recycle()
+                ink.recycle()
+            }finally{sample.delete();art.recycle()}
+        }finally{source.recycle();target.recycle()}
         // Exercise the bundled native runtime and alphabet without network access or a key.
         val notes=Bitmap.createBitmap(920,180,Bitmap.Config.ARGB_8888)
         try{

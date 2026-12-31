@@ -28,7 +28,7 @@ internal fun Context.password109(ready:(String)->Unit){
         .setTitle("Protect PDF copy").setMessage("Use 8–64 printable ASCII characters. Keep the password safe. The source stays unchanged.")
         .setView(fields).setPositiveButton("Protect",null).setNegativeButton("Cancel",null).create()
     dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-    dialog.show()
+    dialog.float1092()
     dialog.getButton(-1).setOnClickListener{
         val value=one.text.toString()
         when{
@@ -42,12 +42,12 @@ internal fun Context.password109(ready:(String)->Unit){
 internal class ScanTools109(private val a:Scanner108Activity){
     private val theme=android.R.style.Theme_Material_Dialog_Alert
     private fun key(name:String,active:Boolean=false,click:()->Unit)=a.type76(name,14,if(active)base108 else Color.WHITE,true).apply{
-        gravity=Gravity.CENTER;maxLines=2;background=a.shape76(if(active)honey108 else panel108,0,13)
+        gravity=Gravity.CENTER;scanFace(active)
         setOnClickListener{if(ScanPixels108.busy())toast("Paused for recording")else click()}
     }
     private fun toast(s:String)=Toast.makeText(a,s,Toast.LENGTH_LONG).show()
     fun menu(page:Boolean,action:(String)->Unit){
-        val body=a.row76(true).apply{setBackgroundColor(base108);pad76(14,12)}
+        val body=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(14,12)}
         val dialog=AlertDialog.Builder(a,theme).setView(ScrollView(a).apply{addView(body)}).create()
         fun group(s:String){body.add76(a.type76(s,13,honey108,true).apply{pad76(5,6)},-1,38)}
         fun options(vararg names:String){
@@ -63,7 +63,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
         body.add76(title)
         if(page){
             group("RESTORE   /   CURRENT PAGE")
-            options("Fold repair","Handwriting")
+            options("Fold repair","Handwriting","Sign & stamp")
             options("Smart eraser","Remove answers")
             options("Old photo","Blueprint","Whiteboard")
             group("DOCUMENT PRESETS")
@@ -80,17 +80,17 @@ internal class ScanTools109(private val a:Scanner108Activity){
             group("LIBRARY")
             options("Search scans","Import PDF")
             group("FROM THE CAMERA")
-            options("Fold repair","Handwriting")
+            options("Fold repair","Handwriting","Sign & stamp")
             options("Read QR","Count objects","Bank card")
             options("Whiteboard","Slides","Blueprint")
             options("Certificate","Contract","Exam paper")
             options("Old photo","Remove answers")
             body.add76(a.type76("Choose a camera tool, then take or import one photo. For existing pages, select Tools on the finished preview.",14,cool108).apply{maxLines=5;pad76(5,10)})
         }
-        dialog.show();dialog.window?.setLayout(-1,-2)
+        dialog.float1092();dialog.window?.setLayout(-1,-2)
     }
     private fun review(title:String,note:String,content:View,keys:(android.app.Dialog,LinearLayout)->Unit){
-        val body=a.row76(true).apply{setBackgroundColor(base108);pad76(12,10)}
+        val body=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(12,10)}
         val d=android.app.Dialog(a,android.R.style.Theme_Material_NoActionBar).apply{setContentView(body)}
         body.add76(a.type76(title,21,Color.WHITE,true).apply{gravity=Gravity.CENTER_VERTICAL},-1,42)
         body.add76(a.type76(note,14,cool108).apply{maxLines=3;gravity=Gravity.CENTER_VERTICAL},-1,59)
@@ -98,7 +98,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
         val bar=a.row76()
         keys(d,bar)
         body.add76(bar)
-        d.show()
+        d.float1092()
         d.window?.apply{
             setLayout(-1,-1)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -133,7 +133,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
     }
 
     fun erase(image:Bitmap,action:(Rect,Boolean)->Unit){
-        val content=a.row76(true).apply{setBackgroundColor(base108);pad76(10,8)}
+        val content=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(10,8)}
         val rect=RectF()
         val words=CheckBox(a).apply{setTextColor(Color.WHITE);text="Expand to touched words with offline OCR"}
         val surface=object:View(a){
@@ -171,12 +171,12 @@ internal class ScanTools109(private val a:Scanner108Activity){
             action(Rect(((rect.left-f.left)*sx).toInt(),((rect.top-f.top)*sy).toInt(),
                 ((rect.right-f.left)*sx).roundToInt(),((rect.bottom-f.top)*sy).roundToInt()),words.isChecked)
         },0,48,1f,4)
-        content.add76(line);dialog.show();dialog.window?.setLayout(-1,-1)
+        content.add76(line);dialog.float1092();dialog.window?.setLayout(-1,-1)
     }
     fun query(title:String,hintText:String,action:(String)->Unit){
         val input=EditText(a).apply{hint=hintText;isSingleLine=true;isSaveEnabled=false}
         AlertDialog.Builder(a,theme).setTitle(title).setView(input).setNegativeButton("Cancel",null)
-            .setPositiveButton("Continue"){_,_->input.text.toString().trim().takeIf{it.isNotBlank()}?.let(action)}.show()
+            .setPositiveButton("Continue"){_,_->input.text.toString().trim().takeIf{it.isNotBlank()}?.let(action)}.float1092()
     }
     fun website(captured:(Bitmap)->Unit){
         query("Open a public page for printing","https://…"){s->
@@ -187,7 +187,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
             }
             web.settings.apply{javaScriptEnabled=false;allowFileAccess=false;allowContentAccess=false;domStorageEnabled=false
                 mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW;setSupportMultipleWindows(false)}
-            val body=a.row76(true).apply{setBackgroundColor(base108);pad76(8,8)}
+            val body=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(8,8)}
             val title=a.type76("Loading…",14,honey108,true)
             val dialog=AlertDialog.Builder(a,theme).setView(body).create()
             body.add76(title,-1,40)
@@ -252,14 +252,14 @@ internal class ScanTools109(private val a:Scanner108Activity){
                 }
             }
             dialog.setOnDismissListener{web.stopLoading();body.removeView(web);web.destroy()}
-            dialog.show();dialog.window?.setLayout(-1,-1);web.loadUrl(s)
+            dialog.float1092();dialog.window?.setLayout(-1,-1);web.loadUrl(s)
         }
     }
     fun languages(text:String,action:(String,String)->Unit){
         if(text.isBlank()){toast("Enter text first");return}
         val codes=TranslateLanguage.getAllLanguages().sortedBy{Locale.forLanguageTag(it).displayLanguage}
         val names=codes.map{Locale.forLanguageTag(it).displayLanguage}
-        val box=a.row76(true).apply{setBackgroundColor(base108);pad76(18,16)}
+        val box=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(18,16)}
         fun selector(label:String,default:String):Spinner{
             box.add76(a.type76(label,14,honey108,true),-1,32)
             val spinner=Spinner(a).apply{
@@ -277,7 +277,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
             if(from.selectedItemPosition==to.selectedItemPosition)toast("Choose two languages")
             else{dialog.dismiss();action(codes[from.selectedItemPosition],codes[to.selectedItemPosition])}
         },0,48,1f,3)
-        dialog.show()
+        dialog.float1092()
     }
     fun translate(text:String,from:String,to:String):String{
         val client=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build())

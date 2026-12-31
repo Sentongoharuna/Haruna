@@ -12,10 +12,10 @@ import java.util.concurrent.ExecutorService
 
 /** A child of DU Scanner. No camera or main-mode navigation is involved. */
 internal class ScanDesk108(
-    internal val a:Scanner108Activity,private val all:List<File>,index:Int,private val io:ExecutorService,
+    internal val a:Scanner108Activity,private val all:List<File>,index:Int,internal val io:ExecutorService,
     private val leave:()->Unit,internal val export:(File,String,String)->Unit
 ){
-    val root=a.row76(true).apply{setBackgroundColor(base108);pad76(12,6)}
+    val root=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(12,6)}
     internal val column=a.row76(true)
     internal val office by lazy{ScanOffice108(this)}
     private val scroll=ScrollView(a).apply{addView(column)}
@@ -37,7 +37,7 @@ internal class ScanDesk108(
         gravity=Gravity.CENTER_VERTICAL;includeFontPadding=false;pad76(5,5)
     }
     internal fun key(label:String,on:Boolean=false,fn:()->Unit)=text(label,14,if(on)base108 else Color.WHITE,true).apply{
-        gravity=Gravity.CENTER;background=a.shape76(if(on)honey108 else panel108,0,11)
+        gravity=Gravity.CENTER;scanFace(on)
         setOnClickListener{if(!busy)fn()}
     }
     internal fun row(vararg views:View){
@@ -50,14 +50,14 @@ internal class ScanDesk108(
     internal fun group(s:String){column.add76(text(s.uppercase(),13,honey108,true),-1,-2,0f,3)}
     internal fun card(s:String,colour:Int=Color.WHITE){
         column.add76(text(s,16,colour).apply{
-            background=a.shape76(panel108,0,12);pad76(13,12);setLineSpacing(0f,1.14f);setTextIsSelectable(true)
+            pad76(13,12);setLineSpacing(0f,1.14f);setTextIsSelectable(true)
         },-1,-2,0f,3)
     }
     internal fun input(h:String,value:String="",numeric:Boolean=false):EditText{
         column.add76(text(h,13,cool108))
         return EditText(a).apply{
             setText(value);setTextColor(Color.WHITE);textSize=16f;isSingleLine=true
-            setBackgroundColor(panel108);pad76(12,8);contentDescription=h
+            setBackgroundColor(Color.TRANSPARENT);pad76(12,8);contentDescription=h
             filters=arrayOf(android.text.InputFilter.LengthFilter(180))
             if(numeric)inputType=InputType.TYPE_CLASS_NUMBER
             column.add76(this,-1,46,0f,3)
@@ -209,6 +209,17 @@ internal class ScanDesk108(
             val boxes=mutableListOf<RectF>()
             val panel=ScanArea108(a,small,boxes,true)
             column.add76(panel,-1,320)
+            row(key("Sign & stamp",true){
+                Sign1092(a,small,io){layers->
+                    task("Applying marks…",{
+                        val original=ScanPages108.image(p)
+                        val bitmap=try{Seal1092.applyTo(original,layers)}finally{original.recycle()}
+                        try{
+                            p.copy(file=ScanPages108.writePage(a.cacheDir,bitmap),rotation=0)
+                        }finally{bitmap.recycle()}
+                    }){disposable+=it.file;leaves[cursor]=it;pageView()}
+                }.open()
+            })
             val line=input("New visible line")
             row(key("Apply line",true){
                 val box=boxes.firstOrNull()?.let{RectF(it)}
@@ -228,7 +239,7 @@ internal class ScanDesk108(
             title("Search text   ·   ${cursor+1}")
             note("This text can be extracted from the PDF. Editing it leaves the picture unchanged. Placement is approximate.")
             val field=EditText(a).apply{
-                setText(content);setTextColor(Color.WHITE);setBackgroundColor(panel108);textSize=16f
+                setText(content);setTextColor(Color.WHITE);setBackgroundColor(Color.TRANSPARENT);textSize=16f
                 gravity=Gravity.TOP;pad76(12,12);filters=arrayOf(android.text.InputFilter.LengthFilter(160000))
             }
             column.add76(field,-1,325)
@@ -316,7 +327,7 @@ internal class ScanDesk108(
             row(key("Card type"){AlertDialog.Builder(a).setTitle("Document type")
                 .setItems(ScanIdentity108.types.toTypedArray()){_,index->
                     idType=index;idInfo=emptyList();expiry="";identity(side)
-                }.show()},key("Read fields",true){
+                }.float1092()},key("Read fields",true){
                     val files=selected.toList()
                     task("Reading on device…",{files.joinToString("\n"){ScanPages108.text(Leaf108(it,""))}}){words->
                         idInfo=ScanIdentity108.fields(words,idType).ifEmpty{listOf("No labelled fields detected. Review the saved transcript.")}
@@ -332,7 +343,7 @@ internal class ScanDesk108(
                 key("Print copy",true){identityExport()})
             if(idInfo.isNotEmpty()){
                 group("Detected fields   /   verify before use")
-                for(line in idInfo)column.add76(text(line,15).apply{setBackgroundColor(panel108);pad76(12,9)},-1,-2,0f,2)
+                for(line in idInfo)column.add76(text(line,15).apply{setBackgroundColor(Color.TRANSPARENT);pad76(12,9)},-1,-2,0f,2)
             }
             group("Expiry reminder")
             val field=input("Expiry date   ·   YYYY-MM-DD",expiry)
@@ -377,7 +388,7 @@ internal class ScanDesk108(
                 task("Preparing print copy…",{temp(".pdf"){ScanPages108.cardPdf(it,files,snapshot,idType,calibration)}}){
                     export(it,"application/pdf","DU-copy.pdf")
                 }
-            }.show()
+            }.float1092()
     }
     init{
         val bar=a.row76()
@@ -398,7 +409,7 @@ internal class ScanDesk108(
                 }
                 if(leaves.isEmpty())close() else AlertDialog.Builder(a).setTitle("Close page editor?")
                     .setMessage("Unsaved edits will be discarded. Your scans and original PDFs are unchanged.")
-                    .setNegativeButton("Keep editing",null).setPositiveButton("Close"){_,_->close()}.show()
+                    .setNegativeButton("Keep editing",null).setPositiveButton("Close"){_,_->close()}.float1092()
             }
             "Edit","Insert","Book"->editor()
             "Text"->pageView()

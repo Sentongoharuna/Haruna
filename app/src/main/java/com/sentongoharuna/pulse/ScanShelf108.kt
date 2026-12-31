@@ -15,14 +15,14 @@ internal data class RecentPdf108(val name:String,val page:Int,val count:Int)
 internal class ScanShelf108(private val a:Scanner108Activity,private val io:Executor,private val folder:File,
     private val recent:Map<Uri,RecentPdf108>,private val resume:(File)->Unit,private val open:(File,Boolean)->Unit,
     private val pdf:(Uri)->Unit,private val camera:()->Unit,private val pick:()->Unit){
-    val root=a.row76(true).apply{setBackgroundColor(base108);pad76(12,8)}
+    val root=a.row76(true).apply{setBackgroundColor(Color.TRANSPARENT);pad76(12,8)}
     private val list=ListView(a).apply{divider=null;dividerHeight=a.dp76(9)}
     private val filters=a.row76()
     private val empty=a.type76("No documents yet. Scan a page or import a PDF.",16,cool108).apply{maxLines=4;gravity=Gravity.CENTER}
     private var index=0
     @Volatile var closed=false
     private fun key(s:String,active:Boolean=false,action:()->Unit)=a.type76(s,14,if(active)base108 else Color.WHITE,true).apply{
-        gravity=Gravity.CENTER;background=a.shape76(if(active)honey108 else panel108,0,12)
+        gravity=Gravity.CENTER;scanFace(active)
         setOnClickListener{if(!closed)action()}
     }
     private data class Item(val kind:Int,val title:String,val detail:String,val file:File?=null,val uri:Uri?=null)
@@ -62,7 +62,7 @@ internal class ScanShelf108(private val a:Scanner108Activity,private val io:Exec
             override fun getItemId(pos:Int)=pos.toLong()
             override fun getView(pos:Int,reuse:View?,parent:ViewGroup):View{
                 val item=visible[pos]
-                val card=a.row76().apply{pad76(9);background=a.shape76(0xff12181e.toInt(),0xff303b45.toInt(),16)}
+                val card=a.row76().apply{pad76(9)}
                 val f=item.file
                 val info=a.row76(true)
                 val actions=a.row76()
@@ -98,7 +98,7 @@ internal class ScanShelf108(private val a:Scanner108Activity,private val io:Exec
                             AlertDialog.Builder(a).setMessage("Delete this draft and its private source copy?")
                                 .setNegativeButton("Keep",null).setPositiveButton("Delete"){_,_->
                                     io.execute{f.deleteRecursively();a.runOnUiThread{if(!closed)reload()}}
-                                }.show()
+                                }.float1092()
                         }
                     }else{
                         action("Finished"){open(f,false)}

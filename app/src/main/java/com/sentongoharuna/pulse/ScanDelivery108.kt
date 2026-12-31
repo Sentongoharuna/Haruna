@@ -39,7 +39,7 @@ internal fun Activity.deliver108(file:File,kind:ScanOutput108,name:String,save:(
                     checkNotNull(printer.print(name,ScanPrint108(file,name),null))
                 }
             }.onFailure{if(file.exists())save() else android.widget.Toast.makeText(this,"Export failed",0).show()}
-        }.show()
+        }.float1092()
 }
 
 /** Fixed PDF. Report the whole file so the spooler can filter the requested pages. */

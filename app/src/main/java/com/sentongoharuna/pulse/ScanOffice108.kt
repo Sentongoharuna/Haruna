@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
 internal object ScanVault108{
     private const val alias="du.scan108.form"
     private fun file(a:Context)=AtomicFile(File(a.noBackupFilesDir,"scan108-profile"))
-    private fun key():SecretKey{
+    internal fun key(alias:String=ScanVault108.alias):SecretKey{
         val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
         (store.getKey(alias,null) as? SecretKey)?.let{return it}
         return KeyGenerator.getInstance("AES","AndroidKeyStore").run{
@@ -117,7 +117,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                     .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,begin)
                     .putExtra(CalendarContract.EXTRA_EVENT_END_TIME,begin+900000)
                 runCatching{a.startActivity(intent)}.onFailure{alert("No calendar app available")}
-            }.show()
+            }.float1092()
     }
     fun form(n:Int=0):Unit=with(desk){
         start("Forms")
@@ -153,7 +153,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
         note("PDF creates an editable response sheet for this scan. CSV includes all selected scans. Check mark rows from top to bottom, answers from left to right. Blank fields may be optional.")
         for((name,value) in data.toMap()){
             val box=input(name,value)
-            fun colour(){box.setBackgroundColor(if(box.text.isBlank())0xff522d18.toInt() else panel108)}
+            fun colour(){box.scanField();box.setHintTextColor(if(box.text.isBlank())honey108 else Color.WHITE)}
             colour()
             box.addTextChangedListener(object:android.text.TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,i:Int,b:Int,c:Int){}
@@ -163,7 +163,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
         }
         if(data.isNotEmpty())row(key("Remove field"){
             val names=data.keys.toTypedArray()
-            AlertDialog.Builder(a).setTitle("Remove field").setItems(names){_,i->data.remove(names[i]);form(n)}.show()
+            AlertDialog.Builder(a).setTitle("Remove field").setItems(names){_,i->data.remove(names[i]);form(n)}.float1092()
         })
     }
     private fun newField(n:Int,data:MutableMap<String,String>)=with(desk){
@@ -172,7 +172,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
             val name=label.text.toString().trim().take(64)
             if(name.isBlank() || name in data || data.size>=100){alert("Use a unique name. Limit 100 fields.");return@setPositiveButton}
             data[name]="";form(n)
-        }.show()
+        }.float1092()
     }
     private fun profile(data:Map<String,String>)=with(desk){
         val keys=data.filterValues{it.isNotBlank()}.keys.toTypedArray()
@@ -182,7 +182,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
             .setPositiveButton("Replace profile"){_,_->
                 val values=keys.filterIndexed{i,_->allowed[i]}.associateWith{data.getValue(it)}
                 if(values.isEmpty())alert("Select authorised details first")else task("Saving encrypted profile…",{ScanVault108.save(a,values)}){alert("Saved on this device")}
-            }.show()
+            }.float1092()
     }
     private fun templates(n:Int,data:MutableMap<String,String>)=with(desk){
         val prefs=a.duSharedPreferences("scan108-templates",0)
@@ -195,16 +195,16 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                         val name=field.text.toString().trim().take(50)
                         if(data.isEmpty() || name.isBlank() || name in names)alert("Use a new name and at least one field")
                         else{prefs.edit().putString(name,org.json.JSONArray(data.keys).toString()).apply();alert("Template saved")}
-                    }.show()
+                    }.float1092()
                 }
-                1->AlertDialog.Builder(a).setTitle("Delete template").setItems(names.toTypedArray()){_,i->prefs.edit().remove(names[i]).apply()}.show()
+                1->AlertDialog.Builder(a).setTitle("Delete template").setItems(names.toTypedArray()){_,i->prefs.edit().remove(names[i]).apply()}.float1092()
                 else->{
                     val fields=org.json.JSONArray(prefs.getString(names[which-2],"[]"))
                     for(i in 0 until fields.length())if(data.size<100)data.putIfAbsent(fields.getString(i),"")
                     form(n)
                 }
             }
-        }.show()
+        }.float1092()
     }
     fun review(n:Int=0):Unit=with(desk){
         val file=selected[n]
@@ -224,19 +224,30 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                 }
                 buttons.forEach{v->
                     val active=v.text==name
-                    v.background=a.shape76(if(active)honey108 else panel108,0,11)
-                    v.setTextColor(if(active)base108 else Color.WHITE)
+                    v.scanFace(active)
+
                 }
             }
             if(selected.size>1)row(key("‹ Prev"){review((n+selected.size-1)%selected.size)},text(fileName(n)+" / "+selected.size),key("Next ›"){review((n+1)%selected.size)})
             column.add76(caption)
             column.add76(drawing,-1,310)
+            row(key("Sign & stamp",true){
+                val copy=photo.copy(android.graphics.Bitmap.Config.ARGB_8888,true)
+                ScanMark108.render(android.graphics.Canvas(copy),copy.width.toFloat(),copy.height.toFloat(),marks)
+                Sign1092(a,copy,io){layers->
+                    if(marks.size+layers.size>250 || annotations.values.sumOf{items->items.count{it.seal!=null}}+layers.size>32)alert("Export these marks before adding more")
+                    else{
+                        marks+=layers.map{Mark108("Seal",0,"",mutableListOf(),it)}
+                        drawing.invalidate()
+                    }
+                }.open()
+            })
             for(tool in tools)buttons+=key(tool){
                 if(tool=="Stamp"){
                     val labels=arrayOf("REVIEWED","APPROVED","REJECTED","Custom wording")
                     AlertDialog.Builder(a).setTitle("Use only with approval authority").setItems(labels){_,i->
                         wording=if(i==3)"" else labels[i];currentTool=tool;review(n)
-                    }.show()
+                    }.float1092()
                 }else choose(tool)
             }
             buttons.chunked(3).forEach{row(*it.toTypedArray())}
@@ -250,10 +261,10 @@ internal class ScanOffice108(private val desk:ScanDesk108){
             drawing.label={wording};drawing.warn={alert(it)};drawing.color=ink
             row(key("Ink colour"){
                 val colors=intArrayOf(0xff1239ad.toInt(),Color.BLACK,0xffa60023.toInt(),0xff00683d.toInt())
-                AlertDialog.Builder(a).setTitle("Choose ink").setItems(arrayOf("Blue","Black","Red","Green")){_,i->ink=colors[i];drawing.color=ink}.show()
+                AlertDialog.Builder(a).setTitle("Choose ink").setItems(arrayOf("Blue","Black","Red","Green")){_,i->ink=colors[i];drawing.color=ink}.float1092()
             },key("Undo"){if(marks.isNotEmpty()){marks.removeAt(marks.lastIndex);drawing.invalidate()}},key("Clear page"){
                 AlertDialog.Builder(a).setTitle("Clear all marks on this page?").setNegativeButton("Cancel",null)
-                    .setPositiveButton("Clear"){_,_->marks.clear();drawing.invalidate()}.show()
+                    .setPositiveButton("Clear"){_,_->marks.clear();drawing.invalidate()}.float1092()
             })
             row(key("Save PDF",true){output(null,false)},key("Certificate"){certificate()},key("Request"){request()})
             note("Save before leaving Documents. Drawings and stamps are visual marks. Certificate signing covers every selected page. Check the signer’s fingerprint separately.")
@@ -268,7 +279,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                     }},arrayOf("RSA","EC"),null,null,-1,null)
                 }.onFailure{alert("No Android certificate picker available")}
             }else a.verifyDocument()
-        }.show()
+        }.float1092()
     }
     fun verify(uri:Uri)=with(desk){
         task("Checking PDF signature…",{
@@ -293,7 +304,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                 "Whole-file signature verified.\n"+result.certificate.subjectX500Principal.name+
                 "\nCertificate dates · "+(if(result.inDate)"current" else "outside validity period")+
                 "\nSHA-256\n"+result.fingerprint+"\n\nIssuer trust and revocation were not checked. Compare this fingerprint with the signer through a trusted channel."
-            AlertDialog.Builder(a).setTitle("Signature check").setMessage(message).setPositiveButton("Done",null).show()
+            AlertDialog.Builder(a).setTitle("Signature check").setMessage(message).setPositiveButton("Done",null).float1092()
         }
     }
     private fun snapshot()=desk.selected.map{f->annotations[f].orEmpty().map{it.copy(points=it.points.toMutableList())}}
@@ -325,7 +336,7 @@ internal class ScanOffice108(private val desk:ScanDesk108){
                 requestEmail=email.text.toString().trim();requestNote=message.text.toString()
                 if(!android.util.Patterns.EMAIL_ADDRESS.matcher(requestEmail).matches())alert("Enter a recipient address")
                 else output(null,true)
-            }.show()
+            }.float1092()
     }
     private fun share(file:File)=with(desk){
         runCatching{

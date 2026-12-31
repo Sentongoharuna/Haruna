@@ -7,7 +7,7 @@ import android.view.View
 import java.io.File
 import kotlin.math.*
 
-internal data class Mark108(val tool:String,val color:Int,val words:String,val points:MutableList<PointF>)
+internal data class Mark108(val tool:String,val color:Int,val words:String,val points:MutableList<PointF>,val seal:Seal1092?=null)
 
 internal class ScanMark108(c:Context,private val photo:Bitmap,val marks:MutableList<Mark108>):View(c){
     var tool="Sign"
@@ -57,6 +57,7 @@ internal class ScanMark108(c:Context,private val photo:Bitmap,val marks:MutableL
             canvas.save();canvas.clipRect(0f,0f,w,h)
             val unit=min(w,h)
             for(mark in marks){
+                if(mark.seal!=null){mark.seal.render(canvas,w,h);continue}
                 val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
                     color=mark.color;strokeWidth=unit*(if(mark.tool=="Sign").004f else .006f)
                     style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND

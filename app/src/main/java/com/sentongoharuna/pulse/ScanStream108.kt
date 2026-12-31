@@ -108,10 +108,19 @@ internal class ScanStream108 private constructor(private val pdf:PdfRenderer,pri
         }
     }
     fun export(out:File,range:IntRange,kind:ScanOutput108,clean:Boolean,mode:Int=PaperFinish108.MAGIC,progress:(Int)->Unit){
+        markedExport(out,range,kind,clean,mode,emptyMap(),progress)
+    }
+    fun markedExport(out:File,range:IntRange,kind:ScanOutput108,clean:Boolean,mode:Int,marks:Map<Int,List<Seal1092>>,progress:(Int)->Unit){
         val n=range.last-range.first+1
         fun <T> process(i:Int,read:(Bitmap)->T):T{
             progress(range.first+i+1)
-            return this.process(range.first+i,clean,{progress(0)},mode,read)
+            return this.process(range.first+i,clean,{progress(0)},mode){image->
+                val layers=marks[range.first+i]
+                if(layers.isNullOrEmpty())read(image) else{
+                    val copy=Seal1092.applyTo(image,layers)
+                    try{read(copy)}finally{copy.recycle()}
+                }
+            }
         }
         when(kind){
             ScanOutput108.PDF,ScanOutput108.SEARCH->{

@@ -50,11 +50,11 @@ internal class ScanCamera108(private val a:Scanner108Activity,private val view:P
     }
     @Suppress("DEPRECATION")
     fun open(){
-        if(!a.available() || camera!=null || SystemClock.elapsedRealtime()<retryAt)return
+        if(!a.canPreview() || camera!=null || SystemClock.elapsedRealtime()<retryAt)return
         val token=++generation
         val future=ProcessCameraProvider.getInstance(a)
         future.addListener({
-            if(token!=generation || !a.available())return@addListener
+            if(token!=generation || !a.canPreview())return@addListener
             runCatching{
                 val p=future.get()
                 provider=p
@@ -68,7 +68,7 @@ internal class ScanCamera108(private val a:Scanner108Activity,private val view:P
                 analysis.setAnalyzer(worker){proxy->
                     try{
                         val now=SystemClock.elapsedRealtime()
-                        if(token!=generation || taking || now-lastTime<145 || ScanPixels108.busy())return@setAnalyzer
+                        if(!analyzing || token!=generation || taking || now-lastTime<145 || ScanPixels108.busy())return@setAnalyzer
                         lastTime=now
                         val f=ScanPixels108.preview(proxy)
                         val ratio=if(proxy.imageInfo.rotationDegrees%180==0)proxy.width.toFloat()/proxy.height else proxy.height.toFloat()/proxy.width
@@ -117,6 +117,10 @@ internal class ScanCamera108(private val a:Scanner108Activity,private val view:P
             }.coerceIn(state.exposureCompensationRange.lower,state.exposureCompensationRange.upper)
             if(bias!=target){bias=target;cam.cameraControl.setExposureCompensationIndex(target);lastExposure=now}
         }
+    }
+    @Volatile var analyzing=true
+    fun restLight(){
+        if(light){camera?.cameraControl?.enableTorch(false);light=false}
     }
     fun hasFlash()=camera?.cameraInfo?.hasFlashUnit()==true
     fun burst(count:Int,done:(List<File>)->Unit){

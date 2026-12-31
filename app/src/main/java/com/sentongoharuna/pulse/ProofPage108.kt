@@ -12,7 +12,7 @@ import kotlin.math.*
 /** Both panes stay inside the scanner, with independent pan and edit gestures. */
 internal class ProofPage108(c:Context, val reading:Reading108, val image:Bitmap, val saved:String?):LinearLayout(c){
     val editor=EditText(c).apply{
-        setBackgroundColor(panel108);setTextColor(Color.WHITE);setHintTextColor(cool108)
+        setBackgroundColor(Color.TRANSPARENT);setTextColor(Color.WHITE);setHintTextColor(cool108)
         textSize=17f;gravity=Gravity.TOP or Gravity.START
         pad76(12,12);setLineSpacing(0f,1.18f)
         inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -48,7 +48,7 @@ internal class ProofPage108(c:Context, val reading:Reading108, val image:Bitmap,
     }
     init{
         orientation=HORIZONTAL
-        setBackgroundColor(base108)
+        setBackgroundColor(Color.TRANSPARENT)
         addView(object:View(c){
             val ink=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             var scale=1f;var dx=0f;var dy=0f
