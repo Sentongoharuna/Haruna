@@ -111,7 +111,7 @@ class Scanner108Activity:ComponentActivity(){
             fun shade(top:Boolean)=android.graphics.drawable.GradientDrawable(
                 if(top)android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
                 else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xeb06080a.toInt(),0xa806080a.toInt(),Color.TRANSPARENT))
+                intArrayOf(0xeb06080a.toInt(),0xa806080a.toInt(),if(top)Color.TRANSPARENT else 0x9e06080a.toInt()))
             bar.background=shade(true)
             stage.addView(bar,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
             controls.background=shade(false)
@@ -189,8 +189,6 @@ class Scanner108Activity:ComponentActivity(){
         surface.focus={x,y->if(available()){lens.focus(x,y);message("Focus set")}}
         surface.changed={edits[selected]=it;editor()}
         controls.pad76(8,6)
-        guide.setShadowLayer(5f,0f,1f,Color.BLACK)
-        stats.setShadowLayer(4f,0f,1f,Color.BLACK)
         controls.add76(stats,-1,26);controls.add76(guide,-1,29);controls.add76(actions)
         arrange()
         pendingDocument=savedInstanceState?.getString("deskExport")?.let{File(it)}
