@@ -166,6 +166,10 @@ internal class ScanDesk108(
             key("Remove"){leaves.removeAt(cursor);refreshPages()})
         val count=leaves.count{it.selected}
         group("Export   /   $count selected")
+        row(key("Rotate selected 90°"){
+            leaves.indices.forEach{i->val leaf=leaves[i];if(leaf.selected)leaves[i]=leaf.copy(rotation=(leaf.rotation+90)%360)}
+            refreshPages()
+        })
         row(key("Save PDF",true){exportPages(false)},key("Split ZIP"){exportPages(true)},
             key(if(count==leaves.size)"Clear ticks" else "Select all"){
                 leaves.indices.forEach{leaves[it]=leaves[it].copy(selected=count!=leaves.size)};editor()
@@ -586,6 +590,7 @@ internal class ScanDesk108(
         val h=input("Height",p.heightMm.toString(),true)
         row(key("A4"){w.setText("210");h.setText("297")},key("US Letter"){w.setText("216");h.setText("279")},
             key("Rotate"){val old=w.text.toString();w.setText(h.text);h.setText(old)})
+        row(key("A3"){w.setText("297");h.setText("420")},key("A5"){w.setText("148");h.setText("210")})
         val dpi=input("Resolution cap · 72–600 dpi",p.dpi.toString(),true)
         val quality=input("JPEG quality · 35–100",p.quality.toString(),true)
         row(key("Compact"){dpi.setText("110");quality.setText("55")},key("Balanced"){dpi.setText("200");quality.setText("88")},key("High"){dpi.setText("300");quality.setText("96")})

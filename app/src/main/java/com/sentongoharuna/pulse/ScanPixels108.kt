@@ -84,12 +84,27 @@ internal object ScanPixels108{
         }
         return Sheet108.inspect(y,w,h)
     }
-    fun decode(file:File):Bitmap{
+    fun decode(file:File,edgeLimit:Int=3200):Bitmap{
         checkWork()
         val opt=BitmapFactory.Options().apply{inJustDecodeBounds=true;inSampleSize=1}
         BitmapFactory.decodeFile(file.path,opt)
-        require(opt.outWidth>0 && opt.outHeight>0){"Unreadable photo"}
-        while(max(opt.outWidth,opt.outHeight)/opt.inSampleSize>3200 ||
+        if(opt.outWidth<=0 || opt.outHeight<=0){
+            val header=file.inputStream().use{input->ByteArray(4).also{require(input.read(it)==4)}}
+            require(header.contentEquals(byteArrayOf(73,73,42,0)) || header.contentEquals(byteArrayOf(77,77,0,42)))
+            val dest=File.createTempFile("desk108-tiff-",".png",file.parentFile)
+            try{
+                val session=com.arthenica.ffmpegkit.FFmpegKit.executeWithArgumentsAsync(arrayOf("-nostdin","-y","-loglevel","error","-protocol_whitelist","file","-f","image2pipe","-c:v","tiff","-max_pixels","24000000","-threads","1","-i",file.path,"-frames:v","1","-vf","scale=3000:3000:force_original_aspect_ratio=decrease","-threads","1",dest.path),{})
+                try{
+                    val end=android.os.SystemClock.elapsedRealtime()+30000
+                    while(session.returnCode==null && session.failStackTrace==null){
+                        checkWork();check(android.os.SystemClock.elapsedRealtime()<end);Thread.sleep(50)
+                    }
+                    require(com.arthenica.ffmpegkit.ReturnCode.isSuccess(session.returnCode))
+                }finally{if(session.returnCode==null)session.cancel()}
+                return decode(dest)
+            }finally{dest.delete()}
+        }
+        while(max(opt.outWidth,opt.outHeight)/opt.inSampleSize>edgeLimit ||
             opt.outWidth.toLong()*opt.outHeight/(opt.inSampleSize.toLong()*opt.inSampleSize)>5400000){
             opt.inSampleSize=opt.inSampleSize*2
         }

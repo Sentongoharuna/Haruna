@@ -96,6 +96,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         options.add76(a.type76("Use Clean to crop and align photographed paper. Original keeps the input image. PDF copies flatten forms and signatures. Check recognised wording before sharing.",14,cool108).apply{maxLines=9;pad76(6,14)})
         row(button("A4 PDF",true){export(ScanOutput108.PDF)},button("Searchable PDF"){export(ScanOutput108.SEARCH)})
         row(button("Word"){export(ScanOutput108.WORD)},button("Excel"){export(ScanOutput108.TABLE)},button("TXT"){export(ScanOutput108.TEXT)},button("JPG zip"){export(ScanOutput108.JPEG)})
+        row(button("PowerPoint"){export(ScanOutput108.SLIDES)},button("Protect PDF"){a.password109{export(ScanOutput108.PDF,it)}})
         row(button("‹ Back to document"){tools(false)})
         dialog.setView(body,0,0,0,0)
         dialog.setCancelable(false)
@@ -156,16 +157,17 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
             visited(i)
         }
     }
-    private fun export(kind:ScanOutput108){
+    private fun export(kind:ScanOutput108,password:String?=null){
         val range=runCatching{scanRange108(first.text.toString(),last.text.toString(),count)}.getOrNull()
         if(range==null){status.text="Choose an ordered range within 1 – $count";return}
         val restore=clean
         run("Preparing ${kind.label}…",{
-            scanOutput108(a,kind){out->
-                stream.export(out,range,kind,restore,filterMode){page->
+            scanOutput108(a,kind,password!=null){out->
+                fun write(target:File)=stream.export(target,range,kind,restore,filterMode){page->
                     guard()
                     if(page>0)a.runOnUiThread{if(!stop)status.text="${kind.label}    /    $page of ${range.last+1}"}
                 }
+                if(password==null)write(out) else ScanConvert109.protect(a,out,password,::write)
             }
         }){deliver(it,kind)}
     }

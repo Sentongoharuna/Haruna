@@ -122,6 +122,7 @@ internal class ScanStream108 private constructor(private val pdf:PdfRenderer,pri
                     process(i){b->scanSheet108(b,plan.search,range.first+i+1)}
                 }
             }
+            ScanOutput108.SLIDES->ScanSlides109.write(out,n){i->process(i){b->ScanFiles108.encode(b,94)}}
             ScanOutput108.JPEG->ZipOutputStream(out.outputStream().buffered()).use{zip->
                 repeat(n){i->process(i){b->
                     zip.putNextEntry(ZipEntry("Page-${range.first+i+1}.jpg"))

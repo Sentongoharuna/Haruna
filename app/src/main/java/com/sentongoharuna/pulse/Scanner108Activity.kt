@@ -178,6 +178,7 @@ class Scanner108Activity:ComponentActivity(){
     private var liveLayout:Boolean?=null
     private fun arrange(force:Boolean=false){
         val live=state==State.LIVE
+        bar.findViewWithTag<TextView>("tools109").visibility=if(!inCapture && state in listOf(State.LIVE,State.RESULT))View.VISIBLE else View.GONE
         if(!force && liveLayout==live)return
         liveLayout=live
         listOf(preview,controls,bar).forEach{(it.parent as? ViewGroup)?.removeView(it)}
@@ -267,8 +268,9 @@ class Scanner108Activity:ComponentActivity(){
                 text=if(opt("Fit"))"Fill" else "Fit"
             }
         },54,38,0f,4)
+        bar.add76(label("Tools",15,honey108,true).apply{tag="tools109";setOnClickListener{tools()}},54,44)
         counter.setOnClickListener{showScans()}
-        bar.add76(counter,98,38,0f,5)
+        bar.add76(counter,84,42,0f,2)
         root.add76(bar)
         preview.addView(finder);preview.addView(surface)
         surface.focus={x,y->if(available()){lens.focus(x,y);message("Focus set")}}
@@ -332,6 +334,7 @@ class Scanner108Activity:ComponentActivity(){
         if(shelf!=null){hideShelf();live();return}
         if(!inCapture)desk?.let{it.back();return}
         if(inCapture && state==State.LIVE){resumeDesk(null);return}
+        if(state==State.LIVE && captureTool!=null){captureTool=null;message("Standard capture");return}
         when(state){
             State.LIVE->if(timer!=0L){timer=0;message("Cancelled")}else finish()
             State.EDIT->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setMessage("Discard this unsaved scan?").setNegativeButton("Keep editing",null)
@@ -349,6 +352,7 @@ class Scanner108Activity:ComponentActivity(){
         settings.edit().putBoolean("Palm",false).apply();message("Hand detection unavailable")
     }
     private fun live(){
+        captureTool=null
         clearFinish()
         if(original?.parentFile==cacheDir)original?.delete()
         original=null;source=null;edits.clear();papers=emptyList();last=null;timer=0;selected=0
@@ -468,7 +472,7 @@ class Scanner108Activity:ComponentActivity(){
         val count=if(f.papers.size==1)"1 SHEET" else "${f.papers.size} SHEETS"
         val level=f.mean*100/255
         stats.text=if(controls.width in 1..dp76(315))"$count · $type · $level%" else "$count   /   $type   /   LIGHT $level%"
-        if(configuring)return
+        if(configuring || !hasWindowFocus())return
         lens.adjust(f,value("Light"),opt("Meter"))
         val outside=page!=null && surface.outside(page)
         val stable=if(outside){steady.hold(null);false}else steady.accept(f,now,value("Mode")==3)
@@ -480,8 +484,9 @@ class Scanner108Activity:ComponentActivity(){
         if(now<nextAllowed)return
         if(raised){lastPalm=now;if(palmReady){palmReady=false;trigger(3);return}}
         if(now-lastPalm>3200)palmReady=true
-        if(stable && value("Mode")!=0){trigger(value("Timer"),true);return}
+        if(stable && value("Mode")!=0 && captureTool==null){trigger(value("Timer"),true);return}
         if(now-lastMessage>1400)guide.text=when{
+            captureTool!=null->"$captureTool · tap shutter or Import"
             steady.waiting && value("Mode")==3->"Saved · turn the page and hold still"
             steady.waiting->"Saved · lift the page to continue"
             outside->"Move back or tap Fit to see all corners"
@@ -514,6 +519,235 @@ class Scanner108Activity:ComponentActivity(){
             .putExtra(RecognizerIntent.EXTRA_PROMPT,"Say scan, capture or shoot")
         runCatching{startActivityForResult(i,45)}.onFailure{message("No Android speech service")}
     }
+    private val extra by lazy{ScanTools109(this)}
+    private var captureTool:String?=null
+    private var lastEdit:String?=null
+    private fun tools(){
+        if(ScanPixels108.busy() || lens.taking || inCapture || shelf!=null)return
+        if(state==State.RESULT){
+            if(surface.photo!==rendered?.image)showResult(false)
+            extra.menu(true,::pageTool);return
+        }
+        if(state!=State.LIVE)return
+        timer=0;steady.hold(null)
+        extra.menu(false){name->
+            if(state!=State.LIVE)return@menu
+            when(name){
+                "Website to PDF"->extra.website{b->
+                    work("Preparing long screenshot…",{
+                        try{ScanPages108.writePage(cacheDir,b)}finally{b.recycle()}
+                    }){file->openFlat(file,"Website")}
+                }
+                "Office to PDF"->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Word, Excel or PowerPoint")
+                    .setMessage("Open a DOCX, XLSX or PPTX. Text and stored cell values reflow. Supported pictures print separately. Charts, calculations, formatting and some drawings may be missing. Review before sharing.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Choose file"){_,_->selectFiles(52)}.show()
+                "Photos to PDF"->selectFiles(53)
+                "Scroll capture"->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Stitch scrolling screenshots")
+                    .setMessage("Use Android’s scrolling screenshot and import it, or select 2–10 equal-sized screenshots in order. Detected overlap is trimmed. Other frames are stacked. Check the seams before exporting.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Choose screenshots"){_,_->selectFiles(54)}.show()
+                "Import PDF"->selectFiles(51)
+                "Search scans"->extra.query("Search saved scans","Word or phrase"){findScans(it)}
+                else->{captureTool=if(name==captureTool)null else name
+                    message(captureTool?.let{"$it · capture or import a page"}?:"Standard capture")}
+            }
+        }
+    }
+    private fun selectFiles(code:Int){
+        val type=when(code){51->"application/pdf";52->"*/*";else->"image/*"}
+        runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(type).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code>=53),code)}.onFailure{toast("Cannot open picker")}
+    }
+    private fun inputs(code:Int,data:Intent){
+        val files=mutableListOf<Uri>()
+        data.clipData?.let{clip->for(i in 0 until clip.itemCount)clip.getItemAt(i).uri?.let{files+=it}}
+        if(files.isEmpty())data.data?.let{files+=it}
+        if(files.isEmpty() || files.size>if(code==54)10 else 100){toast("Choose fewer files");return}
+        if(code==54 && files.size==1){
+            work("Reading screenshot…",{ScanConvert109.stage(this,files.first())}){openFlat(it,"Scroll capture")}
+            return
+        }
+        if(code==54){
+            work("Matching screenshots…",{
+                val inputs=mutableListOf<File>()
+                try{
+                    files.forEach{inputs+=ScanConvert109.stage(this,it)}
+                    val stitched=ScanVision109.stitch(inputs)
+                    try{ScanPages108.writePage(cacheDir,stitched)}finally{stitched.recycle()}
+                }finally{inputs.forEach{it.delete()}}
+            },{live();toast("Choose matching screenshots in order")}){file->
+                openFlat(file,"Scroll capture")
+            }
+            return
+        }
+        val mode=defaultFilter()
+        fun build(clean:Boolean){
+            work("Preparing PDF…",{
+                scanOutput108(this,ScanOutput108.PDF){out->
+                    if(code==52){
+                        val src=ScanConvert109.stage(this,files.first())
+                        try{ScanConvert109.office(src,out)}finally{src.delete()}
+                    }else{
+                        ScanPdf108(PdfPlan108("DU photos",search=false,numbering="")).save(out,files.size,byteArrayOf(),::scannerReady108){i->
+                            val src=ScanConvert109.stage(this,files[i])
+                            val b=try{ScanPixels108.decode(src)}finally{src.delete()}
+                            try{
+                                val page=if(clean){
+                                    val paper=ScanPixels108.inspect(b).main?.takeUnless{it.clipped}?:Sheet108.Paper(Sheet108.full,1f,0)
+                                    Finish108.render(b,ScanPixels108.identify(b,Correction108(paper)),PaperFinish108.preset(mode),null,restore=mode!=0).image
+                                }else b
+                                try{scanSheet108(page,false,i+1)}finally{if(page!==b)page.recycle()}
+                            }finally{b.recycle()}
+                        }
+                    }
+                }
+            },{live();toast("Check file type, size and available storage")}){live();deliver(it,ScanOutput108.PDF)}
+        }
+        if(code==52)build(false)else AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("${files.size} photos in picker order").setItems(arrayOf("Keep whole photos","Scan each · "+PageTone108.modes[mode])){_,i->build(i==1)}.show()
+    }
+    private fun openFlat(file:File,name:String){
+        work("Opening page…",{ScanPixels108.decode(file,8000)},{file.delete();live()}){b->
+            val paper=Sheet108.Paper(Sheet108.full,1f,0)
+            source=b;original=file;edits=mutableListOf(Correction108(paper,kind=name));papers=listOf(paper);selected=0
+            rendered=Finish108(b,emptyList());tones[0]=PageTone108();cleaned[0]=false
+            showResult(false)
+        }
+    }
+    private fun findScans(query:String){
+        work("Searching saved text and offline OCR…",{
+            val scans=folder.listFiles()?.filter{it.extension=="jpg"}?.sortedByDescending{it.name}.orEmpty()
+            val matches=mutableListOf<Pair<Int,String>>()
+            var failed=0
+            for((i,f) in scans.withIndex()){
+                scannerReady108()
+                val text=runCatching{ScanFiles108.read(f).text}.getOrElse{failed++;""}
+                val pos=text.indexOf(query,ignoreCase=true)
+                if(pos>=0)matches+=i to ("Scan ${i+1}   ·   "+text.substring(max(0,pos-18),min(text.length,pos+query.length+30)).replace('\n',' '))
+            }
+            matches to failed
+        }){(matches,failed)->
+            live()
+            AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("${matches.size} matches · $failed unreadable")
+                .setItems(matches.map{it.second}.toTypedArray()){_,i->library(matches[i].first)}.setNegativeButton("Close",null).show()
+        }
+    }
+    private fun pageTool(name:String){
+        val page=rendered?:return
+        val image=page.image
+        val w=image.width;val h=image.height
+        fun fail(){showResult(false);message("Could not finish · check the source")}
+        fun transform(change:(IntArray)->Unit){
+            work("Applying $name…",{
+                val p=ScanVision109.pixels(image)
+                change(p);scannerReady108()
+                Bitmap.createBitmap(p,w,h,Bitmap.Config.ARGB_8888)
+            },::fail){result->
+                rendered=page.copy(image=result);draft=null;lastEdit=name;showResult(false)
+                message("$name · Save before changing filters")
+            }
+        }
+        when(name){
+            "Read QR"->work("Reading QR code…",{ScanVision109.qr(image)},::fail){text->
+                showResult(false)
+                AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("QR code")
+                    .setView(ScrollView(this).apply{addView(TextView(context).apply{setTextIsSelectable(true);this.text=text.ifBlank{"No QR found. Try Natural with a white margin."};pad76(22,16)})})
+                    .setPositiveButton("Close",null).show()
+            }
+            "Count objects"->work("Counting separate objects…",{ScanVision109.objects(image)},::fail){(marked,n)->
+                showResult(false)
+                AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("$n objects · estimate")
+                    .setMessage("Use separate objects on a plain, contrasting surface. Clipped shapes are excluded.")
+                    .setView(ImageView(this).apply{setImageBitmap(marked);adjustViewBounds=true})
+                    .setPositiveButton("Close",null).show()
+            }
+            "Smart eraser"->extra.erase(image){box,words->
+                transform{p->
+                    val regions=if(words){
+                        val ink=mutableListOf<Ink108>();ScanRead108.local(image,ink)
+                        ink.map{Rect((it.x*w).toInt(),(it.y*h).toInt(),(it.r*w).toInt(),(it.b*h).toInt())}
+                            .filter{Rect.intersects(box,it)}.onEach{it.inset(-2,-2)}.ifEmpty{listOf(box)}
+                    }else listOf(box)
+                    regions.forEach{ScanVision109.patch(p,w,h,it.left,it.top,it.right,it.bottom,::scannerReady108)}
+                }
+            }
+            "Remove answers"->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Clear blue and red ink?")
+                .setMessage("Matching printed colours and signatures can also disappear. Black answers need Smart eraser. Compare before saving.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Clear ink"){_,_->transform{ScanVision109.improve(it,name,::scannerReady108)}}.show()
+            "Blueprint","Old photo"->work("Processing $name…",{
+                val raw=ScanPixels108.correct(requireNotNull(source),current)
+                try{
+                    val p=ScanVision109.pixels(raw)
+                    ScanVision109.improve(p,name,::scannerReady108)
+                    Bitmap.createBitmap(p,raw.width,raw.height,Bitmap.Config.ARGB_8888)
+                }finally{raw.recycle()}
+            },::fail){b->rendered=Finish108(b,emptyList());draft=null;lastEdit=name;showResult(false)}
+            "Protect PDF"->password109{pass->
+                work("Protecting copy…",{
+                    scanOutput108(this,ScanOutput108.PDF,true){file->
+                        ScanConvert109.protect(this,file,pass){tmp->
+                            ScanPdf108(PdfPlan108("DU scan",search=false,numbering="")).save(tmp,1,byteArrayOf(),::scannerReady108){scanSheet108(image,false,1)}
+                        }
+                    }
+                },::fail){showResult(false);deliver(it,ScanOutput108.PDF)}
+            }
+            "PowerPoint","Word + original"->{
+                val kind=if(name=="PowerPoint")ScanOutput108.SLIDES else ScanOutput108.WORD
+                work("Preparing $name…",{
+                    scanOutput108(this,kind){file->
+                        val pic=ScanFiles108.encode(image,94)
+                        if(kind==ScanOutput108.SLIDES)ScanSlides109.write(file,1){pic}
+                        else{
+                            val words=mutableListOf<Ink108>()
+                            val text=ScanRead108.local(image,words).text
+                            OfficeCopy108.write(file,kind,1,photo=pic){ScanLayout108.analyse(words).parts.ifEmpty{OfficeCopy108.parse(text)}}
+                        }
+                    }
+                },::fail){showResult(false);deliver(it,kind)}
+            }
+            else->{
+                edits[selected]=current.copy(kind=name)
+                val profile=when(name){
+                    "Bank card"->{
+                        edits[selected]=current.copy(ratio=if(w>=h)1.586f else .6305f)
+                        PageTone108(6,sharp=12)
+                    }
+                    "Certificate"->PageTone108(6,noise=14,sharp=10)
+                    "Contract"->PageTone108(5,sharp=28,bleed=24)
+                    "Exam paper"->PageTone108(4,sharp=12,shadow=35)
+                    "Whiteboard"->PageTone108(6,white=60,light=55)
+                    "Slides"->PageTone108(8,contrast=14,sharp=6)
+                    else->PageTone108(4,contrast=18,sharp=25)
+                }
+                result(profile,restore=true)
+            }
+        }
+    }
+    private fun translateCopy(panel:ProofPage108){
+        val text=panel.editor.text.toString()
+        extra.languages(text){from,to->
+            val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("Translating on device…")
+                .setMessage("Downloading missing language packs over Wi-Fi.").setNegativeButton("Cancel",null).show()
+            io.execute{
+                val translated=runCatching{extra.translate(text,from,to)}
+                ui.post{
+                    if(isDestroyed || isFinishing || !dialog.isShowing || proof!==panel)return@post
+                    dialog.dismiss()
+                    translated.onSuccess{copy->
+                        val field=EditText(this).apply{setText(copy);isSaveEnabled=false;minLines=4;maxLines=12}
+                        AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                            .setTitle("Translation · $to").setView(field)
+                            .setNegativeButton("Close",null).setPositiveButton("Use text"){_,_->panel.editor.setText(field.text)}
+                            .setNeutralButton("Copy"){_,_->getSystemService(android.content.ClipboardManager::class.java)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("Translation",field.text.toString()))}.show()
+                    }.onFailure{toast("Check Wi-Fi and language pack availability")}
+                }
+            }
+        }
+    }
+
     private fun pick(angle:Boolean=false){
         if(!ScanPixels108.busy() && !lens.taking)runCatching{
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),if(angle)47 else 44)
@@ -521,6 +755,10 @@ class Scanner108Activity:ComponentActivity(){
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code in 52..54){
+            if(result==RESULT_OK && data!=null && state==State.LIVE)inputs(code,data)
+            return
+        }
         if(code==51){
             if(result==RESULT_OK && (state==State.LIVE || shelf!=null))data?.data?.let{hideShelf();openPdf(it)}
             return
@@ -617,7 +855,7 @@ class Scanner108Activity:ComponentActivity(){
                     }else b.recycle()
                 }
                 val win=requireNotNull(best)
-                val spread=value("Mode")==3 && !inCapture
+                val spread=value("Mode")==3 && !inCapture && captureTool==null
                 val combined=if(spread && win.frame.papers.size>=2){
                     val q=win.frame.papers.take(2).flatMap{it.q}
                     val x=q.minOf{it.x};val y=q.minOf{it.y};val r=q.maxOf{it.x};val b=q.maxOf{it.y}
@@ -632,6 +870,13 @@ class Scanner108Activity:ComponentActivity(){
             source=win.image;original=win.file;edits=options;papers=options.map{it.page};selected=0;tool=0
             val detected=win.frame.main
             when{
+                !inCapture && captureTool!=null->{
+                    if(captureTool in listOf("Count objects","Read QR","Old photo","Blueprint")){
+                        edits=mutableListOf(Correction108(Sheet108.Paper(Sheet108.full,1f,0)))
+                        papers=edits.map{it.page}
+                    }
+                    result(PageTone108(),restore=false)
+                }
                 batch && detected?.clipped==false && !ScanPixels108.busy()->save(true)
                 !batch && !inCapture && opt("Instant") && options.size==1 && detected!=null &&
                     !detected.clipped && detected.area>=.18f && !ScanPixels108.busy()->result()
@@ -716,6 +961,7 @@ class Scanner108Activity:ComponentActivity(){
     private var proof:ProofPage108?=null
     private var warnings=false
     private fun clearFinish(){
+        lastEdit=null
         angles.values.filter{it.parentFile==cacheDir}.forEach{it.delete()};angles.clear();draftFolder=null;restoredText=null;tones.clear();cleaned.clear();rendered=null;draft=null
     }
     private fun resetAngle(){
@@ -740,8 +986,9 @@ class Scanner108Activity:ComponentActivity(){
             if(angle!=null && page.merged==0){
                 if(angle.parentFile==cacheDir)angle.delete();angles.remove(selected)
             }else if(angle!=null)angles[selected]=angle
-            draft=null;rendered=page;tones[selected]=next;cleaned[selected]=restore;warnings=false
+            lastEdit=null;draft=null;rendered=page;tones[selected]=next;cleaned[selected]=restore;warnings=false
             showResult(adjust)
+            if(!inCapture)captureTool?.let{captureTool=null;pageTool(it)}
             if(angle!=null && page.merged==0)message("No safe glare match · try another angle")
         }
     }
@@ -766,8 +1013,9 @@ class Scanner108Activity:ComponentActivity(){
         val page=rendered?:return
         val image=page.image
         state=if(adjust)State.TONE else State.RESULT
+        arrange()
         surface.edit=null;surface.photo=image;surface.papers=emptyList();surface.invalidate()
-        stats.text="${image.width} × ${image.height} PX    /    ${current.kind.uppercase()}    /    "+PageTone108.modes[recipe.mode].uppercase()
+        stats.text="${image.width} × ${image.height} PX    /    ${current.kind.uppercase()}    /    "+(lastEdit?:PageTone108.modes[recipe.mode]).uppercase()
         guide.text=when{
             page.merged>0->"Two angles combined · compare before saving"
             page.marks.isNotEmpty()->"Check before saving · "+page.alert()
@@ -952,14 +1200,14 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     private fun textFile()=File(folder,entries[index].nameWithoutExtension+".txt")
-    private fun read(image:Bitmap,key:String?=null,openSaved:Boolean=false){
+    private fun read(image:Bitmap,key:String?=null,openSaved:Boolean=false,hint:String?=null){
         val file=textFile()
         work(if(key==null)"Reading on device…" else "Reading with Google Cloud Vision…",{
             val saved=if(file.isFile)file.readText() else null
             val review=when{
                 openSaved && saved!=null->Reading108(saved,emptyList(),emptyList(),emptyList())
                 key==null->ScanRead108.local(image)
-                else->ScanRead108.remote(image,key)
+                else->ScanRead108.remote(image,key,hint)
             }
             review to saved
         },{
@@ -979,7 +1227,7 @@ class Scanner108Activity:ComponentActivity(){
             actions.removeAllViews()
             buttons(key("Layout"){panel.toggle()},key("Review "+review.doubt.size){
                 if(!panel.nextDoubt())message("No uncertain spans marked")
-            },key("Spelling"){spell(panel)})
+            },key("Spelling"){spell(panel)},key("Translate"){translateCopy(panel)})
             buttons(key("Back"){exitProof()},key("Copy all"){
                 val text=panel.editor.text.toString()
                 if(text.isNotBlank()){
@@ -1037,12 +1285,18 @@ class Scanner108Activity:ComponentActivity(){
             inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             if(Build.VERSION.SDK_INT>=26)importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
+        val hints=ScanRead108.hints.sortedBy{Locale.forLanguageTag(it).displayLanguage}
+        val pick=Spinner(this).apply{
+            adapter=ArrayAdapter(context,android.R.layout.simple_spinner_dropdown_item,
+                listOf("Auto detect language")+hints.map{Locale.forLanguageTag(it).displayLanguage})
+        }
+        val fields=row76(true).apply{pad76(16,4);add76(pick,-1,48);add76(input,-1,54)}
         val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Handwriting & cloud OCR")
             .setMessage("Send this corrected page to Google Cloud Vision for handwriting or additional scripts? Google may charge your account. Only send documents you have permission to share. The key is used once and is not saved. Offline OCR stays on this device.")
-            .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Send this page"){_,_->
+            .setView(fields).setNegativeButton("Cancel",null).setPositiveButton("Send this page"){_,_->
                 val key=input.text.toString().trim();input.text.clear()
-                if(key.isBlank())message("Cloud Vision key required") else read(image,key)
+                if(key.isBlank())message("Cloud Vision key required") else read(image,key,hint=hints.getOrNull(pick.selectedItemPosition-1))
             }.create()
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.show()

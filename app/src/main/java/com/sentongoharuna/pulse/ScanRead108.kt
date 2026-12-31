@@ -58,13 +58,16 @@ internal object ScanRead108{
         return out.result(tags)
     }
     // Only called from the explicit single-page consent button. Never store the key or response.
-    fun remote(image:Bitmap,key:String):Reading108{
+    val hints="af ar bg bn ca cs da de el en es et fi fil fr he hi hr hu id it ja ko lt lv ms nl no pl pt ro ru sk sl sv sw ta th tr uk vi zh".split(" ")
+    fun remote(image:Bitmap,key:String,hint:String?=null):Reading108{
         scannerReady108()
         require(key.matches(Regex("[A-Za-z0-9_-]{12,160}")))
         val bytes=ByteArrayOutputStream()
         check(image.compress(Bitmap.CompressFormat.JPEG,92,bytes))
+        require(hint==null || hint in hints)
+        val context=if(hint==null)"" else ""","imageContext":{"languageHints":["$hint"]}"""
         val body=("{\"requests\":[{\"image\":{\"content\":\""+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)+
-            "\"},\"features\":[{\"type\":\"DOCUMENT_TEXT_DETECTION\"}]}]}").toByteArray()
+            "\"},\"features\":[{\"type\":\"DOCUMENT_TEXT_DETECTION\"}]$context}]}").toByteArray()
         val connection=URL("https://vision.googleapis.com/v1/images:annotate").openConnection() as HttpsURLConnection
         try{
             connection.apply{

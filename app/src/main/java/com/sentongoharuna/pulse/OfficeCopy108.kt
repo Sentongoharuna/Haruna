@@ -10,6 +10,7 @@ internal enum class ScanOutput108(val label:String,val ext:String,val mime:Strin
     WORD("Word","docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     TABLE("Excel","xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
     TEXT("Plain text","txt","text/plain"),
+    SLIDES("PowerPoint","pptx","application/vnd.openxmlformats-officedocument.presentationml.presentation"),
     JPEG("JPG pages","zip","application/zip")
 }
 
@@ -29,7 +30,7 @@ internal object OfficeCopy108 {
         Segment108(kind,line,if(cells.size>1)cells else emptyList())
     }.toList()
 
-    fun write(out:File,kind:ScanOutput108,count:Int,size:Int=12,alignment:String="left",page:(Int)->List<Segment108>){
+    fun write(out:File,kind:ScanOutput108,count:Int,size:Int=12,alignment:String="left",photo:Raster108?=null,page:(Int)->List<Segment108>){
         require(count>0 && alignment in listOf("left","center","right") && size in 8..36)
         if(kind==ScanOutput108.TEXT){
             out.bufferedWriter().use{writer->
@@ -52,7 +53,7 @@ internal object OfficeCopy108 {
             }
             fun relationships(type:String,path:String)="""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="$rel/$type" Target="$path"/></Relationships>"""
             val root=if(table)"xl/workbook.xml" else "word/document.xml"
-            val extra=if(table)"""<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""" else ""
+            val extra=if(photo!=null)"""<Default Extension="jpg" ContentType="image/jpeg"/>""" else if(table)"""<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""" else ""
             entry("[Content_Types].xml","""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/$root" ContentType="${kind.mime}.main+xml"/>$extra</Types>""")
             entry("_rels/.rels",relationships("officeDocument",root))
             if(table){
@@ -73,7 +74,22 @@ internal object OfficeCopy108 {
                 repeat(count){i->page(i).forEach{p->row(listOf((i+1).toString(),p.kind)+p.cells.ifEmpty{listOf(p.text)})}}
                 emit("</sheetData></worksheet>")
             }else{
+                if(photo!=null){
+                    entry("word/_rels/document.xml.rels",relationships("image","media/page.jpg"))
+                    writer.flush()
+                    zip.putNextEntry(ZipEntry("word/media/page.jpg"))
+                    zip.write(photo.jpeg)
+                }
                 entry(root,"""<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""")
+                if(photo!=null){
+                    val scale=minOf(6000000.0/photo.w,8900000.0/photo.h)
+                    val w=(photo.w*scale).toInt();val h=(photo.h*scale).toInt()
+                    emit("""<w:p><w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="$rel" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><wp:inline>
+                     <wp:extent cx="$w" cy="$h"/><wp:docPr id="1" name="Source page"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>
+                     <pic:nvPicPr><pic:cNvPr id="1" name="Page"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+                     <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$w" cy="$h"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+                     </pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p><w:r><w:br w:type="page"/></w:r></w:p>""")
+                }
                 fun para(text:String,heading:Boolean=false){
                     val bold=if(heading)"<w:b/>" else ""
                     val pts=if(heading)size+4 else size

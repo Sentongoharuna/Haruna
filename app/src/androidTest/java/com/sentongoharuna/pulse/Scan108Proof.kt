@@ -141,6 +141,11 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
     try{
         waitFor("bound camera"){a.available() && find("0 SHEETS")!=null || a.available() && a.surface.papers.isNotEmpty()}
         shot("Camera")
+        tap("Tools")
+        waitFor("ScannerTools open"){!a.hasWindowFocus()}
+        shot("ScannerTools")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitFor("ScannerTools closed"){a.hasWindowFocus()}
         tap("Fit");waitFor("fit page"){!a.surface.fill}
         tap("Fill");waitFor("fill viewfinder"){a.surface.fill}
 
@@ -159,6 +164,11 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         ui{a.importPhoto(Uri.fromFile(sample))}
         waitFor("automatic finish"){find("Compare")!=null && find("Magic Pro")!=null}
         shot("Magic")
+        tap("Tools")
+        waitFor("PageTools open"){!a.hasWindowFocus()}
+        shot("PageTools")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitFor("PageTools closed"){a.hasWindowFocus()}
         tap("Paper Pro")
         waitFor("paper finish"){find("Compare")!=null && find("Paper Pro")!=null}
         shot("Paper")
@@ -317,6 +327,19 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
                 input.export(subset,scanRange108("109","110",input.count),ScanOutput108.PDF,false){scannerReady108()}
             }
             ScanStream108.open(c,Uri.fromFile(subset)).use{check(it.count==2)}
+            val ppt=File(c.cacheDir,"test109.pptx")
+            val back=File(c.cacheDir,"office109.pdf")
+            val protectedCopy=File(c.cacheDir,"protected109.pdf")
+            try{
+                ScanSlides109.write(ppt,2){photo}
+                ScanConvert109.office(ppt,back)
+                ScanStream108.open(c,Uri.fromFile(back)).use{check(it.count==2)}
+                val pass=java.util.UUID.randomUUID().toString()
+                ScanConvert109.protect(c,protectedCopy,pass){subset.copyTo(it,overwrite=true)}
+                com.tom_roush.pdfbox.pdmodel.PDDocument.load(protectedCopy,pass).use{
+                    check(it.isEncrypted && it.numberOfPages==2)
+                }
+            }finally{ppt.delete();back.delete();protectedCopy.delete()}
             ui{a.openPdf(Uri.fromFile(big))}
             waitFor("PDF viewer"){!a.hasWindowFocus()}
             shot("Range")

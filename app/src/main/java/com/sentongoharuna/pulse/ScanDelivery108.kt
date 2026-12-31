@@ -7,16 +7,16 @@ import android.print.*
 import androidx.core.content.FileProvider
 import java.io.File
 
-internal fun scanOutput108(c:Context,kind:ScanOutput108,write:(File)->Unit):File {
+internal fun scanOutput108(c:Context,kind:ScanOutput108,locked:Boolean=false,write:(File)->Unit):File {
     scannerReady108()
-    val f=File.createTempFile("desk108-","."+kind.ext,c.cacheDir)
+    val f=File.createTempFile(if(locked)"desk108-protected-" else "desk108-","."+kind.ext,c.cacheDir)
     try{write(f);scannerReady108();return f}
     catch(e:Throwable){f.delete();throw e}
 }
 
 internal fun Activity.deliver108(file:File,kind:ScanOutput108,name:String,save:()->Unit){
     val options=mutableListOf("Save to files","Share a copy")
-    if(kind.ext=="pdf")options+="Print"
+    if(kind.ext=="pdf" && !file.name.startsWith("desk108-protected-"))options+="Print"
     AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle(name)
         .setOnCancelListener{file.delete()}.setNegativeButton("Discard"){_,_->file.delete()}
         .setItems(options.toTypedArray()){_,choice->
