@@ -41,22 +41,7 @@ internal class ShootingDial(
         tag="m4_strip"
         addView(line,FrameLayout.LayoutParams(-2,-2))
     }
-    // Keep the document tool in view while lens-dependent shooting modes scroll.
-    private val picker=LinearLayout(host).apply{
-        orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;isBaselineAligned=false
-        visibility=GONE
-        addView(rail,LayoutParams(0,-2,1f))
-        addView(TextView(host).apply{
-            tag="m4_pick_SCANNER";text="Scanner";contentDescription="Scanner, scan documents"
-            isFocusable=true;gravity=Gravity.CENTER;isSingleLine=true
-            typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
-            textSize=14f;setTextColor(0xff171007.toInt())
-            if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
-            background=GradientDrawable().apply{cornerRadius=dp(14).toFloat();setColor(0xffffbb00.toInt())}
-            setPadding(dp(5),0,dp(5),0)
-            setOnClickListener{openScanner()}
-        },LayoutParams(dp(84),dp(48)).apply{marginStart=dp(5)})
-    }
+    private val picker=rail.apply{visibility=GONE}
     private fun frame(active:Boolean)=GradientDrawable().apply {
         setColor(if(active)ColorUtils.blendARGB(0xff0b1b26.toInt(),CameraPreviewStyle.accent(host),.15f) else 0xdd091922.toInt())
         cornerRadius=dp(14).toFloat()
@@ -494,7 +479,15 @@ internal class ShootingDial(
             ShootMode.SLOW->"Slow Motion   ·   Frame rate and playback speed"
             ShootMode.LAPSE->"Hyperlapse   ·   Speed and duration"
         }
-        for(choice in available()){
+        // Scanner shares spacing, scroll, snap, skin and touch size. It never becomes
+        // the persisted recording mode or changes the active lens configuration.
+        val choices=available()
+        fun scannerKey(){
+            val scan=key("Scanner","m4_pick_SCANNER"){openScanner()}
+            scan.contentDescription="Scanner, scan documents"
+            line.addView(scan,LayoutParams(-2,-2).apply{marginEnd=dp(4)})
+        }
+        for(choice in choices){
             val k=key(choice.title,"m4_pick_"+choice.name,m==choice){select(choice)}
             k.isSelected=choice==m
             if(k.isSelected){
@@ -508,7 +501,9 @@ internal class ShootingDial(
                 k.contentDescription=choice.title+", selected"
             }
             line.addView(k,LayoutParams(-2,-2).apply {marginEnd=dp(4)})
+            if(choice==ShootMode.VIDEO)scannerKey()
         }
+        if(ShootMode.VIDEO !in choices)scannerKey()
         line.post{
             if(rail.isShown && line.childCount>0 && rail.width>0){
                 val left=maxOf(0,(rail.width-line.getChildAt(0).width)/2)

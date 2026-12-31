@@ -30,7 +30,7 @@ class Scanner108Activity:ComponentActivity(){
     private var inCapture=false
     private var desk:ScanDesk108?=null
     private var pendingDocument:File?=null
-    private val finder by lazy{PreviewView(this).apply{scaleType=PreviewView.ScaleType.FIT_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
+    private val finder by lazy{PreviewView(this).apply{scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
     internal val surface by lazy{ScanSurface108(this)}
     private val lens by lazy{ScanCamera108(this,finder)}
     private val stats by lazy{label("",13,honey108,true)}
@@ -61,7 +61,7 @@ class Scanner108Activity:ComponentActivity(){
     private var epoch=0
     private enum class State{LIVE,WORK,EDIT,RESULT,TONE,LIBRARY,PROOF}
     private var state=State.LIVE
-    private fun opt(k:String)=settings.getBoolean(k,k=="Meter")
+    private fun opt(k:String)=settings.getBoolean(k,k=="Meter" || k=="Restore")
     private fun value(k:String)=settings.getInt(k,0)
     private val current get()=edits[selected]
     private fun label(s:String,size:Int,color:Int=Color.WHITE,mono:Boolean=false)=TextView(this).apply{
@@ -71,7 +71,12 @@ class Scanner108Activity:ComponentActivity(){
         includeFontPadding=false
     }
     private fun key(s:String,active:Boolean=false,fn:()->Unit)=label(s,14,if(active)base108 else Color.WHITE).apply{
-        background=shape76(if(active)honey108 else panel108,0,13)
+        background=when{
+            active->shape76(honey108,0,13)
+            state==State.LIVE->shape76(0x9a080b10.toInt(),0x95f4f8ff.toInt(),13)
+            else->shape76(panel108,0,13)
+        }
+        if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         setOnClickListener{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
     }
     private fun buttons(vararg list:View){
@@ -84,34 +89,99 @@ class Scanner108Activity:ComponentActivity(){
         counter.text="Scans  "+n.toString().padStart(2,'0')
     }
     private val controls by lazy{row76(true)}
-    private fun arrange(){
-        (preview.parent as? ViewGroup)?.removeView(preview)
-        (controls.parent as? ViewGroup)?.removeView(controls)
-        if(root.childCount>1)root.removeViewAt(1)
+    private val bar by lazy{row76()}
+    private val title by lazy{label("Scanner",18,Color.WHITE)}
+    private var liveLayout:Boolean?=null
+    private fun arrange(force:Boolean=false){
+        val live=state==State.LIVE
+        if(!force && liveLayout==live)return
+        liveLayout=live
+        listOf(preview,controls,bar).forEach{(it.parent as? ViewGroup)?.removeView(it)}
+        root.removeAllViews()
         val landscape=resources.configuration.screenWidthDp>resources.configuration.screenHeightDp
-        val workspace=row76(!landscape)
-        if(landscape){
-            workspace.add76(preview,0,-1,1f)
-            workspace.add76(ScrollView(this).apply{addView(controls)},310,-1)
-        }else{
-            workspace.add76(preview,-1,0,1f);workspace.add76(controls)
+        bar.findViewWithTag<TextView>("scan_framing").apply{
+            visibility=if(live)View.VISIBLE else View.GONE
+            text=if(opt("Fit"))"Fill" else "Fit"
         }
-        root.add76(workspace,-1,0,1f)
+        title.text=if(live)"Scanner" else "DU  /  SCANNER"
+        bar.background=null;controls.background=null
+        if(live){
+            val stage=FrameLayout(this)
+            stage.addView(preview,FrameLayout.LayoutParams(-1,-1))
+            fun shade(top:Boolean)=android.graphics.drawable.GradientDrawable(
+                if(top)android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xeb06080a.toInt(),0xa806080a.toInt(),Color.TRANSPARENT))
+            bar.background=shade(true)
+            stage.addView(bar,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+            controls.background=shade(false)
+            val dock=ScrollView(this).apply{addView(controls)}
+            if(landscape){
+                stage.addView(dock,FrameLayout.LayoutParams(dp76(266),-2,Gravity.END or Gravity.BOTTOM).apply{topMargin=dp76(54)})
+            }else{
+                stage.addView(dock,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{topMargin=dp76(54)})
+            }
+            root.add76(stage,-1,-1)
+            dock.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->frameMargins(stage,dock,landscape)}
+            frameMargins(stage,dock,landscape)
+        }else{
+            root.add76(bar)
+            val workspace=row76(!landscape)
+            if(landscape){
+                workspace.add76(preview,0,-1,1f)
+                workspace.add76(ScrollView(this).apply{addView(controls)},310,-1)
+            }else{
+                workspace.add76(preview,-1,0,1f);workspace.add76(controls)
+            }
+            root.add76(workspace,-1,0,1f)
+        }
+    }
+    private fun frameMargins(stage:FrameLayout,dock:View,side:Boolean){
+        if(preview.parent!==stage)return
+        val lp=preview.layoutParams as FrameLayout.LayoutParams
+        val fit=opt("Fit")
+        val top=if(fit)dp76(54) else 0
+        val end=if(fit && side)dock.width else 0
+        val bottom=if(fit && !side)dock.height else 0
+        if(lp.topMargin==top && lp.marginEnd==end && lp.bottomMargin==bottom)return
+        lp.topMargin=top;lp.bottomMargin=bottom;lp.marginEnd=end
+        preview.layoutParams=lp
+    }
+    private fun setFraming(){
+        val fit=opt("Fit")
+        finder.scaleType=if(fit)PreviewView.ScaleType.FIT_CENTER else PreviewView.ScaleType.FILL_CENTER
+        (preview.parent as? FrameLayout)?.let{stage->
+            frameMargins(stage,stage.getChildAt(2),resources.configuration.screenWidthDp>resources.configuration.screenHeightDp)
+        }
+        surface.fill=!fit
+        surface.invalidate()
     }
     override fun onConfigurationChanged(newConfig:android.content.res.Configuration){
         super.onConfigurationChanged(newConfig)
         stopLens()
-        arrange()
+        arrange(true)
         preview.post{if(available())lens.open()}
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         exporting=savedInstanceState?.getString("export")?.let{File(it)}
         root.setBackgroundColor(base108)
-        val bar=row76()
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
+        androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply{
+            systemBarsBehavior=androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
         bar.add76(label("×",28).apply{contentDescription="Close scanner";setOnClickListener{back()}},48,50)
-        bar.add76(label("DU  /  SCANNER",17,Color.WHITE,true).apply{gravity=Gravity.CENTER_VERTICAL;letterSpacing=.055f},0,50,1f)
-        counter.background=shape76(panel108,0,16)
+        bar.add76(title.apply{gravity=Gravity.CENTER_VERTICAL;letterSpacing=.02f},0,50,1f)
+        bar.add76(label("Fit",14).apply{
+            tag="scan_framing";background=shape76(0x98000000.toInt(),0x90ffffff.toInt(),14)
+            setOnClickListener{
+                settings.edit().putBoolean("Fit",!opt("Fit")).apply()
+                setFraming();steady.hold(null);timer=0
+                text=if(opt("Fit"))"Fill" else "Fit"
+            }
+        },54,38,0f,4)
+        counter.background=shape76(0xb0090d12.toInt(),0x90ffffff.toInt(),14)
         counter.setOnClickListener{if(state==State.LIVE && !lens.taking && !inCapture)library(0) else if(state!=State.WORK)message("Finish this page first")}
         bar.add76(counter,98,38,0f,5)
         root.add76(bar)
@@ -119,6 +189,8 @@ class Scanner108Activity:ComponentActivity(){
         surface.focus={x,y->if(available()){lens.focus(x,y);message("Focus set")}}
         surface.changed={edits[selected]=it;editor()}
         controls.pad76(8,6)
+        guide.setShadowLayer(5f,0f,1f,Color.BLACK)
+        stats.setShadowLayer(4f,0f,1f,Color.BLACK)
         controls.add76(stats,-1,26);controls.add76(guide,-1,29);controls.add76(actions)
         arrange()
         pendingDocument=savedInstanceState?.getString("deskExport")?.let{File(it)}
@@ -197,6 +269,7 @@ class Scanner108Activity:ComponentActivity(){
         if(original?.parentFile==cacheDir)original?.delete()
         original=null;source=null;edits.clear();papers=emptyList();last=null;timer=0;selected=0
         state=State.LIVE
+        arrange();setFraming()
         finder.visibility=View.VISIBLE
         surface.apply{edit=null;photo=null;this.papers=emptyList();invalidate()}
         lens.gesture=opt("Palm")
@@ -259,7 +332,7 @@ class Scanner108Activity:ComponentActivity(){
         fun draw(){
             column.removeAllViews()
             column.add76(label("CAPTURE OPTIONS",17,honey108,true),-1,48)
-            for((key,name) in listOf("Meter" to "Focus and expose for paper","Best" to "Best of three frames","Palm" to "Open palm · 3 second delay")){
+            for((key,name) in listOf("Restore" to "Clean and align new pages","Meter" to "Focus and expose for paper","Best" to "Best of three frames","Palm" to "Open palm · 3 second delay")){
                 column.add76(Switch(this).apply{
                     text=name;setTextColor(Color.WHITE);textSize=15f;isChecked=opt(key)
                     setOnCheckedChangeListener{_,on->settings.edit().putBoolean(key,on).apply();lens.gesture=opt("Palm")}
@@ -279,7 +352,10 @@ class Scanner108Activity:ComponentActivity(){
         }
         draw()
         val dialog=AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setView(ScrollView(this).apply{addView(column)}).setPositiveButton("Done",null).create()
-        dialog.setOnDismissListener{configuring=false;steady.hold(null);liveButtons()}
+        dialog.setOnDismissListener{
+            configuring=false;steady.hold(null);liveButtons();setFraming()
+            bar.findViewWithTag<TextView>("scan_framing").text=if(opt("Fit"))"Fill" else "Fit"
+        }
         dialog.show()
         dialog.window?.setBackgroundDrawable(shape76(panel108,0,20))
     }
@@ -293,7 +369,8 @@ class Scanner108Activity:ComponentActivity(){
         stats.text="$count   /   $type   /   LIGHT ${(f.mean*100/255)}%"
         if(configuring)return
         lens.adjust(f,value("Light"),opt("Meter"))
-        val stable=steady.accept(f,now,value("Mode")==3)
+        val outside=page!=null && surface.outside(page)
+        val stable=if(outside){steady.hold(null);false}else steady.accept(f,now,value("Mode")==3)
         if(autoTimer && timer!=0L && !stable){timer=0;message("Re-align to capture")}
         if(timer!=0L){
             if(now>=timer){timer=0;fire()}else guide.text="Capturing in ${(timer-now+999)/1000} · tap to cancel"
@@ -306,6 +383,7 @@ class Scanner108Activity:ComponentActivity(){
         if(now-lastMessage>1400)guide.text=when{
             steady.waiting && value("Mode")==3->"Saved · turn the page and hold still"
             steady.waiting->"Saved · lift the page to continue"
+            outside->"Move back or tap Fit to see all corners"
             f.tip!="Aligned"->f.tip
             value("Mode")==0->"Page ready · tap the shutter"
             else->"Hold steady"
@@ -394,6 +472,7 @@ class Scanner108Activity:ComponentActivity(){
         if(ScanPixels108.busy()){message("Paused for recording");return}
         val token=++epoch
         state=State.WORK;timer=0;lens.close();finder.visibility=View.INVISIBLE
+        arrange()
         guide.text=label;actions.removeAllViews()
         io.execute{
             val result=runCatching{job()}
@@ -455,8 +534,8 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     private fun editor(){
-        rendered=null
-        state=State.EDIT
+        rendered=null;draft=null
+        state=State.EDIT;arrange()
         surface.photo=source;surface.edit=current;surface.papers=emptyList();surface.mesh=tool==1;surface.invalidate()
         val aspect=current.aspect(source!!)
         stats.text="${current.kind.uppercase()}   /   ${Sheet108.format(aspect)}   /   ${selected+1} OF ${papers.size}"
@@ -489,6 +568,9 @@ class Scanner108Activity:ComponentActivity(){
                 })
             },-1,40)
         }
+        buttons(key(if(restorePage)"Clean on" else "Clean off",restorePage){
+            cleaned[selected]=!restorePage;tones.remove(selected);editor()
+        },key("Retake"){back()})
         buttons(key("Adjust · "+tools[tool]){choose("Geometry",tools,tool){tool=it;editor()}},
             key("Paper size"){sizes()},key("Rotate"){edits[selected]=current.copy(angle=(current.angle+90)%360);editor()})
         buttons(key(if(edits.size>1)"Sheet ${selected+1}" else "Reset"){
@@ -506,7 +588,7 @@ class Scanner108Activity:ComponentActivity(){
             }else reset()
         },key("Preview",true){result()},key("Save"){save(false)})
     }
-    private fun reset(){tones.remove(selected);resetAngle();edits[selected]=Correction108(papers[selected],kind=current.kind);tool=0;editor()}
+    private fun reset(){cleaned[selected]=false;tones.remove(selected);resetAngle();edits[selected]=Correction108(papers[selected],kind=current.kind);tool=0;editor()}
     private fun sizes(){
         val names=listOf("Estimated proportions","A3","A4","A5","US Letter","US Legal","ID card","Square","Full photograph","Passport page","Business card")
         val ratios=listOf(0f,297/420f,210/297f,148/210f,8.5f/11,8.5f/14,53.98f/85.6f,1f,0f,88f/125f,50f/90f)
@@ -520,19 +602,21 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     private val tones=mutableMapOf<Int,PageTone108>()
+    private val cleaned=mutableMapOf<Int,Boolean>()
+    private val restorePage get()=cleaned[selected]?:opt("Restore")
     private val angles=mutableMapOf<Int,File>()
     private var adjustment=1
     private var rendered:Finish108?=null
     private var proof:ProofPage108?=null
     private var warnings=false
     private fun clearFinish(){
-        angles.values.forEach{it.delete()};angles.clear();tones.clear();rendered=null
+        angles.values.forEach{it.delete()};angles.clear();tones.clear();cleaned.clear();rendered=null;draft=null
     }
     private fun resetAngle(){
         angles.remove(selected)?.delete()
     }
-    private val recipe get()=tones[selected]?:PageTone108()
-    private fun result(next:PageTone108=recipe,adjust:Boolean=false,angle:File?=angles[selected]){
+    private val recipe get()=tones[selected]?:if(restorePage)ClearPage108.finish else PageTone108()
+    private fun result(next:PageTone108=recipe,adjust:Boolean=false,angle:File?=angles[selected],restore:Boolean=restorePage){
         val edit=current
         val image=source?:return
         if(ScanPixels108.busy()){
@@ -541,7 +625,7 @@ class Scanner108Activity:ComponentActivity(){
             message("Paused for recording");return
         }
         work("Rendering page…",{
-            Finish108.render(image,edit,next,angle)
+            Finish108.render(image,edit,next,angle,restore=restore)
         },{
             if(angle!=null && angle!=angles[selected])angle.delete()
             if(rendered==null)editor() else showResult(adjust)
@@ -550,7 +634,7 @@ class Scanner108Activity:ComponentActivity(){
             if(angle!=null && page.merged==0){
                 angle.delete();angles.remove(selected)
             }else if(angle!=null)angles[selected]=angle
-            rendered=page;tones[selected]=next;warnings=false
+            draft=null;rendered=page;tones[selected]=next;cleaned[selected]=restore;warnings=false
             showResult(adjust)
             if(angle!=null && page.merged==0)message("No safe glare match · try another angle")
         }
@@ -564,6 +648,8 @@ class Scanner108Activity:ComponentActivity(){
         guide.text=when{
             page.merged>0->"Two angles combined · compare before saving"
             page.marks.isNotEmpty()->"Check before saving · "+page.alert()
+            restorePage && page.alignment>0f->"Text straightened · compare before saving"
+            restorePage->"Paper cleaned · check faint writing"
             recipe!=PageTone108()->"Enhanced page · original retained"
             else->"Corrected page"
         }
@@ -575,6 +661,9 @@ class Scanner108Activity:ComponentActivity(){
             guide.text=if(before)"Original photograph" else "Corrected page"
         }
         if(!adjust){
+            buttons(key(if(restorePage)"Clean on" else "Clean off",restorePage){
+                result(if(restorePage)PageTone108() else ClearPage108.finish,restore=!restorePage)
+            },key("New document"){textCopy(image)})
             buttons(key("Enhance"){showResult(true)},key("Inspect",page.marks.isNotEmpty()){inspect(page)},key("Two angles"){glare()})
             buttons(key("Crop"){editor()},key("Compare"){compare()},key("Save",true){save(false)})
             return
@@ -607,7 +696,7 @@ class Scanner108Activity:ComponentActivity(){
             row.add76(readout,51,46)
         }
         actions.add76(row)
-        buttons(key("Auto clean"){result(PageTone108.clean,true)},key("Profiles"){profiles()},key("Reset"){resetAngle();result(PageTone108(),true)})
+        buttons(key("Auto clean"){result(PageTone108.clean,true)},key("Profiles"){profiles()},key("Reset"){resetAngle();result(PageTone108(),true,restore=false)})
         buttons(key("Compare"){compare()},key("Inspect"){inspect(page)},key("Done",true){showResult(false)})
     }
     private fun inspect(page:Finish108){
@@ -649,6 +738,36 @@ class Scanner108Activity:ComponentActivity(){
         AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("Reduce glare")
             .setMessage("Choose another photo of this exact page, upright, taken at a slightly different angle. Keep all corners visible. Only matching highlights are replaced. Compare the result before saving.")
             .setNegativeButton("Cancel",null).setPositiveButton("Choose photo"){_,_->pick(true)}.show()
+    }
+    private var draft:String?=null
+    private fun textCopy(image:Bitmap){
+        draft?.let{reviewCopy(it,null);return}
+        work("Aligning words and paragraphs offline…",{
+            val words=mutableListOf<Ink108>()
+            val reading=ScanRead108.local(image,words)
+            FreshCopy108.paragraphs(words,reading.text) to reading.doubt.size
+        },{showResult(false);message("Text unavailable · keep the image or retry")}){(text,doubt)->
+            showResult(false)
+            if(text.isBlank()){message("No printed text found · keep the image");return@work}
+            reviewCopy(text,doubt)
+        }
+    }
+    private fun reviewCopy(text:String,doubt:Int?){
+        FreshCopy108.review(this,text,doubt){edited,alignment,size->
+                draft=edited
+                work("Preparing a separate text PDF…",{
+                    val file=File.createTempFile("desk108-",".pdf",cacheDir)
+                    try{FreshCopy108.pdf(file,edited,alignment,size);file}
+                    catch(e:Exception){file.delete();throw e}
+                },{showResult(false);message("Could not prepare PDF")}){file->
+                    showResult(false)
+                    pendingDocument=file
+                    runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
+                        .putExtra(Intent.EXTRA_TITLE,"DU text copy.pdf"),48)}
+                        .onFailure{pendingDocument=null;file.delete();message("No PDF picker available")}
+                }
+        }
     }
     private fun textFile()=File(folder,entries[index].nameWithoutExtension+".txt")
     private fun read(image:Bitmap,key:String?=null,openSaved:Boolean=false){
@@ -814,10 +933,10 @@ class Scanner108Activity:ComponentActivity(){
         val edit=current
         val raw=original?:return
         val cached=rendered?.image?.takeIf{state==State.RESULT}
-        val profile=recipe;val second=angles[selected]
+        val profile=recipe;val second=angles[selected];val restore=restorePage
         work("Saving original and corrected page…",{
-            val page=cached?:if(profile==PageTone108() && second==null)ScanPixels108.correct(photo,edit)
-                else Finish108.render(photo,edit,profile,second).also{check(second==null || it.merged>0)}.image
+            val page=cached?:if(!restore && profile==PageTone108() && second==null)ScanPixels108.correct(photo,edit)
+                else Finish108.render(photo,edit,profile,second,restore=restore).also{check(second==null || it.merged>0)}.image
             scannerReady108()
             val name=SimpleDateFormat("yyyyMMdd-HHmmss-SSS",Locale.US).format(Date())
             val out=File(folder,"$name.jpg")

@@ -104,7 +104,7 @@ internal class ScanCamera108(private val a:Scanner108Activity,private val view:P
         val page=frame.main
         if(meter && page!=null && now-lastMeter>3500){
             val x=page.q.map{it.x}.average().toFloat();val y=page.q.map{it.y}.average().toFloat()
-            val w=min(view.width.toFloat(),view.height*a.surface.ratio)
+            val w=a.surface.liveWidth(view.width,view.height)
             focus(view.width/2+(x-.5f)*w,view.height/2+(y-.5f)*w/a.surface.ratio)
         }
         val state=cam.cameraInfo.exposureState

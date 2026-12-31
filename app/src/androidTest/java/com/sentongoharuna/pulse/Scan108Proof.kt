@@ -84,22 +84,46 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         }
         ui{check(requireNotNull(decor.findViewWithTag<View>("cam62_Mode")).performClick())}
         val rect=Rect()
-        waitFor("Scanner visible without scrolling"){
+        waitFor("Scanner in scrolling mode row"){
+            val rail=decor.findViewWithTag<android.widget.HorizontalScrollView>("m4_strip")
+            val scanner=decor.findViewWithTag<View>("m4_pick_SCANNER")
+            val video=decor.findViewWithTag<View>("m4_pick_VIDEO")
+            if(rail==null || scanner==null || video==null || scanner.width==0 || rail.width==0)false
+            else{
+                check(scanner.parent===video.parent && scanner.parent===rail.getChildAt(0))
+                check(scanner.javaClass==video.javaClass && scanner.height==video.height)
+                rail.scrollTo(scanner.left-(rail.width-scanner.width)/2,0)
+                true
+            }
+        }
+        waitFor("Scanner visible after scroll"){
             val key=decor.findViewWithTag<View>("m4_pick_SCANNER")
             key!=null && key.isShown && key.getGlobalVisibleRect(rect) && rect.width()==key.width &&
                 rect.height()==key.height && rect.width()>0 && rect.height()>0
         }
         shot("ModePicker")
         val point=IntArray(2)
-        ui{
-            val key=requireNotNull(decor.findViewWithTag<TextView>("m4_pick_SCANNER"))
-            check(key.text.toString()=="Scanner" && key.isShown)
+        // Startup relayout or the normal strip timeout can hide the row while the
+        // emulator compresses a screenshot. Reopen it using the same user route.
+        waitFor("Scanner ready for touch"){
+            val key=decor.findViewWithTag<TextView>("m4_pick_SCANNER")
+            if(key==null || !key.isShown){
+                decor.findViewWithTag<View>("cam62_Mode")?.performClick()
+                return@waitFor false
+            }
+            val rail=decor.findViewWithTag<android.widget.HorizontalScrollView>("m4_strip")
+            if(!key.getGlobalVisibleRect(rect) || rect.width()!=key.width || rect.height()!=key.height){
+                rail.scrollTo(key.left-(rail.width-key.width)/2,0)
+                return@waitFor false
+            }
+            check(key.text.toString()=="Scanner")
             val guard=Any()
             Load104.cinema(guard,true)
             try{check(key.performClick())}finally{Load104.cinema(guard,false)}
             check(monitor.hits==0 && !camera.isFinishing)
             key.getLocationOnScreen(point)
             point[0]+=key.width/2;point[1]+=key.height/2
+            true
         }
         val down=SystemClock.uptimeMillis()
         for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)){
@@ -117,6 +141,9 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
     try{
         waitFor("bound camera"){a.available() && find("0 SHEETS")!=null || a.available() && a.surface.papers.isNotEmpty()}
         shot("Camera")
+        tap("Fit");waitFor("fit page"){!a.surface.fill}
+        tap("Fill");waitFor("fill viewfinder"){a.surface.fill}
+
         val key=Any()
         Load104.cinema(key,true)
         try{waitFor("capture priority"){!a.available() && find("Paused ·")!=null}}
@@ -143,6 +170,14 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         tap("Preview")
         waitFor("corrected"){find("Compare")!=null && a.surface.edit==null}
         shot("Corrected")
+        tap("Clean on");waitFor("natural copy"){find("Clean off")!=null && find("Compare")!=null}
+        tap("Clean off");waitFor("clean copy"){find("Clean on")!=null && find("Compare")!=null}
+        tap("New document")
+        waitFor("text copy"){find("Compare")!=null && !a.hasWindowFocus()}
+        shot("NewDocument")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitFor("return to clean copy"){a.hasWindowFocus()}
+
         tap("Compare");shot("Original");tap("Compare")
         tap("Enhance")
         tap("Auto clean")

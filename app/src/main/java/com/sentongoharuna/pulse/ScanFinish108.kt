@@ -8,7 +8,7 @@ internal fun scannerReady108(){
     check(!Thread.currentThread().isInterrupted && !ScanPixels108.busy()){"Scanner paused for recording"}
 }
 
-internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val merged:Int=0){
+internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val merged:Int=0,val alignment:Float=0f){
     companion object{
         private fun Bitmap.pixels()=IntArray(width*height).also{getPixels(it,0,width,0,0,width,height)}
         private fun second(file:File,w:Int,h:Int):IntArray{
@@ -23,11 +23,11 @@ internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val
             if(next!==resized)next.recycle()
             return try{resized.pixels()}finally{resized.recycle()}
         }
-        fun render(src:Bitmap,edit:Correction108,r:PageTone108,alternate:File?=null,preview:Boolean=false):Finish108{
+        fun render(src:Bitmap,edit:Correction108,r:PageTone108,alternate:File?=null,preview:Boolean=false,restore:Boolean=false):Finish108{
             scannerReady108()
             val page=ScanPixels108.correct(src,edit,if(preview)1050 else 2600)
             val w=page.width;val h=page.height
-            if(r==PageTone108() && alternate==null){
+            if(!restore && r==PageTone108() && alternate==null){
                 // Keep inspection bounded on full-size, untouched pages.
                 val scale=min(1f,880f/max(w,h))
                 val small=Bitmap.createScaledBitmap(page,max(1,(w*scale).roundToInt()),max(1,(h*scale).roundToInt()),true)
@@ -42,9 +42,11 @@ internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val
                 val b=second(alternate,w,h)
                 Paper108.merge(pixels,b,w,h,::scannerReady108)
             }else 0
+            val shift=if(restore)ClearPage108.align(pixels,w,h,::scannerReady108) else 0f
             val marks=Paper108.inspect(pixels,w,h)
+            if(restore)ClearPage108.flatten(pixels,w,h,::scannerReady108)
             scannerReady108()
-            if(r!=PageTone108() || merged>0){
+            if(restore || r!=PageTone108() || merged>0){
                 Paper108.apply(pixels,w,h,r,::scannerReady108)
                 page.setPixels(pixels,0,w,0,0,w,h)
             }
@@ -55,9 +57,9 @@ internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val
                 if(scaled!==page)page.recycle()
                 return Finish108(scaled,marks.map{m->
                     Paper108.Mark((m.x*factor).toInt(),(m.y*factor).toInt(),(m.right*factor).toInt(),(m.bottom*factor).toInt(),m.fault)
-                },merged)
+                },merged,shift)
             }
-            return Finish108(page,marks,merged)
+            return Finish108(page,marks,merged,shift)
         }
     }
     fun alert()=marks.map{it.fault.label}.distinct().joinToString(" · ")

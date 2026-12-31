@@ -15,6 +15,13 @@ internal const val cool108=0xffb9c4ce.toInt()
 internal class ScanSurface108(c:Context):View(c){
     var photo:Bitmap?=null
     var ratio=.75f
+    var fill=true
+    fun liveWidth(w:Int,h:Int)=if(fill)max(w.toFloat(),h*ratio) else min(w.toFloat(),h*ratio)
+    fun outside(p:Sheet108.Paper):Boolean{
+        if(width<=0 || height<=0)return true
+        val w=liveWidth(width,height)
+        return p.q.any{abs(it.x-.5f)*w>width*.5f || abs(it.y-.5f)*w/ratio>height*.5f}
+    }
     var papers=listOf<Sheet108.Paper>()
     var edit:Correction108?=null
     var mesh=false
@@ -33,7 +40,7 @@ internal class ScanSurface108(c:Context):View(c){
         val e=edit
         val r=image?.let{it.width.toFloat()/it.height}?:ratio
         val pad=if(image!=null)18*d else 0f
-        val w=min(width-2*pad,(height-2*pad)*r).coerceAtLeast(1f)
+        val w=if(image==null)liveWidth(width,height) else min(width-2*pad,(height-2*pad)*r).coerceAtLeast(1f)
         box.set((width-w)*.5f,(height-w/r)*.5f,(width+w)*.5f,(height+w/r)*.5f)
         pen.color=Color.WHITE
         if(image!=null)canvas.drawBitmap(image,null,box,pen)

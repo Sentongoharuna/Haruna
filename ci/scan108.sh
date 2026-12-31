@@ -22,7 +22,7 @@ if ! grep -F 'OK (1 device tests)' proof94/result.txt;then
   echo "::error::$(grep -m4 -E 'Scanner|Exception|Error|FAIL|crash|Scan108Proof' proof94/result.txt | cut -c1-1200 | tr '\n' ' ')"
   exit 1
 fi
-for name in ModePicker Camera Crop Geometry Corrected Original Library Options Enhance Mono Tools Proof Stack Workspace Structure Insights Export Identity Pages Book Spine Expenses Report Forms Review;do
+for name in ModePicker Camera Crop Geometry Corrected NewDocument Original Library Options Enhance Mono Tools Proof Stack Workspace Structure Insights Export Identity Pages Book Spine Expenses Report Forms Review;do
  adb exec-out run-as "$app" cat "files/proof108/$name.png" >"proof94/$name.png"
  test "$(stat -c %s "proof94/$name.png")" -gt 5000
 done
