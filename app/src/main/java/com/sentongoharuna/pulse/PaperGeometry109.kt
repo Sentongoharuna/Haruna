@@ -246,6 +246,7 @@ internal object PaperGeometry109 {
      * Otherwise the old paper outline becomes a false stroke during enhancement. */
     fun finish(p:IntArray,w:Int,h:Int,r:PageTone108,auto:Boolean,marks:MutableList<Paper108.Mark>?,guard:()->Unit):Pair<Float,Float>{
         val angle=if(auto)tilt(p,w,h,guard) else 0f
+        if(r.mode==PaperFinish108.MAGIC)FoldRepair1091.repair(p,w,h,false,guard)
         if(r.mode<=PaperFinish108.MAGIC)ClearPage108.flatten(p,w,h,guard)
         val paper=r.mode>=PaperFinish108.MAGIC
         if(paper)Paper108.apply(p,w,h,r,guard)

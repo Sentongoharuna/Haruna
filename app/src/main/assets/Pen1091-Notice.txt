@@ -1,0 +1,6 @@
+The English text recognition model in pen1091.onnx is en_PP-OCRv5_mobile_rec from PaddleOCR, distributed as ONNX by RapidOCR. Model weights unchanged.
+Copyright PaddlePaddle Authors and RapidOCR Authors. Apache License 2.0 (Pen1091-License.txt).
+https://github.com/PaddlePaddle/PaddleOCR
+https://github.com/RapidAI/RapidOCR
+https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/en_PP-OCRv5_rec_mobile.onnx
+SHA-256 c3461add59bb4323ecba96a492ab75e06dda42467c9e3d0c18db5d1d21924be8

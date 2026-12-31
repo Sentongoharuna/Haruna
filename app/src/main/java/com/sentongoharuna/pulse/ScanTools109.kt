@@ -63,6 +63,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
         body.add76(title)
         if(page){
             group("RESTORE   /   CURRENT PAGE")
+            options("Fold repair","Handwriting")
             options("Smart eraser","Remove answers")
             options("Old photo","Blueprint","Whiteboard")
             group("DOCUMENT PRESETS")
@@ -79,6 +80,7 @@ internal class ScanTools109(private val a:Scanner108Activity){
             group("LIBRARY")
             options("Search scans","Import PDF")
             group("FROM THE CAMERA")
+            options("Fold repair","Handwriting")
             options("Read QR","Count objects","Bank card")
             options("Whiteboard","Slides","Blueprint")
             options("Certificate","Contract","Exam paper")
@@ -87,6 +89,49 @@ internal class ScanTools109(private val a:Scanner108Activity){
         }
         dialog.show();dialog.window?.setLayout(-1,-2)
     }
+    private fun review(title:String,note:String,content:View,keys:(android.app.Dialog,LinearLayout)->Unit){
+        val body=a.row76(true).apply{setBackgroundColor(base108);pad76(12,10)}
+        val d=android.app.Dialog(a,android.R.style.Theme_Material_NoActionBar).apply{setContentView(body)}
+        body.add76(a.type76(title,21,Color.WHITE,true).apply{gravity=Gravity.CENTER_VERTICAL},-1,42)
+        body.add76(a.type76(note,14,cool108).apply{maxLines=3;gravity=Gravity.CENTER_VERTICAL},-1,59)
+        body.add76(content,-1,0,1f)
+        val bar=a.row76()
+        keys(d,bar)
+        body.add76(bar)
+        d.show()
+        d.window?.apply{
+            setLayout(-1,-1)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+    }
+    fun inkReview(image:Bitmap,reading:Reading108,ready:(String)->Unit){
+        val panel=ProofPage108(a,reading,image,null)
+        if(a.resources.configuration.screenWidthDp<600)panel.toggle()
+        review("Handwriting   /   Offline","English · Check all numbers and amber text. Tap the transcript to correct it.",panel){d,row->
+            row.add76(key("Cancel"){d.dismiss()},0,50,1f,3)
+            row.add76(key("Layout"){panel.toggle()},0,50,1f,3)
+            row.add76(key("Review"){if(!panel.nextDoubt())toast("No marked characters")},0,50,1f,3)
+            row.add76(key("Use text",true){
+                val text=panel.editor.text.toString()
+                if(text.isBlank())toast("Enter text first") else{d.dismiss();ready(text)}
+            },0,50,1.2f,3)
+        }
+    }
+    fun foldReview(previous:Bitmap,output:Bitmap,apply:()->Unit){
+        val view=PageView108(a).apply{display(output)}
+        review("Fold repair","Rebuilt from the original crop. Compare fine print and signatures. Hidden text may need another photo.",view){d,row->
+            var after=true
+            row.add76(key("Cancel"){d.dismiss()},0,50,1f,3)
+            lateinit var toggle:TextView
+            toggle=key("Before"){
+                after=!after;view.display(if(after)output else previous)
+                toggle.text=if(after)"Before" else "Repaired"
+            }
+            row.add76(toggle,0,50,1f,3)
+            row.add76(key("Keep repair",true){d.dismiss();apply()},0,50,1.3f,3)
+        }
+    }
+
     fun erase(image:Bitmap,action:(Rect,Boolean)->Unit){
         val content=a.row76(true).apply{setBackgroundColor(base108);pad76(10,8)}
         val rect=RectF()

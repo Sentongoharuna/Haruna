@@ -541,7 +541,7 @@ class Scanner108Activity:ComponentActivity(){
                 }
                 "Office to PDF"->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle("Word, Excel or PowerPoint")
-                    .setMessage("Open a DOCX, XLSX or PPTX. Text and stored cell values reflow. Supported pictures print separately. Charts, calculations, formatting and some drawings may be missing. Review before sharing.")
+                    .setMessage("Open a DOCX, XLSX or PPTX. Check the PDF before sharing. Some layout details, drawings and charts may change. Formula cells use stored results.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Choose file"){_,_->selectFiles(52)}.show()
                 "Photos to PDF"->selectFiles(53)
                 "Scroll capture"->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
@@ -650,6 +650,37 @@ class Scanner108Activity:ComponentActivity(){
             }
         }
         when(name){
+            "Handwriting"->work("Reading English handwriting offline…",{
+                Pen1091.read(this,image)
+            },{showResult(false);message("Check for clear lines · crop to a smaller section and retry")}){reading->
+                showResult(false)
+                extra.inkReview(image,reading){text->draft=text;reviewCopy(text,null)}
+            }
+            "Fold repair"->{
+                val edit=current
+                val raw=source?:return
+                work("Measuring shadows and bent lines…",{
+                    val corrected=ScanPixels108.correct(raw,edit)
+                    try{
+                        val pixels=ScanVision109.pixels(corrected)
+                        val cw=corrected.width;val ch=corrected.height
+                        FoldRepair1091.repair(pixels,cw,ch,true,::scannerReady108)
+                        val marks=Paper108.inspect(pixels,cw,ch).toMutableList()
+                        val (angle,shift)=PaperGeometry109.finish(pixels,cw,ch,PaperFinish108.preset(PaperFinish108.MAGIC),
+                            abs(edit.skew)<.05f,marks,::scannerReady108)
+                        val extraShift=FoldRepair1091.unbend(pixels,cw,ch,::scannerReady108)
+                        corrected.setPixels(pixels,0,cw,0,0,cw,ch)
+                        Finish108(corrected,marks,alignment=max(shift,extraShift),tilt=angle)
+                    }catch(t:Throwable){corrected.recycle();throw t}
+                },::fail){copy->
+                    showResult(false)
+                    extra.foldReview(image,copy.image){
+                        rendered=copy;draft=null;lastEdit="Fold repair"
+                        cleaned[selected]=true;tones[selected]=PaperFinish108.preset(PaperFinish108.MAGIC)
+                        showResult(false)
+                    }
+                }
+            }
             "Read QR"->work("Reading QR code…",{ScanVision109.qr(image)},::fail){text->
                 showResult(false)
                 AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("QR code")
@@ -1275,19 +1306,21 @@ class Scanner108Activity:ComponentActivity(){
             val saved=if(file.isFile)file.readText() else null
             val review=when{
                 openSaved && saved!=null->Reading108(saved,emptyList(),emptyList(),emptyList())
+                script==5->Pen1091.read(this,image)
                 key==null->ScanRead108.local(image,script=script)
                 else->ScanRead108.remote(image,key,hint)
             }
             review to saved
         },{
             libraryControls(image)
-            message(if(script!=0)"Model unavailable · connect to Google Play and retry" else if(key==null)"Recognition failed · try a clearer scan" else "Cloud unavailable · check key, quota and network")
+            message(if(script==5)"Use clear English lines · crop and retry" else if(script!=0)"Model unavailable · connect to Google Play and retry" else if(key==null)"Recognition failed · try a clearer scan" else "Cloud unavailable · check key, quota and network")
         }){(review,saved)->
             state=State.PROOF
             val panel=ProofPage108(this,review,image,saved)
             proof=panel;preview.addView(panel,FrameLayout.LayoutParams(-1,-1))
             stats.text=if(openSaved)"SAVED TEXT   /   ON DEVICE" else panel.summary()
             guide.text=when{
+                script==5->"Check amber letters and all numbers"
                 openSaved->"Saved transcript · double tap the page to zoom"
                 review.text.isBlank()->"No text found · try a clearer page or cloud OCR"
                 review.doubt.isNotEmpty()->"Amber marks uncertain text · tap Review"
@@ -1422,7 +1455,7 @@ class Scanner108Activity:ComponentActivity(){
             val row=mutableListOf<View>(key("Offline OCR",true){read(image)},key("Scripts"){
                 AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle("On device · Google Play may download a model")
-                    .setItems(ScanRead108.scripts.toTypedArray()){_,i->read(image,script=i)}
+                    .setItems((ScanRead108.scripts+"Handwriting · English offline").toTypedArray()){_,i->read(image,script=i)}
                     .setNegativeButton("Cancel",null).show()
             },key("Handwriting · Cloud"){cloud(image)}.apply{isSingleLine=false;maxLines=2})
             if(textFile().exists())row.add(key("Saved text"){read(image,openSaved=true)})

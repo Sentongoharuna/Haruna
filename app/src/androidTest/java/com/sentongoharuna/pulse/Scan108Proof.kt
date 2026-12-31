@@ -164,6 +164,20 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         ui{a.importPhoto(Uri.fromFile(sample))}
         waitFor("automatic finish"){find("Compare")!=null && find("Magic Pro")!=null}
         shot("Magic")
+        // Exercise the bundled native runtime and alphabet without network access or a key.
+        val notes=Bitmap.createBitmap(920,180,Bitmap.Config.ARGB_8888)
+        try{
+            val page=Canvas(notes)
+            page.drawColor(Color.WHITE)
+            page.drawText("School visit 14 May",46f,108f,Paint(Paint.ANTI_ALIAS_FLAG).apply{
+                typeface=Typeface.create("cursive",Typeface.NORMAL)
+                textSize=64f
+                color=0xff143472.toInt()
+            })
+            val reading=Pen1091.read(a,notes)
+            check(reading.text.count{it.isLetter()}>=5){"Offline text recognition returned too little text"}
+            check(reading.text.indices.all{i-> !reading.text[i].isDigit() || reading.doubt.any{i in it}})
+        }finally{notes.recycle()}
         ui{check(a.surface.performClick())}
         waitFor("paper view open"){!a.hasWindowFocus()}
         shot("FullPaper")

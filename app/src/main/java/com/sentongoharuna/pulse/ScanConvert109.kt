@@ -118,126 +118,94 @@ internal object ScanConvert109 {
                     }finally{bitmap.recycle()}
                 }
                 var pixels=0L
-                val used=mutableSetOf<String>()
-                for((idx,path) in parts.withIndex()){
-                    val body=SpannableStringBuilder()
-                    val rows=mutableListOf<Map<Int,String>>()
-                    var row=mutableMapOf<Int,String>()
-                    var first=0;var bold=false;var italic=false;var size=1f
-                    var paragraph=0;var alignment=Layout.Alignment.ALIGN_NORMAL
-                    fun style(span:Any,start:Int){
-                        if(start<body.length)body.setSpan(span,start,body.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                var slideWidth=12192000f;var slideHeight=6858000f
+                if(!word && !excel && "ppt/presentation.xml" in entries)parse("ppt/presentation.xml"){p,e->
+                    if(e==2 && p.name=="sldSz"){
+                        fun dim(key:String)=p.getAttributeValue(null,key)?.toFloatOrNull()?.takeIf{it in 1f..100000000f}
+                        slideWidth=dim("cx")?:slideWidth;slideHeight=dim("cy")?:slideHeight
                     }
-                    val refs=linkedSetOf<String>()
-                    var cell="";var col=0;var firstCell=0
-                    parse(path){p,e->
-                        if(e==2)when(p.name){
-                            "p"->{paragraph=body.length;alignment=Layout.Alignment.ALIGN_NORMAL}
-                            "r"->{first=body.length;bold=false;italic=false;size=1f}
-                            "b"->bold=p.attributeCount==0 || p.getAttributeValue(0)!="0"
-                            "i"->italic=true
-                            "sz"->if(word && p.attributeCount>0)size=((p.getAttributeValue(0).toFloatOrNull()?:24f)/24f).coerceIn(.75f,3f)
-                            "jc"->if(word && p.attributeCount>0)alignment=when(p.getAttributeValue(0)){
-                                "center"->Layout.Alignment.ALIGN_CENTER
-                                "right","end"->Layout.Alignment.ALIGN_OPPOSITE
-                                else->Layout.Alignment.ALIGN_NORMAL
-                            }
-                            "rPr"->if(!excel && !word){
-                                bold=p.getAttributeValue(null,"b")=="1"
-                                italic=p.getAttributeValue(null,"i")=="1"
-                                size=((p.getAttributeValue(null,"sz")?.toFloatOrNull()?:1200f)/1200f).coerceIn(.75f,3f)
-                            }
-                            "t"->body.append(p.nextText())
-                            "tab"->body.append('\t')
-                            "br"->body.append('\n')
-                            "blip"->for(i in 0 until p.attributeCount)if(p.getAttributeName(i)=="embed")refs+=p.getAttributeValue(i)
-                            "row"->{col=0;row=mutableMapOf()}
-                            "c"->{
-                                cell=p.getAttributeValue(null,"t").orEmpty()
-                                val letter=p.getAttributeValue(null,"r").orEmpty().takeWhile{it in 'A'..'Z'}.take(3)
-                                val target=letter.fold(0){a,b->a*26+(b-'A'+1)}
-                                firstCell=body.length
-                                col=max(col+1,target)
-                            }
-                            "v"->if(excel){
-                                val value=p.nextText()
-                                body.append(if(cell=="s")strings[value.toInt()] else value)
-                            }
-                        }
-                        if(e==3)when(p.name){
-                            "r"->if(!excel){
-                                if(bold)style(android.text.style.StyleSpan(Typeface.BOLD),first)
-                                if(italic)style(android.text.style.StyleSpan(Typeface.ITALIC),first)
-                                if(size!=1f)style(android.text.style.RelativeSizeSpan(size),first)
-                            }
-                            "p"->{
-                                body.append('\n')
-                                if(alignment!=Layout.Alignment.ALIGN_NORMAL)style(android.text.style.AlignmentSpan.Standard(alignment),paragraph)
-                            }
-                            "tc"->if(word && body.endsWith("\n"))body.replace(body.length-1,body.length,"    |    ")
-                            "tr"->if(word)body.append('\n')
-                            "row"->if(excel){require(rows.size<10000);rows+=row;body.append('\n')}
-                            "c"->if(excel){row[col]=body.substring(firstCell,body.length);body.append('\t')}
-                        }
-                        require(body.length<=250000)
-                    }
-                    val w=if(word)595 else 842
-                    val h=if(word)842 else 595
-                    if(excel && rows.isNotEmpty())SheetGrid109.print(rows,paint,::page) else if(body.isNotBlank()){
-                        val layout=StaticLayout.Builder.obtain(body,0,body.length,paint,w-72).setIncludePad(false).setLineSpacing(3f,1f).build()
-                        var line=0
-                        while(line<layout.lineCount){
-                            val top=layout.getLineTop(line)
-                            val end=layout.getLineForVertical(top+h-72)
-                            val last=if(layout.height-top<=h-72)layout.lineCount else end.coerceAtLeast(line+1)
-                            val words=(line until last).mapNotNull{j->
-                                val value=body.substring(layout.getLineStart(j),layout.getLineEnd(j)).trimEnd()
-                                if(value.isEmpty())null else Ink108(value,(36+layout.getLineLeft(j))/w,
-                                    (36f+layout.getLineTop(j)-top)/h,(36+layout.getLineRight(j))/w,(36f+layout.getLineBottom(j)-top)/h)
-                            }
-                            page(w,h,words){canvas->
-                                canvas.translate(36f,36f)
-                                canvas.clipRect(0,0,w-72,min(h-72,layout.getLineTop(last)-top))
-                                canvas.translate(0f,-top.toFloat());layout.draw(canvas)
-                            }
-                            line=last
-                        }
-                    }
-                    val links=path.substringBeforeLast('/')+"/_rels/"+path.substringAfterLast('/')+".rels"
-                    if(refs.isNotEmpty() && links in entries){
-                        val media=mutableMapOf<String,String>()
-                        parse(links){p,e->
-                            if(e==2 && p.name=="Relationship" && p.getAttributeValue(null,"TargetMode")!="External"){
-                                val target=p.getAttributeValue(null,"Target").orEmpty().removePrefix("../")
-                                if(target.matches(Regex("media/[^/]+")))media[p.getAttributeValue(null,"Id")]=path.substringBefore('/')+"/"+target
-                            }
-                        }
-                        for(ref in refs){
-                            val key=media[ref]?:continue
-                            if(word && !used.add(key))continue
-                            val bytes=data(key)
-                            val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                            BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
-                            if(opts.outWidth<=0 || opts.outHeight<=0)continue
-                            opts.inSampleSize=1
-                            while(max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1800)opts.inSampleSize*=2
-                            opts.inJustDecodeBounds=false
-                            val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)?:continue
-                            try{
-                                pixels+=bitmap.width.toLong()*bitmap.height;require(pixels<=24000000)
-                                val wide=bitmap.width>bitmap.height
-                                val pw=if(wide)842 else 595;val ph=if(wide)595 else 842
-                                page(pw,ph){canvas->
-                                    val dest=RectF()
-                                    val source=RectF(0f,0f,bitmap.width.toFloat(),bitmap.height.toFloat())
-                                    Matrix().apply{setRectToRect(source,RectF(18f,18f,pw-18f,ph-18f),Matrix.ScaleToFit.CENTER);mapRect(dest,source)}
-                                    canvas.drawBitmap(bitmap,null,dest,Paint(Paint.FILTER_BITMAP_FLAG))
-                                }
-                            }finally{bitmap.recycle()}
-                        }
-                    }
-                    if(n==0 && idx==parts.lastIndex)error("No supported data")
                 }
+                val styles=CellStyle1091()
+                if(excel){
+                    if("xl/styles.xml" in entries)parse("xl/styles.xml",styles::accept)
+                    parse("xl/workbook.xml"){p,e->
+                        if(e==2 && p.name=="workbookPr")styles.epoch1904=p.getAttributeValue(null,"date1904") in listOf("1","true")
+                    }
+                }
+                for(path in parts){
+                    if(excel){
+                        val rows=mutableListOf<Map<Int,SheetGrid109.Cell>>()
+                        val widths=mutableMapOf<Int,Float>()
+                        var row=mutableMapOf<Int,SheetGrid109.Cell>()
+                        var cell="";var col=0;var total=0
+                        var style:CellStyle1091.Style?=null
+                        val value=StringBuilder()
+                        parse(path){p,e->
+                            fun attr(key:String)=p.getAttributeValue(null,key).orEmpty()
+                            if(e==2)when(p.name){
+                                "row"->{col=0;row=mutableMapOf()}
+                                "col"->{
+                                    val start=attr("min").toIntOrNull()?:0;val end=attr("max").toIntOrNull()?:0
+                                    val width=attr("width").toFloatOrNull()
+                                    if(width!=null && width.isFinite() && start in 1..16384 && end in start..min(16384,start+512))
+                                        for(i in start..end)widths[i]=width.coerceIn(6f,60f)
+                                }
+                                "c"->{
+                                    cell=attr("t")
+                                    style=styles.get(attr("s").toIntOrNull()?:0)
+                                    val letters=attr("r").takeWhile{it in 'A'..'Z'}.take(3)
+                                    col=max(col+1,letters.fold(0){a,b->a*26+(b-'A'+1)})
+                                    value.clear()
+                                }
+                                "t"->value.append(p.nextText())
+                                "v"->{
+                                    val raw=p.nextText()
+                                    value.append(when(cell){
+                                        "s"->strings[raw.toInt()]
+                                        "b"->if(raw=="1")"TRUE" else "FALSE"
+                                        "","n"->styles.display(raw,style?.format?:0)
+                                        else->raw
+                                    })
+                                }
+                            }
+                            if(e==3)when(p.name){
+                                "row"->{require(rows.size<10000);rows+=row}
+                                "c"->{
+                                    total+=1+value.length;require(total<=250000)
+                                    row[col]=SheetGrid109.Cell(value.toString(),style,cell=="" || cell=="n")
+                                }
+                            }
+                        }
+                        if(rows.isNotEmpty())SheetGrid109.print(rows,widths,paint,::page)
+                        continue
+                    }
+                    val flow=OfficeFlow1091(word,slideWidth,slideHeight)
+                    parse(path,flow::accept)
+                    val links=path.substringBeforeLast('/')+"/_rels/"+path.substringAfterLast('/')+".rels"
+                    val media=mutableMapOf<String,String>()
+                    if(links in entries)parse(links){p,e->
+                        if(e==2 && p.name=="Relationship" && p.getAttributeValue(null,"TargetMode")!="External"){
+                            val target=p.getAttributeValue(null,"Target").orEmpty().removePrefix("../").removePrefix("/"+path.substringBefore('/')+"/")
+                            if(target.matches(Regex("media/[^/]+")))media[p.getAttributeValue(null,"Id")]=path.substringBefore('/')+"/"+target
+                        }
+                    }
+                    flow.render(::page){id->
+                        scannerReady108()
+                        val key=media[id]?:return@render null
+                        val bytes=data(key)
+                        val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                        BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
+                        if(opts.outWidth<=0 || opts.outHeight<=0)return@render null
+                        opts.inSampleSize=1
+                        while(max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1800)opts.inSampleSize*=2
+                        opts.inJustDecodeBounds=false
+                        val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)?:return@render null
+                        pixels+=bitmap.width.toLong()*bitmap.height
+                        if(pixels>24000000){bitmap.recycle();error("Too many embedded pictures")}
+                        bitmap
+                    }
+                }
+                require(sheets.isNotEmpty()){"No supported data"}
                 scannerReady108()
                 val wide=sheets.first().w>sheets.first().h
                 val plan=PdfPlan108("DU Office",widthMm=if(wide)297 else 210,heightMm=if(wide)210 else 297,numbering="")
