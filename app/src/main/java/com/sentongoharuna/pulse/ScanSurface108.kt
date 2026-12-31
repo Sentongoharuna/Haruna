@@ -39,7 +39,7 @@ internal class ScanSurface108(c:Context):View(c){
         val image=photo
         val e=edit
         val r=image?.let{it.width.toFloat()/it.height}?:ratio
-        val pad=if(image!=null)18*d else 0f
+        val pad=if(e!=null)14*d else 0f
         val w=if(image==null)liveWidth(width,height) else min(width-2*pad,(height-2*pad)*r).coerceAtLeast(1f)
         box.set((width-w)*.5f,(height-w/r)*.5f,(width+w)*.5f,(height+w/r)*.5f)
         pen.color=Color.WHITE
@@ -54,7 +54,7 @@ internal class ScanSurface108(c:Context):View(c){
         }
         shapes.forEach{outline(it)}
         pen.style=Paint.Style.FILL;pen.color=0x8803080b.toInt()
-        canvas.drawPath(trace,pen)
+        if(e!=null)canvas.drawPath(trace,pen)
         for((i,p) in shapes.withIndex()){
             trace.reset();outline(p)
             pen.style=Paint.Style.STROKE;pen.strokeWidth=1.6f*d

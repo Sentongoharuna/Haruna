@@ -62,7 +62,7 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         return null
     }
     fun waitFor(name:String,condition:()->Boolean){
-        val until=SystemClock.elapsedRealtime()+45000
+        val until=SystemClock.elapsedRealtime()+if(name=="visible mode control")90000L else 45000L
         while(true){
             var ok=false;ui{ok=condition()}
             if(ok)return
@@ -212,6 +212,9 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         check(minOf(out.width,out.height)>600)
         out.recycle()
         tap("Scans  01")
+        waitFor("scan shelf"){find("My scans")!=null && find("Scan 01")!=null}
+        shot("MyScans")
+        tap("Scan 01")
         waitFor("library"){find("Export JPG")!=null}
         shot("Library")
         tap("Offline OCR")

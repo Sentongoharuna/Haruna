@@ -10,13 +10,14 @@ import java.util.concurrent.Executor
 
 /** One preview and one worker, independent of PDF length. The original descriptor stays read only. */
 internal class ScanRange108(private val a:Scanner108Activity,private val stream:ScanStream108,
-    private val io:Executor,private val exit:(File?)->Unit,private val deliver:(File,ScanOutput108)->Unit) {
+    private val io:Executor,private val exit:(File?)->Unit,private val deliver:(File,ScanOutput108)->Unit,private val start:Int=0,private val visited:(Int)->Unit={}) {
     private val count=stream.count
     private val dialog=AlertDialog.Builder(a,android.R.style.Theme_Material_Dialog_Alert).create()
-    private val picture=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER}
+    private val picture=PageView108(a)
     private val status=a.type76("",14,honey108,true).apply{maxLines=2}
     private val options=a.row76(true)
-    private val clean=CheckBox(a).apply{text="Straighten text and clean paper";setTextColor(Color.WHITE)}
+    private var clean=false
+    private val cleanKey=button("Clean"){view(current,!clean)}
     private var preview:Bitmap?=null
     private var current=0
     private var busy=false
@@ -32,55 +33,86 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     private val last=field("Last page",count)
     private fun button(s:String,active:Boolean=false,click:()->Unit)=a.type76(s,14,if(active)base108 else Color.WHITE,true).apply{
         background=a.shape76(if(active)honey108 else panel108,0,12)
-        gravity=Gravity.CENTER;setOnClickListener{if(!busy)click()}
+        isSingleLine=true;if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);gravity=Gravity.CENTER;setOnClickListener{if(!busy)click()}
     }
     private fun row(vararg items:View){
         val r=a.row76()
         items.forEach{r.add76(it,0,46,1f,3)}
         options.add76(r)
     }
+    private lateinit var panel:ScrollView
+    private lateinit var navigation:LinearLayout
+    private fun tools(open:Boolean){
+        panel.visibility=if(open)View.VISIBLE else View.GONE
+        navigation.visibility=if(open)View.GONE else View.VISIBLE
+        picture.visibility=if(open)View.GONE else View.VISIBLE
+    }
     fun show(){
-        val body=a.row76(true).apply{setBackgroundColor(base108);pad76(14,10)}
+        val body=a.row76(true).apply{setBackgroundColor(base108);pad76(6,2)}
         val top=a.row76()
-        top.add76(a.type76("PDF   /   $count pages",20,Color.WHITE,true),0,50,1f)
         val close=button("Close"){}
         close.setOnClickListener{back()}
-        top.add76(close,86,44)
+        top.add76(status,0,46,1f,2)
+        var wide=false
+        val fit=button("Width"){}
+        fit.setOnClickListener{wide=!wide;picture.fit(wide);fit.text=if(wide)"Fit" else "Width"}
+        top.add76(fit,60,42,0f,2)
+        top.add76(cleanKey,74,42,0f,2)
+        top.add76(close,56,42,0f,2)
         body.add76(top)
-        body.add76(status,-1,44)
-        val scroll=ScrollView(a)
-        scroll.addView(options)
-        body.add76(scroll,-1,0,1f)
-        options.add76(picture,-1,285)
-        row(button("‹ Prev"){view(current-1)},at,button("Go",true){view((at.text.toString().toIntOrNull()?:0)-1)},button("Next ›"){view(current+1)})
-        row(button("Scan this page",true){
+        body.add76(picture,-1,0,1f)
+        navigation=a.row76(true)
+        val turn=a.row76()
+        at.setOnEditorActionListener{v,_,_->if(!busy)view((v.text.toString().toIntOrNull()?:0)-1);true}
+        listOf(button("‹ Prev"){view(current-1)},at,button("Go"){view((at.text.toString().toIntOrNull()?:0)-1)},button("Next ›"){view(current+1)}).forEach{turn.add76(it,0,44,1f,2)}
+        navigation.add76(turn)
+        val actions=a.row76()
+        actions.add76(button("My scans"){destroy();a.pdfShelf()},0,44,.78f,2)
+        actions.add76(button("Scan this page"){
             val i=current
             run("Preparing page ${i+1}…",{stream.page(i){b,_->ScanPages108.writePage(a.cacheDir,b)}}){close(it)}
-        },button("Select page"){first.setText("${current+1}");last.setText("${current+1}")})
-        options.add76(a.type76("EXPORT RANGE    /    FIRST  →  LAST",13,honey108,true),-1,36)
-        row(first,last,button("All pages"){first.setText("1");last.setText(count.toString())})
-        options.add76(clean,-1,46)
-        options.add76(a.type76("A4 copies flatten forms and signatures. Word, Excel and TXT use offline text recognition. Check the result against your original.",14,cool108).apply{maxLines=6})
+        },0,44,1f,2)
+        actions.add76(button("Export…",true){tools(true)},0,44,1f,2)
+        navigation.add76(actions)
+        body.add76(navigation)
+        panel=ScrollView(a).apply{addView(options)}
+        body.add76(panel,-1,0,1f)
+        tools(false)
+        options.add76(a.type76("Export pages",22,Color.WHITE,true),-1,54)
+        options.add76(a.type76("Range    /    First page  →  Last page",14,honey108,true),-1,36)
+        row(first,last)
+        row(button("Select page"){first.setText("${current+1}");last.setText("${current+1}")},button("All pages"){first.setText("1");last.setText(count.toString())})
+        options.add76(a.type76("Use Clean to crop and align photographed paper. Original keeps the input image. PDF copies flatten forms and signatures. Check recognised wording before sharing.",14,cool108).apply{maxLines=9;pad76(6,14)})
         row(button("A4 PDF",true){export(ScanOutput108.PDF)},button("Searchable PDF"){export(ScanOutput108.SEARCH)})
         row(button("Word"){export(ScanOutput108.WORD)},button("Excel"){export(ScanOutput108.TABLE)},button("TXT"){export(ScanOutput108.TEXT)},button("JPG zip"){export(ScanOutput108.JPEG)})
-        dialog.setView(body)
+        row(button("‹ Back to document"){tools(false)})
+        dialog.setView(body,0,0,0,0)
         dialog.setCancelable(false)
         dialog.setOnKeyListener{_,key,e->if(key!=KeyEvent.KEYCODE_BACK)false else{if(e.action==KeyEvent.ACTION_UP)back();true}}
         dialog.show()
-        dialog.window?.apply{setLayout(-1,-1);setBackgroundDrawableResource(android.R.color.transparent)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)}
+        dialog.window?.apply{
+            setLayout(-1,-1);setBackgroundDrawableResource(android.R.color.black)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(this,false)
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(body){v,insets->
+                val bounds=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout() or androidx.core.view.WindowInsetsCompat.Type.ime())
+                v.setPadding(bounds.left+a.dp76(6),bounds.top,bounds.right+a.dp76(6),bounds.bottom)
+                insets
+            }
+            androidx.core.view.ViewCompat.requestApplyInsets(body)
+        }
         cancelButton=close
-        view(0)
+        view(start.coerceIn(0,count-1))
     }
     private lateinit var cancelButton:TextView
     private fun back(){
-        if(busy){stop=true;status.text="Stopping…"}else close(null)
+        if(busy){stop=true;status.text="Stopping…"}else if(panel.visibility==View.VISIBLE)tools(false) else close(null)
     }
     private fun close(page:File?){destroy();exit(page)}
     fun destroy(){
         if(closed)return
         closed=true;stop=true
-        dialog.dismiss();picture.setImageDrawable(null);preview?.recycle()
+        dialog.dismiss();picture.display(null);preview?.recycle()
         io.execute{stream.close()}
     }
     private fun guard(){scannerReady108();check(!stop && !closed)}
@@ -101,17 +133,21 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
             }
         }
     }
-    private fun view(i:Int){
+    private fun view(i:Int,restore:Boolean=clean){
         if(i !in 0 until count){status.text="Enter a page from 1 to $count";return}
-        run("Opening page ${i+1}…",{stream.page(i,1050){b,_->b.copy(Bitmap.Config.ARGB_8888,false)}}){image->
+        at.clearFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(at.windowToken,0)
+        run("Opening page ${i+1}…",{stream.process(i,restore,::guard){b->b.copy(Bitmap.Config.ARGB_8888,false)}}){image->
             current=i;at.setText("${i+1}");status.text="Page ${i+1} of $count"
-            picture.setImageBitmap(image);preview?.recycle();preview=image
+            picture.display(image);preview?.recycle();preview=image
+            clean=restore
+            cleanKey.text=if(clean)"Original" else "Clean"
+            visited(i)
         }
     }
     private fun export(kind:ScanOutput108){
         val range=runCatching{scanRange108(first.text.toString(),last.text.toString(),count)}.getOrNull()
         if(range==null){status.text="Choose an ordered range within 1 – $count";return}
-        val restore=clean.isChecked
+        val restore=clean
         run("Preparing ${kind.label}…",{
             scanOutput108(a,kind){out->
                 stream.export(out,range,kind,restore){page->

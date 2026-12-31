@@ -82,25 +82,38 @@ internal class ScanStream108 private constructor(private val pdf:PdfRenderer,pri
             }finally{image.recycle()}
         }
     }
+    fun <T> process(index:Int,clean:Boolean,guard:()->Unit,read:(Bitmap)->T):T{
+        return page(index,2200){raw,_->
+            guard()
+            if(!clean)return@page read(raw)
+            require(min(raw.width,raw.height)>=64)
+            val frame=ScanPixels108.inspect(raw)
+            // Keep margins of digital PDFs, diagrams and spreads unless one bright page
+            // is clearly separated from darker surroundings.
+            val paper=frame.main?.takeIf{p->
+                !p.clipped && p.area>=.28f && p.tone-frame.mean>9 &&
+                    frame.papers.drop(1).none{it.area>.08f}
+            }
+            val b=if(paper==null)raw else ScanPixels108.correct(raw,Correction108(paper),2200)
+            try{
+                val w=b.width;val h=b.height
+                require(min(w,h)>=64)
+                val pixels=IntArray(w*h)
+                b.getPixels(pixels,0,w,0,0,w,h)
+                ClearPage108.align(pixels,w,h,guard)
+                ClearPage108.flatten(pixels,w,h,guard)
+                Paper108.apply(pixels,w,h,ClearPage108.finish,guard)
+                b.setPixels(pixels,0,w,0,0,w,h)
+                guard()
+                read(b)
+            }finally{if(b!==raw)b.recycle()}
+        }
+    }
     fun export(out:File,range:IntRange,kind:ScanOutput108,clean:Boolean,progress:(Int)->Unit){
         val n=range.last-range.first+1
         fun <T> process(i:Int,read:(Bitmap)->T):T{
             progress(range.first+i+1)
-            return page(range.first+i,2200){b,_->
-                if(clean){
-                    val w=b.width;val h=b.height
-                    require(w>=64 && h>=64)
-                    val pixels=IntArray(w*h)
-                    b.getPixels(pixels,0,w,0,0,w,h)
-                    val guard={progress(0)}
-                    ClearPage108.align(pixels,w,h,guard)
-                    ClearPage108.flatten(pixels,w,h,guard)
-                    Paper108.apply(pixels,w,h,ClearPage108.finish,guard)
-                    b.setPixels(pixels,0,w,0,0,w,h)
-                }
-                progress(0)
-                read(b)
-            }
+            return this.process(range.first+i,clean,{progress(0)},read)
         }
         when(kind){
             ScanOutput108.PDF,ScanOutput108.SEARCH->{

@@ -14,7 +14,7 @@ internal object ClearPage108 {
         if(min(w,h)<120)return flat
         val step=max(1,(max(w,h)+999)/1000)
         val height=h/step
-        val n=16
+        val n=if(w/step>=400)32 else 16
         val strips=Array(n){IntArray(height)}
         for(y in 0 until height){
             if(y%32==0)check()
@@ -27,7 +27,7 @@ internal object ClearPage108 {
         val band=w/(step*n)
         for(a in strips)for(i in a.indices)a[i]=min(a[i],max(2,band/3))
         val active=strips.count{a->a.count{it>0}>=10}
-        if(active<7 || strips.sumOf{it.sum()}>w/step*height/6)return flat
+        if(active<n*7/16 || strips.sumOf{it.sum()}>w/step*height/6)return flat
         val profile=IntArray(height)
         fun score(tilt:Int):Long{
             profile.fill(0)
@@ -39,9 +39,15 @@ internal object ClearPage108 {
         }
         val start=score(0)
         var peak=start;var tilt=0
-        val limit=min(height/12,w/step/14)
-        for(t in -limit..limit){
+        val limit=min(height/3,w/step/4)
+        // Coarse search to fourteen degrees, followed by single-row refinement.
+        for(t in -limit..limit step 4){
             if(t%16==0)check()
+            val s=score(t)
+            if(s>peak){peak=s;tilt=t}
+        }
+        val coarse=tilt
+        for(t in max(-limit,coarse-4)..min(limit,coarse+4)){
             val s=score(t)
             if(s>peak){peak=s;tilt=t}
         }

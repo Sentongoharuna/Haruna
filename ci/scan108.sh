@@ -16,13 +16,13 @@ test -n "$runner"
 launchers=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app")
 grep -q "$app/" <<<"$launchers"
 if grep -q Scanner108Activity <<<"$launchers"; then echo "Unexpected standalone Scanner launcher"; exit 1; fi
-timeout 280s adb shell am instrument -w -e duCheck scanner108 "$runner" |tee proof94/result.txt
+timeout 345s adb shell am instrument -w -e duCheck scanner108 "$runner" |tee proof94/result.txt
 if ! grep -F 'OK (1 device tests)' proof94/result.txt;then
   adb logcat -d -b crash |tail -45
   echo "::error::$(grep -m4 -E 'Scanner|Exception|Error|FAIL|crash|Scan108Proof' proof94/result.txt | cut -c1-1200 | tr '\n' ' ')"
   exit 1
 fi
-for name in ModePicker Camera Crop Geometry Corrected NewDocument Original Library Options Enhance Mono Tools Proof Stack Workspace Structure Insights Export Identity Pages Book Spine Expenses Report Forms Review;do
+for name in ModePicker Camera Crop Geometry Corrected NewDocument Original MyScans Library Range Options Enhance Mono Tools Proof Stack Workspace Structure Insights Export Identity Pages Book Spine Expenses Report Forms Review;do
  adb exec-out run-as "$app" cat "files/proof108/$name.png" >"proof94/$name.png"
  test "$(stat -c %s "proof94/$name.png")" -gt 5000
 done

@@ -85,8 +85,72 @@ class Scanner108Activity:ComponentActivity(){
         list.forEach{row.add76(it,0,46,1f,3)}
         actions.add76(row)
     }
+    private var shelf:ScanShelf108?=null
+    private val recentPdfs=linkedMapOf<Uri,RecentPdf108>()
+    private var draftFolder:File?=null
+    private var restoredText:String?=null
+    private fun showScans(){
+        if(inCapture || desk!=null || shelf!=null || lens.taking)return
+        when(state){
+            State.LIVE,State.LIBRARY->browse()
+            State.EDIT,State.RESULT,State.TONE->AlertDialog.Builder(this)
+                .setMessage("Save your work privately as a draft and browse other documents?")
+                .setNegativeButton("Keep editing",null).setPositiveButton("Save draft"){_,_->stash()}.show()
+            else->message("Finish this step first")
+        }
+    }
+    private fun stash(){
+        val raw=original?:return
+        val old=draftFolder
+        val snapshot=ScanDraft108(edits.toList(),selected,tones.toMap(),edits.indices.associateWith{cleaned[it]?:opt("Restore")},draft?:restoredText)
+        val extras=angles.toMap()
+        work("Keeping this draft…",{
+            val dir=snapshot.store(File(folder,"drafts"),raw,extras)
+            old?.deleteRecursively()
+            dir
+        },{
+            if(rendered!=null)showResult(false)else editor()
+            toast("Could not save draft. Check free space.")
+        }){
+            if(raw.parentFile==cacheDir)raw.delete()
+            clearFinish();source=null;original=null;edits.clear();papers=emptyList()
+            surface.photo=null;surface.edit=null
+            browse()
+        }
+    }
+    private fun hideShelf(){
+        shelf?.let{it.closed=true;host.removeView(it.root)}
+        shelf=null;root.visibility=View.VISIBLE
+    }
+    internal fun pdfShelf(){rangeScreen=null;browse()}
+    private fun browse(){
+        stopLens();state=State.LIBRARY
+        root.visibility=View.GONE
+        val grid=ScanShelf108(this,io,folder,recentPdfs.toMap(),{dir->
+            if(!ScanPixels108.busy()){
+                hideShelf()
+                val raw=File(dir,"source")
+                work("Opening draft…",{ScanDraft108.read(dir) to ScanPixels108.decode(raw)},{browse();toast("Draft unavailable")}){(d,b)->
+                    clearFinish();draftFolder=dir;restoredText=d.text
+                    source=b;original=raw;edits=d.edits.toMutableList();papers=edits.map{it.page}
+                    selected=d.selected;tool=0;cleaned.putAll(d.clean);tones.putAll(d.tones)
+                    edits.indices.forEach{i->File(dir,"angle$i").takeIf{it.isFile}?.let{angles[i]=it}}
+                    editor()
+                }
+            }else toast("Paused for recording")
+        },{file,raw->
+            val pos=folder.listFiles().orEmpty().filter{it.extension=="jpg"}.sortedByDescending{it.name}.indexOf(file)
+            if(pos>=0 && !ScanPixels108.busy()){hideShelf();library(pos,raw)}else toast("Scan unavailable")
+        },{uri->
+            if(!ScanPixels108.busy()){hideShelf();openPdf(uri)}else toast("Paused for recording")
+        },{hideShelf();live()},{
+            runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"),51)}
+                .onFailure{toast("No PDF picker available")}
+        })
+        shelf=grid;host.addView(grid.root)
+    }
     private fun count(){
-        val n=folder.listFiles()?.count{it.extension=="jpg"}?:0
+        val n=(folder.listFiles()?.count{it.extension=="jpg"}?:0)+(File(folder,"drafts").listFiles()?.count{File(it,"ready").exists()}?:0)
         counter.text="Scans  "+n.toString().padStart(2,'0')
     }
     private val controls by lazy{row76(true)}
@@ -109,13 +173,11 @@ class Scanner108Activity:ComponentActivity(){
         if(live){
             val stage=FrameLayout(this)
             stage.addView(preview,FrameLayout.LayoutParams(-1,-1))
-            fun shade(top:Boolean)=android.graphics.drawable.GradientDrawable(
-                if(top)android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
-                else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xeb06080a.toInt(),0xa806080a.toInt(),if(top)Color.TRANSPARENT else 0x9e06080a.toInt()))
-            bar.background=shade(true)
+            title.background=shape76(0x77000000,0,10)
+            stats.background=shape76(0x77000000,0,10)
+            guide.background=shape76(0x77000000,0,10)
             stage.addView(bar,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
-            controls.background=shade(false)
+            controls.background=null
             val dock=ScrollView(this).apply{addView(controls)}
             if(landscape){
                 stage.addView(dock,FrameLayout.LayoutParams(dp76(266),-2,Gravity.END or Gravity.BOTTOM).apply{topMargin=dp76(54)})
@@ -130,9 +192,15 @@ class Scanner108Activity:ComponentActivity(){
             val workspace=row76(!landscape)
             if(landscape){
                 workspace.add76(preview,0,-1,1f)
-                workspace.add76(ScrollView(this).apply{addView(controls)},310,-1)
+                workspace.add76(ScrollView(this).apply{addView(controls)},minOf(272,resources.configuration.screenWidthDp*2/5),-1)
             }else{
-                workspace.add76(preview,-1,0,1f);workspace.add76(controls)
+                workspace.add76(preview,-1,0,1f)
+                workspace.add76(object:ScrollView(this){
+                    override fun onMeasure(w:Int,h:Int){
+                        val cap=(resources.configuration.screenHeightDp*.37f*resources.displayMetrics.density).toInt()
+                        super.onMeasure(w,MeasureSpec.makeMeasureSpec(minOf(cap,MeasureSpec.getSize(h)),MeasureSpec.AT_MOST))
+                    }
+                }.apply{addView(controls)})
             }
             root.add76(workspace,-1,0,1f)
         }
@@ -183,7 +251,7 @@ class Scanner108Activity:ComponentActivity(){
             }
         },54,38,0f,4)
         counter.background=shape76(0xb0090d12.toInt(),0x90ffffff.toInt(),14)
-        counter.setOnClickListener{if(state==State.LIVE && !lens.taking && !inCapture)library(0) else if(state!=State.WORK)message("Finish this page first")}
+        counter.setOnClickListener{showScans()}
         bar.add76(counter,98,38,0f,5)
         root.add76(bar)
         preview.addView(finder);preview.addView(surface)
@@ -238,13 +306,14 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     override fun onDestroy(){
-        rangeScreen?.destroy();desk?.destroy();clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdown()
+        shelf?.closed=true;rangeScreen?.destroy();desk?.destroy();clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdown()
         if(original?.parentFile==cacheDir)original?.delete()
         super.onDestroy()
     }
     @Deprecated("Scanner navigation")
     override fun onBackPressed(){back()}
     private fun back(){
+        if(shelf!=null){hideShelf();live();return}
         if(!inCapture)desk?.let{it.back();return}
         if(inCapture && state==State.LIVE){resumeDesk(null);return}
         when(state){
@@ -428,7 +497,7 @@ class Scanner108Activity:ComponentActivity(){
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
         if(code==51){
-            if(result==RESULT_OK && state==State.LIVE)data?.data?.let{openPdf(it)}
+            if(result==RESULT_OK && (state==State.LIVE || shelf!=null))data?.data?.let{hideShelf();openPdf(it)}
             return
         }
         if(code==50){
@@ -616,10 +685,10 @@ class Scanner108Activity:ComponentActivity(){
     private var proof:ProofPage108?=null
     private var warnings=false
     private fun clearFinish(){
-        angles.values.forEach{it.delete()};angles.clear();tones.clear();cleaned.clear();rendered=null;draft=null
+        angles.values.filter{it.parentFile==cacheDir}.forEach{it.delete()};angles.clear();draftFolder=null;restoredText=null;tones.clear();cleaned.clear();rendered=null;draft=null
     }
     private fun resetAngle(){
-        angles.remove(selected)?.delete()
+        angles.remove(selected)?.takeIf{it.parentFile==cacheDir}?.delete()
     }
     private val recipe get()=tones[selected]?:if(restorePage)ClearPage108.finish else PageTone108()
     private fun result(next:PageTone108=recipe,adjust:Boolean=false,angle:File?=angles[selected],restore:Boolean=restorePage){
@@ -638,7 +707,7 @@ class Scanner108Activity:ComponentActivity(){
             message("Could not render · check the photo and retry")
         }){page->
             if(angle!=null && page.merged==0){
-                angle.delete();angles.remove(selected)
+                if(angle.parentFile==cacheDir)angle.delete();angles.remove(selected)
             }else if(angle!=null)angles[selected]=angle
             draft=null;rendered=page;tones[selected]=next;cleaned[selected]=restore;warnings=false
             showResult(adjust)
@@ -749,7 +818,7 @@ class Scanner108Activity:ComponentActivity(){
     }
     private var draft:String?=null
     private fun textCopy(image:Bitmap){
-        draft?.let{reviewCopy(it,null);return}
+        (draft?:restoredText)?.let{reviewCopy(it,null);return}
         work("Aligning words and paragraphs offline…",{
             val words=mutableListOf<Ink108>()
             val reading=ScanRead108.local(image,words)
@@ -808,6 +877,11 @@ class Scanner108Activity:ComponentActivity(){
         state=State.WORK;stopLens();finder.visibility=View.INVISIBLE;actions.removeAllViews()
         guide.text="Opening PDF…"
         io.execute{
+            val display=runCatching{
+                contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use{
+                    if(it.moveToFirst())it.getString(0) else null
+                }
+            }.getOrNull()?:uri.lastPathSegment?.substringAfterLast('/')?:"PDF"
             val result=runCatching{ScanStream108.open(this,uri){scannerReady108();check(!isDestroyed && !isFinishing)}}
             runOnUiThread{
                 if(token!=epoch || isDestroyed || isFinishing){result.getOrNull()?.close();return@runOnUiThread}
@@ -815,9 +889,12 @@ class Scanner108Activity:ComponentActivity(){
                     rangeScreen=ScanRange108(this,stream,io,{file->
                         rangeScreen=null
                         if(file==null || ScanPixels108.busy()){file?.delete();live()}else prepare(listOf(file),false)
-                    },::deliver).also{it.show()}
+                    },::deliver,recentPdfs[uri]?.page?:0,{page->
+                        recentPdfs.remove(uri)
+                        recentPdfs[uri]=RecentPdf108(display,page,stream.count)
+                    }).also{it.show()}
                 }.onFailure{
-                    live();toast("Check the PDF is unlocked, readable and has room to open")
+                    recentPdfs.remove(uri);live();toast("Check the PDF is unlocked, readable and has room to open")
                 }
             }
         }
@@ -1001,6 +1078,7 @@ class Scanner108Activity:ComponentActivity(){
                 temp.outputStream().use{check(page.compress(Bitmap.CompressFormat.JPEG,96,it))}
                 scannerReady108();raw.copyTo(master)
                 check(temp.renameTo(out))
+                if(papers.size==1)draftFolder?.deleteRecursively()
                 out
             }catch(e:Exception){master.delete();throw e}
             finally{temp.delete()}
