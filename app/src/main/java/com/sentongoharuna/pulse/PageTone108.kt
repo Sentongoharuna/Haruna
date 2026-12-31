@@ -13,7 +13,7 @@ internal data class PageTone108(
     fun encode()=values().joinToString(",")
     fun set(i:Int,value:Int)=from(values().toMutableList().apply{set(i,value)})
     companion object{
-        val modes=listOf("Natural","Colour","B & W","Grey")
+        val modes=listOf("Natural","Colour","B & W","Grey","Magic Pro","Paper Pro","Colour Pro","Ink save","Screen")
         val names=listOf("Finish","Contrast","Paper white","Denoise","Sharpen","Deblur","Upscale",
             "Shadows","Fingers","Book spine","Lighting","Stains","Show-through","Creases")
         val clean=PageTone108(1,30,45,18,22,shadow=50,light=35,stain=20)
@@ -181,6 +181,12 @@ internal object Paper108 {
     fun apply(p:IntArray,w:Int,h:Int,r:PageTone108,check:()->Unit={}){
         require(w>0 && h>0 && p.size==w*h)
         if(r==PageTone108())return
+        if(r.mode>=PaperFinish108.MAGIC){
+            PaperFinish108.apply(p,w,h,r.mode,check)
+            // User sliders operate on the chosen finish and remain editable.
+            apply(p,w,h,r.copy(mode=0),check)
+            return
+        }
         val paper=PaperField(p,w,h,max(8,min(w,h)/26),check)
         if(r.margin){
             fun edge(start:Int,delta:Int,depth:Int){

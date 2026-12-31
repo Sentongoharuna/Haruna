@@ -151,9 +151,21 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         waitFor("camera resumes"){a.available() && find("Paused ·")==null}
         SystemClock.sleep(2200)
         tap("Capture page")
-        waitFor("camera photo"){a.surface.edit!=null && a.surface.photo!=null}
+        waitFor("camera photo"){(a.surface.edit!=null || find("Compare")!=null) && a.surface.photo!=null}
+        var ready=false
+        ui{ready=find("Compare")!=null}
+        if(ready)tap("Crop")
         val sample=fixture108(c)
         ui{a.importPhoto(Uri.fromFile(sample))}
+        waitFor("automatic finish"){find("Compare")!=null && find("Magic Pro")!=null}
+        shot("Magic")
+        tap("Paper Pro")
+        waitFor("paper finish"){find("Compare")!=null && find("Paper Pro")!=null}
+        shot("Paper")
+        tap("Colour Pro")
+        waitFor("colour finish"){find("Compare")!=null}
+        shot("ColourPro")
+        tap("Crop")
         waitFor("import"){a.surface.edit!=null && a.surface.photo?.width==1080 && find("Preview")!=null}
         ui{
             val e=requireNotNull(a.surface.edit)

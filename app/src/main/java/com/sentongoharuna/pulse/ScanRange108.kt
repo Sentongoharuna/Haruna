@@ -17,6 +17,16 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
     private val status=a.type76("",14,honey108,true).apply{maxLines=2}
     private val options=a.row76(true)
     private var clean=false
+    private var filterMode=PaperFinish108.MAGIC
+    private val filterKey=button("Filters"){selectFilter()}
+    private fun selectFilter(){
+        val order=PaperFinish108.order
+        AlertDialog.Builder(a,android.R.style.Theme_Material_Dialog_Alert).setTitle("Preview and export")
+            .setItems(order.map{if(it==0)"Original" else PageTone108.modes[it]}.toTypedArray()){_,i->
+                val next=order[i]
+                view(current,next!=0,if(next==0)filterMode else next)
+            }.show()
+    }
     private val cleanKey=button("Clean"){view(current,!clean)}
     private var preview:Bitmap?=null
     private var current=0
@@ -67,6 +77,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         listOf(button("‹ Prev"){view(current-1)},at,button("Go"){view((at.text.toString().toIntOrNull()?:0)-1)},button("Next ›"){view(current+1)}).forEach{turn.add76(it,0,44,1f,2)}
         navigation.add76(turn)
         val actions=a.row76()
+        actions.add76(filterKey,0,44,.85f,2)
         actions.add76(button("My scans"){destroy();a.pdfShelf()},0,44,.78f,2)
         actions.add76(button("Scan this page"){
             val i=current
@@ -133,13 +144,14 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
             }
         }
     }
-    private fun view(i:Int,restore:Boolean=clean){
+    private fun view(i:Int,restore:Boolean=clean,mode:Int=filterMode){
         if(i !in 0 until count){status.text="Enter a page from 1 to $count";return}
         at.clearFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(at.windowToken,0)
-        run("Opening page ${i+1}…",{stream.process(i,restore,::guard){b->b.copy(Bitmap.Config.ARGB_8888,false)}}){image->
+        run("Opening page ${i+1}…",{stream.process(i,restore,::guard,mode){b->b.copy(Bitmap.Config.ARGB_8888,false)}}){image->
             current=i;at.setText("${i+1}");status.text="Page ${i+1} of $count"
             picture.display(image);preview?.recycle();preview=image
-            clean=restore
+            clean=restore;filterMode=mode
+            filterKey.text=if(clean)PageTone108.modes[mode] else "Filters"
             cleanKey.text=if(clean)"Original" else "Clean"
             visited(i)
         }
@@ -150,7 +162,7 @@ internal class ScanRange108(private val a:Scanner108Activity,private val stream:
         val restore=clean
         run("Preparing ${kind.label}…",{
             scanOutput108(a,kind){out->
-                stream.export(out,range,kind,restore){page->
+                stream.export(out,range,kind,restore,filterMode){page->
                     guard()
                     if(page>0)a.runOnUiThread{if(!stop)status.text="${kind.label}    /    $page of ${range.last+1}"}
                 }

@@ -82,7 +82,7 @@ internal class ScanStream108 private constructor(private val pdf:PdfRenderer,pri
             }finally{image.recycle()}
         }
     }
-    fun <T> process(index:Int,clean:Boolean,guard:()->Unit,read:(Bitmap)->T):T{
+    fun <T> process(index:Int,clean:Boolean,guard:()->Unit,mode:Int=PaperFinish108.MAGIC,read:(Bitmap)->T):T{
         return page(index,2200){raw,_->
             guard()
             if(!clean)return@page read(raw)
@@ -101,19 +101,19 @@ internal class ScanStream108 private constructor(private val pdf:PdfRenderer,pri
                 val pixels=IntArray(w*h)
                 b.getPixels(pixels,0,w,0,0,w,h)
                 ClearPage108.align(pixels,w,h,guard)
-                ClearPage108.flatten(pixels,w,h,guard)
-                Paper108.apply(pixels,w,h,ClearPage108.finish,guard)
+                if(mode<PaperFinish108.MAGIC)ClearPage108.flatten(pixels,w,h,guard)
+                Paper108.apply(pixels,w,h,PaperFinish108.preset(mode),guard)
                 b.setPixels(pixels,0,w,0,0,w,h)
                 guard()
                 read(b)
             }finally{if(b!==raw)b.recycle()}
         }
     }
-    fun export(out:File,range:IntRange,kind:ScanOutput108,clean:Boolean,progress:(Int)->Unit){
+    fun export(out:File,range:IntRange,kind:ScanOutput108,clean:Boolean,mode:Int=PaperFinish108.MAGIC,progress:(Int)->Unit){
         val n=range.last-range.first+1
         fun <T> process(i:Int,read:(Bitmap)->T):T{
             progress(range.first+i+1)
-            return this.process(range.first+i,clean,{progress(0)},read)
+            return this.process(range.first+i,clean,{progress(0)},mode,read)
         }
         when(kind){
             ScanOutput108.PDF,ScanOutput108.SEARCH->{

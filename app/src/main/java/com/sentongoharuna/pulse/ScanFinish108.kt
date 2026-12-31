@@ -44,7 +44,7 @@ internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val
             }else 0
             val shift=if(restore)ClearPage108.align(pixels,w,h,::scannerReady108) else 0f
             val marks=Paper108.inspect(pixels,w,h)
-            if(restore)ClearPage108.flatten(pixels,w,h,::scannerReady108)
+            if(restore && r.mode<PaperFinish108.MAGIC)ClearPage108.flatten(pixels,w,h,::scannerReady108)
             scannerReady108()
             if(restore || r!=PageTone108() || merged>0){
                 Paper108.apply(pixels,w,h,r,::scannerReady108)
