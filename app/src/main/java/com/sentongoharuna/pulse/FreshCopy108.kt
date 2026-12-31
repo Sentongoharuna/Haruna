@@ -59,7 +59,7 @@ internal object FreshCopy108 {
         }
     }
 
-    fun review(c:Context,initial:String,doubt:Int?,export:(String,Layout.Alignment,Int)->Unit){
+    fun review(c:Context,initial:String,doubt:Int?,export:(String,Layout.Alignment,Int,ScanOutput108)->Unit){
         val body=c.row76(true).apply{setBackgroundColor(base108);pad76(12,10)}
         val dialog=AlertDialog.Builder(c,android.R.style.Theme_Material_Dialog_Alert).setView(body).create()
         val input=EditText(c).apply{
@@ -104,16 +104,22 @@ internal object FreshCopy108 {
             else AlertDialog.Builder(c).setMessage("Discard changes to this text copy?")
                 .setPositiveButton("Discard"){_,_->dialog.dismiss()}.setNegativeButton("Keep editing",null).show()
         }
-        key(actions,"Back"){close()}
-        key(actions,"Save PDF"){
+        fun save(kind:ScanOutput108){
             val edited=input.text.toString()
             when{
                 edited.isBlank()->input.error="Enter some text"
                 edited.length>75000 || edited.count{it=='\n'}>1800->input.error="Limit this copy to 75,000 characters and 1,800 line breaks"
                 ScanPixels108.busy()->input.error="Paused for recording"
-                else->{dialog.dismiss();export(edited,align,size)}
+                else->{dialog.dismiss();export(edited,align,size,kind)}
             }
         }
+        val formats=c.row76()
+        key(formats,"Word"){save(ScanOutput108.WORD)}
+        key(formats,"Excel"){save(ScanOutput108.TABLE)}
+        key(formats,"TXT"){save(ScanOutput108.TEXT)}
+        body.add76(formats)
+        key(actions,"Back"){close()}
+        key(actions,"Save PDF"){save(ScanOutput108.PDF)}
         body.add76(actions)
         dialog.setCancelable(false)
         dialog.setOnKeyListener{_,code,e->

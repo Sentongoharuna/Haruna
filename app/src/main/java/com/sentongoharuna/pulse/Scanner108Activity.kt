@@ -29,6 +29,7 @@ class Scanner108Activity:ComponentActivity(){
     private val host by lazy{FrameLayout(this)}
     private var inCapture=false
     private var desk:ScanDesk108?=null
+    private var rangeScreen:ScanRange108?=null
     private var pendingDocument:File?=null
     private val finder by lazy{PreviewView(this).apply{scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
     internal val surface by lazy{ScanSurface108(this)}
@@ -237,7 +238,7 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     override fun onDestroy(){
-        desk?.destroy();clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdownNow()
+        rangeScreen?.destroy();desk?.destroy();clearFinish();epoch++;lens.destroy();ui.removeCallbacksAndMessages(null);io.shutdown()
         if(original?.parentFile==cacheDir)original?.delete()
         super.onDestroy()
     }
@@ -300,7 +301,14 @@ class Scanner108Activity:ComponentActivity(){
         }
         row.add76(ring,68,68,0f,10)
         row.add76(key("Voice"){voice()},0,48,1f,6);actions.add76(row)
-        if(!inCapture)buttons(key("PDF page editor"){documents(true)},key("Book turns",mode==3){
+        if(!inCapture)buttons(key("Import PDF",true){
+            if(!lens.taking){
+                timer=0
+                runCatching{startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"),51)}
+                    .onFailure{toast("No PDF picker available")}
+            }
+        },key("PDF page editor"){documents(true)},key("Book turns",mode==3){
             settings.edit().putInt("Mode",if(mode==3)0 else 3).apply()
             timer=0;steady.hold(null);liveButtons()
             message(if(mode==3)"Manual shutter" else "Hold an open spread steady, then turn the page")
@@ -419,6 +427,10 @@ class Scanner108Activity:ComponentActivity(){
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code==51){
+            if(result==RESULT_OK && state==State.LIVE)data?.data?.let{openPdf(it)}
+            return
+        }
         if(code==50){
             if(result==RESULT_OK)data?.data?.let{desk?.office?.verify(it)}
             return
@@ -441,7 +453,7 @@ class Scanner108Activity:ComponentActivity(){
             io.execute{
                 val ok=runCatching{
                     scannerReady108()
-                    file.inputStream().use{src->requireNotNull(contentResolver.openOutputStream(target,"wt")).use{sink->src.copyTo(sink,65536)}}
+                    file.inputStream().use{src->requireNotNull(contentResolver.openOutputStream(target,"wt")).use{sink->copyScan108(src,sink,::scannerReady108)}}
                 }.isSuccess
                 file.delete()
                 ui.post{toast(if(ok)"Document exported" else "Export failed · please retry")}
@@ -491,12 +503,7 @@ class Scanner108Activity:ComponentActivity(){
             try{
                 requireNotNull(contentResolver.openInputStream(uri)).use{input->
                     file.outputStream().use{out->
-                        val buf=ByteArray(65536);var total=0
-                        while(true){
-                            scannerReady108();val len=input.read(buf);if(len<0)break
-                            total+=len;require(total<65000000)
-                            out.write(buf,0,len)
-                        }
+                        copyScan108(input,out,::scannerReady108)
                     }
                 }
                 file
@@ -662,7 +669,9 @@ class Scanner108Activity:ComponentActivity(){
         if(!adjust){
             buttons(key(if(restorePage)"Clean on" else "Clean off",restorePage){
                 result(if(restorePage)PageTone108() else ClearPage108.finish,restore=!restorePage)
-            },key("New document"){textCopy(image)})
+            },key("New document"){textCopy(image)},key("PDF / Share",true){
+                photoPdf(surface.photo?:image){showResult(false)}
+            })
             buttons(key("Enhance"){showResult(true)},key("Inspect",page.marks.isNotEmpty()){inspect(page)},key("Two angles"){glare()})
             buttons(key("Crop"){editor()},key("Compare"){compare()},key("Save",true){save(false)})
             return
@@ -752,20 +761,65 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     private fun reviewCopy(text:String,doubt:Int?){
-        FreshCopy108.review(this,text,doubt){edited,alignment,size->
-                draft=edited
-                work("Preparing a separate text PDF…",{
-                    val file=File.createTempFile("desk108-",".pdf",cacheDir)
-                    try{FreshCopy108.pdf(file,edited,alignment,size);file}
-                    catch(e:Exception){file.delete();throw e}
-                },{showResult(false);message("Could not prepare PDF")}){file->
-                    showResult(false)
-                    pendingDocument=file
-                    runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
-                        .putExtra(Intent.EXTRA_TITLE,"DU text copy.pdf"),48)}
-                        .onFailure{pendingDocument=null;file.delete();message("No PDF picker available")}
+        FreshCopy108.review(this,text,doubt){edited,alignment,size,kind->
+            draft=edited
+            work("Preparing ${kind.label}…",{
+                scanOutput108(this,kind){file->
+                    if(kind==ScanOutput108.PDF)FreshCopy108.pdf(file,edited,alignment,size)
+                    else{
+                        val justify=when(alignment){
+                            android.text.Layout.Alignment.ALIGN_CENTER->"center"
+                            android.text.Layout.Alignment.ALIGN_OPPOSITE->"right"
+                            else->"left"
+                        }
+                        OfficeCopy108.write(file,kind,1,size,justify){OfficeCopy108.parse(edited)}
+                    }
                 }
+            },{showResult(false);message("Could not prepare document")}){file->
+                showResult(false);deliver(file,kind)
+            }
+        }
+    }
+    private fun deliver(file:File,kind:ScanOutput108){
+        val name="DU scan.${kind.ext}"
+        deliver108(file,kind,name){
+            pendingDocument=file
+            runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(kind.mime)
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,name),48)}
+                .onFailure{file.delete();pendingDocument=null;toast("No document picker available")}
+        }
+    }
+    private fun photoPdf(image:Bitmap,back:()->Unit){
+        AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert).setTitle("Print or share this page")
+            .setItems(arrayOf("A4 PDF  ·  keep image","Searchable PDF  ·  offline OCR")){_,choice->
+                val search=choice==1
+                work("Preparing A4 PDF…",{
+                    scanOutput108(this,ScanOutput108.PDF){out->
+                        ScanPdf108(PdfPlan108("DU scan",search=search,numbering="")).save(out,1,byteArrayOf(),::scannerReady108){
+                            scanSheet108(image,search,1)
+                        }
+                    }
+                },{back();message("PDF failed · try the image option")}){file->back();deliver(file,ScanOutput108.PDF)}
+            }.show()
+    }
+    internal fun openPdf(uri:Uri){
+        if(ScanPixels108.busy() || lens.taking){message("Wait for capture to finish");return}
+        val token=++epoch
+        state=State.WORK;stopLens();finder.visibility=View.INVISIBLE;actions.removeAllViews()
+        guide.text="Opening PDF…"
+        io.execute{
+            val result=runCatching{ScanStream108.open(this,uri){scannerReady108();check(!isDestroyed && !isFinishing)}}
+            runOnUiThread{
+                if(token!=epoch || isDestroyed || isFinishing){result.getOrNull()?.close();return@runOnUiThread}
+                result.onSuccess{stream->
+                    rangeScreen=ScanRange108(this,stream,io,{file->
+                        rangeScreen=null
+                        if(file==null || ScanPixels108.busy()){file?.delete();live()}else prepare(listOf(file),false)
+                    },::deliver).also{it.show()}
+                }.onFailure{
+                    live();toast("Check the PDF is unlocked, readable and has room to open")
+                }
+            }
         }
     }
     private fun textFile()=File(folder,entries[index].nameWithoutExtension+".txt")
@@ -917,7 +971,9 @@ class Scanner108Activity:ComponentActivity(){
             if(textFile().exists())row.add(key("Saved text"){read(image,openSaved=true)})
             buttons(*row.toTypedArray())
         }
-        buttons(key("Documents   ·   Layout, insights & PDF",true){documents()})
+        buttons(key("Documents   ·   Layout, insights & PDF",true){documents()},key("PDF / Share"){
+            photoPdf(image){libraryControls(image,originalView)}
+        })
         buttons(key("Camera"){live()},key("Export JPG"){
             exporting=file
             runCatching{startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg").addCategory(Intent.CATEGORY_OPENABLE)

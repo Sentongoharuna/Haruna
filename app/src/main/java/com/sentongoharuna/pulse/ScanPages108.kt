@@ -26,41 +26,14 @@ internal object ScanPages108{
         try{
             for((index,uri) in uris.withIndex()){
                 scannerReady108()
-                val local=File.createTempFile("desk108-source-",".pdf",c.cacheDir)
-                try{
-                    requireNotNull(c.contentResolver.openInputStream(uri)).use{src->
-                        local.outputStream().use{out->
-                            val chunk=ByteArray(65536)
-                            var size=0
-                            while(true){
-                                scannerReady108()
-                                val n=src.read(chunk);if(n<0)break
-                                size+=n;require(size<=120000000)
-                                out.write(chunk,0,n)
-                            }
+                ScanStream108.open(c,uri).use{pdf->
+                    require(pdf.count<=room-pages.size)
+                    for(i in 0 until pdf.count){
+                        pdf.page(i,layer=true){image,text->
+                            pages+=Leaf108(writePage(c.cacheDir,image),"PDF ${index+1}   /   Page ${i+1}",text)
                         }
                     }
-                    ParcelFileDescriptor.open(local,ParcelFileDescriptor.MODE_READ_ONLY).use{fd->
-                        PdfRenderer(fd).use{pdf->
-                            require(pdf.pageCount in 1..(room-pages.size))
-                            for(i in 0 until pdf.pageCount){
-                                scannerReady108()
-                                pdf.openPage(i).use{page->
-                                    val scale=2400.0/max(page.width,page.height)
-                                    val bitmap=Bitmap.createBitmap((page.width*scale).roundToInt().coerceAtLeast(1),(page.height*scale).roundToInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888)
-                                    try{
-                                        bitmap.eraseColor(Color.WHITE)
-                                        page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                        val layer=if(Build.VERSION.SDK_INT>=35)runCatching{
-                                            page.textContents.joinToString("\n"){it.text}.takeIf{it.isNotBlank() && it.length<=160000}
-                                        }.getOrNull() else null
-                                        pages+=Leaf108(writePage(c.cacheDir,bitmap),"PDF ${index+1}   /   Page ${i+1}",layer)
-                                    }finally{bitmap.recycle()}
-                                }
-                            }
-                        }
-                    }
-                }finally{local.delete()}
+                }
             }
             return pages
         }catch(e:Throwable){pages.forEach{it.file.delete()};throw e}

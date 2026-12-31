@@ -276,8 +276,9 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
             pdf.delete()
         }
         tap("Handwriting")
+        waitFor("cloud dialog"){!a.hasWindowFocus()}
         test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        SystemClock.sleep(850)
+        waitFor("cloud dismissed"){a.hasWindowFocus() && find("Original")!=null}
         tap("Original")
         waitFor("source view"){find("Corrected")!=null}
         tap("Camera")
@@ -285,6 +286,28 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         shot("Options")
         test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         SystemClock.sleep(500)
+        // Valid image streams with trailing padding exercise both historical caps.
+        val big=File(c.cacheDir,"range-proof.pdf")
+        val subset=File(c.cacheDir,"range-subset.pdf")
+        try{
+            val page=BitmapFactory.decodeFile(jpg.path)
+            val photo=try{ScanFiles108.encode(page,86)}finally{page.recycle()}
+            val padded=photo.copy(jpeg=photo.jpeg.copyOf(maxOf(photo.jpeg.size,1200000)))
+            ScanPdf108(PdfPlan108("Range",search=false)).save(big,110,byteArrayOf(),::scannerReady108){
+                PdfSheet108(padded,emptyList(),"Page ${it+1}")
+            }
+            check(big.length()>120000000L)
+            ScanStream108.open(c,Uri.fromFile(big)).use{input->
+                check(input.count==110)
+                input.export(subset,scanRange108("109","110",input.count),ScanOutput108.PDF,false){scannerReady108()}
+            }
+            ScanStream108.open(c,Uri.fromFile(subset)).use{check(it.count==2)}
+            ui{a.openPdf(Uri.fromFile(big))}
+            waitFor("PDF viewer"){!a.hasWindowFocus()}
+            shot("Range")
+            test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            waitFor("close viewer"){a.hasWindowFocus() && find("Import PDF")!=null}
+        }finally{big.delete();subset.delete()}
         tap("PDF page editor")
         tap("Insert scan")
         val scanLabel=java.text.SimpleDateFormat("dd MMM yyyy  ·  HH:mm:ss",java.util.Locale.getDefault()).format(java.util.Date(jpg.lastModified()))

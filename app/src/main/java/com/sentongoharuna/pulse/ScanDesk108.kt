@@ -152,7 +152,7 @@ internal class ScanDesk108(
         note("Imports become page images. Forms and signatures lose their function. Keep the originals. Output uses A4 and available text layers.")
         row(key("Add PDFs",true){a.choosePdfs()},key("Insert scan"){if(leaves.size<50)scans(false)else alert("Maximum 50 pages")},
             key("Book"){if(leaves.isNotEmpty())book() else alert("Add a scan first")})
-        if(leaves.isEmpty()){note("Add up to 50 pages from unlocked PDFs or the scanner.");return}
+        if(leaves.isEmpty()){note("Add up to 50 pages here. For longer files use Import PDF on the scanner screen.");return}
         val page=currentPage()
         group("Page ${cursor+1}   /   ${leaves.size}     ·     ${page.rotation}°")
         row(key("‹ Prev"){changePage(-1);editor()},key("View & edit",true){pageView()},key("Next ›"){changePage(1);editor()})

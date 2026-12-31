@@ -89,7 +89,7 @@ internal class ScanPdf108(private val plan:PdfPlan108,
         return out
     }
     fun save(file:File,count:Int,profile:ByteArray,checkReady:()->Unit,page:(Int)->PdfSheet108){
-        require(count in 1..100)
+        require(count>0)
         RandomAccessFile(file,"rw").use{f->
             out=f;f.setLength(0);offsets.clear();offsets+=0L
             write("%PDF-1.7\n%âãÏÓ\n")
