@@ -150,7 +150,7 @@ internal object ClearPage108 {
                 // A wide, smooth shadow has weaker local edges than pen strokes.
                 // Only brighten the centre of such a shadow on otherwise light paper.
                 val delta=maxOf(sample(x-near,y),sample(x+near,y),sample(x,y-near),sample(x,y+near))-v
-                val smooth=(20-max(0,delta)*2).coerceIn(0,20)
+                val smooth=(30-max(0,delta)*2).coerceIn(0,20)
                 val relief=if(bg>155 && gap in 4..78)
                     (248-v).coerceAtLeast(0)*smooth*(v-98).coerceIn(0,35)/700 else 0
                 val add=max(lift+ridge,relief)

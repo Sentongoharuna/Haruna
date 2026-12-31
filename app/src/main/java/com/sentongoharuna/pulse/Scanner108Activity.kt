@@ -364,7 +364,8 @@ class Scanner108Activity:ComponentActivity(){
         val page=f.main
         val type=page?.let{Sheet108.format(it.ratio((ratio*1000).toInt(),1000))}?:"Search"
         val count=if(f.papers.size==1)"1 SHEET" else "${f.papers.size} SHEETS"
-        stats.text="$count   /   $type   /   LIGHT ${(f.mean*100/255)}%"
+        val level=f.mean*100/255
+        stats.text=if(controls.width in 1..dp76(315))"$count · $type · $level%" else "$count   /   $type   /   LIGHT $level%"
         if(configuring)return
         lens.adjust(f,value("Light"),opt("Meter"))
         val outside=page!=null && surface.outside(page)
