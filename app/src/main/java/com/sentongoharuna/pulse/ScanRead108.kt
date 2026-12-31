@@ -27,9 +27,16 @@ internal object ScanRead108{
         }finally{id.close()}
         return result.toList()
     }
-    fun local(image:Bitmap,positions:MutableList<Ink108>?=null):Reading108{
+    val scripts=listOf("Latin","Chinese","Devanagari","Japanese","Korean")
+    fun local(image:Bitmap,positions:MutableList<Ink108>?=null,script:Int=0):Reading108{
         scannerReady108()
-        val client=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val client=when(script){
+            1->TextRecognition.getClient(com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build())
+            2->TextRecognition.getClient(com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions.Builder().build())
+            3->TextRecognition.getClient(com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build())
+            4->TextRecognition.getClient(com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions.Builder().build())
+            else->TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }
         val out=Reading108.Writer()
         try{
             val read=Tasks.await(client.process(InputImage.fromBitmap(image,0)),35,TimeUnit.SECONDS)

@@ -39,8 +39,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 30023
-        versionName = "300.23-main108.9"
+        versionCode = 30024
+        versionName = "300.24-main109.0"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -49,7 +49,7 @@ android {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
                 applicationIdSuffix = ".camera90"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 108.9"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 109.0"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -139,6 +139,9 @@ dependencies {
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    for (script in listOf("chinese","devanagari","japanese","korean")) {
+        implementation("com.google.android.gms:play-services-mlkit-text-recognition-$script:16.0.1")
+    }
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
     // RootEncoder owns the LIVE-only RTMPS encoder and muxer. CameraX remains
     // untouched for the other four modes and for their guarded capture path.

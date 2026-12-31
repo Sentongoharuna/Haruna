@@ -95,7 +95,7 @@ internal class ScanSurface108(c:Context):View(c){
     override fun onTouchEvent(event:MotionEvent):Boolean{
         val e=edit
         if(e==null){
-            if(photo!=null)return false
+            if(photo!=null)return super.onTouchEvent(event)
             if(event.actionMasked==MotionEvent.ACTION_UP)focus(event.x,event.y)
             return true
         }

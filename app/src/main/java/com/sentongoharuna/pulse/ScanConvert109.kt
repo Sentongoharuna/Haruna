@@ -120,21 +120,43 @@ internal object ScanConvert109 {
                 var pixels=0L
                 val used=mutableSetOf<String>()
                 for((idx,path) in parts.withIndex()){
-                    val body=StringBuilder()
+                    val body=SpannableStringBuilder()
+                    val rows=mutableListOf<Map<Int,String>>()
+                    var row=mutableMapOf<Int,String>()
+                    var first=0;var bold=false;var italic=false;var size=1f
+                    var paragraph=0;var alignment=Layout.Alignment.ALIGN_NORMAL
+                    fun style(span:Any,start:Int){
+                        if(start<body.length)body.setSpan(span,start,body.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                     val refs=linkedSetOf<String>()
-                    var cell="";var col=0
+                    var cell="";var col=0;var firstCell=0
                     parse(path){p,e->
                         if(e==2)when(p.name){
+                            "p"->{paragraph=body.length;alignment=Layout.Alignment.ALIGN_NORMAL}
+                            "r"->{first=body.length;bold=false;italic=false;size=1f}
+                            "b"->bold=p.attributeCount==0 || p.getAttributeValue(0)!="0"
+                            "i"->italic=true
+                            "sz"->if(word && p.attributeCount>0)size=((p.getAttributeValue(0).toFloatOrNull()?:24f)/24f).coerceIn(.75f,3f)
+                            "jc"->if(word && p.attributeCount>0)alignment=when(p.getAttributeValue(0)){
+                                "center"->Layout.Alignment.ALIGN_CENTER
+                                "right","end"->Layout.Alignment.ALIGN_OPPOSITE
+                                else->Layout.Alignment.ALIGN_NORMAL
+                            }
+                            "rPr"->if(!excel && !word){
+                                bold=p.getAttributeValue(null,"b")=="1"
+                                italic=p.getAttributeValue(null,"i")=="1"
+                                size=((p.getAttributeValue(null,"sz")?.toFloatOrNull()?:1200f)/1200f).coerceIn(.75f,3f)
+                            }
                             "t"->body.append(p.nextText())
                             "tab"->body.append('\t')
                             "br"->body.append('\n')
                             "blip"->for(i in 0 until p.attributeCount)if(p.getAttributeName(i)=="embed")refs+=p.getAttributeValue(i)
-                            "row"->col=0
+                            "row"->{col=0;row=mutableMapOf()}
                             "c"->{
                                 cell=p.getAttributeValue(null,"t").orEmpty()
                                 val letter=p.getAttributeValue(null,"r").orEmpty().takeWhile{it in 'A'..'Z'}.take(3)
                                 val target=letter.fold(0){a,b->a*26+(b-'A'+1)}
-                                repeat((target-col-1).coerceIn(0,32)){body.append("   |   ")}
+                                firstCell=body.length
                                 col=max(col+1,target)
                             }
                             "v"->if(excel){
@@ -143,14 +165,25 @@ internal object ScanConvert109 {
                             }
                         }
                         if(e==3)when(p.name){
-                            "p","row"->body.append('\n')
-                            "c"->body.append("   |   ")
+                            "r"->if(!excel){
+                                if(bold)style(android.text.style.StyleSpan(Typeface.BOLD),first)
+                                if(italic)style(android.text.style.StyleSpan(Typeface.ITALIC),first)
+                                if(size!=1f)style(android.text.style.RelativeSizeSpan(size),first)
+                            }
+                            "p"->{
+                                body.append('\n')
+                                if(alignment!=Layout.Alignment.ALIGN_NORMAL)style(android.text.style.AlignmentSpan.Standard(alignment),paragraph)
+                            }
+                            "tc"->if(word && body.endsWith("\n"))body.replace(body.length-1,body.length,"    |    ")
+                            "tr"->if(word)body.append('\n')
+                            "row"->if(excel){require(rows.size<10000);rows+=row;body.append('\n')}
+                            "c"->if(excel){row[col]=body.substring(firstCell,body.length);body.append('\t')}
                         }
                         require(body.length<=250000)
                     }
                     val w=if(word)595 else 842
                     val h=if(word)842 else 595
-                    if(body.isNotBlank()){
+                    if(excel && rows.isNotEmpty())SheetGrid109.print(rows,paint,::page) else if(body.isNotBlank()){
                         val layout=StaticLayout.Builder.obtain(body,0,body.length,paint,w-72).setIncludePad(false).setLineSpacing(3f,1f).build()
                         var line=0
                         while(line<layout.lineCount){

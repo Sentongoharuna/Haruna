@@ -86,7 +86,7 @@ internal object ClearPage108 {
             step*((u-.5f)*tilt+smooth[left]+(smooth[min(n-1,left+1)]-smooth[left])*(f-left))
         }
     }
-    private fun mix(a:Int,b:Int,t:Int):Int{
+    internal fun mix(a:Int,b:Int,t:Int):Int{
         fun channel(s:Int)=(((a shr s and 255)*(256-t)+(b shr s and 255)*t+128) shr 8) shl s
         return -0x1000000 or channel(16) or channel(8) or channel(0)
     }
@@ -159,7 +159,12 @@ internal object ClearPage108 {
                 val smooth=(30-max(0,delta)*2).coerceIn(0,20)
                 val relief=if(bg>155 && gap in 4..78)
                     (248-v).coerceAtLeast(0)*smooth*(v-98).coerceIn(0,35)/700 else 0
-                val add=max(lift+ridge,relief)
+                // Light folds often have one gradual side and one bright lip.
+                // Retain thin rules and letters with strong transitions on both sides.
+                val adjacent=maxOf(sample(x-1,y),sample(x+1,y),sample(x,y-1),sample(x,y+1))-v
+                val ridgeLight=if(gap in 12..85 && v>=125 && bg>=167)
+                    (250-v).coerceAtLeast(0)*(19-adjacent).coerceIn(0,10)/10 else 0
+                val add=maxOf(lift+ridge,relief,ridgeLight)
                 p[i]=-0x1000000 or (min(255,r+add) shl 16) or (min(255,g+add) shl 8) or min(255,b+add)
             }
         }

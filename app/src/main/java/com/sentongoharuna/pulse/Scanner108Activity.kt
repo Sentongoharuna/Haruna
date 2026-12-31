@@ -275,6 +275,7 @@ class Scanner108Activity:ComponentActivity(){
         preview.addView(finder);preview.addView(surface)
         surface.focus={x,y->if(available()){lens.focus(x,y);message("Focus set")}}
         surface.changed={edits[selected]=it;editor()}
+        surface.setOnClickListener{if(state==State.RESULT || state==State.TONE)surface.photo?.let(::inspectSheet)}
         controls.pad76(8,6)
         controls.add76(stats,-1,26);controls.add76(guide,-1,29);controls.add76(actions)
         arrange()
@@ -674,7 +675,8 @@ class Scanner108Activity:ComponentActivity(){
             }
             "Remove answers"->AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Clear blue and red ink?")
-                .setMessage("Matching printed colours and signatures can also disappear. Black answers need Smart eraser. Compare before saving.")
+                .setMessage("Matching printed colours and signatures can also disappear. For black or pencil answers choose a scan of the same blank form. All extra writing can be removed. Compare before saving.")
+                .setNeutralButton("Blank form"){_,_->pick(blank=true)}
                 .setNegativeButton("Cancel",null).setPositiveButton("Clear ink"){_,_->transform{ScanVision109.improve(it,name,::scannerReady108)}}.show()
             "Blueprint","Old photo"->work("Processing $name…",{
                 val raw=ScanPixels108.correct(requireNotNull(source),current)
@@ -748,13 +750,50 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
 
-    private fun pick(angle:Boolean=false){
+    private fun pick(angle:Boolean=false,blank:Boolean=false){
         if(!ScanPixels108.busy() && !lens.taking)runCatching{
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),if(angle)47 else 44)
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),if(blank)55 else if(angle)47 else 44)
         }.onFailure{message("No photo picker available")}
+    }
+    private fun removeUsingBlank(uri:Uri){
+        val page=rendered?:return
+        val image=page.image
+        val w=image.width;val h=image.height
+        work("Checking printed lines against blank…",{
+            val file=ScanConvert109.stage(this,uri)
+            val raw=try{ScanPixels108.decode(file)}finally{file.delete()}
+            val blank=try{
+                val outline=ScanPixels108.inspect(raw).main?.takeIf{!it.clipped && it.area>.25f}
+                    ?:Sheet108.Paper(Sheet108.full,1f,0)
+                require(abs(outline.ratio(raw.width,raw.height)*h/w-1)<.055f)
+                Finish108.render(raw,Correction108(outline),PageTone108(PaperFinish108.MAGIC),restore=true).image
+            }finally{raw.recycle()}
+            val reference=try{
+                val resized=Bitmap.createScaledBitmap(blank,w,h,true)
+                try{ScanVision109.pixels(resized)}finally{if(resized!==blank)resized.recycle()}
+            }finally{blank.recycle()}
+            val pixels=ScanVision109.pixels(image)
+            val changed=AnswerSheet109.clear(pixels,reference,w,h,::scannerReady108)
+            require(changed>0 && changed<w*h/8)
+            Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+        },{showResult(false);message("No reliable match · check alignment or use Smart eraser")}){result->
+            showResult(false)
+            val view=PageView108(this).apply{display(result)}
+            val container=FrameLayout(this).apply{addView(view,FrameLayout.LayoutParams(-1,dp76(resources.configuration.screenHeightDp/2)))}
+            AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Check all printed text · pinch to zoom")
+                .setView(container).setNegativeButton("Discard",null)
+                .setPositiveButton("Use copy"){_,_->
+                    rendered=page.copy(image=result);draft=null;lastEdit="Answers cleared";showResult(false)
+                }.show()
+        }
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?){
         super.onActivityResult(code,result,data)
+        if(code==55){
+            if(result==RESULT_OK && state==State.RESULT)data?.data?.let(::removeUsingBlank)
+            return
+        }
         if(code in 52..54){
             if(result==RESULT_OK && data!=null && state==State.LIVE)inputs(code,data)
             return
@@ -878,8 +917,10 @@ class Scanner108Activity:ComponentActivity(){
                     result(PageTone108(),restore=false)
                 }
                 batch && detected?.clipped==false && !ScanPixels108.busy()->save(true)
-                !batch && !inCapture && opt("Instant") && options.size==1 && detected!=null &&
-                    !detected.clipped && detected.area>=.18f && !ScanPixels108.busy()->result()
+                !batch && !inCapture && opt("Instant") && options.size==1 &&
+                    ((detected!=null && !detected.clipped && detected.area>=.14f) ||
+                        (detected==null && win.frame.mean>170 && opt("Restore") && value("Mode")!=3)) &&
+                    !ScanPixels108.busy()->result()
                 else->editor()
             }
         }
@@ -1009,6 +1050,26 @@ class Scanner108Activity:ComponentActivity(){
         actions.add76(scroll)
         selectedKey?.let{key->scroll.post{scroll.scrollTo(max(0,key.left-(scroll.width-key.width)/2),0)}}
     }
+    private fun inspectSheet(image:Bitmap){
+        val dialog=android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        val page=PageView108(this)
+        val body=row76(true)
+        body.setBackgroundColor(base108)
+        body.add76(page,-1,0,1f)
+        body.add76(row76().apply{
+            add76(key("Fit"){page.fit(false)},0,48,1f,3)
+            add76(key("Width"){page.fit(true)},0,48,1f,3)
+            add76(key("Done",true){dialog.dismiss()},0,48,1f,3)
+        })
+        ViewCompat.setOnApplyWindowInsetsListener(body){v,i->
+            val safe=i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);i
+        }
+        dialog.setContentView(body)
+        dialog.setOnDismissListener{page.display(null)}
+        dialog.show()
+        page.display(image)
+    }
     private fun showResult(adjust:Boolean){
         val page=rendered?:return
         val image=page.image
@@ -1019,7 +1080,8 @@ class Scanner108Activity:ComponentActivity(){
         guide.text=when{
             page.merged>0->"Two angles combined · compare before saving"
             page.marks.isNotEmpty()->"Check before saving · "+page.alert()
-            recipe.mode==PaperFinish108.MAGIC->"Clean white page  ·  Check faint marks"
+            page.tilt!=0f->"Aligned %.1f°  ·  Tap paper to zoom".format(Locale.US,abs(page.tilt))
+            recipe.mode==PaperFinish108.MAGIC->"Tap paper to zoom  ·  Check faint marks"
             recipe.mode==PaperFinish108.PAPER->"Soft paper  ·  Fine writing"
             recipe.mode==PaperFinish108.COLOUR->"Colour detail  ·  Stamps and graphics"
             recipe.mode==PaperFinish108.INK->"Light print  ·  Reduced ink"
@@ -1038,13 +1100,20 @@ class Scanner108Activity:ComponentActivity(){
         }
         filterStrip(adjust)
         if(!adjust){
-            buttons(key(if(restorePage)"Clean on" else "Clean off",restorePage){
+            val row=row76()
+            fun item(label:String,active:Boolean=false,width:Int=80,action:()->Unit){
+                row.add76(key(label,active,action),width,42,0f,3)
+            }
+            item(if(restorePage)"Clean on" else "Clean off",restorePage){
                 result(if(restorePage)PageTone108() else PaperFinish108.preset(defaultFilter()),restore=!restorePage)
-            },key("New document"){textCopy(image)},key("PDF / Share",true){
-                photoPdf(surface.photo?:image){showResult(false)}
-            })
-            buttons(key("Enhance"){showResult(true)},key("Inspect",page.marks.isNotEmpty()){inspect(page)},key("Two angles"){glare()})
-            buttons(key("Crop"){editor()},key("Compare"){compare()},key("Save",true){save(false)})
+            }
+            item("New document",width=116){textCopy(image)}
+            item("Enhance"){showResult(true)}
+            item("Inspect",page.marks.isNotEmpty()){inspect(page)}
+            item("Two angles",width=95){glare()}
+            item("Zoom"){inspectSheet(surface.photo?:image)}
+            actions.add76(HorizontalScrollView(this).apply{addView(row)})
+            buttons(key("Crop"){editor()},key("Compare"){compare()},key("PDF / Share"){photoPdf(image){showResult(false)}},key("Save",true){save(false)})
             return
         }
         val names=PageTone108.names
@@ -1200,19 +1269,19 @@ class Scanner108Activity:ComponentActivity(){
         }
     }
     private fun textFile()=File(folder,entries[index].nameWithoutExtension+".txt")
-    private fun read(image:Bitmap,key:String?=null,openSaved:Boolean=false,hint:String?=null){
+    private fun read(image:Bitmap,key:String?=null,openSaved:Boolean=false,hint:String?=null,script:Int=0){
         val file=textFile()
         work(if(key==null)"Reading on device…" else "Reading with Google Cloud Vision…",{
             val saved=if(file.isFile)file.readText() else null
             val review=when{
                 openSaved && saved!=null->Reading108(saved,emptyList(),emptyList(),emptyList())
-                key==null->ScanRead108.local(image)
+                key==null->ScanRead108.local(image,script=script)
                 else->ScanRead108.remote(image,key,hint)
             }
             review to saved
         },{
             libraryControls(image)
-            message(if(key==null)"Recognition failed · try a clearer scan" else "Cloud unavailable · check key, quota and network")
+            message(if(script!=0)"Model unavailable · connect to Google Play and retry" else if(key==null)"Recognition failed · try a clearer scan" else "Cloud unavailable · check key, quota and network")
         }){(review,saved)->
             state=State.PROOF
             val panel=ProofPage108(this,review,image,saved)
@@ -1350,7 +1419,12 @@ class Scanner108Activity:ComponentActivity(){
         actions.removeAllViews()
         buttons(key("‹  Prev"){library(index-1)},key(if(originalView)"Corrected" else "Original"){library(index,!originalView)},key("Next  ›"){library(index+1)})
         if(!originalView){
-            val row=mutableListOf<View>(key("Offline OCR",true){read(image)},key("Handwriting · Cloud"){cloud(image)}.apply{isSingleLine=false;maxLines=2})
+            val row=mutableListOf<View>(key("Offline OCR",true){read(image)},key("Scripts"){
+                AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("On device · Google Play may download a model")
+                    .setItems(ScanRead108.scripts.toTypedArray()){_,i->read(image,script=i)}
+                    .setNegativeButton("Cancel",null).show()
+            },key("Handwriting · Cloud"){cloud(image)}.apply{isSingleLine=false;maxLines=2})
             if(textFile().exists())row.add(key("Saved text"){read(image,openSaved=true)})
             buttons(*row.toTypedArray())
         }

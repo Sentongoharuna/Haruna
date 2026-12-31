@@ -8,7 +8,7 @@ internal fun scannerReady108(){
     check(!Thread.currentThread().isInterrupted && !ScanPixels108.busy()){"Scanner paused for recording"}
 }
 
-internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val merged:Int=0,val alignment:Float=0f){
+internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val merged:Int=0,val alignment:Float=0f,val tilt:Float=0f){
     companion object{
         private fun Bitmap.pixels()=IntArray(width*height).also{getPixels(it,0,width,0,0,width,height)}
         private fun second(file:File,w:Int,h:Int):IntArray{
@@ -42,14 +42,15 @@ internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val
                 val b=second(alternate,w,h)
                 Paper108.merge(pixels,b,w,h,::scannerReady108)
             }else 0
-            val shift=if(restore)ClearPage108.align(pixels,w,h,::scannerReady108) else 0f
-            val marks=Paper108.inspect(pixels,w,h)
-            if(restore && r.mode<PaperFinish108.MAGIC)ClearPage108.flatten(pixels,w,h,::scannerReady108)
-            scannerReady108()
-            if(restore || r!=PageTone108() || merged>0){
+            val marks=Paper108.inspect(pixels,w,h).toMutableList()
+            val (tilt,shift)=if(restore){
+                PaperGeometry109.finish(pixels,w,h,r,abs(edit.skew)<.05f,marks,::scannerReady108)
+            }else{
                 Paper108.apply(pixels,w,h,r,::scannerReady108)
-                page.setPixels(pixels,0,w,0,0,w,h)
+                0f to 0f
             }
+            scannerReady108()
+            page.setPixels(pixels,0,w,0,0,w,h)
             if(r.enlarge && max(w,h)<1800){
                 scannerReady108()
                 val factor=min(2f,2000f/max(w,h))
@@ -57,9 +58,9 @@ internal data class Finish108(val image:Bitmap,val marks:List<Paper108.Mark>,val
                 if(scaled!==page)page.recycle()
                 return Finish108(scaled,marks.map{m->
                     Paper108.Mark((m.x*factor).toInt(),(m.y*factor).toInt(),(m.right*factor).toInt(),(m.bottom*factor).toInt(),m.fault)
-                },merged,shift)
+                },merged,shift,tilt)
             }
-            return Finish108(page,marks,merged,shift)
+            return Finish108(page,marks,merged,shift,tilt)
         }
     }
     fun alert()=marks.map{it.fault.label}.distinct().joinToString(" · ")

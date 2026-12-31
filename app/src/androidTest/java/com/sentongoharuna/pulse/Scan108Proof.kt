@@ -164,6 +164,11 @@ internal fun scannerProof108(test:Instrumentation,c:Context){
         ui{a.importPhoto(Uri.fromFile(sample))}
         waitFor("automatic finish"){find("Compare")!=null && find("Magic Pro")!=null}
         shot("Magic")
+        ui{check(a.surface.performClick())}
+        waitFor("paper view open"){!a.hasWindowFocus()}
+        shot("FullPaper")
+        test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitFor("return from paper view"){a.hasWindowFocus() && find("Compare")!=null}
         tap("Tools")
         waitFor("PageTools open"){!a.hasWindowFocus()}
         shot("PageTools")

@@ -71,7 +71,7 @@ internal object ScanPixels108{
         return Sheet108.inspect(data,w,h)
     }
     fun inspect(src:Bitmap):Sheet108.Frame{
-        val scale=min(1f,420f/max(src.width,src.height))
+        val scale=min(1f,800f/max(src.width,src.height))
         val w=(src.width*scale).toInt();val h=(src.height*scale).toInt()
         require(w>=12 && h>=12){"Image too small"}
         val small=Bitmap.createScaledBitmap(src,w,h,true)
@@ -82,7 +82,7 @@ internal object ScanPixels108{
             val p=y[i]
             y[i]=((p shr 16 and 255)*77+(p shr 8 and 255)*150+(p and 255)*29) shr 8
         }
-        return Sheet108.inspect(y,w,h)
+        return PaperGeometry109.inspect(y,w,h,::checkWork)
     }
     fun decode(file:File,edgeLimit:Int=3200):Bitmap{
         checkWork()
@@ -227,7 +227,7 @@ internal object ScanPixels108{
                 score=quality
                 val kind=Sheet108.kind(result.text,ratio,columns)
                 val label=if(layout=="Receipt" && kind in listOf("Document","Book"))layout else kind
-                best=initial.copy(kind=label,angle=angle,skew=-(slopes.getOrNull(slopes.size/2)?:0f))
+                best=initial.copy(kind=label,angle=angle,skew=if(slopes.size in 1..2)-(slopes.last()) else 0f)
             }
         }catch(_:Exception){
             // Keep the best completed pass if recognition is unavailable.
