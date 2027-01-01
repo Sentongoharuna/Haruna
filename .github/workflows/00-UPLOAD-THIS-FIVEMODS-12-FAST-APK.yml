@@ -1,4 +1,4 @@
-name: 00 - DU 287.30 INSTRUMENT DETAIL PASS MANUAL GATE
+name: 00 - DU 289.40 CAMERA TOOL GUIDES MANUAL GATE
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run all 32 bounded device tests
+      - name: Run all 40 bounded device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -44,7 +44,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28730-INSTRUMENT-DETAIL-PASS-DEVICE-EVIDENCE-${{ github.run_number }}
+          name: DU28940-CAMERA-TOOL-GUIDES-DEVICE-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -52,6 +52,6 @@ jobs:
       - name: Upload verified baseline APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28730-INSTRUMENT-DETAIL-PASS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28940-CAMERA-TOOL-GUIDES-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

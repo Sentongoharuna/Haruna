@@ -230,6 +230,7 @@ open class DevelopUgandaPhotoSuiteActivity :
     }
 
     override fun onDestroy() {
+        if (::directorView.isInitialized) directorView.dispose()
         uiHandler.removeCallbacksAndMessages(
             null
         )

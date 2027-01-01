@@ -186,6 +186,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var cameraUiReady = false
     private var cameraActivityResumed = false
     private var cameraPreviewStreaming = false
+        set(value) {
+            field = value
+            if (!value) {
+                headFocusCandidate = null
+                headFocusSamples = 0
+                lightScopeSample = null
+                motionEventsView?.reset()
+            }
+            if (::recordButton.isInitialized) recordButton.waitingForPreview = !value
+        }
     private var cameraPreviewRecoveryAttempts = 0
     private var cameraRecoveryView: TextView? = null
     private var advancedCameraHudAttached = false
@@ -276,7 +286,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private lateinit var locationView: TextView
     private lateinit var weatherView: TextView
     private lateinit var systemView: TextView
-    private lateinit var recordButton: Button
+    private lateinit var recordButton: ProfessionalRecordButton
     private lateinit var lensButton: Button
     private lateinit var torchButton: Button
     private lateinit var zoomSeek: SeekBar
@@ -574,7 +584,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                     directorOverlayView.setDirectorEnabled(
-                        directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                        headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                     )
                 }
 
@@ -584,8 +594,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (
-                    (directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (motionEventsEnabled() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     !cleanModeEnabled &&
+                    cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
                     ::directorOverlayView.isInitialized &&
                     previewView.width > 0 &&
@@ -601,7 +612,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (
                         bitmap != null
                     ) {
-                        if (directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF") {
+                        if (headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF") {
                             directorOverlayView.submitFrame(
                                 bitmap,
                                 isDirectorPeopleMode()
@@ -619,7 +630,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
                         try {
-                            DevelopUgandaV277LightingExposure.analysePreview(
+                            motionEventsView?.submitFrame(bitmap)
+                            lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
                                 this@DevelopUgandaCameraActivity,
                                 bitmap,
                                 v277PrimaryFaceX.takeIf { SystemClock.elapsedRealtime() - v277LastFaceSeenMs < 1800L },
@@ -633,7 +645,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 uiHandler.postDelayed(
                     this,
-                    if (v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) 620L else 1100L
+                    when {
+                        objectTrackingActive() -> 340L
+                        headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
+                            DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
+                        else -> 1100L
+                    }
                 )
             }
         }
@@ -1365,7 +1382,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         showRecordingRecoveryNoticeIfNeeded()
         startAutoViewDescription()
         startShotAssistLoop()
-        startDirectorLoop()
         requestPermissionsAndStart()
         v267ConsumePendingQuickPreset()
         uiHandler.post(tick)
@@ -2241,6 +2257,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_MODES,
         ) ?: intArrayOf()
 
+    internal fun v247DetailProfile(): String = v254Text("detail_profile", "AUTO")
+
+    internal fun v247SetDetailProfile(profile: String): String {
+        if (recording != null) return "STOP RECORDING BEFORE CHANGING IMAGE DETAIL"
+        if (!cameraPreviewStreaming || captureModes[captureModeIndex] == "PHOTO") {
+            return "OPEN A LIVE VIDEO PREVIEW TO CHANGE IMAGE DETAIL"
+        }
+        require(profile in setOf("AUTO", "TEXTURE", "LOW LIGHT", "MOTION"))
+        v254PutText("detail_profile", profile)
+        v247AdaptiveDetailEnabled = true
+        return v247ApplyAdaptiveDetail(applyHighlightProtection = false)
+    }
+
+    internal fun v247ActiveDetailSummary(): String = when {
+        captureModes[captureModeIndex] == "PHOTO" -> "IMAGE DETAIL PROFILES APPLY TO VIDEO"
+        !cameraPreviewStreaming -> "WAITING FOR PREVIEW"
+        !v247AdaptiveDetailEnabled -> "PHONE ISP / BASE PROFILE"
+        else -> v247LastDetailStatus
+    }
+
     internal fun v247DetailLabel(): String {
         return if (v247AdaptiveDetailEnabled) {
             when {
@@ -2342,7 +2378,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
-    internal fun v247ApplyAdaptiveDetail(): String {
+    internal fun v247ApplyAdaptiveDetail(applyHighlightProtection: Boolean = true): String {
         val cam =
             camera
                 ?: return "ADAPTIVE DETAIL • CAMERA NOT READY"
@@ -2382,12 +2418,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 )
                     ?: intArrayOf()
 
-            val lowLight =
-                v247IsLowLightScene()
-
-            val motion =
-                cameraShakeScore >=
-                    0.35f
+            val profile = v247DetailProfile()
+            val lowLight = profile == "LOW LIGHT" || (profile == "AUTO" && v247IsLowLightScene())
+            val motion = profile == "MOTION" || (profile == "AUTO" && cameraShakeScore >= 0.35f)
 
             var noiseLabel =
                 "NR ISP"
@@ -2520,6 +2553,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             if (
+                applyHighlightProtection &&
                 v246HighlightProtectEnabled &&
                 !isInterviewCamera() &&
                 v244ShutterAngle == 0 &&
@@ -2919,6 +2953,110 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var headFocusOn = false
+    private var headFocusCandidate: Int? = null
+    private var headFocusSamples = 0
+    private var headFocusLastSample = 0L
+    private var headFocusLastRequest = 0L
+
+    private fun headFocusActive(): Boolean =
+        headFocusOn && useFront && v255SubjectTracking == "OFF"
+
+    internal fun headFocusStatus(): String = when {
+        !headFocusOn -> "OFF"
+        !useFront -> "SWITCH TO FRONT CAMERA"
+        !headFocusActive() -> "PAUSED BY SUBJECT TRACKING"
+        !cameraPreviewStreaming -> "WAITING FOR PREVIEW"
+        else -> "LOOK TOWARD CAMERA"
+    }
+
+    internal fun setHeadFocusEnabled(enabled: Boolean) {
+        headFocusOn = enabled && currentCameraPage() == DevelopUgandaCameraPage.MAIN
+        headFocusCandidate = null
+        headFocusSamples = 0
+    }
+
+    private fun acceptFrontFacePose(id: Int?, x: Float, y: Float, area: Float, yaw: Float, pitch: Float) {
+        if (!headFocusActive() || !cameraActivityResumed || !cameraPreviewStreaming ||
+            cleanModeEnabled || focusLockActive || operatorLocked
+        ) return
+        val now = SystemClock.elapsedRealtime()
+        if (id == null || !isHeadFocusPose(x, y, area, yaw, pitch)) {
+            headFocusSamples = 0
+            return
+        }
+        if (headFocusCandidate != id || now - headFocusLastSample > 1900L) {
+            headFocusCandidate = id
+            headFocusSamples = 0
+        }
+        headFocusLastSample = now
+        headFocusSamples += 1
+        if (headFocusSamples >= 2 && now - headFocusLastRequest >= 2700L) {
+            headFocusLastRequest = now
+            tapToFocus(x * previewView.width, y * previewView.height)
+        }
+    }
+
+    private var motionEventsView: DevelopUgandaMotionEventsView? = null
+
+    private fun motionEventsEnabled() = motionSensitivity() != "OFF"
+
+    internal fun motionSensitivity(): String = motionEventsView?.sensitivity ?: "OFF"
+    internal fun motionPolarity(): String = motionEventsView?.polarity ?: "BOTH"
+    internal fun setMotionSensitivity(value: String) { motionEventsView?.configure(nextSensitivity = value) }
+    internal fun setMotionPolarity(value: String) { motionEventsView?.configure(nextPolarity = value) }
+
+    internal fun motionEventsReading(): String = when {
+        !motionEventsEnabled() -> "MOTION EVENTS OFF"
+        cleanModeEnabled -> "MOTION EVENTS PAUSED IN CLEAN VIEW"
+        !cameraPreviewStreaming -> "WAITING FOR LIVE PREVIEW"
+        else -> motionEventsView?.readout().orEmpty()
+    }
+
+    private var lightScopeSample: DevelopUgandaV277LightingExposure.Snapshot? = null
+
+    internal fun lightScopeReading(): String {
+        if (!cameraPreviewStreaming) return "WAITING FOR LIVE PREVIEW"
+        if (!DevelopUgandaV277LightingExposure.bool(this, "lighting_coach", true)) {
+            return "ENABLE LIGHTING COACH TO SAMPLE THE PREVIEW"
+        }
+        if (cleanModeEnabled) return "PREVIEW SAMPLING PAUSED IN CLEAN VIEW"
+        val sample = lightScopeSample?.takeIf { it.meanLuma >= 0 && it.isFresh() }
+            ?: return "WAITING FOR LIGHT SAMPLE"
+        return buildString {
+            append("PREVIEW LUMA  ${sample.meanLuma} / 255")
+            if (sample.centerLuma >= 0) append("   CENTER  ${sample.centerLuma} / 255")
+            append("\nNEAR BLACK  ${sample.shadowPct}%    NEAR WHITE  ${sample.highlightPct}%")
+            if (sample.flickerRisk) append("\nPOSSIBLE FLICKER")
+        }
+    }
+
+    private var nightPreviewModeApplied = "OFF"
+
+    internal fun nightPreviewMode(): String = when {
+        Build.VERSION.SDK_INT < 33 -> "UNAVAILABLE"
+        else -> nightPreviewModeApplied
+    }
+
+    internal fun setNightPreviewMode(mode: String) {
+        if (Build.VERSION.SDK_INT < 33 || !::previewView.isInitialized) return
+        if (mode !in setOf("OFF", "SOFT", "STRONG", "MONO")) return
+        if (applyNightPreview(mode)) {
+            v254PutText("night_preview", mode)
+            toast("NIGHT VIEW • $mode • PREVIEW ONLY")
+        } else {
+            toast("NIGHT VIEW UNAVAILABLE ON THIS DEVICE")
+        }
+    }
+
+    private fun applyNightPreview(mode: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        return runCatching {
+            previewView.setRenderEffect(DevelopUgandaNightPreview.create(mode))
+            nightPreviewModeApplied = mode
+        }.isSuccess
+    }
+
     private fun buildUi() {
         root = FrameLayout(this).apply {
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
@@ -2941,6 +3079,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
         )
 
+        if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+            applyNightPreview(v254Text("night_preview", "OFF"))
+            motionEventsView = DevelopUgandaMotionEventsView(this).also {
+                root.addView(it, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ))
+            }
+        }
         v261ApplyAnamorphicPreview()
 
         previewModeToneView =
@@ -3042,11 +3189,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         directorOverlayView =
             DevelopUgandaDirectorOverlayView(
                 this,
-                interviewObservationsEnabled = isInterviewCamera()
+                interviewObservationsEnabled = isInterviewCamera(),
+                compactSubjectGuide = currentCameraPage() == DevelopUgandaCameraPage.MAIN,
             ).apply {
                 tag = "gi6_optional_camera_director"
                 setDirectorEnabled(
-                    directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                    headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                 )
                 visibility = if (directorEnabled || v255SubjectTracking != "OFF") View.VISIBLE else View.GONE
 
@@ -3075,7 +3223,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     ),
                 )
 
+                if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+                    setCompactSubjectLostListener { updateSubjectZoom(null, null, null) }
+                }
+                if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+                    onFrontFacePose = this@DevelopUgandaCameraActivity::acceptFrontFacePose
+                }
                 setPrimaryFaceListener { x, y, area ->
+                    if (!cameraActivityResumed || !cameraPreviewStreaming) return@setPrimaryFaceListener
+                    if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+                        updateSubjectZoom(x, y, area)
+                    }
+                    if (objectTrackingActive()) {
+                        v255ApplyTrackedFaceMetering(x, y, area)
+                        return@setPrimaryFaceListener
+                    }
                     v277PrimaryFaceX = x
                     v277PrimaryFaceY = y
                     v277PrimaryFaceArea = area
@@ -4796,9 +4958,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 )
                             }
 
-                            if (v255SubjectTracking == "TAP FACE") {
-                                v255ArmTapTracking(event.x, event.y)
-                            }
+                            v255ArmTapTracking(event.x, event.y)
 
                             tapToFocus(
                                 event.x,
@@ -8600,7 +8760,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun isDirectorPeopleMode(): Boolean {
-        if (v255SubjectTracking != "OFF" || v251FaceExposurePriority || v259SmartExposureAssistOn) {
+        if (headFocusActive() || v255SubjectTracking != "OFF" || v251FaceExposurePriority || v259SmartExposureAssistOn) {
             return true
         }
 
@@ -8634,7 +8794,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ::directorOverlayView.isInitialized
         ) {
             directorOverlayView.setDirectorEnabled(
-                directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
 
             directorOverlayView.visibility =
@@ -11017,7 +11177,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 PreviewView.StreamState.IDLE -> {
                     cameraPreviewStreaming = false
                     if (cameraUiReady && cameraActivityResumed) {
-                        showCameraRecoveryState("STARTING CAMERA", actionable = false)
+                        val message = if (recording != null) {
+                            "PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED"
+                        } else {
+                            "STARTING CAMERA"
+                        }
+                        showCameraRecoveryState(message, actionable = false)
                         scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
                     }
                 }
@@ -11228,6 +11393,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
+        cameraPreviewStreaming = false
+        if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
+        subjectZoomBaseline = null
+        subjectZoomLastSeen = 0L
         coreFocusGeneration += 1L
 
         applyThermalSafeProfileIfNeeded()
@@ -11532,7 +11701,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             refreshHud()
+            if (!cameraPreviewStreaming) {
+                scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+            }
         } catch (e: Exception) {
+            releaseIdleCameraOwnership(clearProvider = false)
             if (
                 selectedCameraDeviceId !=
                     null
@@ -11549,9 +11722,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     "Camera ID $failedId cannot use this capture profile • returning to ${if (useFront) "front" else "back"} camera"
                 )
 
-                uiHandler.post {
-                    bindCamera()
-                }
+                uiHandler.post { bindCamera() }
             } else {
                 toast(
                     "Selected camera is unavailable"
@@ -13569,6 +13740,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun resumeCameraRuntime() {
+        startDirectorLoop()
         DevelopUgandaV272FieldSoundContinuity.setActiveProject(
             this,
             v260ProjectName(),
@@ -13635,6 +13807,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onPause() {
         cameraActivityResumed = false
+        motionEventsView?.reset()
+        uiHandler.removeCallbacks(directorRunnable)
+        if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
         if (!cameraUiReady) {
             super.onPause()
@@ -14518,6 +14693,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun toggleRecording() {
+        if (recording == null && (!cameraActivityResumed || !cameraPreviewStreaming)) {
+            toast("Wait for the camera preview before capturing")
+            return
+        }
         if (captureModes[captureModeIndex] == "PHOTO") {
             takePhoto()
             return
@@ -14746,6 +14925,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }
                             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
                             recordButton.text = "■ STOP"
+                            DevelopUgandaCaptureFeedback.recordingStarted(recordButton)
                             recordButton.isEnabled = true
                             reportRecordState.setRecordingState(true)
                             if (isStatusCamera()) {
@@ -14903,6 +15083,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 v272SaveReferenceFromTake(cleanUri, diagnosticName, recordStartUtc)
                             }
 
+                            if (hadError || safetyResult != null) {
+                                DevelopUgandaCaptureFeedback.recordingFinished(
+                                    recordButton, !hadError && safetyResult?.ok == true,
+                                )
+                            }
                             recording = null
                             val releaseCameraNow =
                                 releaseAfterRecordingFinalizes ||
@@ -15695,10 +15880,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun yesNo(value: Boolean): String = if (value) "SUPPORTED" else "UNAVAILABLE"
 
+    private fun objectTrackingActive() =
+        v255SubjectTracking == "TAP OBJECT" || v255SubjectTracking == "AUTO OBJECT" ||
+            DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking)
+
     internal fun v287FocusModeLabel(): String = when {
         focusLockActive -> "AF LOCK"
         v255SubjectTracking == "PRIMARY FACE" -> "FACE TRACK"
         v255SubjectTracking == "TAP FACE" -> "TOUCH TRACK"
+        objectTrackingActive() -> v255SubjectTracking
         else -> "CONTINUOUS"
     }
 
@@ -15708,6 +15898,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE" -> v255SetSubjectTrackingMode(mode)
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -15771,12 +15962,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val recordState = when {
             recording != null -> "ROLLING"
             ::recordButton.isInitialized && !recordButton.isEnabled -> "FINALISING"
+            !cameraPreviewStreaming -> "WAITING FOR PREVIEW"
             else -> "STANDBY"
         }
         val aperture = v288AvailableApertureLabel()
         return buildString {
             append("VIDEO • ")
             append(recordState)
+            if (nightPreviewModeApplied != "OFF") append(" • NIGHT VIEW ${nightPreviewModeApplied}")
             append(" • ")
             append(v253QualityLabel())
             append(" • LOOK ")
@@ -16892,6 +17085,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             v257BitrateModeState = json.optString("bitrate", v257BitrateModeState)
             v256TimecodeModeState = json.optString("timecode", v256TimecodeModeState)
             v255SubjectTracking = json.optString("tracking", v255SubjectTracking)
+            if (objectTrackingActive() && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+                v255SubjectTracking = "OFF"
+            }
             v257Prefs().edit().putString("bitrate_mode", v257BitrateModeState).apply()
             v256Prefs().edit().putString("timecode_mode", v256TimecodeModeState).apply()
             v255Prefs().edit().putString("subject_tracking", v255SubjectTracking).apply()
@@ -16952,7 +17148,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         v259Prefs().edit().putBoolean("smart_exposure", v259SmartExposureAssistOn).apply()
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setDirectorEnabled(
-                directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
         }
         val message = if (v259SmartExposureAssistOn) {
@@ -17126,7 +17322,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun loadV255ProMonitorPreferences() {
         val p = v255Prefs()
-        v255SubjectTracking = p.getString("subject_tracking", "OFF") ?: "OFF"
+        v255SubjectTracking = DevelopUgandaTypedDetector.restoreAtCameraLaunch(
+            runCatching { p.getString("subject_tracking", "OFF") }.getOrNull(),
+        )
+        if (objectTrackingActive() && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+            v255SubjectTracking = "OFF"
+        }
         v255TrackingResponseState = p.getString("tracking_response", "NORMAL") ?: "NORMAL"
         v255WaveformOn = p.getBoolean("waveform", false)
         v255FalseColorOn = p.getBoolean("false_color", false)
@@ -17160,7 +17361,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setTrackingMode(v255SubjectTracking)
             directorOverlayView.setDirectorEnabled(
-                directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
         }
     }
@@ -17175,12 +17376,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun v261MonitorVisible(): Boolean =
         v255MonitorNeedsFrames() || v261FrameGuidesOn
 
+    internal fun subjectRecognitionReading(): String = when {
+        !DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) || v255SubjectTracking == "ACTION" ->
+            "SELECT A RECOGNITION MODE"
+        cleanModeEnabled -> "RECOGNITION PAUSED IN CLEAN VIEW"
+        !cameraPreviewStreaming || !::directorOverlayView.isInitialized -> "WAITING FOR LIVE PREVIEW"
+        else -> directorOverlayView.subjectRecognitionReading()
+    }
+
     internal fun v255SubjectTrackingMode(): String = v255SubjectTracking
 
     internal fun v255SetSubjectTrackingMode(value: String): String {
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {
@@ -17190,7 +17400,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         v255SubjectTracking = mode
         v255Prefs().edit().putString("subject_tracking", mode).apply()
-        if (mode == "OFF") v255LastTrackMeterMs = 0L
+        if (mode == "OFF") {
+            v255LastTrackMeterMs = 0L
+            resetSubjectZoom()
+        }
         v255SyncMonitorViews()
         val message = if (mode == "TAP FACE") {
             "TAP FACE TRACKING ON • TAP A FACE TO ARM AF/AE/AWB FOLLOW"
@@ -17223,15 +17436,77 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
     private fun v255ArmTapTracking(x: Float, y: Float) {
-        if (v255SubjectTracking != "TAP FACE" || !::previewView.isInitialized) return
+        if ((v255SubjectTracking != "TAP FACE" && !objectTrackingActive()) ||
+            !::previewView.isInitialized
+        ) return
         if (previewView.width <= 0 || previewView.height <= 0) return
         val nx = (x / previewView.width.toFloat()).coerceIn(0f, 1f)
         val ny = (y / previewView.height.toFloat()).coerceIn(0f, 1f)
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setTrackingAnchor(nx, ny)
-            directorOverlayView.setTrackingMode("TAP FACE")
+            directorOverlayView.setTrackingMode(v255SubjectTracking)
         }
-        toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")
+        if (currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+            toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")
+        }
+    }
+
+    private var subjectZoomBaseline: Float? = null
+    private var subjectZoomLastSeen = 0L
+    private var subjectZoomLastChange = 0L
+
+    internal fun subjectZoomMode(): String = v254Text("subject_zoom", "OFF")
+
+    internal fun setSubjectZoomMode(mode: String) {
+        if (mode !in setOf("OFF", "GENTLE", "CLOSE")) return
+        v254PutText("subject_zoom", mode)
+        if (mode == "OFF") resetSubjectZoom()
+    }
+
+    private fun resetSubjectZoom() {
+        val original = subjectZoomBaseline
+        subjectZoomBaseline = null
+        subjectZoomLastSeen = 0L
+        val cam = camera ?: return
+        val state = cam.cameraInfo.zoomState.value ?: return
+        if (original != null) {
+            cam.cameraControl.setZoomRatio(original.coerceIn(state.minZoomRatio, state.maxZoomRatio))
+        }
+    }
+
+    private fun updateSubjectZoom(x: Float?, y: Float?, area: Float?) {
+        val mode = subjectZoomMode()
+        if (mode == "OFF" || !cameraPreviewStreaming || cleanModeEnabled || operatorLocked ||
+            focusLockActive || v255SubjectTracking == "OFF"
+        ) return
+        val now = SystemClock.elapsedRealtime()
+        if (x == null || y == null || area == null) {
+            if (subjectZoomBaseline != null && now - subjectZoomLastSeen >= maxOf(1400L, TrackerControls.holdMs(this)) &&
+                TrackerControls.get(this, TrackerControls.Setting.LOST_ZOOM) == "RETURN"
+            ) resetSubjectZoom()
+            return
+        }
+        subjectZoomLastSeen = now
+        val pace = TrackerControls.get(this, TrackerControls.Setting.ZOOM_PACE)
+        val interval = when (pace) { "SMOOTH" -> 850L; "FAST" -> 380L; else -> 650L }
+        val step = when (pace) { "SMOOTH" -> 1.06f; "FAST" -> 1.16f; else -> 1.10f }
+        if (now - subjectZoomLastChange < interval) return
+        val cam = camera ?: return
+        val state = cam.cameraInfo.zoomState.value ?: return
+        val baseline = subjectZoomBaseline ?: state.zoomRatio
+        val current = state.zoomRatio
+        val cap = baseline * if (mode == "CLOSE") 2f else 1.5f
+        val centered = x in 0.34f..0.66f && y in 0.32f..0.68f
+        val target = when {
+            !centered -> maxOf(baseline, current / step)
+            area < (if (objectTrackingActive()) 0.085f else 0.034f) -> minOf(cap, current * step)
+            area > (if (objectTrackingActive()) 0.18f else 0.067f) -> maxOf(baseline, current / step)
+            else -> current
+        }.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        if (kotlin.math.abs(target - current) < 0.025f) return
+        subjectZoomBaseline = baseline
+        subjectZoomLastChange = now
+        cam.cameraControl.setZoomRatio(target)
     }
 
     private fun v255ApplyTrackedFaceMetering(
@@ -17258,10 +17533,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         try {
             val point = previewView.meteringPointFactory.createPoint(x, y, 0.20f)
-            val action = FocusMeteringAction.Builder(
-                point,
-                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
-            )
+            val flags = when (TrackerControls.get(this, TrackerControls.Setting.METERING)) {
+                "AF" -> FocusMeteringAction.FLAG_AF
+                "AF + AE" -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                else -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+            }
+            val action = FocusMeteringAction.Builder(point, flags)
                 .setAutoCancelDuration(2, TimeUnit.SECONDS)
                 .build()
             cam.cameraControl.startFocusAndMetering(action)
@@ -17763,6 +18040,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         return v244ApplyCamera2Controls()
     }
+
+    internal fun supportedManualIsoChoices(): List<Int> =
+        if (v244ManualSensorSupported()) v244SupportedIsoValues() else emptyList()
 
     internal fun v254IsoLabel(): String =
         if (v244Iso > 0) "ISO $v244Iso" else "AUTO"
@@ -20822,7 +21102,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun handleRecordControlTap() {
-        if (!::recordButton.isInitialized || !recordButton.isEnabled) {
+        if (!::recordButton.isInitialized) return
+        if (!recordButton.isEnabled) {
             recordButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             return
         }
@@ -20838,11 +21119,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         toggleRecording()
     }
 
-    private fun makeRecordButton(): Button {
+    private fun makeRecordButton(): ProfessionalRecordButton {
         return ProfessionalRecordButton(this).apply {
             tag = "gi4_professional_record_tally"
             text = "● RECORD"
-            contentDescription = "Start recording"
+            contentDescription = "Record control. Waiting for camera preview"
             isAllCaps = false
             minWidth = dp(64)
             minHeight = dp(64)
@@ -20892,6 +21173,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private class ProfessionalRecordButton(
         context: Context
     ) : Button(context) {
+        var waitingForPreview = true
+            set(value) {
+                if (field == value) return
+                field = value
+                invalidate()
+            }
+
+        private val readySignal = ContextCompat.getColor(context, R.color.du_signal_ready)
         private val density = resources.displayMetrics.density
         private val scaledDensity = resources.displayMetrics.scaledDensity
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -20919,6 +21208,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val isSaving = state.contains("SAVING")
             val isRecording = state.contains("STOP")
             val isPhoto = state.contains("PHOTO")
+            val isWaiting = waitingForPreview && !isRecording && !isSaving
             val labelBand = 14f * density
             val cx = width / 2f
             val cy = (height - labelBand) / 2f
@@ -20929,42 +21219,36 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ring.color =
                 when {
                     isRecording -> DevelopUgandaFivemods8Theme.record
-                    isSaving -> DevelopUgandaFivemods8Theme.warning
-                    else -> DevelopUgandaFivemods8Theme.content
+                    isSaving || isWaiting -> DevelopUgandaFivemods8Theme.warning
+                    else -> readySignal
                 }
             ring.alpha = if (isEnabled) 255 else 120
             canvas.drawCircle(cx, cy, radius, ring)
 
-            centre.alpha = if (isEnabled) 255 else 120
-            when {
-                isRecording -> {
-                    centre.color = DevelopUgandaFivemods8Theme.record
-                    val half = radius * 0.48f
-                    canvas.drawRoundRect(
-                        RectF(cx - half, cy - half, cx + half, cy + half),
-                        3.5f * density,
-                        3.5f * density,
-                        centre
-                    )
-                }
-                isSaving -> {
-                    centre.color = DevelopUgandaFivemods8Theme.warning
-                    canvas.drawCircle(cx, cy, radius * 0.28f, centre)
-                }
-                isPhoto -> {
-                    centre.color = DevelopUgandaFivemods8Theme.content
-                    canvas.drawCircle(cx, cy, radius * 0.72f, centre)
-                }
-                else -> {
-                    centre.color = DevelopUgandaFivemods8Theme.record
-                    canvas.drawCircle(cx, cy, radius * 0.72f, centre)
-                }
+            centre.color = when {
+                isSaving || isWaiting -> DevelopUgandaFivemods8Theme.warning
+                isPhoto && !isRecording -> DevelopUgandaFivemods8Theme.content
+                else -> DevelopUgandaFivemods8Theme.record
+            }
+            centre.alpha = ring.alpha
+            if (isRecording) {
+                val half = radius * 0.48f
+                canvas.drawRoundRect(
+                    RectF(cx - half, cy - half, cx + half, cy + half),
+                    3.5f * density,
+                    3.5f * density,
+                    centre
+                )
+            } else {
+                val dotRadius = if (isSaving || isWaiting) radius * 0.28f else radius * 0.72f
+                canvas.drawCircle(cx, cy, dotRadius, centre)
             }
 
             val word =
                 when {
                     isRecording -> "STOP"
                     isSaving -> "SAVING"
+                    isWaiting -> "WAIT"
                     isPhoto -> "PHOTO"
                     else -> "REC"
                 }
@@ -20975,6 +21259,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 when {
                     isRecording -> "Stop recording"
                     isSaving -> "Finalising recording"
+                    isWaiting -> "Record control. Waiting for camera preview"
                     isPhoto -> "Take photo"
                     else -> "Start recording"
                 }
@@ -21476,6 +21761,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onDestroy() {
+        if (::directorOverlayView.isInitialized) directorOverlayView.dispose()
         // Invalidate any queued focus callback before views/camera are torn down.
         coreFocusGeneration += 1L
         uiHandler.removeCallbacksAndMessages(
@@ -21518,3 +21804,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         super.onDestroy()
     }
 }
+
+internal fun isHeadFocusPose(x: Float, y: Float, area: Float, yaw: Float, pitch: Float): Boolean =
+    x in 0.12f..0.88f && y in 0.12f..0.88f && area in 0.025f..0.45f &&
+        yaw in -16f..16f && pitch in -16f..16f

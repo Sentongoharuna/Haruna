@@ -283,7 +283,10 @@ object DevelopUgandaV242QualityMatchPro {
             }
             header.addView(
                 TextView(activity).apply {
-                    text = "V287.10 • MAIN CAMERA Q CONTROL"
+                    val version = runCatching {
+                        activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+                    }.getOrNull()?.substringBefore('-')
+                    text = listOfNotNull(version?.let { "V$it" }, "MAIN CAMERA Q CONTROL").joinToString(" • ")
                     textSize = 11.4f
                     setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
@@ -303,6 +306,10 @@ object DevelopUgandaV242QualityMatchPro {
             })
 
             val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            val scroll = ScrollView(activity).apply {
+                isFillViewport = false
+                addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
 
             val v260Search = android.widget.EditText(activity).apply {
                 hint = "Search settings • audio, LUT, tracking, project, thermal…"
@@ -331,8 +338,21 @@ object DevelopUgandaV242QualityMatchPro {
                 setPadding(dp(5), dp(4), dp(5), dp(7))
             })
 
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                v253Section(body, "CAMERA TOOLS")
+                body.addView(cameraToolsGrid { tool ->
+                    v260Search.text.clear()
+                    if (tool.number == 1) {
+                        DevelopUgandaCornerReplay.show(activity)
+                    } else {
+                        openCameraToolRow(scroll, body, tool.number)
+                    }
+                })
+            }
             v253Section(body, "MAIN CAMERA • QUICK CONTROL")
             val v288Console = v253LiveValue(activity.v288OperatorConsole()).apply {
+                textSize = 12f
+                setTextColor(DevelopUgandaFivemods8Theme.content)
                 tag = "v288_main_camera_console"
                 setTextColor(DevelopUgandaFivemods8Theme.content)
             }
@@ -345,11 +365,146 @@ object DevelopUgandaV242QualityMatchPro {
                 }
             }
             handler.post(v288ConsoleRunner)
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                body.addView(v253MiniAction("TOOL 01 • SEE AROUND CORNERS • REPLAY") {
+                    DevelopUgandaCornerReplay.show(activity)
+                }.apply { tag = "du_corner_replay_action" }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+            }
             val v287QuickControl = v253Panel(
+                v253ExpandableRow(
+                    "Tool 02 • Night View",
+                    { activity.nightPreviewMode() },
+                    "Lift shadows in the viewfinder to frame a dark scene. Recorded footage keeps the camera's original exposure and color."
+                ) { box, refresh ->
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        v253ChoiceGrid(
+                            box,
+                            listOf("OFF" to "OFF", "SOFT" to "SOFT", "STRONG" to "STRONG", "MONO" to "MONO"),
+                            { activity.nightPreviewMode() },
+                        ) { mode -> activity.setNightPreviewMode(mode); refresh() }
+                    } else {
+                        box.addView(v253LiveValue("NIGHT VIEW REQUIRES ANDROID 13 OR LATER"))
+                    }
+                },
+                v253ExpandableRow(
+                    "Tool 03 • Light Scope",
+                    { "PREVIEW METER" },
+                    "Check scene brightness, shadows and highlights. Readings come from the phone preview. Photon counts and arrival times require a dedicated sensor."
+                ) { box, _ ->
+                    val readout = v253LiveValue(activity.lightScopeReading()).apply { textSize = 12f }
+                    box.addView(readout)
+                    var held = false
+                    box.addView(v253MiniAction("HOLD READING") {}.apply {
+                        setOnClickListener {
+                            held = !held
+                            text = if (held) "RESUME LIVE" else "HOLD READING"
+                            if (!held) readout.text = activity.lightScopeReading()
+                        }
+                    })
+                    handler.post(object : Runnable {
+                        override fun run() {
+                            if (activity.isFinishing || activity.isDestroyed) return
+                            if (!held && readout.isShown) readout.text = activity.lightScopeReading()
+                            handler.postDelayed(this, 650L)
+                        }
+                    })
+                },
+                v253ExpandableRow(
+                    "Tool 04 • Motion Events",
+                    { activity.motionSensitivity() },
+                    "Cyan marks brighter cells and amber marks darker cells. Changes are inferred from sampled camera frames. Camera movement and exposure shifts can also trigger markers."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("OFF" to "OFF", "SUBTLE CHANGES" to "SUBTLE", "BALANCED" to "BALANCED", "LARGE CHANGES" to "LARGE"),
+                        { activity.motionSensitivity() },
+                    ) { value -> activity.setMotionSensitivity(value); refresh() }
+                    box.addView(v253SubLabel("POLARITY DISPLAY"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("BOTH" to "BOTH", "BRIGHTER ONLY" to "BRIGHTER", "DARKER ONLY" to "DARKER"),
+                        { activity.motionPolarity() },
+                    ) { value -> activity.setMotionPolarity(value) }
+                    val readout = v253LiveValue(activity.motionEventsReading()).apply { textSize = 12f }
+                    box.addView(readout)
+                    handler.post(object : Runnable {
+                        override fun run() {
+                            if (activity.isFinishing || activity.isDestroyed) return
+                            if (readout.isShown) readout.text = activity.motionEventsReading()
+                            handler.postDelayed(this, 650L)
+                        }
+                    })
+                },
+                v253ExpandableRow(
+                    "Tool 05 • Action Priority",
+                    { if (activity.v255SubjectTrackingMode() == "ACTION") "ON" else "OFF" },
+                    "Follows the person showing the strongest sustained movement. Tap a person to hold focus on them. Camera movement can affect detection."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box, listOf("OFF" to "OFF", "ACTION" to "ACTION"),
+                        { if (activity.v255SubjectTrackingMode() == "ACTION") "ACTION" else "OFF" },
+                    ) { value ->
+                        if (value == "ACTION" || activity.v255SubjectTrackingMode() == "ACTION") {
+                            activity.v287SetFocusMode(value)
+                        }
+                        refresh()
+                    }
+                },
+                v253ExpandableRow(
+                    "Tool 06 • Subject Recognition",
+                    {
+                        val mode = activity.v255SubjectTrackingMode()
+                        if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
+                    },
+                    "Choose a subject type for tracking and focus. Auto can select among supported types. Tap a detected subject to choose it yourself."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "OFF" to "OFF", "AUTO TYPE" to "AUTO TYPE", "PERSON" to "PERSON",
+                            "VEHICLE" to "VEHICLE", "ANIMAL" to "ANIMAL", "BIRD" to "BIRD",
+                            "AIRCRAFT" to "AIRCRAFT",
+                        ),
+                        {
+                            val mode = activity.v255SubjectTrackingMode()
+                            if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
+                        },
+                    ) { value ->
+                        val current = activity.v255SubjectTrackingMode()
+                        if (value != "OFF" || (current != "ACTION" && DevelopUgandaTypedDetector.isTypedMode(current))) {
+                            activity.v287SetFocusMode(value)
+                        }
+                        refresh()
+                    }
+                    trackerChoices(box, "DETECTION SCORE FILTER", TrackerControls.Setting.RECOGNITION_SCORE, refresh)
+                    val readout = v253LiveValue(activity.subjectRecognitionReading()).apply { textSize = 12f }
+                    box.addView(readout)
+                    handler.post(object : Runnable {
+                        override fun run() {
+                            if (activity.isFinishing || activity.isDestroyed) return
+                            if (readout.isShown) readout.text = activity.subjectRecognitionReading()
+                            handler.postDelayed(this, 650L)
+                        }
+                    })
+                },
+                v253ExpandableRow(
+                    "Tool 07 • Head-Align AF",
+                    { activity.headFocusStatus() },
+                    "Front camera only. Face the camera steadily and it will request focus on your face. Uses head pose as the trigger."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box, listOf("OFF" to "OFF", "ON" to "ON"),
+                        { if (activity.headFocusStatus() == "OFF") "OFF" else "ON" },
+                        exact = true,
+                    ) { value ->
+                        activity.setHeadFocusEnabled(value == "ON")
+                        refresh()
+                    }
+                },
                 v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
-                    "Continuous video AF, human-face tracking, touch tracking or a measured centre AF/meter lock. Tracking response changes the real CameraX metering refresh interval; it does not claim control of a lens motor speed the phone does not expose."
+                    "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
@@ -357,6 +512,10 @@ object DevelopUgandaV242QualityMatchPro {
                             "CONT AF" to "CONTINUOUS",
                             "FACE" to "PRIMARY FACE",
                             "TOUCH" to "TAP FACE",
+                            "TAP OBJECT" to "TAP OBJECT",
+                            "AUTO OBJECT" to "AUTO OBJECT",
+                            "PERSON" to "PERSON",
+                            "VEHICLE" to "VEHICLE",
                             "LOCK" to "AF LOCK"
                         ),
                         { activity.v287FocusModeLabel() }
@@ -375,6 +534,36 @@ object DevelopUgandaV242QualityMatchPro {
                     }
                 },
                 v253ExpandableRow(
+                    "Auto Subject Zoom",
+                    { activity.subjectZoomMode() },
+                    "Main Camera • Select Face, Touch or Tap Object first. A centered subject can trigger gradual zoom. Camera zoom also affects recorded footage."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("OFF" to "OFF", "GENTLE 1.5×" to "GENTLE", "CLOSE 2×" to "CLOSE"),
+                        { activity.subjectZoomMode() }
+                    ) { value -> activity.setSubjectZoomMode(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Tracking Behavior",
+                    { TrackerControls.get(activity, TrackerControls.Setting.PRIORITY) },
+                    "Choose the first automatic subject, how long to hold it through an obstruction, and which camera controls follow it."
+                ) { box, refresh ->
+                    trackerChoices(box, "AUTO SUBJECT PRIORITY", TrackerControls.Setting.PRIORITY, refresh)
+                    trackerChoices(box, "LOST SUBJECT HOLD", TrackerControls.Setting.HOLD, refresh)
+                    trackerChoices(box, "TRACKED METERING", TrackerControls.Setting.METERING, refresh)
+                    trackerChoices(box, "ZOOM RESPONSE", TrackerControls.Setting.ZOOM_PACE, refresh)
+                    trackerChoices(box, "ZOOM WHEN SUBJECT IS LOST", TrackerControls.Setting.LOST_ZOOM, refresh)
+                },
+                v253ExpandableRow(
+                    "Tracking Effects",
+                    { TrackerControls.get(activity, TrackerControls.Setting.EFFECT) },
+                    "Preview controls for the tracking marker, POI labels, frame coverage and live detector count."
+                ) { box, refresh ->
+                    trackerChoices(box, "TRACK MARKER", TrackerControls.Setting.EFFECT, refresh)
+                    trackerChoices(box, "TRACKER READOUT", TrackerControls.Setting.READOUT, refresh)
+                },
+                v253ExpandableRow(
                     "Exposure Triangle",
                     { "${activity.v254ShutterLabel()} • ${activity.v254IsoLabel()} • WB ${activity.v254WhiteBalanceLabel()}" },
                     "Real Camera2 shutter angle, sensor ISO and white balance where the active phone exposes them. Unsupported manual sensor requests return to AUTO."
@@ -382,15 +571,32 @@ object DevelopUgandaV242QualityMatchPro {
                     box.addView(v253SubLabel("SHUTTER ANGLE"))
                     v253ChoiceGrid(
                         box,
-                        listOf("AUTO" to "AUTO", "360°" to "360", "180°" to "180", "90°" to "90", "45°" to "45"),
+                        listOf(
+                            "AUTO" to "AUTO", "360°" to "360", "270°" to "270",
+                            "180°" to "180", "144°" to "144", "90°" to "90", "45°" to "45"
+                        ),
                         { activity.v254ShutterLabel() }
                     ) { value -> activity.v254SetShutter(value); refresh() }
                     box.addView(v253SubLabel("ISO / SENSOR GAIN"))
-                    v253ChoiceGrid(
-                        box,
-                        listOf("AUTO" to "AUTO", "100" to "100", "200" to "200", "400" to "400", "800" to "800", "1600" to "1600"),
-                        { activity.v254IsoLabel() }
-                    ) { value -> activity.v254SetIso(value); refresh() }
+                    val isoButton = v253MiniAction("SELECT ISO • ${activity.v254IsoLabel()}") {}
+                    isoButton.setOnClickListener {
+                        val values = listOf("AUTO") + activity.supportedManualIsoChoices().map { "ISO $it" }
+                        val dialog = android.app.AlertDialog.Builder(activity)
+                            .setTitle("ISO • ACTIVE LENS")
+                            .setSingleChoiceItems(values.toTypedArray(), values.indexOf(activity.v254IsoLabel())) { picker, index ->
+                                val result = activity.v254SetIso(values[index])
+                                isoButton.text = "SELECT ISO • ${activity.v254IsoLabel()}"
+                                refresh()
+                                if (result.startsWith("STOP RECORDING") || result == "CAMERA NOT READY") {
+                                    Toast.makeText(activity, result, Toast.LENGTH_SHORT).show()
+                                }
+                                picker.dismiss()
+                            }
+                            .setNegativeButton("CANCEL", null)
+                            .create()
+                        DevelopUgandaDialogStyler.show(dialog)
+                    }
+                    box.addView(isoButton, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
                     box.addView(v253SubLabel("WHITE BALANCE"))
                     v253ChoiceGrid(
                         box,
@@ -421,6 +627,41 @@ object DevelopUgandaV242QualityMatchPro {
                         ),
                         { activity.v253QualityLabel() }
                     ) { value -> activity.v253SetQuality(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Encoder Bitrate",
+                    { "${activity.v257BitrateMode()} • ${activity.v257BitrateTargetMbps()} Mbps target" },
+                    "SAFE reduces the requested bitrate and file size. STANDARD follows the profile. HIGH and MAX request more bits for detail and motion."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("SAFE" to "SAFE", "STANDARD" to "STANDARD", "HIGH" to "HIGH", "MAX" to "MAX"),
+                        { activity.v257BitrateMode() }
+                    ) { value -> activity.v257SetBitrateMode(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Audio Monitoring",
+                    { if (activity.v254AudioMeterEnabled()) "METER ON" else "METER OFF" },
+                    "Show the mic meter, flag clipping and choose a warning target. These controls monitor the signal; microphone gain follows the device."
+                ) { box, refresh ->
+                    box.addView(v253ToggleRow(
+                        "Live Meter", "Show microphone level while shooting.",
+                        { activity.v254AudioMeterEnabled() }
+                    ) { activity.v254ToggleAudioMeter(); refresh() })
+                    box.addView(v253ToggleRow(
+                        "Clip Warning", "Show a warning when the microphone signal approaches clipping.",
+                        { activity.v254AudioClipWarningEnabled() }
+                    ) { activity.v254ToggleAudioClipWarning() })
+                    box.addView(v253ToggleRow(
+                        "Headroom Warning", "Warn when the approximate signal exceeds the chosen target.",
+                        { activity.v255AudioHeadroomEnabled() }
+                    ) { activity.v255ToggleAudioHeadroom() })
+                    box.addView(v253SubLabel("HEADROOM TARGET"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("−15 dBFS" to "-15", "−12 dBFS" to "-12", "−9 dBFS" to "-9", "−6 dBFS" to "-6"),
+                        { activity.v255AudioHeadroomTargetDb().toString() }
+                    ) { value -> activity.v255SetAudioHeadroomTarget(value); refresh() }
                 },
                 v253ExpandableRow(
                     "Picture Look",
@@ -461,6 +702,30 @@ object DevelopUgandaV242QualityMatchPro {
                     box.addView(v253MiniAction(
                         if (activity.v255FalseColorEnabled()) "FALSE COLOR • ON" else "FALSE COLOR • OFF"
                     ) { activity.v255ToggleFalseColor(); refresh() })
+                },
+                v253ExpandableRow(
+                    "Image Detail",
+                    { activity.v247DetailProfile() },
+                    "Choose how the camera balances fine detail, noise and motion in video. Processing requests use modes reported by the active lens."
+                ) { box, refresh ->
+                    val detail = v253LiveValue(activity.v247ActiveDetailSummary()).apply { textSize = 11f }
+                    val guide = v253LiveValue(activity.v247MotionShutterGuide()).apply { textSize = 11f }
+                    v253ChoiceGrid(
+                        box,
+                        listOf("AUTO" to "AUTO", "TEXTURE" to "TEXTURE", "LOW LIGHT" to "LOW LIGHT", "MOTION" to "MOTION"),
+                        { activity.v247DetailProfile() }
+                    ) { value ->
+                        Toast.makeText(activity, activity.v247SetDetailProfile(value), Toast.LENGTH_SHORT).show()
+                        detail.text = activity.v247ActiveDetailSummary()
+                        guide.text = activity.v247MotionShutterGuide()
+                        refresh()
+                    }
+                    box.addView(detail)
+                    box.addView(guide)
+                    box.addView(v253MiniAction("REFRESH DETAIL READOUT") {
+                        detail.text = activity.v247ActiveDetailSummary()
+                        guide.text = activity.v247MotionShutterGuide()
+                    }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
                 },
                 v253ExpandableRow(
                     "Stabilization",
@@ -1074,7 +1339,7 @@ object DevelopUgandaV242QualityMatchPro {
                 ) { activity.v257ToggleRecordingWatchdog() },
                 v253ToggleRow(
                     "Clip Safe Feedback",
-                    "After CameraX finalizes a successful clip, show CLIP SAFE with the recorded size while QC begins.",
+                    "Feel a confirmation when clip checks pass, or a distinct alert when the clip needs checking.",
                     { activity.v257ClipSafeFeedbackEnabled() }
                 ) { activity.v257ToggleClipSafeFeedback() },
                 v253ExpandableRow(
@@ -2075,10 +2340,6 @@ object DevelopUgandaV242QualityMatchPro {
                 }
             ))
 
-            val scroll = ScrollView(activity).apply {
-                isFillViewport = false
-                addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
             drawer.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             drawer.addView(TextView(activity).apply {
                 text = "V273 is cumulative: it preserves V272 Field Sound + Continuity, V271 Output Master + Live Coach, V269 Story Desk, V262→V264 director work, V265 proxy review, the established palette and clean deck. Motion/rehearsal controls are added without removing earlier builds; old bottom bars remain removed."
@@ -2316,6 +2577,117 @@ object DevelopUgandaV242QualityMatchPro {
             }
         }
 
+        private data class CameraToolGuide(
+            val number: Int,
+            val name: String,
+            val purpose: String,
+            val instructions: String,
+            val available: Boolean = true,
+        ) {
+            val id: String get() = number.toString().padStart(2, '0')
+        }
+
+        private val cameraToolGuides
+            get() = listOf(
+                CameraToolGuide(1, "See Around Corners",
+                    "Replays a real LiDAR experiment showing the estimated position of a hidden subject.",
+                    "Tap Play Replay. Use Pause or Restart to inspect the signal and estimate. Live sensing requires an external LiDAR sensor."),
+                CameraToolGuide(2, "Night View",
+                    "Lifts dark areas on the viewfinder so you can frame in low light. Saved footage keeps its original exposure and color.",
+                    "Choose Soft, Strong, or Mono. Close Q to see the effect. Choose Off to clear it. Android 13 or later is required."),
+                CameraToolGuide(3, "Light Scope",
+                    "Shows preview brightness, near-black and near-white areas, and possible flicker.",
+                    "Open the controls while the live preview is running. Enable Lighting Coach if prompted. Tap Hold Reading to freeze the numbers and Resume Live to update them."),
+                CameraToolGuide(4, "Motion Events",
+                    "Highlights changes between sampled frames. Cyan marks brighter cells and amber marks darker cells.",
+                    "Choose a sensitivity and which polarity to show, then close Q. A steady camera makes subject changes easier to see. Choose Off to remove the overlay."),
+                CameraToolGuide(5, "Action Priority",
+                    "Gives focus priority to a detected person whose movement stands out across consecutive samples.",
+                    "Choose Action, close Q, and frame the people you want in view. Tap a person to take over selection. Choose Off to return to continuous focus."),
+                CameraToolGuide(6, "Subject Recognition",
+                    "Tracks supported subjects by type and shows a detection count and model score.",
+                    "Choose Person, Vehicle, Animal, Bird, Aircraft, or Auto Type. Tap a detected subject to select it. Use Strict to exclude weaker detections."),
+                CameraToolGuide(7, "Head-Align AF",
+                    "Requests focus on a steady, front-facing face. It uses head orientation.",
+                    "Switch to the front camera. Under Focus / Subject, choose Continuous AF. Turn this tool On, close Q, face the lens, and hold still for about two seconds."),
+                CameraToolGuide(8, "Global Shutter",
+                    "Captures the whole frame at once to reduce skew on fast motion.",
+                    "This feature requires a compatible image sensor. This slot has no camera controls yet.", false),
+                CameraToolGuide(9, "360° Reframe",
+                    "Lets you choose a viewing direction after capturing a spherical video.",
+                    "Full spherical capture requires a compatible 360° camera. This slot has no camera controls yet.", false),
+                CameraToolGuide(10, "Spatial Capture",
+                    "Reconstructs a 3D scene from multiple views of a location.",
+                    "This slot will contain capture instructions when Spatial Capture is available.", false),
+                CameraToolGuide(11, "Variable Aperture",
+                    "Changes the physical lens opening to control light and depth of field.",
+                    "A compatible variable-aperture lens is required. This slot has no camera controls yet.", false),
+                CameraToolGuide(12, "Metalens",
+                    "A flat optical element made from patterned nanostructures bends light.",
+                    "This research technology requires dedicated optics. This slot has no camera controls yet.", false),
+            )
+
+        private fun cameraToolsGrid(onOpen: (CameraToolGuide) -> Unit): LinearLayout =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = "du_camera_tools_grid"
+                cameraToolGuides.chunked(3).forEach { tools ->
+                    val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                    tools.forEach { tool ->
+                        val button = proButton("${tool.id}  ${tool.name}").apply {
+                            tag = "du_camera_tool_${tool.id}"
+                            textSize = 9f
+                            maxLines = 3
+                            contentDescription = "Tool ${tool.id}, ${tool.name}" + if (tool.available) "" else ", planned"
+                            if (!tool.available) alpha = 0.7f
+                            setOnClickListener {
+                                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                showCameraToolGuide(tool, onOpen)
+                            }
+                        }
+                        row.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                            marginEnd = dp(3)
+                            bottomMargin = dp(4)
+                        })
+                    }
+                    addView(row)
+                }
+            }
+
+        private fun showCameraToolGuide(tool: CameraToolGuide, onOpen: (CameraToolGuide) -> Unit) {
+            val message = "WHAT IT DOES\n${tool.purpose}\n\nHOW TO USE IT\n${tool.instructions}"
+            val builder = android.app.AlertDialog.Builder(activity)
+                .setTitle("TOOL ${tool.id} • ${tool.name}")
+                .setMessage(message)
+                .setNegativeButton("CLOSE", null)
+            if (tool.available) {
+                builder.setPositiveButton(if (tool.number == 1) "PLAY REPLAY" else "OPEN CONTROLS") { _, _ ->
+                    onOpen(tool)
+                }
+            }
+            DevelopUgandaDialogStyler.show(builder.create(), DevelopUgandaCameraPage.MAIN)
+        }
+
+        private fun openCameraToolRow(scroll: ScrollView, body: LinearLayout, number: Int) {
+            val prefix = "v260_setting_row|tool ${number.toString().padStart(2, '0')} "
+            fun findRow(group: ViewGroup): LinearLayout? {
+                for (index in 0 until group.childCount) {
+                    val child = group.getChildAt(index)
+                    if (child is LinearLayout && child.tag?.toString()?.startsWith(prefix) == true) return child
+                    if (child is ViewGroup) findRow(child)?.let { return it }
+                }
+                return null
+            }
+            val row = findRow(body) ?: return
+            val header = row.getChildAt(0)
+            if (row.getChildAt(1)?.visibility != View.VISIBLE) header?.performClick()
+            scroll.post {
+                val bounds = android.graphics.Rect(0, 0, row.width, row.height)
+                scroll.offsetDescendantRectToMyCoords(row, bounds)
+                scroll.smoothScrollTo(0, bounds.top)
+            }
+        }
+
         private fun v253ExpandableRow(
             title: String,
             status: () -> String,
@@ -2488,10 +2860,24 @@ object DevelopUgandaV242QualityMatchPro {
             }
         }
 
+        private fun trackerChoices(
+            box: LinearLayout,
+            label: String,
+            setting: TrackerControls.Setting,
+            refresh: () -> Unit,
+        ) {
+            box.addView(v253SubLabel(label))
+            v253ChoiceGrid(box, setting.choices.map { it to it }, { TrackerControls.get(activity, setting) }, exact = true) {
+                TrackerControls.set(activity, setting, it)
+                refresh()
+            }
+        }
+
         private fun v253ChoiceGrid(
             parent: LinearLayout,
             options: List<Pair<String, String>>,
             selected: () -> String,
+            exact: Boolean = false,
             onSelect: (String) -> Unit
         ) {
             val views = mutableListOf<Pair<TextView, String>>()
@@ -2515,7 +2901,7 @@ object DevelopUgandaV242QualityMatchPro {
                     val chip = pair.first
                     val value = pair.second
                     val option = options[i]
-                    val isActive = active == value || active.contains(option.first, ignoreCase = true)
+                    val isActive = active == value || (!exact && active.contains(option.first, ignoreCase = true))
                     chip.text = (if (isActive) "✓ " else "") + option.first
                     chip.setTextColor(if (isActive) DevelopUgandaFivemods8Theme.content else DevelopUgandaFivemods8Theme.accent)
                     chip.background = rounded(
